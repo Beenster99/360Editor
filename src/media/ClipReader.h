@@ -74,6 +74,8 @@ struct ReaderOptions {
     bool keepOnCard = false;
     // For tests on machines with no video decoder: with keepOnCard, software pictures are put on the card too.
     bool uploadSoftware = false;
+    // For tests: software pictures become 8 bit, which every Direct3D can share.
+    bool eightBit = false;
     SphereOptions sphere;
 };
 

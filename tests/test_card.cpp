@@ -29,51 +29,32 @@ static bool samePixels(const Picture& a, const Picture& b) {
     return true;
 }
 
-// What this machine's Direct3D can share, to make sense of a failure.
-static void describeSharing() {
+// Windows' software Direct3D has no 10-bit video textures; graphics cards do.
+static bool hasTenBit() {
     using Microsoft::WRL::ComPtr;
-    for (const auto type : {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP}) {
-        ComPtr<ID3D11Device> device;
-        const HRESULT made = D3D11CreateDevice(nullptr, type, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr);
-        std::printf("Direct3D driver type %d: 0x%08lx\n", int(type), static_cast<unsigned long>(made));
-        if (!device) continue;
-        for (const auto format : {DXGI_FORMAT_NV12, DXGI_FORMAT_P010, DXGI_FORMAT_R16_UNORM}) {
-            const UINT flags[] = {0, D3D11_RESOURCE_MISC_SHARED, D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX,
-                                  D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX | D3D11_RESOURCE_MISC_SHARED_NTHANDLE};
-            for (const UINT misc : flags) {
-                D3D11_TEXTURE2D_DESC desc{256, 256, 1, 1, format, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, misc};
-                ComPtr<ID3D11Texture2D> t;
-                const HRESULT hr = device->CreateTexture2D(&desc, nullptr, &t);
-                std::printf("  format %d, sharing 0x%03x: 0x%08lx\n", int(format), misc, static_cast<unsigned long>(hr));
-            }
-        }
-    }
+    ComPtr<ID3D11Device> device;
+    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device,
+                                 nullptr, nullptr)))
+        return false;
+    UINT support = 0;
+    return SUCCEEDED(device->CheckFormatSupport(DXGI_FORMAT_P010, &support)) && (support & D3D11_FORMAT_SUPPORT_TEXTURE2D);
 }
 
-int main(int argc, char** argv) {
-    QGuiApplication app(argc, argv);
-    if (argc < 2) return 2;
-    std::setvbuf(stdout, nullptr, _IONBF, 0);
-    describeSharing();
+static void compare(QQuickWindow& window, SphereView* view, const char* path, bool eightBit) {
     std::string error;
     ReaderOptions plain, card;
     plain.hardware = card.hardware = false;
+    plain.eightBit = card.eightBit = eightBit;
     card.keepOnCard = card.uploadSoftware = true;
-    auto a = ClipReader::open(argv[1], plain, error), b = ClipReader::open(argv[1], card, error);
-    if (!a || !b) return 1;
+    auto a = ClipReader::open(path, plain, error), b = ClipReader::open(path, card, error);
+    check(a && b, "the clip opens");
+    if (!a || !b) return;
     auto clip = std::make_shared<const ClipInfo>(a->info());
-
-    QQuickWindow window;
-    window.resize(800, 450);
-    auto* view = new SphereView(window.contentItem());
-    view->setSize({800, 450});
-    view->setYaw(70);  // both lenses in view
-    window.show();
-    if (!QTest::qWaitForWindowExposed(&window)) return 2;
+    view->routes()->direct = view->routes()->memory = 0;
 
     for (int i = 0; i < 30; ++i) {
         auto fa = a->next(), fb = b->next();
-        if (!fa || !fb) return 1;
+        if (!fa || !fb) return check(false, "enough pictures");
         check(!fa->picture[0]->gpu(), "system memory is the default");
         if (!fb->picture[0]->gpu()) {
             std::printf("not on the card: %s\n", b->cardProblem().c_str());
@@ -89,7 +70,7 @@ int main(int argc, char** argv) {
         check(memory.pixelColor(200, 200) != QColor(Qt::black), "something is drawn");
         if (i % 10 == 0) check(samePixels(*fa->picture[1], *fb->picture[1]), "fetching a picture back gives the same pixels");
     }
-    std::printf("%d pictures direct, %d through memory\n", view->routes()->direct.load(), view->routes()->memory.load());
+    std::printf("%d bit: %d pictures direct, %d through memory\n", eightBit ? 8 : 10, view->routes()->direct.load(), view->routes()->memory.load());
     check(view->routes()->direct == 60 && view->routes()->memory == 60, "each picture took the expected way");
 
     // Pictures outlive the reader that made them.
@@ -98,6 +79,23 @@ int main(int argc, char** argv) {
     view->show(std::make_shared<Shown>(Shown{clip, *kept}));
     window.grabWindow();
     check(view->routes()->direct == 62, "a picture outlives its reader");
+}
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    if (argc < 2) return 2;
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    QQuickWindow window;
+    window.resize(800, 450);
+    auto* view = new SphereView(window.contentItem());
+    view->setSize({800, 450});
+    view->setYaw(70);  // both lenses in view
+    window.show();
+    if (!QTest::qWaitForWindowExposed(&window)) return 2;
+
+    compare(window, view, argv[1], true);
+    if (hasTenBit()) compare(window, view, argv[1], false);
+    else std::printf("10 bit not tested: this machine's Direct3D has no such textures\n");
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;
 }

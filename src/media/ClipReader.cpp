@@ -119,6 +119,7 @@ struct ClipReader::Impl {
     std::unique_ptr<AVBufferRef, BufferFree> device;
     std::shared_ptr<GpuPool> pool;  // set when pictures stay on the graphics card
     bool uploadSoftware = false;
+    bool eightBit = false;
     std::vector<VideoTrack> video;  // one, or one per lens in SphereModel order
     AVStream* audioStream = nullptr;
     std::unique_ptr<AVCodecContext, CodecFree> audio;
@@ -217,7 +218,7 @@ struct ClipReader::Impl {
             return std::make_shared<Picture>(moved ? moved.release() : av_frame_clone(src));
 
         const auto from = AVPixelFormat(src->format);
-        const auto to = av_pix_fmt_desc_get(from)->comp[0].depth > 8 ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12;
+        const auto to = av_pix_fmt_desc_get(from)->comp[0].depth > 8 && !eightBit ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12;
         t.sws.reset(sws_getCachedContext(t.sws.release(), src->width, src->height, from, src->width, src->height, to,
                                          SWS_POINT, nullptr, nullptr, nullptr));
         if (!t.sws) return nullptr;
@@ -417,6 +418,7 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
         if (av_hwdevice_ctx_create(&dev, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) >= 0) d.device.reset(dev);
     }
 #endif
+    d.eightBit = options.eightBit;
     if (options.keepOnCard) {
         void* decoder = nullptr;
 #ifdef _WIN32
