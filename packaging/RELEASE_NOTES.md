@@ -1,5 +1,11 @@
 # Release notes
 
+## Next version
+
+- Faster 8K playback: pictures stay on the graphics card instead of being copied through memory
+- The picture keeps time with the sound you hear, also after a pause or a slow moment
+- Pause and play respond at once
+
 ## Version 0.1.0
 
 The first version. It opens and plays your footage. It does not edit or export yet.

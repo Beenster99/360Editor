@@ -10,4 +10,6 @@
 
 **Windows warns about an unknown publisher.** The program is not signed yet. Choose **More info**, then **Run anyway**.
 
+**A clip plays unevenly.** Play it for a moment, then look at **Show technical details**. It should say *Pictures stay on the graphics card*. If it says they are copied through memory, connect the screen to the main graphics card and update its driver.
+
 When you report a problem, turn on **Show technical details** and include that text.

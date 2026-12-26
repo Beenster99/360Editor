@@ -5,6 +5,9 @@ extern "C" {
 #include <libavformat/avformat.h>
 #include <libavutil/display.h>
 #include <libavutil/hwcontext.h>
+#ifdef _WIN32
+#include <libavutil/hwcontext_d3d11va.h>
+#endif
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
 #include <libavutil/spherical.h>
@@ -30,6 +33,7 @@ struct SwsFree { void operator()(SwsContext* p) const { sws_freeContext(p); } };
 struct SwrFree { void operator()(SwrContext* p) const { swr_free(&p); } };
 struct BufferFree { void operator()(AVBufferRef* p) const { av_buffer_unref(&p); } };
 using FramePtr = std::unique_ptr<AVFrame, FrameFree>;
+using PacketPtr = std::unique_ptr<AVPacket, PacketFree>;
 
 std::string utf8(const std::filesystem::path& p) {
     const auto s = p.u8string();
@@ -70,13 +74,27 @@ struct VideoTrack {
 
 // ---- Picture -----------------------------------------------------------------
 
-Picture::Picture(AVFrame* owned) : m_frame(owned) {}
-Picture::~Picture() { av_frame_free(&m_frame); }
+Picture::Picture(AVFrame* owned, std::shared_ptr<const GpuPicture> gpu) : m_frame(owned), m_gpu(std::move(gpu)) {}
+Picture::~Picture() {
+    av_frame_free(&m_frame);
+    av_frame_free(&m_fetched);
+}
+const AVFrame* Picture::pixels() const {
+    if (!m_gpu) return m_frame;
+    std::call_once(m_fetch, [this] { m_fetched = m_gpu->download(); });
+    return m_fetched;
+}
 int Picture::width() const { return m_frame->width; }
 int Picture::height() const { return m_frame->height; }
 bool Picture::tenBit() const { return m_frame->format == AV_PIX_FMT_P010LE; }
-const uint8_t* Picture::plane(int i) const { return m_frame->data[i]; }
-int Picture::stride(int i) const { return m_frame->linesize[i]; }
+const uint8_t* Picture::plane(int i) const {
+    const AVFrame* f = pixels();
+    return f ? f->data[i] : nullptr;
+}
+int Picture::stride(int i) const {
+    const AVFrame* f = pixels();
+    return f ? f->linesize[i] : 0;
+}
 bool Picture::fullRange() const { return m_frame->color_range == AVCOL_RANGE_JPEG; }
 Picture::Matrix Picture::matrix() const {
     switch (m_frame->colorspace) {
@@ -95,6 +113,8 @@ struct ClipReader::Impl {
     ClipInfo info;
     std::unique_ptr<AVFormatContext, FormatFree> format;
     std::unique_ptr<AVBufferRef, BufferFree> device;
+    std::shared_ptr<GpuPool> pool;  // set when pictures stay on the graphics card
+    bool uploadSoftware = false;
     std::vector<VideoTrack> video;  // one, or one per lens in SphereModel order
     AVStream* audioStream = nullptr;
     std::unique_ptr<AVCodecContext, CodecFree> audio;
@@ -104,6 +124,15 @@ struct ClipReader::Impl {
     double startTime = 0.0;
     double skipBefore = -1.0;  // frames ending before this are dropped (exact seek)
     bool drained = false;
+
+    // Files may store a moment's sound up to a second after its pictures. Pictures wait here, still
+    // compressed, until the sound has been read this far past them.
+    static constexpr double kSoundAhead = 0.3;
+    static constexpr double kMaxHeld = 1.5;  // give up waiting: the sound has a gap or has ended
+    std::deque<PacketPtr> held;
+    double soundRead = -1e9, videoRead = -1e9;  // how far into the clip has been read
+    bool waitForSound = true;
+    bool fileEnded = false;
 
     double seconds(const AVStream* s, int64_t ts) const {
         return ts == AV_NOPTS_VALUE ? 0.0 : double(ts) * av_q2d(s->time_base) - startTime;
@@ -152,18 +181,36 @@ struct ClipReader::Impl {
         info.hasAudio = true;
     }
 
-    // Brings a decoded frame to system memory as NV12 or P010.
+    std::shared_ptr<const Picture> toCard(const AVFrame* in) {
+        auto gpu = pool->copy(in);
+        if (!gpu) return nullptr;
+        // Keep the description but let go of the decoder's own surface, which it needs back.
+        FramePtr about(av_frame_alloc());
+        about->format = in->format;
+        if (in->hw_frames_ctx)
+            about->format = reinterpret_cast<const AVHWFramesContext*>(in->hw_frames_ctx->data)->sw_format;
+        about->width = in->width;
+        about->height = in->height;
+        av_frame_copy_props(about.get(), in);
+        return std::make_shared<Picture>(about.release(), std::move(gpu));
+    }
+
+    // Makes a decoded frame into NV12 or P010, on the graphics card if asked for and possible.
     std::shared_ptr<const Picture> toPicture(VideoTrack& t, const AVFrame* in) {
-        FramePtr held;
+        if (pool && in->hw_frames_ctx)
+            if (auto p = toCard(in)) return p;
+        FramePtr moved;
         const AVFrame* src = in;
         if (in->hw_frames_ctx) {
-            held.reset(av_frame_alloc());
-            if (av_hwframe_transfer_data(held.get(), in, 0) < 0) return nullptr;
-            av_frame_copy_props(held.get(), in);
-            src = held.get();
+            moved.reset(av_frame_alloc());
+            if (av_hwframe_transfer_data(moved.get(), in, 0) < 0) return nullptr;
+            av_frame_copy_props(moved.get(), in);
+            src = moved.get();
         }
+        if (pool && uploadSoftware)
+            if (auto p = toCard(src)) return p;
         if (src->format == AV_PIX_FMT_NV12 || src->format == AV_PIX_FMT_P010LE)
-            return std::make_shared<Picture>(held ? held.release() : av_frame_clone(src));
+            return std::make_shared<Picture>(moved ? moved.release() : av_frame_clone(src));
 
         const auto from = AVPixelFormat(src->format);
         const auto to = av_pix_fmt_desc_get(from)->comp[0].depth > 8 ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12;
@@ -177,6 +224,8 @@ struct ClipReader::Impl {
         if (av_frame_get_buffer(out.get(), 0) < 0) return nullptr;
         av_frame_copy_props(out.get(), src);
         sws_scale(t.sws.get(), src->data, src->linesize, 0, src->height, out->data, out->linesize);
+        if (pool && uploadSoftware)
+            if (auto p = toCard(out.get())) return p;
         return std::make_shared<Picture>(out.release());
     }
 
@@ -224,31 +273,56 @@ struct ClipReader::Impl {
         }
     }
 
-    // Reads and decodes one packet. False once everything has come out.
+    // True when the first held picture may be decoded.
+    bool heldIsDue() const {
+        if (held.empty()) return false;
+        if (!audio || !waitForSound || fileEnded) return true;
+        const double first = packetTime(*held.front());
+        return soundRead >= first + kSoundAhead || videoRead - first >= kMaxHeld;
+    }
+
+    double packetTime(const AVPacket& p) const {
+        return seconds(format->streams[p.stream_index], p.dts != AV_NOPTS_VALUE ? p.dts : p.pts);
+    }
+
+    // Reads and decodes a little more. False once everything has come out.
     bool pump() {
-        if (drained) return false;
-        std::unique_ptr<AVPacket, PacketFree> pkt(av_packet_alloc());
-        if (av_read_frame(format.get(), pkt.get()) < 0) {
+        if (heldIsDue()) {
+            const PacketPtr pkt = std::move(held.front());
+            held.pop_front();
+            for (auto& t : video) {
+                if (t.stream->index != pkt->stream_index) continue;
+                // receiveVideo always empties the decoder, so it never refuses a packet for being full.
+                avcodec_send_packet(t.codec.get(), pkt.get());
+                receiveVideo(t);
+            }
+            return true;
+        }
+        if (fileEnded) {
+            if (drained) return false;
             for (auto& t : video) {
                 avcodec_send_packet(t.codec.get(), nullptr);
                 receiveVideo(t);
             }
+            drained = true;
+            return true;
+        }
+        PacketPtr pkt(av_packet_alloc());
+        if (av_read_frame(format.get(), pkt.get()) < 0) {
+            fileEnded = true;
             if (audio) {
                 avcodec_send_packet(audio.get(), nullptr);
                 receiveAudio();
             }
-            drained = true;
             return true;
         }
-        for (auto& t : video) {
-            if (t.stream->index != pkt->stream_index) continue;
-            // receiveVideo always empties the decoder, so it never refuses a packet for being full.
-            avcodec_send_packet(t.codec.get(), pkt.get());
-            receiveVideo(t);
-        }
         if (audio && audioStream->index == pkt->stream_index) {
+            soundRead = std::max(soundRead, packetTime(*pkt));
             avcodec_send_packet(audio.get(), pkt.get());
             receiveAudio();
+        } else {
+            videoRead = std::max(videoRead, packetTime(*pkt));
+            held.push_back(std::move(pkt));
         }
         return true;
     }
@@ -339,6 +413,16 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
         if (av_hwdevice_ctx_create(&dev, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) >= 0) d.device.reset(dev);
     }
 #endif
+    if (options.keepOnCard) {
+        void* decoder = nullptr;
+#ifdef _WIN32
+        if (d.device)
+            decoder = static_cast<AVD3D11VADeviceContext*>(
+                          reinterpret_cast<AVHWDeviceContext*>(d.device->data)->hwctx)->device;
+#endif
+        if (decoder || options.uploadSoftware) d.pool = GpuPool::create(decoder);
+        d.uploadSoftware = options.uploadSoftware;
+    }
     d.info.decoder = d.device ? "Direct3D 11" : "Software";
     d.video.resize(videoStreams.size());
     for (size_t i = 0; i < videoStreams.size(); ++i)
@@ -397,7 +481,11 @@ bool ClipReader::seek(double seconds, bool exact) {
     if (d->audio) avcodec_flush_buffers(d->audio.get());
     d->swr.reset();
     d->sound.clear();
-    d->drained = false;
+    d->drained = d->fileEnded = false;
+    d->held.clear();
+    d->soundRead = d->videoRead = -1e9;
+    // A quick seek only wants a picture, so don't read further than that.
+    d->waitForSound = exact;
     d->skipBefore = exact ? seconds : -1.0;
     return true;
 }

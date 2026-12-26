@@ -5,6 +5,7 @@
 #include "render/ViewUniforms.h"
 
 #include <QQuickRhiItem>
+#include <atomic>
 #include <memory>
 
 namespace e360 {
@@ -13,6 +14,12 @@ namespace e360 {
 struct Shown {
     std::shared_ptr<const ClipInfo> clip;
     FrameSet frames;
+};
+
+// How many pictures reached the screen, by the way they took. Counted on the render thread.
+struct PictureRoutes {
+    std::atomic<int> direct{0};  // never left the graphics card
+    std::atomic<int> memory{0};  // copied through system memory
 };
 
 class SphereView : public QQuickRhiItem {
@@ -45,6 +52,7 @@ public:
     void show(std::shared_ptr<const Shown> shown);
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
     const CameraPose& pose() const { return m_pose; }
+    const std::shared_ptr<PictureRoutes>& routes() const { return m_routes; }
 
 signals:
     void poseChanged();
@@ -56,6 +64,7 @@ private:
     void changed();
     CameraPose m_pose;
     std::shared_ptr<const Shown> m_shown;
+    std::shared_ptr<PictureRoutes> m_routes = std::make_shared<PictureRoutes>();
 };
 
 }  // namespace e360

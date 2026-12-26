@@ -1,5 +1,7 @@
 #include "render/SphereView.h"
 
+#include "render/PictureTextures.h"
+
 #include <QFile>
 #include <QMatrix4x4>
 #include <algorithm>
@@ -22,7 +24,7 @@ public:
             m_rhi = rhi();
             m_pipeline.reset();
             m_bindings.reset();
-            for (auto& t : m_tex) t.reset();
+            for (auto& t : m_tex) t = std::make_unique<PictureTextures>(m_rhi);
         }
         if (m_pipeline) return;
         m_clipBuf.reset(m_rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 64));
@@ -36,7 +38,6 @@ public:
                                               QRhiSampler::Repeat, QRhiSampler::ClampToEdge));
         m_sampler->create();
         m_wrapSampler->create();
-        for (int i = 0; i < 4; ++i) ensureTexture(i, i % 2 ? QRhiTexture::RG8 : QRhiTexture::R8, QSize(16, 16));
         m_bindings.reset(m_rhi->newShaderResourceBindings());
         bind();
         m_pipeline.reset(m_rhi->newGraphicsPipeline());
@@ -57,6 +58,7 @@ public:
             m_upload = true;
         }
         m_pose = view->pose();
+        m_routes = view->routes();
     }
 
     void render(QRhiCommandBuffer* cb) override {
@@ -82,14 +84,6 @@ public:
     }
 
 private:
-    bool ensureTexture(int i, QRhiTexture::Format format, QSize size) {
-        auto& t = m_tex[i];
-        if (t && t->pixelSize() == size && t->format() == format) return false;
-        t.reset(m_rhi->newTexture(format, size));
-        if (!t->create()) qWarning("a %dx%d video texture could not be created", size.width(), size.height());
-        return true;
-    }
-
     void bind() {
         const auto fragment = QRhiShaderResourceBinding::FragmentStage;
         const bool wrap = m_shown && m_shown->clip->projection == Projection::Equirect;
@@ -97,10 +91,10 @@ private:
         m_bindings->setBindings({
             QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, m_clipBuf.get()),
             QRhiShaderResourceBinding::uniformBuffer(1, fragment, m_viewBuf.get()),
-            QRhiShaderResourceBinding::sampledTexture(2, fragment, m_tex[0].get(), s),
-            QRhiShaderResourceBinding::sampledTexture(3, fragment, m_tex[1].get(), s),
-            QRhiShaderResourceBinding::sampledTexture(4, fragment, m_tex[2].get(), s),
-            QRhiShaderResourceBinding::sampledTexture(5, fragment, m_tex[3].get(), s),
+            QRhiShaderResourceBinding::sampledTexture(2, fragment, m_tex[0]->luma(), s),
+            QRhiShaderResourceBinding::sampledTexture(3, fragment, m_tex[0]->chroma(), s),
+            QRhiShaderResourceBinding::sampledTexture(4, fragment, m_tex[1]->luma(), s),
+            QRhiShaderResourceBinding::sampledTexture(5, fragment, m_tex[1]->chroma(), s),
         });
         m_bindings->create();
     }
@@ -111,18 +105,9 @@ private:
         for (int p = 0; p < 2; ++p) {
             const Picture* pic = m_shown->frames.picture[p].get();
             if (!pic) continue;
-            const QSize full(pic->width(), pic->height());
-            const QSize sizes[2] = {full, {(full.width() + 1) / 2, (full.height() + 1) / 2}};
-            const QRhiTexture::Format formats[2] = {pic->tenBit() ? QRhiTexture::R16 : QRhiTexture::R8,
-                                                    pic->tenBit() ? QRhiTexture::RG16 : QRhiTexture::RG8};
-            for (int i = 0; i < 2; ++i) {
-                rebind |= ensureTexture(p * 2 + i, formats[i], sizes[i]);
-                const quint32 stride = quint32(pic->stride(i));
-                QRhiTextureSubresourceUploadDescription desc(pic->plane(i), stride * quint32(sizes[i].height()));
-                desc.setDataStride(stride);
-                desc.setSourceSize(sizes[i]);
-                batch->uploadTexture(m_tex[p * 2 + i].get(), QRhiTextureUploadDescription({0, 0, desc}));
-            }
+            const auto route = m_tex[p]->load(*pic, batch, rebind);
+            if (route == PictureTextures::Route::Direct) ++m_routes->direct;
+            if (route == PictureTextures::Route::Memory) ++m_routes->memory;
         }
         if (rebind) bind();
     }
@@ -130,12 +115,13 @@ private:
     QRhi* m_rhi = nullptr;
     std::unique_ptr<QRhiBuffer> m_clipBuf, m_viewBuf;
     std::unique_ptr<QRhiSampler> m_sampler, m_wrapSampler;
-    std::unique_ptr<QRhiTexture> m_tex[4];  // luma and chroma of picture 0, then of picture 1
+    std::unique_ptr<PictureTextures> m_tex[2];
     std::unique_ptr<QRhiShaderResourceBindings> m_bindings;
     std::unique_ptr<QRhiGraphicsPipeline> m_pipeline;
     std::shared_ptr<const Shown> m_shown;
     std::shared_ptr<const ClipInfo> m_boundClip;
     CameraPose m_pose;
+    std::shared_ptr<PictureRoutes> m_routes;
     bool m_upload = false;
 };
 
