@@ -1,0 +1,10 @@
+build/
+dist/
+*.osv
+*.OSV
+*.lrf
+*.LRF
+CMakeUserPresets.json
+.vs/
+.vscode/
+__pycache__/

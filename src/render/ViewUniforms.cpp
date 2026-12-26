@@ -1,0 +1,110 @@
+#include "render/ViewUniforms.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <numbers>
+
+namespace e360 {
+namespace {
+
+constexpr double kDeg = std::numbers::pi / 180.0;
+
+// 3x3 row major to a column-major 4x4.
+void put(float (&out)[16], const std::array<double, 9>& m) {
+    std::memset(out, 0, sizeof out);
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c) out[c * 4 + r] = float(m[size_t(r * 3 + c)]);
+    out[15] = 1.0f;
+}
+
+void putYuv(float (&out)[3][4], const Picture& p) {
+    double kr = 0.2126, kb = 0.0722;
+    if (p.matrix() == Picture::Matrix::Bt601) { kr = 0.299; kb = 0.114; }
+    if (p.matrix() == Picture::Matrix::Bt2020) { kr = 0.2627; kb = 0.0593; }
+    const double kg = 1 - kr - kb;
+    // Texture reads give code / 255, or for P010 code * 64 / 65535.
+    const double max = p.tenBit() ? 1023.0 : 255.0;
+    const double unit = p.tenBit() ? 65535.0 / 64.0 : 255.0;  // texture value to code
+    const double step = p.tenBit() ? 4.0 : 1.0;
+    const double yLow = p.fullRange() ? 0 : 16 * step, ySpan = p.fullRange() ? max : 219 * step;
+    const double cMid = 128 * step, cSpan = p.fullRange() ? max : 224 * step;
+    const double y = unit / ySpan, c = unit / cSpan;
+    const double rows[3][2] = {{0, 2 * (1 - kr)},
+                               {-2 * (1 - kb) * kb / kg, -2 * (1 - kr) * kr / kg},
+                               {2 * (1 - kb), 0}};
+    for (int i = 0; i < 3; ++i) {
+        out[i][0] = float(y);
+        out[i][1] = float(rows[i][0] * c);
+        out[i][2] = float(rows[i][1] * c);
+        out[i][3] = float(-yLow / ySpan - (rows[i][0] + rows[i][1]) * cMid / cSpan);
+    }
+}
+
+}  // namespace
+
+std::array<double, 9> poseMatrix(const CameraPose& p) {
+    const double cy = std::cos(p.yaw * kDeg), sy = std::sin(p.yaw * kDeg);
+    const double cp = std::cos(p.pitch * kDeg), sp = std::sin(p.pitch * kDeg);
+    const double cr = std::cos(p.roll * kDeg), sr = std::sin(p.roll * kDeg);
+    // Columns are the camera's right, forward and up in body axes: turn, then tilt, then roll.
+    const double right0[3] = {cy, -sy, 0}, forward[3] = {sy * cp, cy * cp, sp}, up0[3] = {-sy * sp, -cy * sp, cp};
+    std::array<double, 9> m{};
+    for (size_t i = 0; i < 3; ++i) {
+        m[i * 3 + 0] = right0[i] * cr - up0[i] * sr;
+        m[i * 3 + 1] = forward[i];
+        m[i * 3 + 2] = right0[i] * sr + up0[i] * cr;
+    }
+    return m;
+}
+
+ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
+                          int outHeight) {
+    ViewUniforms u{};
+    putYuv(u.yuv, picture);
+    put(u.viewToBody, poseMatrix(pose));
+    const double aspect = double(outWidth) / std::max(1, outHeight);
+    // The angle is defined across a 16:9 frame, so changing the window shape keeps the zoom.
+    u.frame[0] = float(std::tan(0.5 * pose.fov * kDeg) * 9.0 / 16.0);
+    if (pose.wide > 0) {
+        const double half = 0.5 * pose.fov * kDeg;
+        const double t = (1 - pose.wide) * std::tan(std::min(half, 1.5)) + pose.wide * 2 * std::tan(half / 2);
+        u.frame[0] = float(t * 9.0 / 16.0);
+    }
+    u.frame[1] = float(aspect);
+    u.frame[2] = float(pose.wide);
+    u.frame[3] = float(2.0 * kDeg);
+
+    if (clip.projection == Projection::Flat) {
+        u.mode[0] = 0;
+        double shown = double(picture.width()) * clip.pixelAspect / picture.height();
+        if (clip.rotation % 180) shown = 1 / shown;
+        u.flatMap[0] = float(aspect > shown ? aspect / shown : 1.0);
+        u.flatMap[1] = float(aspect > shown ? 1.0 : shown / aspect);
+        u.flatMap[2] = float(clip.rotation / 90);
+        return u;
+    }
+    if (clip.projection == Projection::Equirect || !clip.sphere) {
+        u.mode[0] = 2;
+        return u;
+    }
+    const SphereModel& s = *clip.sphere;
+    u.mode[0] = 1;
+    u.mode[1] = s.sideBySide ? 0 : 1;
+    for (int i = 0; i < 2; ++i) {
+        const Lens& l = s.lens[size_t(i)];
+        put(u.bodyToLens[i], l.bodyToLens);
+        u.lensFocalCentre[i][0] = float(l.focal[0] / s.lensWidth);
+        u.lensFocalCentre[i][1] = float(l.focal[1] / s.lensHeight);
+        u.lensFocalCentre[i][2] = float(l.centre[0] / s.lensWidth);
+        u.lensFocalCentre[i][3] = float(l.centre[1] / s.lensHeight);
+        for (int k = 0; k < 4; ++k) u.lensK[i][k] = float(l.k[size_t(k)]);
+        u.lensK4Theta[i][0] = float(l.k[4]);
+        u.lensK4Theta[i][1] = float(l.maxTheta);
+        u.lensK4Theta[i][2] = s.sideBySide && i == 1 ? 0.5f : 0.0f;
+        u.lensK4Theta[i][3] = s.sideBySide ? 0.5f : 1.0f;
+    }
+    return u;
+}
+
+}  // namespace e360

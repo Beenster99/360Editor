@@ -1,0 +1,61 @@
+// The preview: a Qt Quick item that draws the player's current pictures with the GPU.
+#pragma once
+
+#include "media/ClipReader.h"
+#include "render/ViewUniforms.h"
+
+#include <QQuickRhiItem>
+#include <memory>
+
+namespace e360 {
+
+// What is on screen now. Shared so the render thread can hold it while the next one arrives.
+struct Shown {
+    std::shared_ptr<const ClipInfo> clip;
+    FrameSet frames;
+};
+
+class SphereView : public QQuickRhiItem {
+    Q_OBJECT
+    Q_PROPERTY(double yaw READ yaw WRITE setYaw NOTIFY poseChanged)
+    Q_PROPERTY(double pitch READ pitch WRITE setPitch NOTIFY poseChanged)
+    Q_PROPERTY(double roll READ roll WRITE setRoll NOTIFY poseChanged)
+    Q_PROPERTY(double fov READ fov WRITE setFov NOTIFY poseChanged)
+    Q_PROPERTY(double wide READ wide WRITE setWide NOTIFY poseChanged)
+
+public:
+    static constexpr double kMinFov = 20, kMaxFov = 150;
+
+    explicit SphereView(QQuickItem* parent = nullptr);
+    double yaw() const { return m_pose.yaw; }
+    double pitch() const { return m_pose.pitch; }
+    double roll() const { return m_pose.roll; }
+    double fov() const { return m_pose.fov; }
+    double wide() const { return m_pose.wide; }
+    void setYaw(double v);
+    void setPitch(double v);
+    void setRoll(double v);
+    void setFov(double v);
+    void setWide(double v);
+
+    // Moves the view as if the picture were dragged by this many pixels.
+    Q_INVOKABLE void drag(double dx, double dy);
+    Q_INVOKABLE void resetView();
+
+    void show(std::shared_ptr<const Shown> shown);
+    const std::shared_ptr<const Shown>& shown() const { return m_shown; }
+    const CameraPose& pose() const { return m_pose; }
+
+signals:
+    void poseChanged();
+
+protected:
+    QQuickRhiItemRenderer* createRenderer() override;
+
+private:
+    void changed();
+    CameraPose m_pose;
+    std::shared_ptr<const Shown> m_shown;
+};
+
+}  // namespace e360

@@ -1,0 +1,37 @@
+// The numbers the shader needs, worked out from a clip and a camera pose. Plain maths, no GPU.
+#pragma once
+
+#include "media/ClipReader.h"
+
+namespace e360 {
+
+// Where the virtual camera points. Degrees.
+struct CameraPose {
+    double yaw = 0;    // right is positive
+    double pitch = 0;  // up is positive
+    double roll = 0;   // clockwise is positive
+    double fov = 90;   // horizontal at 16:9
+    double wide = 0;   // 0 rectilinear .. 1 stereographic
+};
+
+// Mirrors the std140 block in view.frag.
+struct ViewUniforms {
+    float viewToBody[16];
+    float bodyToLens[2][16];
+    float lensFocalCentre[2][4];
+    float lensK[2][4];
+    float lensK4Theta[2][4];
+    float yuv[3][4];
+    float frame[4];
+    float flatMap[4];
+    int32_t mode[4];
+};
+static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3);
+
+ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
+                          int outHeight);
+
+// Row-major rotation taking camera axes to body axes.
+std::array<double, 9> poseMatrix(const CameraPose& pose);
+
+}  // namespace e360

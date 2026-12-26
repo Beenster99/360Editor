@@ -1,0 +1,84 @@
+# Builds, tests and packages the Windows app. The zip is attached to every run;
+# pushing a tag such as v0.1.0 also publishes it as a GitHub release.
+name: windows
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  QT_VERSION: 6.8.3
+  FFMPEG_BUILD: ffmpeg-n7.1-latest-win64-lgpl-shared-7.1
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          modules: qtshadertools qtmultimedia
+          cache: true
+      - name: Get FFmpeg (LGPL build)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          curl.exe -fsSL --retry 3 -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$env:FFMPEG_BUILD.zip"
+          if ($LASTEXITCODE) { throw 'FFmpeg download failed' }
+          Expand-Archive ffmpeg.zip -DestinationPath $env:RUNNER_TEMP
+          "FFMPEG_ROOT=$env:RUNNER_TEMP\$env:FFMPEG_BUILD" >> $env:GITHUB_ENV
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DFFMPEG_ROOT=$env:FFMPEG_ROOT" "-DE360_TEST_CLIP=$env:RUNNER_TEMP\synthetic.osv"
+      - name: Build
+        run: cmake --build build
+      # The LGPL FFmpeg has no x265, so the test clip is made with a separate full build that never ships.
+      - name: Make the test clip
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install ffmpeg -y --no-progress | Out-Null
+          python -m pip install -q numpy
+          python tools/make_test_osv.py "$env:RUNNER_TEMP\synthetic.osv"
+          if ($LASTEXITCODE) { throw 'test clip failed' }
+      - name: Package
+        run: ./packaging/package.ps1 -Build build -Ffmpeg $env:FFMPEG_ROOT
+      - name: Test
+        run: |
+          $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
+          & build\tests\test_media.exe "$env:RUNNER_TEMP\synthetic.osv"
+          if ($LASTEXITCODE) { exit 1 }
+          & build\tests\test_app.exe "$env:RUNNER_TEMP\synthetic.osv"
+          if ($LASTEXITCODE) { exit 1 }
+      # Runs the zip's own contents with nothing else on the PATH, to catch missing files.
+      - name: Try the packaged app
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH, Env:QT_ROOT_DIR -ErrorAction SilentlyContinue
+          $exe = Get-ChildItem dist -Recurse -Filter '360Editor-v*.exe' | Select-Object -First 1
+          $p = Start-Process $exe.FullName -ArgumentList "`"$env:RUNNER_TEMP\synthetic.osv`" --screenshot `"$pwd\dist\screenshot.png`" --after 6" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'The packaged app hung' }
+          if ($p.ExitCode -or -not (Test-Path dist\screenshot.png)) { throw "The packaged app failed ($($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 360Editor-windows
+          path: |
+            dist/*.zip
+            dist/screenshot.png
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist\*.zip).FullName --title "360Editor $env:GITHUB_REF_NAME" --notes-file packaging/RELEASE_NOTES.md --prerelease

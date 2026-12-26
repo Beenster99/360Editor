@@ -1,0 +1,82 @@
+#version 440
+// Shows a clip through a virtual camera. Frames of reference are described in media/SphereModel.h.
+layout(location = 0) in vec2 ndc;
+layout(location = 0) out vec4 outColor;
+
+// Must match struct ViewUniforms in ViewUniforms.h.
+layout(std140, binding = 1) uniform View {
+    mat4 viewToBody;       // camera axes (x right, y forward, z up) to body axes
+    mat4 bodyToLens[2];
+    vec4 lensFocalCentre[2];  // fx, fy, cx, cy as fractions of the lens picture
+    vec4 lensK[2];            // k0..k3
+    vec4 lensK4Theta[2];      // k4, max theta, x offset and x scale inside the texture
+    vec4 yuvR, yuvG, yuvB;    // rows of the YUV to RGB matrix, offset in w
+    vec4 frame;               // tan(vertical fov / 2), picture aspect, projection blend, seam half width (rad)
+    vec4 flatMap;             // flat clips: x and y scale, quarter turns clockwise, unused
+    ivec4 mode;               // x: 0 flat, 1 fisheye pair, 2 equirect; y: 1 when lens 1 has its own textures
+};
+layout(binding = 2) uniform sampler2D luma0;
+layout(binding = 3) uniform sampler2D chroma0;
+layout(binding = 4) uniform sampler2D luma1;
+layout(binding = 5) uniform sampler2D chroma1;
+
+const float PI = 3.14159265358979;
+
+vec3 toRgb(vec3 yuv) {
+    vec4 v = vec4(yuv, 1.0);
+    return clamp(vec3(dot(yuvR, v), dot(yuvG, v), dot(yuvB, v)), 0.0, 1.0);
+}
+vec3 fetch0(vec2 uv) { return toRgb(vec3(textureLod(luma0, uv, 0.0).r, textureLod(chroma0, uv, 0.0).rg)); }
+vec3 fetch1(vec2 uv) { return toRgb(vec3(textureLod(luma1, uv, 0.0).r, textureLod(chroma1, uv, 0.0).rg)); }
+
+float lensTheta(int i, vec3 body) {
+    return acos(clamp((mat3(bodyToLens[i]) * body).z / length(body), -1.0, 1.0));
+}
+
+vec3 sampleLens(int i, vec3 body) {
+    vec3 d = mat3(bodyToLens[i]) * body;
+    float r = length(d.xy);
+    float t = min(atan(r, d.z), lensK4Theta[i].y);
+    float t2 = t * t;
+    vec4 k = lensK[i];
+    float td = t * (1.0 + t2 * (k.x + t2 * (k.y + t2 * (k.z + t2 * (k.w + t2 * lensK4Theta[i].x)))));
+    vec2 uv = lensFocalCentre[i].zw + lensFocalCentre[i].xy * (r > 1e-7 ? d.xy / r : vec2(0.0)) * td;
+    uv.x = lensK4Theta[i].z + uv.x * lensK4Theta[i].w;
+    return i == 1 && mode.y == 1 ? fetch1(uv) : fetch0(uv);
+}
+
+vec3 viewRay() {
+    vec2 p = vec2(ndc.x * frame.y, ndc.y) * frame.x;
+    // Rectilinear keeps lines straight; stereographic copes with very wide views. frame.z mixes them.
+    vec3 straight = normalize(vec3(p.x, 1.0, p.y));
+    if (frame.z <= 0.0) return straight;
+    float r = length(p);
+    float theta = mix(atan(r), 2.0 * atan(r * 0.5), frame.z);
+    vec2 dir = r > 1e-7 ? p / r : vec2(0.0);
+    return vec3(dir.x * sin(theta), cos(theta), dir.y * sin(theta));
+}
+
+void main() {
+    if (mode.x == 0) {
+        vec2 p = ndc * flatMap.xy;
+        if (abs(p.x) > 1.0 || abs(p.y) > 1.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        // Undo the clockwise turn the player applies.
+        int q = int(flatMap.z + 0.5);
+        if (q == 1) p = vec2(-p.y, p.x); else if (q == 2) p = -p; else if (q == 3) p = vec2(p.y, -p.x);
+        outColor = vec4(fetch0(vec2(p.x, -p.y) * 0.5 + 0.5), 1.0);
+        return;
+    }
+    vec3 body = mat3(viewToBody) * viewRay();
+    if (mode.x == 2) {
+        vec2 uv = vec2(atan(body.x, body.y) / (2.0 * PI) + 0.5, acos(clamp(body.z, -1.0, 1.0)) / PI);
+        outColor = vec4(fetch0(uv), 1.0);
+        return;
+    }
+    // Each lens is trusted more the closer the direction is to its own axis.
+    float t0 = lensTheta(0, body), t1 = lensTheta(1, body);
+    float w1 = smoothstep(-frame.w, frame.w, 0.5 * (t0 - t1));
+    vec3 c = vec3(0.0);
+    if (w1 < 1.0) c += (1.0 - w1) * sampleLens(0, body);
+    if (w1 > 0.0) c += w1 * sampleLens(1, body);
+    outColor = vec4(c, 1.0);
+}

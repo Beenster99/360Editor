@@ -1,0 +1,5 @@
+singleton Theme 1.0 Theme.qml
+ViewPanel 1.0 ViewPanel.qml
+Transport 1.0 Transport.qml
+HelpWindow 1.0 HelpWindow.qml
+LabelledSlider 1.0 LabelledSlider.qml

@@ -1,0 +1,106 @@
+// Plays one clip. Decoding runs on its own thread; this object lives on the GUI thread.
+#pragma once
+
+#include "app/AudioOut.h"
+#include "media/ClipReader.h"
+#include "render/SphereView.h"
+
+#include <QElapsedTimer>
+#include <QObject>
+#include <QPointer>
+#include <QStringList>
+#include <QTimer>
+#include <QUrl>
+#include <memory>
+
+namespace e360 {
+
+class DecodeThread;
+
+class Player : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(e360::SphereView* view READ view WRITE setView NOTIFY viewChanged)
+    Q_PROPERTY(bool loading READ loading NOTIFY clipChanged)
+    Q_PROPERTY(bool loaded READ loaded NOTIFY clipChanged)
+    Q_PROPERTY(bool is360 READ is360 NOTIFY clipChanged)
+    Q_PROPERTY(QString title READ title NOTIFY clipChanged)
+    Q_PROPERTY(QString summary READ summary NOTIFY clipChanged)
+    Q_PROPERTY(QStringList details READ details NOTIFY clipChanged)
+    Q_PROPERTY(QString error READ error NOTIFY clipChanged)
+    Q_PROPERTY(double duration READ duration NOTIFY clipChanged)
+    Q_PROPERTY(double fps READ fps NOTIFY clipChanged)
+    Q_PROPERTY(bool hasProxy READ hasProxy NOTIFY clipChanged)
+    Q_PROPERTY(bool usingProxy READ usingProxy WRITE setUsingProxy NOTIFY clipChanged)
+    Q_PROPERTY(bool lensSwapped READ lensSwapped WRITE setLensSwapped NOTIFY clipChanged)
+    Q_PROPERTY(double position READ position NOTIFY positionChanged)
+    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
+    Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
+
+public:
+    explicit Player(QObject* parent = nullptr);
+    ~Player() override;
+
+    SphereView* view() const { return m_view; }
+    void setView(SphereView* v);
+    bool loading() const { return m_loading; }
+    bool loaded() const { return m_clip != nullptr; }
+    bool is360() const { return m_clip && m_clip->projection != Projection::Flat; }
+    QString title() const;
+    QString summary() const;
+    QStringList details() const;
+    QString error() const { return m_error; }
+    double duration() const { return m_clip ? m_clip->duration : 0; }
+    double fps() const { return m_clip ? m_clip->fps : 0; }
+    bool hasProxy() const { return m_proxy.has_value(); }
+    bool usingProxy() const { return m_usingProxy; }
+    void setUsingProxy(bool on);
+    bool lensSwapped() const { return m_lensSwapped; }
+    void setLensSwapped(bool on);
+    double position() const { return m_position; }
+    bool playing() const { return m_playing; }
+    double volume() const { return m_volume; }
+    void setVolume(double v);
+
+    Q_INVOKABLE void open(const QUrl& file);
+    Q_INVOKABLE void play();
+    Q_INVOKABLE void pause();
+    Q_INVOKABLE void toggle() { m_playing ? pause() : play(); }
+    // While the timeline is being dragged pass scrubbing = true: quicker, and shows the nearest keyframe.
+    Q_INVOKABLE void seek(double seconds, bool scrubbing = false);
+    Q_INVOKABLE void step(int frames);
+
+    std::shared_ptr<const ClipInfo> clip() const { return m_clip; }
+
+signals:
+    void viewChanged();
+    void clipChanged();
+    void positionChanged();
+    void playingChanged();
+    void volumeChanged();
+
+private:
+    void reopen(double at);
+    void onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QString& error);
+    void tick();
+    void present(const FrameSet& f);
+    double clock() const;
+    void startClock(double from);
+    void stopClock();
+
+    QPointer<SphereView> m_view;
+    std::unique_ptr<DecodeThread> m_thread;
+    AudioOut m_audio;
+    QTimer m_timer;
+    QElapsedTimer m_elapsed;
+    std::shared_ptr<const ClipInfo> m_clip;
+    std::filesystem::path m_path;
+    std::optional<std::filesystem::path> m_proxy;
+    QString m_error;
+    double m_position = 0, m_clockBase = 0, m_volume = 1, m_reopenAt = 0;
+    double m_soundEnd = -1;  // when the sound queued so far runs out, -1 before the first
+    int m_job = 0;
+    bool m_loading = false, m_playing = false, m_clockRunning = false, m_waitingFrame = false;
+    bool m_usingProxy = false, m_lensSwapped = false;
+};
+
+}  // namespace e360

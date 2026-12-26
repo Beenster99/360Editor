@@ -1,0 +1,6 @@
+# Everything that touches files: probing, lens model, decoding. No Qt here, so it is testable alone.
+add_library(e360_media STATIC
+  SphereModel.h SphereModel.cpp
+  ClipReader.h ClipReader.cpp)
+target_include_directories(e360_media PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(e360_media PUBLIC ffmpeg openosv)

@@ -1,0 +1,16 @@
+# test_media checks reading and geometry against a synthetic clip written by tools/make_test_osv.py.
+# Point E360_TEST_CLIP at a clip made elsewhere if Python with numpy and an x265 ffmpeg are missing.
+set(E360_TEST_CLIP "${CMAKE_CURRENT_BINARY_DIR}/synthetic.osv" CACHE FILEPATH "Synthetic .osv for the tests")
+add_executable(test_media test_media.cpp)
+target_link_libraries(test_media PRIVATE e360_media)
+find_package(Python3 COMPONENTS Interpreter QUIET)
+add_test(NAME make_clip COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_test_osv.py" "${E360_TEST_CLIP}")
+set_tests_properties(make_clip PROPERTIES FIXTURES_SETUP clip)
+add_test(NAME media COMMAND test_media "${E360_TEST_CLIP}")
+set_tests_properties(media PROPERTIES FIXTURES_REQUIRED clip)
+
+# Draws the clip through the real preview and plays it with the real player. Needs a display (xvfb will do).
+qt_add_executable(test_app test_app.cpp)
+target_link_libraries(test_app PRIVATE e360_player e360_render Qt6::Test)
+add_test(NAME app COMMAND test_app "${E360_TEST_CLIP}")
+set_tests_properties(app PROPERTIES FIXTURES_REQUIRED clip)

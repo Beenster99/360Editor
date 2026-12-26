@@ -1,0 +1,416 @@
+#include "media/ClipReader.h"
+
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/display.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/opt.h>
+#include <libavutil/pixdesc.h>
+#include <libavutil/spherical.h>
+#include <libswresample/swresample.h>
+#include <libswscale/swscale.h>
+}
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <deque>
+#include <thread>
+#include <utility>
+
+namespace e360 {
+namespace {
+
+struct FormatFree { void operator()(AVFormatContext* p) const { avformat_close_input(&p); } };
+struct CodecFree { void operator()(AVCodecContext* p) const { avcodec_free_context(&p); } };
+struct FrameFree { void operator()(AVFrame* p) const { av_frame_free(&p); } };
+struct PacketFree { void operator()(AVPacket* p) const { av_packet_free(&p); } };
+struct SwsFree { void operator()(SwsContext* p) const { sws_freeContext(p); } };
+struct SwrFree { void operator()(SwrContext* p) const { swr_free(&p); } };
+struct BufferFree { void operator()(AVBufferRef* p) const { av_buffer_unref(&p); } };
+using FramePtr = std::unique_ptr<AVFrame, FrameFree>;
+
+std::string utf8(const std::filesystem::path& p) {
+    const auto s = p.u8string();
+    return {reinterpret_cast<const char*>(s.data()), s.size()};
+}
+
+std::string extension(const std::filesystem::path& p) {
+    std::string e = utf8(p.extension());
+    std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return e;
+}
+
+std::string avError(int code) {
+    char text[AV_ERROR_MAX_STRING_SIZE] = {};
+    av_strerror(code, text, sizeof text);
+    return text;
+}
+
+AVPixelFormat pickFormat(AVCodecContext* ctx, const AVPixelFormat* offered) {
+    if (ctx->hw_device_ctx) {
+        for (const AVPixelFormat* f = offered; *f != AV_PIX_FMT_NONE; ++f)
+            if (*f == AV_PIX_FMT_D3D11) return *f;
+    }
+    // Hardware was refused for this stream: take the first software format.
+    for (const AVPixelFormat* f = offered; *f != AV_PIX_FMT_NONE; ++f)
+        if (!(av_pix_fmt_desc_get(*f)->flags & AV_PIX_FMT_FLAG_HWACCEL)) return *f;
+    return AV_PIX_FMT_NONE;
+}
+
+struct VideoTrack {
+    AVStream* stream = nullptr;
+    std::unique_ptr<AVCodecContext, CodecFree> codec;
+    std::unique_ptr<SwsContext, SwsFree> sws;
+    std::deque<std::pair<double, std::shared_ptr<const Picture>>> ready;
+};
+
+}  // namespace
+
+// ---- Picture -----------------------------------------------------------------
+
+Picture::Picture(AVFrame* owned) : m_frame(owned) {}
+Picture::~Picture() { av_frame_free(&m_frame); }
+int Picture::width() const { return m_frame->width; }
+int Picture::height() const { return m_frame->height; }
+bool Picture::tenBit() const { return m_frame->format == AV_PIX_FMT_P010LE; }
+const uint8_t* Picture::plane(int i) const { return m_frame->data[i]; }
+int Picture::stride(int i) const { return m_frame->linesize[i]; }
+bool Picture::fullRange() const { return m_frame->color_range == AVCOL_RANGE_JPEG; }
+Picture::Matrix Picture::matrix() const {
+    switch (m_frame->colorspace) {
+    case AVCOL_SPC_BT2020_NCL:
+    case AVCOL_SPC_BT2020_CL: return Matrix::Bt2020;
+    case AVCOL_SPC_SMPTE170M:
+    case AVCOL_SPC_BT470BG: return Matrix::Bt601;
+    case AVCOL_SPC_BT709: return Matrix::Bt709;
+    default: return m_frame->height < 720 ? Matrix::Bt601 : Matrix::Bt709;
+    }
+}
+
+// ---- ClipReader ----------------------------------------------------------------
+
+struct ClipReader::Impl {
+    ClipInfo info;
+    std::unique_ptr<AVFormatContext, FormatFree> format;
+    std::unique_ptr<AVBufferRef, BufferFree> device;
+    std::vector<VideoTrack> video;  // one, or one per lens in SphereModel order
+    AVStream* audioStream = nullptr;
+    std::unique_ptr<AVCodecContext, CodecFree> audio;
+    std::unique_ptr<SwrContext, SwrFree> swr;
+    std::vector<int16_t> sound;
+    double soundTime = 0.0;
+    double startTime = 0.0;
+    double skipBefore = -1.0;  // frames ending before this are dropped (exact seek)
+    bool drained = false;
+
+    double seconds(const AVStream* s, int64_t ts) const {
+        return ts == AV_NOPTS_VALUE ? 0.0 : double(ts) * av_q2d(s->time_base) - startTime;
+    }
+
+    bool openVideo(VideoTrack& t, AVStream* stream, bool hardware, std::string& error) {
+        const AVCodec* dec = avcodec_find_decoder(stream->codecpar->codec_id);
+        if (!dec) {
+            error = std::string("This video uses a format that can't be decoded: ") +
+                    avcodec_get_name(stream->codecpar->codec_id) + ".";
+            return false;
+        }
+        t.stream = stream;
+        t.codec.reset(avcodec_alloc_context3(dec));
+        avcodec_parameters_to_context(t.codec.get(), stream->codecpar);
+        t.codec->pkt_timebase = stream->time_base;
+        t.codec->get_format = pickFormat;
+        if (hardware && device) {
+            t.codec->hw_device_ctx = av_buffer_ref(device.get());
+            t.codec->extra_hw_frames = 4;
+        } else {
+            t.codec->thread_count = std::max(2, int(std::thread::hardware_concurrency()) / 2);
+        }
+        if (const int r = avcodec_open2(t.codec.get(), dec, nullptr); r < 0) {
+            error = "The video decoder could not start: " + avError(r) + ".";
+            return false;
+        }
+        return true;
+    }
+
+    void openAudio() {
+        const int i = av_find_best_stream(format.get(), AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+        if (i < 0) return;
+        AVStream* s = format->streams[i];
+        const AVCodec* dec = avcodec_find_decoder(s->codecpar->codec_id);
+        if (!dec) {
+            info.warnings.push_back("The sound uses a format that can't be decoded, so the clip plays silently.");
+            return;
+        }
+        std::unique_ptr<AVCodecContext, CodecFree> ctx(avcodec_alloc_context3(dec));
+        avcodec_parameters_to_context(ctx.get(), s->codecpar);
+        ctx->pkt_timebase = s->time_base;
+        if (avcodec_open2(ctx.get(), dec, nullptr) < 0) return;
+        audio = std::move(ctx);
+        audioStream = s;
+        info.hasAudio = true;
+    }
+
+    // Brings a decoded frame to system memory as NV12 or P010.
+    std::shared_ptr<const Picture> toPicture(VideoTrack& t, const AVFrame* in) {
+        FramePtr held;
+        const AVFrame* src = in;
+        if (in->hw_frames_ctx) {
+            held.reset(av_frame_alloc());
+            if (av_hwframe_transfer_data(held.get(), in, 0) < 0) return nullptr;
+            av_frame_copy_props(held.get(), in);
+            src = held.get();
+        }
+        if (src->format == AV_PIX_FMT_NV12 || src->format == AV_PIX_FMT_P010LE)
+            return std::make_shared<Picture>(held ? held.release() : av_frame_clone(src));
+
+        const auto from = AVPixelFormat(src->format);
+        const auto to = av_pix_fmt_desc_get(from)->comp[0].depth > 8 ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12;
+        t.sws.reset(sws_getCachedContext(t.sws.release(), src->width, src->height, from, src->width, src->height, to,
+                                         SWS_POINT, nullptr, nullptr, nullptr));
+        if (!t.sws) return nullptr;
+        FramePtr out(av_frame_alloc());
+        out->format = to;
+        out->width = src->width;
+        out->height = src->height;
+        if (av_frame_get_buffer(out.get(), 0) < 0) return nullptr;
+        av_frame_copy_props(out.get(), src);
+        sws_scale(t.sws.get(), src->data, src->linesize, 0, src->height, out->data, out->linesize);
+        return std::make_shared<Picture>(out.release());
+    }
+
+    void receiveVideo(VideoTrack& t) {
+        FramePtr f(av_frame_alloc());
+        while (avcodec_receive_frame(t.codec.get(), f.get()) >= 0) {
+            const double time = seconds(t.stream, f->best_effort_timestamp);
+            // Checked before the copy to system memory, which costs more than the decode.
+            if (skipBefore < 0 || time + 0.5 / info.fps >= skipBefore) {
+                if (auto p = toPicture(t, f.get())) t.ready.emplace_back(time, std::move(p));
+            }
+            av_frame_unref(f.get());
+        }
+    }
+
+    void receiveAudio() {
+        FramePtr f(av_frame_alloc());
+        while (avcodec_receive_frame(audio.get(), f.get()) >= 0) {
+            const double time = seconds(audioStream, f->best_effort_timestamp);
+            if (!swr) {
+                SwrContext* raw = nullptr;
+                AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
+                swr_alloc_set_opts2(&raw, &stereo, AV_SAMPLE_FMT_S16, kAudioRate, &f->ch_layout,
+                                    AVSampleFormat(f->format), f->sample_rate, 0, nullptr);
+                swr.reset(raw);
+                if (!raw || swr_init(raw) < 0) {
+                    swr.reset();
+                    return;
+                }
+            }
+            const int room = swr_get_out_samples(swr.get(), f->nb_samples);
+            std::vector<int16_t> pcm(size_t(room) * 2);
+            uint8_t* out = reinterpret_cast<uint8_t*>(pcm.data());
+            const int n = swr_convert(swr.get(), &out, room, const_cast<const uint8_t**>(f->extended_data),
+                                      f->nb_samples);
+            av_frame_unref(f.get());
+            if (n <= 0) continue;
+            pcm.resize(size_t(n) * 2);
+            size_t skip = 0;
+            if (skipBefore > time)
+                skip = std::min(size_t(n), size_t((skipBefore - time) * kAudioRate));
+            if (skip == size_t(n)) continue;
+            if (sound.empty()) soundTime = time + double(skip) / kAudioRate;
+            sound.insert(sound.end(), pcm.begin() + ptrdiff_t(skip * 2), pcm.end());
+        }
+    }
+
+    // Reads and decodes one packet. False once everything has come out.
+    bool pump() {
+        if (drained) return false;
+        std::unique_ptr<AVPacket, PacketFree> pkt(av_packet_alloc());
+        if (av_read_frame(format.get(), pkt.get()) < 0) {
+            for (auto& t : video) {
+                avcodec_send_packet(t.codec.get(), nullptr);
+                receiveVideo(t);
+            }
+            if (audio) {
+                avcodec_send_packet(audio.get(), nullptr);
+                receiveAudio();
+            }
+            drained = true;
+            return true;
+        }
+        for (auto& t : video) {
+            if (t.stream->index != pkt->stream_index) continue;
+            // receiveVideo always empties the decoder, so it never refuses a packet for being full.
+            avcodec_send_packet(t.codec.get(), pkt.get());
+            receiveVideo(t);
+        }
+        if (audio && audioStream->index == pkt->stream_index) {
+            avcodec_send_packet(audio.get(), pkt.get());
+            receiveAudio();
+        }
+        return true;
+    }
+};
+
+ClipReader::ClipReader() : d(std::make_unique<Impl>()) {}
+ClipReader::~ClipReader() = default;
+const ClipInfo& ClipReader::info() const { return d->info; }
+
+std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, const ReaderOptions& options,
+                                             std::string& error) {
+    std::unique_ptr<ClipReader> reader(new ClipReader);
+    Impl& d = *reader->d;
+    d.info.path = path;
+
+    AVFormatContext* raw = nullptr;
+    if (const int r = avformat_open_input(&raw, utf8(path).c_str(), nullptr, nullptr); r < 0) {
+        error = "The file could not be opened: " + avError(r) + ".";
+        return nullptr;
+    }
+    d.format.reset(raw);
+    if (avformat_find_stream_info(raw, nullptr) < 0) {
+        error = "The file does not look like a video.";
+        return nullptr;
+    }
+    d.startTime = raw->start_time == AV_NOPTS_VALUE ? 0.0 : double(raw->start_time) / AV_TIME_BASE;
+    d.info.duration = raw->duration > 0 ? double(raw->duration) / AV_TIME_BASE : 0.0;
+
+    // ---- what kind of picture is it ----
+    std::vector<AVStream*> videoStreams;
+    const std::string ext = extension(path);
+    if (ext == ".osv" || ext == ".lrf") {
+        std::string why;
+        d.info.sphere = readDjiSphereModel(path, options.sphere, why);
+        if (d.info.sphere) {
+            d.info.projection = Projection::DualFisheye;
+            const int wanted = d.info.sphere->sideBySide ? 1 : 2;
+            for (int i = 0; i < wanted; ++i)
+                for (unsigned s = 0; s < raw->nb_streams; ++s)
+                    if (raw->streams[s]->id == d.info.sphere->trackId[size_t(i)]) videoStreams.push_back(raw->streams[s]);
+            if (int(videoStreams.size()) != wanted) {
+                error = "One of the two lens videos is missing from this file.";
+                return nullptr;
+            }
+        } else if (ext == ".osv") {
+            error = "The lens calibration in this .osv file could not be read. " + why;
+            return nullptr;
+        }
+        // An .lrf without calibration belongs to an ordinary flat clip.
+    }
+    if (videoStreams.empty()) {
+        const int best = av_find_best_stream(raw, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+        if (best < 0) {
+            error = "There is no video in this file.";
+            return nullptr;
+        }
+        videoStreams.push_back(raw->streams[best]);
+        const AVCodecParameters* par = raw->streams[best]->codecpar;
+        for (int i = 0; i < par->nb_coded_side_data; ++i) {
+            const AVPacketSideData& sd = par->coded_side_data[i];
+            if (sd.type == AV_PKT_DATA_SPHERICAL &&
+                reinterpret_cast<const AVSphericalMapping*>(sd.data)->projection == AV_SPHERICAL_EQUIRECTANGULAR)
+                d.info.projection = Projection::Equirect;
+            if (sd.type == AV_PKT_DATA_DISPLAYMATRIX) {
+                const double ccw = av_display_rotation_get(reinterpret_cast<const int32_t*>(sd.data));
+                if (!std::isnan(ccw)) d.info.rotation = ((int(std::lround(-ccw / 90.0)) * 90) % 360 + 360) % 360;
+            }
+        }
+        if (d.info.projection == Projection::Flat && par->width == 2 * par->height) {
+            d.info.projection = Projection::Equirect;
+            d.info.warnings.push_back("Shown as a 360 panorama because the picture is exactly twice as wide as it is high.");
+        }
+    }
+
+    // ---- decoders ----
+    const AVRational rate = av_guess_frame_rate(raw, videoStreams[0], nullptr);
+    d.info.fps = rate.num > 0 && rate.den > 0 ? av_q2d(rate) : 30.0;
+    const AVCodecParameters* par = videoStreams[0]->codecpar;
+    d.info.width = par->width;
+    d.info.height = par->height;
+    if (par->sample_aspect_ratio.num > 0 && par->sample_aspect_ratio.den > 0)
+        d.info.pixelAspect = av_q2d(par->sample_aspect_ratio);
+    d.info.videoCodec = avcodec_get_name(par->codec_id);
+
+#ifdef _WIN32
+    if (options.hardware) {
+        AVBufferRef* dev = nullptr;
+        if (av_hwdevice_ctx_create(&dev, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) >= 0) d.device.reset(dev);
+    }
+#endif
+    d.info.decoder = d.device ? "Direct3D 11" : "Software";
+    d.video.resize(videoStreams.size());
+    for (size_t i = 0; i < videoStreams.size(); ++i)
+        if (!d.openVideo(d.video[i], videoStreams[i], options.hardware, error)) return nullptr;
+    d.openAudio();
+
+    // Skip tracks nobody reads (camera metadata, thumbnails).
+    for (unsigned s = 0; s < raw->nb_streams; ++s) {
+        AVStream* st = raw->streams[s];
+        const bool used = st == d.audioStream || std::find(videoStreams.begin(), videoStreams.end(), st) != videoStreams.end();
+        st->discard = used ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
+    }
+    return reader;
+}
+
+std::optional<FrameSet> ClipReader::next() {
+    auto& v = d->video;
+    const double tolerance = 0.5 / d->info.fps;
+    for (;;) {
+        while (std::any_of(v.begin(), v.end(), [](const VideoTrack& t) { return t.ready.empty(); }))
+            if (!d->pump()) return std::nullopt;
+        if (v.size() == 1) {
+            FrameSet out{v[0].ready.front().first, {std::move(v[0].ready.front().second), nullptr}};
+            v[0].ready.pop_front();
+            return out;
+        }
+        const double a = v[0].ready.front().first, b = v[1].ready.front().first;
+        if (std::abs(a - b) > tolerance) {
+            // One lens lost a frame. Drop the partnerless one and carry on.
+            (a < b ? v[0] : v[1]).ready.pop_front();
+            continue;
+        }
+        FrameSet out{a, {std::move(v[0].ready.front().second), std::move(v[1].ready.front().second)}};
+        v[0].ready.pop_front();
+        v[1].ready.pop_front();
+        return out;
+    }
+}
+
+std::vector<int16_t> ClipReader::takeAudio(double& time) {
+    time = d->soundTime;
+    return std::exchange(d->sound, {});
+}
+
+bool ClipReader::seek(double seconds, bool exact) {
+    // Never aim past the last frame, or an exact seek would find nothing to show.
+    const double last = std::max(0.0, d->info.duration - 1.0 / d->info.fps);
+    seconds = std::clamp(seconds, 0.0, last);
+    AVStream* s = d->video[0].stream;
+    const auto ts = int64_t(std::floor((seconds + d->startTime) / av_q2d(s->time_base) + 0.5));
+    if (av_seek_frame(d->format.get(), s->index, ts, AVSEEK_FLAG_BACKWARD) < 0) return false;
+    for (auto& t : d->video) {
+        avcodec_flush_buffers(t.codec.get());
+        t.ready.clear();
+    }
+    if (d->audio) avcodec_flush_buffers(d->audio.get());
+    d->swr.reset();
+    d->sound.clear();
+    d->drained = false;
+    d->skipBefore = exact ? seconds : -1.0;
+    return true;
+}
+
+std::optional<std::filesystem::path> findProxy(const std::filesystem::path& clip) {
+    if (extension(clip) == ".lrf") return std::nullopt;
+    for (const char* e : {".LRF", ".lrf"}) {
+        auto p = clip;
+        p.replace_extension(e);
+        std::error_code ec;
+        if (std::filesystem::exists(p, ec)) return p;
+    }
+    return std::nullopt;
+}
+
+}  // namespace e360

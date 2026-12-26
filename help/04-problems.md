@@ -1,0 +1,13 @@
+# When something looks wrong
+
+**Front and back are the wrong way round, or the two halves don't meet.** Turn on **Swap front and back lenses**. Cameras store the two lenses in different orders, and the Osmo 360 II has not been checked as thoroughly as the original Osmo 360.
+
+**There is a visible join between the lenses.** Things close to the camera don't line up perfectly yet. A cleaner join is planned for version 0.4.
+
+**The horizon tilts with the camera.** Levelling and stabilisation come in version 0.2.
+
+**An .osv file won't open.** The message says why. Files copied only part of the way are the usual cause, so try copying the clip from the camera again.
+
+**Windows warns about an unknown publisher.** The program is not signed yet. Choose **More info**, then **Run anyway**.
+
+When you report a problem, turn on **Show technical details** and include that text.

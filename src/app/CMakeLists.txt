@@ -1,0 +1,21 @@
+# The player is a library so tests can drive it without a window.
+qt_add_library(e360_player STATIC Player.h Player.cpp AudioOut.h AudioOut.cpp)
+target_include_directories(e360_player PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(e360_player PUBLIC e360_media e360_render Qt6::Core Qt6::Multimedia)
+
+qt_add_executable(360Editor WIN32 main.cpp Help.h Help.cpp)
+target_compile_definitions(360Editor PRIVATE E360_VERSION="${PROJECT_VERSION}")
+# Each release's program carries its version in its name.
+set_target_properties(360Editor PROPERTIES OUTPUT_NAME "360Editor-v${PROJECT_VERSION}")
+target_link_libraries(360Editor PRIVATE e360_player e360_render Qt6::Quick Qt6::QuickControls2)
+
+qt_add_resources(360Editor "ui" PREFIX "/ui" BASE qml
+  FILES qml/Main.qml qml/Theme.qml qml/ViewPanel.qml qml/Transport.qml qml/HelpWindow.qml qml/LabelledSlider.qml qml/qmldir)
+file(GLOB E360_HELP CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/help/*.md")
+qt_add_resources(360Editor "help" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/help" FILES ${E360_HELP})
+qt_add_resources(360Editor "notes" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/packaging"
+  FILES "${CMAKE_SOURCE_DIR}/packaging/RELEASE_NOTES.md")
+if(WIN32)
+  configure_file("${CMAKE_SOURCE_DIR}/packaging/app.rc.in" app.rc @ONLY)
+  target_sources(360Editor PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
+endif()
