@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <thread>
 
 using namespace e360;
 
@@ -80,18 +81,28 @@ int main(int argc, char** argv) {
     std::atomic<bool> cancel = false;
     const auto quiet = [](int64_t, int64_t, const std::string&) {};
 
-    // A build machine may have no encoder that we would use for real. MPEG-4 is in every FFmpeg, and good enough to check the rest.
-    std::string encoder;
-    for (VideoCodec codec : {VideoCodec::H264, VideoCodec::H265}) {
+    // Exports use whichever real encoder this machine has. A build machine may have none; MPEG-4 is in every FFmpeg,
+    // and good enough to check the rest.
+    std::string encoder = "mpeg4";
+    VideoCodec use = VideoCodec::H264;
+    for (VideoCodec codec : {VideoCodec::H265, VideoCodec::H264}) {
         WriterOptions o;
         o.codec = codec;
         std::string error;
         auto w = VideoWriter::open(file(u"probe.mp4"), o, error);
         std::printf("4K %s: %s\n", codec == VideoCodec::H264 ? "H.264" : "H.265", w ? w->encoderName().c_str() : error.c_str());
-        if (!w) encoder = "mpeg4";
+        if (w) {
+            encoder.clear();
+            use = codec;
+        }
         if (!w) CHECK(!error.empty(), "a missing encoder must explain itself");
     }
-    if (!encoder.empty()) std::printf("exporting with MPEG-4 instead\n");
+    // As in the app, where every export has a thread of its own.
+    const auto exportNow = [&](const ExportSettings& s, const ExportProgress& progress) {
+        ExportResult r;
+        std::thread([&] { r = runExport(s, surface.get(), cancel, progress); }).join();
+        return r;
+    };
 
     // ---- a moving camera, a trimmed range, every shape ----
     const CameraPath path = [](double t) { return CameraPose{t * 60 - 60, t * 10, t * 5, 80, 0}; };
@@ -111,11 +122,13 @@ int main(int argc, char** argv) {
         s.start = run.start;
         s.end = run.end;
         s.bitRate = 40'000'000;
+        s.codec = use;
         s.encoder = encoder;
         std::printf("%dx%d\n", run.w, run.h);
-        const ExportResult r = runExport(s, surface.get(), cancel, quiet);
+        const ExportResult r = exportNow(s, quiet);
         CHECK(r.ok && r.warning.empty(), "%s%s", r.error.c_str(), r.warning.c_str());
         if (!r.ok) continue;
+        std::printf("  by %s\n", r.encoder.c_str());
         std::string error;
         auto back = ClipReader::open(s.output, {}, error);
         CHECK(back, "%s", error.c_str());
@@ -152,13 +165,14 @@ int main(int argc, char** argv) {
         s.width = 1280;
         s.height = 720;
         s.bitRate = 40'000'000;
+        s.codec = use;
         s.encoder = encoder;
         std::string error;
         s.stabilizer = Stabilizer::load(s.clip, CameraModel::Osmo360II, error);
         s.stabilize = {false, true, true};
         CHECK(s.stabilizer, "%s", error.c_str());
         std::printf("stabilised\n");
-        const ExportResult r = runExport(s, surface.get(), cancel, quiet);
+        const ExportResult r = exportNow(s, quiet);
         CHECK(r.ok, "%s", r.error.c_str());
         auto back = ClipReader::open(s.output, {}, error);
         CHECK(back, "%s", error.c_str());
@@ -175,20 +189,21 @@ int main(int argc, char** argv) {
         s.clip = clip;
         s.width = 640;
         s.height = 360;
+        s.codec = use;
         s.encoder = encoder;
         s.output = clip;
         const auto before = std::filesystem::file_size(clip);
-        ExportResult r = runExport(s, surface.get(), cancel, quiet);
+        ExportResult r = exportNow(s, quiet);
         CHECK(!r.ok && !r.error.empty() && std::filesystem::file_size(clip) == before, "must refuse to write over the original");
 
         s.output = file(u"missing-folder") / "x.mp4";
-        r = runExport(s, surface.get(), cancel, quiet);
+        r = exportNow(s, quiet);
         CHECK(!r.ok && !r.error.empty(), "a folder that is not there must explain itself");
 
         // An export that is stopped leaves an older file alone and no scraps behind.
         s.output = file(u"stopped.mp4");
         std::ofstream(s.output) << "old";
-        r = runExport(s, surface.get(), cancel, [&](int64_t done, int64_t, const std::string&) { if (done == 5) cancel = true; });
+        r = exportNow(s, [&](int64_t done, int64_t, const std::string&) { if (done == 5) cancel = true; });
         cancel = false;
         CHECK(!r.ok && r.cancelled && r.error.empty(), "stopping");
         CHECK(std::filesystem::file_size(s.output) == 3, "the old file changed");
@@ -199,6 +214,7 @@ int main(int argc, char** argv) {
     {
         Player player;
         Exporter exporter(&player);
+        exporter.setH265(use == VideoCodec::H265);
         exporter.setEncoder(encoder);
         player.open(QUrl::fromLocalFile(argv[1]));
         CHECK(QTest::qWaitFor([&] { return exporter.ready(); }, 20000), "clip opens");
