@@ -150,52 +150,37 @@ void SphereView::changed() {
     update();
 }
 
-void SphereView::setYaw(double v) {
-    v = std::remainder(v, 360.0);
-    if (v == m_pose.yaw) return;
-    m_pose.yaw = v;
+void SphereView::setPose(CameraPose p) {
+    p.yaw = std::remainder(p.yaw, 360.0);
+    p.pitch = std::clamp(p.pitch, -90.0, 90.0);
+    p.roll = std::remainder(p.roll, 360.0);
+    p.wide = std::clamp(p.wide, 0.0, 2.0);
+    p.fov = std::clamp(p.fov, kMinFov, e360::maxFov(p.wide));
+    if (p == m_pose) return;
+    m_pose = p;
     changed();
 }
-void SphereView::setPitch(double v) {
-    v = std::clamp(v, -90.0, 90.0);
-    if (v == m_pose.pitch) return;
-    m_pose.pitch = v;
-    changed();
-}
-void SphereView::setRoll(double v) {
-    v = std::remainder(v, 360.0);
-    if (v == m_pose.roll) return;
-    m_pose.roll = v;
-    changed();
-}
-void SphereView::setFov(double v) {
-    v = std::clamp(v, kMinFov, kMaxFov);
-    if (v == m_pose.fov) return;
-    m_pose.fov = v;
-    changed();
-}
-void SphereView::setWide(double v) {
-    v = std::clamp(v, 0.0, 1.0);
-    if (v == m_pose.wide) return;
-    m_pose.wide = v;
-    changed();
-}
+
+void SphereView::setYaw(double v) { auto p = m_pose; p.yaw = v; setPose(p); }
+void SphereView::setPitch(double v) { auto p = m_pose; p.pitch = v; setPose(p); }
+void SphereView::setRoll(double v) { auto p = m_pose; p.roll = v; setPose(p); }
+void SphereView::setFov(double v) { auto p = m_pose; p.fov = v; setPose(p); }
+void SphereView::setWide(double v) { auto p = m_pose; p.wide = v; setPose(p); }
 
 void SphereView::drag(double dx, double dy) {
     if (height() <= 0) return;
     // At the centre of the view the picture follows the pointer exactly.
-    const double perPixel = 2 * std::tan(m_pose.fov * M_PI / 360) * 9 / 16 / height() * 180 / M_PI;
+    const double perPixel = 2 * halfHeight(m_pose) / height() * 180 / M_PI;
     const double r = m_pose.roll * M_PI / 180;
     const double x = dx * std::cos(r) - dy * std::sin(r), y = dx * std::sin(r) + dy * std::cos(r);
     const double squeeze = std::max(0.2, std::cos(m_pose.pitch * M_PI / 180));
-    setYaw(m_pose.yaw - x * perPixel / squeeze);
-    setPitch(m_pose.pitch + y * perPixel);
+    auto p = m_pose;
+    p.yaw -= x * perPixel / squeeze;
+    p.pitch += y * perPixel;
+    setPose(p);
 }
 
-void SphereView::resetView() {
-    m_pose = {};
-    changed();
-}
+void SphereView::resetView() { setPose({}); }
 
 void SphereView::show(std::shared_ptr<const Shown> shown) {
     m_shown = std::move(shown);

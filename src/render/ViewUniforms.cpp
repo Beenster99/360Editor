@@ -43,6 +43,23 @@ void putYuv(float (&out)[3][4], const Picture& p) {
 
 }  // namespace
 
+double maxFov(double wide) { return 150 + 180 * std::clamp(wide, 0.0, 1.0); }
+
+double halfHeight(const CameraPose& pose) {
+    const double w = std::max(0.0, pose.wide), half = 0.5 * std::clamp(pose.fov, 1.0, maxFov(w)) * kDeg;
+    double r = std::tan(std::min(half, 1.5));
+    if (w >= 1) r = 2 * std::tan(half / 2);
+    else if (w > 0) {
+        // Invert the blend in view.frag, so that the angle means the same however soft the edges are.
+        double low = 0, high = 1e3;
+        for (int i = 0; i < 60; ++i) {
+            r = (low + high) / 2;
+            ((1 - w) * std::atan(r) + w * 2 * std::atan(r / 2) < half ? low : high) = r;
+        }
+    }
+    return r * 9.0 / 16.0;
+}
+
 std::array<double, 9> poseMatrix(const CameraPose& p) {
     const double cy = std::cos(p.yaw * kDeg), sy = std::sin(p.yaw * kDeg);
     const double cp = std::cos(p.pitch * kDeg), sp = std::sin(p.pitch * kDeg);
@@ -65,12 +82,7 @@ ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const Ca
     put(u.viewToBody, poseMatrix(pose));
     const double aspect = double(outWidth) / std::max(1, outHeight);
     // The angle is defined across a 16:9 frame, so changing the window shape keeps the zoom.
-    u.frame[0] = float(std::tan(0.5 * pose.fov * kDeg) * 9.0 / 16.0);
-    if (pose.wide > 0) {
-        const double half = 0.5 * pose.fov * kDeg;
-        const double t = (1 - pose.wide) * std::tan(std::min(half, 1.5)) + pose.wide * 2 * std::tan(half / 2);
-        u.frame[0] = float(t * 9.0 / 16.0);
-    }
+    u.frame[0] = float(halfHeight(pose));
     u.frame[1] = float(aspect);
     u.frame[2] = float(pose.wide);
     u.frame[3] = float(2.0 * kDeg);

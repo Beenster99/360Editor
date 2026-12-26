@@ -1,11 +1,12 @@
 # How 360Editor is put together
 
-C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in three small libraries; the QML on top only shows state.
+C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; the QML on top only shows state.
 
 | Folder | What it holds | May use |
 | --- | --- | --- |
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
+| `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/app` | `Player` (decode thread, clock, sound), `Help`, QML | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
@@ -17,6 +18,9 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in three small libraries; 
 - **Time** is seconds from the start of the clip, as `double`. A frame is found by its time, never by counting.
 - **One renderer.** Export must draw with `view.frag` and `makeUniforms`, so it matches the preview.
 - **Original files are read only.** Never write beside them without asking.
+- **Edits live in `Project`.** Change them only through it, so that they undo and save. Export asks for `Project::camera()`, a copy safe on any thread, plus `trimStart`, `trimEnd` (first moment left out) and `shape`.
+- **Settings of other features** go in with `project.setSetting("name", value)` and come back with `project.setting("name")`. They are saved and undone for free.
+- **`CameraPose::wide`** runs from 0 (straight lines) through 1 (stereographic) to 2 (crystal ball). Get the zoom from `halfHeight`, not from `tan(fov / 2)`.
 - **LGPL only.** Never ship a GPL FFmpeg (no x264 or x265). Encode with the graphics card or Media Foundation.
 - **Words on screen** are plain and short. New features add to a page in `help/` and a line in `packaging/RELEASE_NOTES.md`.
 

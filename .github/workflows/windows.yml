@@ -61,6 +61,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & build\tests\test_app.exe "$env:RUNNER_TEMP\synthetic.osv"
           if ($LASTEXITCODE) { exit 1 }
+          & build\tests\test_project.exe "$env:RUNNER_TEMP\synthetic.osv"
+          if ($LASTEXITCODE) { exit 1 }
       # Runs the zip's own contents with nothing else on the PATH, to catch missing files.
       - name: Try the packaged app
         run: |

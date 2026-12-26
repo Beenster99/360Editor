@@ -1,5 +1,6 @@
 #include "app/Help.h"
 #include "app/Player.h"
+#include "project/Project.h"
 #include "render/SphereView.h"
 
 #include <QCommandLineParser>
@@ -24,7 +25,7 @@ int main(int argc, char** argv) {
     app.setPalette(palette);
 
     QCommandLineParser args;
-    args.addPositionalArgument("clip", "A clip to open.");
+    args.addPositionalArgument("file", "A clip or project to open.");
     const QCommandLineOption shot("screenshot", "Save a picture of the window to <file> and quit.", "file");
     const QCommandLineOption after("after", "Seconds to wait before the screenshot.", "seconds", "2");
     const QCommandLineOption play("play", "Start playing straight away.");
@@ -36,9 +37,11 @@ int main(int argc, char** argv) {
 
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
     e360::Player player;
+    e360::Project project(&player);
     e360::Help pages;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("player", &player);
+    engine.rootContext()->setContextProperty("project", &project);
     engine.rootContext()->setContextProperty("help", &pages);
     engine.rootContext()->setContextProperty("appVersion", E360_VERSION);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
@@ -47,7 +50,7 @@ int main(int argc, char** argv) {
     if (engine.rootObjects().isEmpty()) return 1;
 
     if (!args.positionalArguments().isEmpty()) {
-        player.open(QUrl::fromLocalFile(args.positionalArguments().first()));
+        project.open(QUrl::fromLocalFile(args.positionalArguments().first()));
         if (args.isSet(play))
             QObject::connect(&player, &e360::Player::clipChanged, &player, [&] { if (player.loaded() && !player.loading()) player.play(); });
     }

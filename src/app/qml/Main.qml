@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import E360
 import "."
@@ -11,7 +10,7 @@ ApplicationWindow {
     minimumWidth: 900; minimumHeight: 560
     visible: true
     color: Theme.window
-    title: player.loaded ? player.title : qsTr("Open a clip to start")
+    title: player.loaded ? (project.name || player.title) + (project.dirty ? " *" : "") : qsTr("Open a clip to start")
     palette.windowText: Theme.text
     palette.buttonText: Theme.text
     palette.button: Theme.raised
@@ -21,19 +20,20 @@ ApplicationWindow {
     palette.text: Theme.text
     palette.placeholderText: Theme.quiet
 
-    function showHelp() { helpWindow.open(player.loaded ? (player.is360 ? "02-look-around" : "03-playback") : "01-start") }
+    function showHelp() { helpWindow.open(player.loaded ? (project.keyCount > 0 ? "07-keyframes" : player.is360 ? "02-look-around" : "03-playback") : "01-start") }
 
-    FileDialog {
-        id: picker
-        title: qsTr("Open a clip")
-        nameFilters: [qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)"), qsTr("All files (*)")]
-        onAccepted: player.open(selectedFile)
+    ProjectDialogs { id: files }
+    property bool leaving: false
+    onClosing: close => {
+        if (leaving || !project.dirty) return
+        close.accepted = false
+        files.ifSafe(() => { leaving = true; Qt.quit() })
     }
     HelpWindow { id: helpWindow; palette: window.palette }
 
-    Shortcut { sequence: StandardKey.Open; onActivated: picker.open() }
+    Shortcut { sequence: StandardKey.Open; onActivated: files.open() }
     Shortcut { sequence: "F1"; onActivated: window.showHelp() }
-    Shortcut { sequence: "Space"; onActivated: player.toggle() }
+    Shortcut { sequence: "Space"; onActivated: project.togglePlay() }
     Shortcut { sequence: "Left"; onActivated: player.step(-1) }
     Shortcut { sequence: "Right"; onActivated: player.step(1) }
     Shortcut { sequence: "Home"; onActivated: player.seek(0) }
@@ -51,7 +51,10 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: 8
                 spacing: Theme.gap
-                Button { text: qsTr("Open clip"); onClicked: picker.open() }
+                Button { text: qsTr("Open"); onClicked: files.open() }
+                Button { text: qsTr("Save"); enabled: project.canSave && (project.dirty || !project.hasFile); opacity: enabled ? 1 : 0.4; onClicked: files.save() }
+                Button { text: qsTr("Undo"); enabled: project.canUndo; opacity: enabled ? 1 : 0.4; onClicked: project.undo() }
+                Button { text: qsTr("Redo"); enabled: project.canRedo; opacity: enabled ? 1 : 0.4; onClicked: project.redo() }
                 Label { text: player.loaded ? player.title : ""; color: Theme.text; font.bold: true; elide: Text.ElideMiddle; Layout.maximumWidth: 420 }
                 Label { text: player.summary; color: Theme.quiet; elide: Text.ElideRight; Layout.fillWidth: true }
                 Button { text: qsTr("Help"); onClicked: window.showHelp() }
@@ -67,7 +70,10 @@ ApplicationWindow {
                 clip: true
                 SphereView {
                     id: sphere
-                    anchors.fill: parent
+                    // Takes the shape of the finished picture.
+                    anchors.centerIn: parent
+                    width: player.is360 ? Math.min(parent.width, parent.height * project.aspect) : parent.width
+                    height: player.is360 ? width / project.aspect : parent.height
                     Component.onCompleted: player.view = sphere
                 }
                 MouseArea {
@@ -82,7 +88,7 @@ ApplicationWindow {
                 }
                 DropArea {
                     anchors.fill: parent
-                    onDropped: drop => { if (drop.hasUrls) player.open(drop.urls[0]) }
+                    onDropped: drop => { if (drop.hasUrls) files.openFile(drop.urls[0]) }
                 }
                 ColumnLayout {
                     anchors.centerIn: parent
@@ -108,6 +114,7 @@ ApplicationWindow {
             }
             ViewPanel { view: sphere; Layout.preferredWidth: 280; Layout.fillHeight: true; visible: player.loaded }
         }
+        KeyframeStrip { Layout.fillWidth: true; visible: player.loaded }
         Transport { Layout.fillWidth: true }
     }
 }
