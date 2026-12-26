@@ -116,12 +116,15 @@ int main(int argc, char** argv) {
     player.setLockDirection(true);
     for (double at : {0.0, 0.5, 1.1, 1.9}) {
         player.seek(at);
-        QTest::qWait(400);
+        check(QTest::qWaitFor([&] { return view->shown() && std::abs(view->shown()->frames.time - at) < 0.02; }, 10000),
+              QString("the picture at %1 s arrives").arg(at));
         checkPicture(window, *view, QString("stabilised at %1 s").arg(at), 5);  // its small pictures blur the lines more
     }
     player.open(QUrl::fromLocalFile("/nonexistent.mp4"));
-    QTest::qWait(500);
-    check(!player.loaded() && !player.error().isEmpty(), "a missing file explains itself");
+    t.restart();
+    const bool answered = QTest::qWaitFor([&] { return !player.loading(); }, 10000);
+    check(answered && !player.loaded() && !player.error().isEmpty(),
+          QString("a missing file explains itself: after %1 ms, loaded %2, \"%3\"").arg(t.elapsed()).arg(player.loaded()).arg(player.error()));
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;
 }
