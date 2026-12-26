@@ -26,6 +26,7 @@ Rectangle {
                 LabelledSlider { label: qsTr("Soften edges"); unit: "%"; from: 0; to: 100; value: root.view.wide * 100; onMoved: v => root.view.wide = v / 100; Layout.fillWidth: true }
                 Button { text: qsTr("Reset view"); onClicked: root.view.resetView(); Layout.fillWidth: true }
             }
+            StabilizePanel { visible: player.is360; Layout.fillWidth: true; Layout.margins: Theme.gap }
             ColumnLayout {
                 visible: player.loaded
                 Layout.fillWidth: true

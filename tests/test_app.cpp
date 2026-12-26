@@ -19,14 +19,14 @@ static void check(bool ok, const QString& what) {
 }
 
 // The synthetic scene's colour in a direction, or an invalid colour close to a grid line.
-static QColor expected(double x, double y, double z) {
+static QColor expected(double x, double y, double z, double margin) {
     const double lon = std::atan2(x, y) * 180 / M_PI, lat = std::asin(std::clamp(z, -1.0, 1.0)) * 180 / M_PI;
     const auto near30 = [](double v) { return std::abs(std::remainder(v, 30.0)); };
-    if (near30(lat) < 2.5 || near30(lon) * std::cos(lat * M_PI / 180) < 2.5) return {};
+    if (near30(lat) < margin || near30(lon) * std::cos(lat * M_PI / 180) < margin) return {};
     return QColor::fromRgbF(float(0.5 + 0.35 * x), float(0.5 + 0.35 * y), float(0.5 + 0.35 * z));
 }
 
-static void checkPicture(QQuickWindow& w, const SphereView& v, const QString& name) {
+static void checkPicture(QQuickWindow& w, const SphereView& v, const QString& name, double margin = 2.5) {
     const QImage img = w.grabWindow().convertToFormat(QImage::Format_RGB32);
     const auto m = poseMatrix(v.pose());
     const double half = std::tan(v.fov() * M_PI / 360) * 9 / 16;
@@ -39,7 +39,7 @@ static void checkPicture(QQuickWindow& w, const SphereView& v, const QString& na
             const double c[3] = {x / n, 1 / n, z / n};
             double d[3];
             for (size_t i = 0; i < 3; ++i) d[i] = m[i * 3] * c[0] + m[i * 3 + 1] * c[1] + m[i * 3 + 2] * c[2];
-            const QColor want = expected(d[0], d[1], d[2]);
+            const QColor want = expected(d[0], d[1], d[2], margin);
             if (!want.isValid()) continue;
             const QColor got = img.pixelColor(px, py);
             const int off = std::max({std::abs(got.red() - want.red()), std::abs(got.green() - want.green()),
@@ -53,7 +53,7 @@ static void checkPicture(QQuickWindow& w, const SphereView& v, const QString& na
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    if (argc < 2) return 2;
+    if (argc < 3) return 2;
     QQuickWindow window;
     window.resize(800, 450);
     auto* view = new SphereView(window.contentItem());
@@ -108,6 +108,17 @@ int main(int argc, char** argv) {
     check(QTest::qWaitFor([&] { return !player.loading(); }, 10000), "reopens swapped");
     QTest::qWait(400);
     check(std::abs(player.position() - 0.5) < 0.02, "keeps its place after swapping lenses");
+    check(player.motion() == "none", "a clip without motion data says so");
+
+    // The motion clip's camera turns and shakes. Held level and facing its first heading, the view must stay put.
+    player.open(QUrl::fromLocalFile(argv[2]));
+    check(QTest::qWaitFor([&] { return player.motion() == "ready" && !player.loading(); }, 10000), "motion data is read");
+    player.setLockDirection(true);
+    for (double at : {0.0, 0.5, 1.1, 1.9}) {
+        player.seek(at);
+        QTest::qWait(400);
+        checkPicture(window, *view, QString("stabilised at %1 s").arg(at), 5);  // its small pictures blur the lines more
+    }
     player.open(QUrl::fromLocalFile("/nonexistent.mp4"));
     QTest::qWait(500);
     check(!player.loaded() && !player.error().isEmpty(), "a missing file explains itself");

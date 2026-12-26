@@ -10,7 +10,7 @@ set_target_properties(360Editor PROPERTIES OUTPUT_NAME "360Editor-v${PROJECT_VER
 target_link_libraries(360Editor PRIVATE e360_player e360_render Qt6::Quick Qt6::QuickControls2)
 
 qt_add_resources(360Editor "ui" PREFIX "/ui" BASE qml
-  FILES qml/Main.qml qml/Theme.qml qml/ViewPanel.qml qml/Transport.qml qml/HelpWindow.qml qml/LabelledSlider.qml qml/qmldir)
+  FILES qml/Main.qml qml/Theme.qml qml/ViewPanel.qml qml/Transport.qml qml/HelpWindow.qml qml/LabelledSlider.qml qml/StabilizePanel.qml qml/qmldir)
 file(GLOB E360_HELP CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/help/*.md")
 qt_add_resources(360Editor "help" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/help" FILES ${E360_HELP})
 qt_add_resources(360Editor "notes" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/packaging"

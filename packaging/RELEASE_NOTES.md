@@ -1,5 +1,11 @@
 # Release notes
 
+## Next version
+
+**New**
+
+- Stabilisation: remove shake, keep the horizon level, or keep facing one way. The Osmo 360 II's motion data has not been checked on a real clip yet
+
 ## Version 0.1.0
 
 The first version. It opens and plays your footage. It does not edit or export yet.
