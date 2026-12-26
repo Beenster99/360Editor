@@ -31,8 +31,9 @@ QString decodeSpeed(const QString& clip, bool keepOnCard) {
     double at;
     reader->takeAudio(at);
     const double took = std::max(1e-3, double(t.nsecsElapsed()) / 1e9);
-    return QString("%1 frames a second (clip needs %2), pictures %3")
-        .arg(n / took, 0, 'f', 1).arg(reader->info().fps, 0, 'f', 2).arg(onCard ? "on the graphics card" : "in memory");
+    const QString why = keepOnCard && !onCard ? " because " + QString::fromStdString(reader->cardProblem()) : QString();
+    return QString("%1 frames a second (clip needs %2), pictures %3%4")
+        .arg(n / took, 0, 'f', 1).arg(reader->info().fps, 0, 'f', 2).arg(onCard ? "on the graphics card" : "in memory", why);
 }
 
 }  // namespace

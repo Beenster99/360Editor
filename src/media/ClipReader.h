@@ -97,6 +97,9 @@ public:
     // Otherwise it returns the keyframe at or before it, which is much quicker.
     bool seek(double seconds, bool exact);
 
+    // With keepOnCard: why the last picture had to go to system memory. Empty if it didn't.
+    std::string cardProblem() const;
+
 private:
     ClipReader();
     struct Impl;

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 
 struct AVFrame;
 
@@ -41,6 +42,8 @@ public:
     // Copies a picture straight from the decoder (AV_PIX_FMT_D3D11), or from memory (NV12 or P010).
     // Returns nullptr if it can't; the caller then uses system memory.
     std::shared_ptr<const GpuPicture> copy(const AVFrame* in);
+    // Why the last copy() failed, for diagnostics. Empty if it didn't. Same thread as copy().
+    const std::string& problem() const;
 
 private:
     friend class GpuPicture;

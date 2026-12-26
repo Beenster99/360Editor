@@ -466,6 +466,11 @@ std::optional<FrameSet> ClipReader::next() {
     }
 }
 
+std::string ClipReader::cardProblem() const {
+    if (!d->pool) return "there is no Direct3D 11 video decoder";
+    return d->pool->problem();
+}
+
 std::vector<int16_t> ClipReader::takeAudio(double& time) {
     time = d->soundTime;
     return std::exchange(d->sound, {});

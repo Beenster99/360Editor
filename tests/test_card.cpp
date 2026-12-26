@@ -8,7 +8,8 @@
 #include <QTest>
 #include <cstdio>
 #include <cstring>
-#include <deque>
+#include <d3d11.h>
+#include <wrl/client.h>
 
 using namespace e360;
 
@@ -28,9 +29,32 @@ static bool samePixels(const Picture& a, const Picture& b) {
     return true;
 }
 
+// What this machine's Direct3D can share, to make sense of a failure.
+static void describeSharing() {
+    using Microsoft::WRL::ComPtr;
+    for (const auto type : {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP}) {
+        ComPtr<ID3D11Device> device;
+        const HRESULT made = D3D11CreateDevice(nullptr, type, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr);
+        std::printf("Direct3D driver type %d: 0x%08lx\n", int(type), static_cast<unsigned long>(made));
+        if (!device) continue;
+        for (const auto format : {DXGI_FORMAT_NV12, DXGI_FORMAT_P010, DXGI_FORMAT_R16_UNORM}) {
+            const UINT flags[] = {0, D3D11_RESOURCE_MISC_SHARED, D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX,
+                                  D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX | D3D11_RESOURCE_MISC_SHARED_NTHANDLE};
+            for (const UINT misc : flags) {
+                D3D11_TEXTURE2D_DESC desc{256, 256, 1, 1, format, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, misc};
+                ComPtr<ID3D11Texture2D> t;
+                const HRESULT hr = device->CreateTexture2D(&desc, nullptr, &t);
+                std::printf("  format %d, sharing 0x%03x: 0x%08lx\n", int(format), misc, static_cast<unsigned long>(hr));
+            }
+        }
+    }
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     if (argc < 2) return 2;
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    describeSharing();
     std::string error;
     ReaderOptions plain, card;
     plain.hardware = card.hardware = false;
@@ -51,6 +75,11 @@ int main(int argc, char** argv) {
         auto fa = a->next(), fb = b->next();
         if (!fa || !fb) return 1;
         check(!fa->picture[0]->gpu(), "system memory is the default");
+        if (!fb->picture[0]->gpu()) {
+            std::printf("not on the card: %s\n", b->cardProblem().c_str());
+            check(false, "pictures are on the card");
+            break;
+        }
         check(fb->picture[0]->gpu() && fb->picture[1]->gpu(), "pictures are on the card");
         view->show(std::make_shared<Shown>(Shown{clip, *fa}));
         const QImage memory = window.grabWindow().convertToFormat(QImage::Format_RGB32);

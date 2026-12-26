@@ -14,6 +14,7 @@ extern "C" {
 
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <vector>
@@ -51,6 +52,7 @@ struct Locked {
 struct GpuPool::Impl {
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
+    std::string problem;
     std::mutex mutex;  // guards what follows
     std::vector<std::unique_ptr<SharedTexture>> idle;
     ComPtr<ID3D11Texture2D> staging;
@@ -78,11 +80,19 @@ struct GpuPool::Impl {
         t->desc.Usage = D3D11_USAGE_DEFAULT;
         t->desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
         t->desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX | D3D11_RESOURCE_MISC_SHARED_NTHANDLE;
+        const auto failed = [&](const char* step, HRESULT hr) {
+            if (SUCCEEDED(hr)) return false;
+            char text[96];
+            std::snprintf(text, sizeof text, "%s failed (0x%08lx)", step, static_cast<unsigned long>(hr));
+            problem = text;
+            return true;
+        };
         ComPtr<IDXGIResource1> resource;
-        if (FAILED(device->CreateTexture2D(&t->desc, nullptr, &t->texture)) || FAILED(t->texture.As(&t->mutex)) ||
-            FAILED(t->texture.As(&resource)) ||
-            FAILED(resource->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE,
-                                                nullptr, &t->handle)))
+        if (failed("creating a shared texture", device->CreateTexture2D(&t->desc, nullptr, &t->texture)) ||
+            failed("getting its lock", t->texture.As(&t->mutex)) ||
+            failed("getting its resource", t->texture.As(&resource)) ||
+            failed("sharing it", resource->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE,
+                                                              nullptr, &t->handle)))
             return nullptr;
         static std::atomic<uint64_t> nextId{1};
         t->id = nextId++;
@@ -146,6 +156,7 @@ AVFrame* GpuPicture::download() const {
 
 GpuPool::GpuPool() : d(std::make_unique<Impl>()) {}
 GpuPool::~GpuPool() = default;
+const std::string& GpuPool::problem() const { return d->problem; }
 
 std::shared_ptr<GpuPool> GpuPool::create(void* d3d11Device) {
     std::shared_ptr<GpuPool> pool(new GpuPool);
@@ -167,6 +178,7 @@ std::shared_ptr<GpuPool> GpuPool::create(void* d3d11Device) {
 }
 
 std::shared_ptr<const GpuPicture> GpuPool::copy(const AVFrame* in) {
+    d->problem = "the picture format can't be shared";
     int format = in->format;
     if (format == AV_PIX_FMT_D3D11) {
         if (!in->hw_frames_ctx) return nullptr;
@@ -181,7 +193,10 @@ std::shared_ptr<const GpuPicture> GpuPool::copy(const AVFrame* in) {
 
     if (in->format == AV_PIX_FMT_D3D11) {
         const Locked held(t->mutex.Get());
-        if (!held.ok) return nullptr;
+        if (!held.ok) {
+            d->problem = "locking a shared texture timed out";
+            return nullptr;
+        }
         // The decoder's texture is larger than the picture: it is padded to whole coding blocks.
         const UINT x = UINT(in->crop_left) & ~1u, y = UINT(in->crop_top) & ~1u;
         const D3D11_BOX box{x, y, 0, x + UINT(in->width), y + UINT(in->height), 1};
@@ -195,11 +210,15 @@ std::shared_ptr<const GpuPicture> GpuPool::copy(const AVFrame* in) {
         for (int y = 0; y < in->height / 2; ++y)
             std::memcpy(packed.data() + row * size_t(in->height + y), in->data[1] + ptrdiff_t(y) * in->linesize[1], row);
         const Locked held(t->mutex.Get());
-        if (!held.ok) return nullptr;
+        if (!held.ok) {
+            d->problem = "locking a shared texture timed out";
+            return nullptr;
+        }
         d->context->UpdateSubresource(t->texture.Get(), 0, nullptr, packed.data(), UINT(row), 0);
     }
     d->context->Flush();
 
+    d->problem.clear();
     std::shared_ptr<GpuPicture> out(new GpuPicture);
     out->d->pool = shared_from_this();
     out->d->texture = std::move(t);
@@ -219,9 +238,10 @@ uint64_t GpuPicture::id() const { return 0; }
 void* GpuPicture::handle() const { return nullptr; }
 AVFrame* GpuPicture::download() const { return nullptr; }
 
-struct GpuPool::Impl {};
+struct GpuPool::Impl { std::string problem; };
 GpuPool::GpuPool() = default;
 GpuPool::~GpuPool() = default;
+const std::string& GpuPool::problem() const { return d->problem; }
 std::shared_ptr<GpuPool> GpuPool::create(void*) { return nullptr; }
 std::shared_ptr<const GpuPicture> GpuPool::copy(const AVFrame*) { return nullptr; }
 
