@@ -1,5 +1,9 @@
 #include "media/ClipReader.h"
 
+#ifdef _WIN32
+#include <d3d11.h>  // has C++ operators, so it must not first be included inside extern "C"
+#endif
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
