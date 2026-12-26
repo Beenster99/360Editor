@@ -1,9 +1,11 @@
 #include "app/Help.h"
 #include "app/Player.h"
+#include "export/Exporter.h"
 #include "project/Project.h"
 #include "render/SphereView.h"
 
 #include <QCommandLineParser>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
 #include <QPalette>
@@ -12,6 +14,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTimer>
+#include <algorithm>
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
@@ -30,7 +33,8 @@ int main(int argc, char** argv) {
     const QCommandLineOption after("after", "Seconds to wait before the screenshot.", "seconds", "2");
     const QCommandLineOption play("play", "Start playing straight away.");
     const QCommandLineOption help("show-help", "Open the help window.");
-    args.addOptions({shot, after, play, help});
+    const QCommandLineOption exportTo("export", "Export the clip or project to <file> with the standard settings and quit.", "file");
+    args.addOptions({shot, after, play, help, exportTo});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
@@ -38,10 +42,24 @@ int main(int argc, char** argv) {
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
     e360::Player player;
     e360::Project project(&player);
+    e360::Exporter exporter(&player);
+    // The project knows what to export; the exporter knows how.
+    const auto syncExport = [&] {
+        const auto& state = project.state();
+        exporter.setStart(state.trimStart);
+        exporter.setEnd(std::max(0.0, state.trimEnd));  // negative when the end is not trimmed
+        exporter.setShape(state.shape);
+    };
+    QObject::connect(&project, &e360::Project::changed, &exporter, syncExport);
+    QObject::connect(&exporter, &e360::Exporter::starting, &project, [&] {
+        syncExport();
+        exporter.setCamera(project.camera());
+    });
     e360::Help pages;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("player", &player);
     engine.rootContext()->setContextProperty("project", &project);
+    engine.rootContext()->setContextProperty("exporter", &exporter);
     engine.rootContext()->setContextProperty("help", &pages);
     engine.rootContext()->setContextProperty("appVersion", E360_VERSION);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
@@ -53,6 +71,17 @@ int main(int argc, char** argv) {
         project.open(QUrl::fromLocalFile(args.positionalArguments().first()));
         if (args.isSet(play))
             QObject::connect(&player, &e360::Player::clipChanged, &player, [&] { if (player.loaded() && !player.loading()) player.play(); });
+    }
+    if (args.isSet(exportTo)) {
+        const auto begin = [&, started = false]() mutable {
+            if (!player.loading() && !player.error().isEmpty()) return QCoreApplication::exit(1);
+            if (started || !exporter.ready()) return;
+            started = true;
+            exporter.run(QUrl::fromLocalFile(QFileInfo(args.value(exportTo)).absoluteFilePath()));
+        };
+        QObject::connect(&exporter, &e360::Exporter::settingsChanged, &app, begin, Qt::QueuedConnection);
+        QObject::connect(&exporter, &e360::Exporter::finished, &app, [](bool ok) { QCoreApplication::exit(ok ? 0 : 1); },
+                         Qt::QueuedConnection);
     }
     if (args.isSet(help)) QMetaObject::invokeMethod(engine.rootObjects().first(), "showHelp");
     if (args.isSet(shot))

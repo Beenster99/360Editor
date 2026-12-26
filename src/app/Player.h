@@ -78,6 +78,7 @@ public:
     Q_INVOKABLE void step(int frames);
 
     std::shared_ptr<const ClipInfo> clip() const { return m_clip; }
+    const std::filesystem::path& file() const { return m_path; }  // the original, also while the preview file plays
 
     QString motion() const { return m_readingMotion ? "reading" : m_stabilizer ? "ready" : "none"; }
     bool steady() const { return m_stabilize.steady; }
