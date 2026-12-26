@@ -62,10 +62,10 @@ jobs:
       - name: Test
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
-          & build\tests\test_media.exe "$env:RUNNER_TEMP\synthetic.osv"
-          if ($LASTEXITCODE) { exit 1 }
-          & build\tests\test_app.exe "$env:RUNNER_TEMP\synthetic.osv"
-          if ($LASTEXITCODE) { exit 1 }
+          foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {
+            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv"
+            if ($LASTEXITCODE) { throw "$($t.Name) failed ($LASTEXITCODE)" }
+          }
       # Runs the zip's own contents with nothing else on the PATH, to catch missing files.
       - name: Try the packaged app
         run: |
