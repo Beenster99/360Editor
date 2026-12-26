@@ -18,6 +18,14 @@ void put(float (&out)[16], const std::array<double, 9>& m) {
     out[15] = 1.0f;
 }
 
+Rotation multiply(const Rotation& a, const Rotation& b) {
+    Rotation m{};
+    for (size_t r = 0; r < 3; ++r)
+        for (size_t c = 0; c < 3; ++c)
+            for (size_t k = 0; k < 3; ++k) m[r * 3 + c] += a[r * 3 + k] * b[k * 3 + c];
+    return m;
+}
+
 void putYuv(float (&out)[3][4], const Picture& p) {
     double kr = 0.2126, kb = 0.0722;
     if (p.matrix() == Picture::Matrix::Bt601) { kr = 0.299; kb = 0.114; }
@@ -76,10 +84,10 @@ std::array<double, 9> poseMatrix(const CameraPose& p) {
 }
 
 ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
-                          int outHeight) {
+                          int outHeight, const Rotation& bodyFromView) {
     ViewUniforms u{};
     putYuv(u.yuv, picture);
-    put(u.viewToBody, poseMatrix(pose));
+    put(u.viewToBody, multiply(bodyFromView, poseMatrix(pose)));
     const double aspect = double(outWidth) / std::max(1, outHeight);
     // The angle is defined across a 16:9 frame, so changing the window shape keeps the zoom.
     u.frame[0] = float(halfHeight(pose));

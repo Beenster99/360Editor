@@ -58,6 +58,8 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         {"trim", trim},
         {"shape", s.shape},
         {"camera", QJsonObject{{"still", writePose(s.track.still)}, {"keyframes", keys}}},
+        {"stabilise", QJsonObject{{"steady", s.stabilize.steady}, {"level", s.stabilize.level},
+                                  {"lockDirection", s.stabilize.lockDirection}, {"smoothness", s.stabilize.smoothness}}},
         {"settings", QJsonObject::fromVariantMap(s.settings)}};
     // Written to one side and then swapped in, so a failed save never damages the last good one.
     QSaveFile out(file);
@@ -109,6 +111,11 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
             if (o["ease"].toString() == QLatin1String(kEaseNames[e])) k.ease = Ease(e);
         s.track.insert(k);
     }
+    const QJsonObject st = root["stabilise"].toObject();
+    s.stabilize.steady = st["steady"].toBool(s.stabilize.steady);
+    s.stabilize.level = st["level"].toBool(s.stabilize.level);
+    s.stabilize.lockDirection = st["lockDirection"].toBool(s.stabilize.lockDirection);
+    s.stabilize.smoothness = std::clamp(st["smoothness"].toDouble(s.stabilize.smoothness), 0.0, 1.0);
     s.settings = root["settings"].toObject().toVariantMap();
     return s;
 }

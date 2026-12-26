@@ -2,6 +2,7 @@
 #pragma once
 
 #include "media/ClipReader.h"
+#include "media/Stabilizer.h"
 
 namespace e360 {
 
@@ -35,8 +36,9 @@ struct ViewUniforms {
 };
 static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3);
 
+// `bodyFromView` is Stabilizer::bodyFromView at the picture's time; leave it out for no stabilisation.
 ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
-                          int outHeight);
+                          int outHeight, const Rotation& bodyFromView = kNoRotation);
 
 // Row-major rotation taking camera axes to body axes.
 std::array<double, 9> poseMatrix(const CameraPose& pose);

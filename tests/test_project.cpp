@@ -96,8 +96,9 @@ static void testFile() {
     s.shape = "9:16";
     s.track.still = {1, 2, 3, 80, 0.25};
     for (int i = 0; i < kEaseCount; ++i) s.track.insert({i * 0.1, {i * 30.0 - 60, 5, -3, 200, 1.5}, Ease(i)});
-    s.settings["level"] = true;
-    s.settings["smoothing"] = 0.5;
+    s.stabilize = {false, false, true, 0.25};
+    s.settings["filter"] = true;
+    s.settings["strength"] = 0.5;
     QString error;
     const QString file = dir.filePath("edit.360project");
     check(saveProject(file, s, error), "saves: " + error);
@@ -254,7 +255,13 @@ static void testEditing(const QString& clip) {
     project.setShape("9:16");
     project.setShape("4:5");
     check(project.shape() == "9:16", "shape");
-    project.setSetting("level", true);
+    project.setSetting("filter", true);
+    player.setLevel(false);
+    check(!project.state().stabilize.level, "stabilisation belongs to the project");
+    project.undo();
+    check(player.level() && project.state().stabilize.level, "undo stabilisation");
+    project.redo();
+    check(!player.level(), "redo stabilisation");
     player.setLensSwapped(true);
     check(QTest::qWaitFor([&] { return !player.loading(); }, 10000), "swaps");
     check(project.state().lensSwapped, "lens order belongs to the project");
@@ -264,6 +271,7 @@ static void testEditing(const QString& clip) {
     check(project.saveAs(QUrl::fromLocalFile(file)) && !project.dirty() && project.name() == "edit", "save");
     check(QFile::exists(file + ".360project"), "adds the file ending");
     const ProjectState saved = project.state();
+    player.setLevel(true);
     project.removeKeyframe(1);
     project.removeKeyframe(0);
     check(project.keyCount() == 0 && project.dirty(), "remove keyframes");
@@ -271,7 +279,7 @@ static void testEditing(const QString& clip) {
     check(QTest::qWaitFor([&] { return player.loaded() && !player.loading(); }, 10000), "reopens");
     QTest::qWait(500);
     check(project.state() == saved && !project.dirty() && !project.canUndo(), "reopens as saved");
-    check(player.lensSwapped(), "lens order comes back");
+    check(player.lensSwapped() && !player.level(), "lens order and stabilisation come back");
     near(player.position(), 0.5, 0.02, "reopens at the trim");
 
     // The footage has gone.

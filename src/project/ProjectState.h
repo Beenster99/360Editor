@@ -16,6 +16,7 @@ struct ProjectState {
     double trimEnd = -1;  // the first moment left out, or -1 for the end of the clip
     QString shape = "16:9";
     CameraTrack track;
+    StabilizeSettings stabilize;
     QVariantMap settings;  // for other features; see Project::setSetting
     bool operator==(const ProjectState&) const = default;
 };

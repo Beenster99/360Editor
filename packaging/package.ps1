@@ -2,7 +2,7 @@
 param([Parameter(Mandatory)][string]$Build, [Parameter(Mandatory)][string]$Ffmpeg)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$exe = Get-ChildItem "$Build\src\app\360Editor-v*.exe" | Select-Object -First 1
+$exe = Get-ChildItem $Build -Recurse -Filter "360Editor-v*.exe" | Select-Object -First 1
 if (-not $exe) { throw 'Build the app first.' }
 $out = "$root\dist\$($exe.BaseName)"
 Remove-Item "$root\dist" -Recurse -Force -ErrorAction SilentlyContinue

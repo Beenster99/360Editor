@@ -111,6 +111,8 @@ private:
     void viewMoved();
     void onPosition();
     void onClip();
+    void takePlayerSettings();  // lens order and stabilisation, which the person changes on the player
+    void givePlayerSettings();
     void stateChanged();
 
     Player* m_player;

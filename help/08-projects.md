@@ -6,7 +6,7 @@ Drag the yellow handles above the timeline, or go to a frame and press **I** to 
 
 ## Save
 
-Press **Ctrl+S** to save a project. It is a small file ending in .360project that holds your keyframes, trim, picture shape and lens order. It points to your clip and does not contain it, so keep the clip.
+Press **Ctrl+S** to save a project. It is a small file ending in .360project that holds your keyframes, trim, picture shape, stabilisation and lens order. It points to your clip and does not contain it, so keep the clip.
 
 Open a project with **Open**, or drop it on the window. If you move the clip and the project together they still find each other. Otherwise 360Editor asks where the clip is now.
 

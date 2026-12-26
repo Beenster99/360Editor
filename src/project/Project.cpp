@@ -20,6 +20,7 @@ Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(pl
     connect(player, &Player::viewChanged, this, watchView);
     connect(player, &Player::positionChanged, this, &Project::onPosition);
     connect(player, &Player::clipChanged, this, &Project::onClip);
+    connect(player, &Player::stabilizeChanged, this, &Project::takePlayerSettings);
     watchView();
 }
 
@@ -53,10 +54,7 @@ void Project::restore(std::vector<ProjectState>& from, std::vector<ProjectState>
     m_state = std::move(from.back());
     from.pop_back();
     m_lastEdit.clear();
-    {
-        const QScopedValueRollback guard(m_applying, true);
-        m_player->setLensSwapped(m_state.lensSwapped);
-    }
+    givePlayerSettings();
     showCamera();
     stateChanged();
 }
@@ -81,6 +79,7 @@ void Project::open(const QUrl& url) {
     if (QFileInfo(file).suffix().compare("360project", Qt::CaseInsensitive) != 0) {
         ProjectState fresh;
         fresh.clip = file;
+        fresh.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
         start(std::move(fresh), {});
         return;
     }
@@ -121,8 +120,8 @@ void Project::start(ProjectState state, const QString& file) {
     {
         const QScopedValueRollback guard(m_applying, true);
         m_player->open(QUrl::fromLocalFile(m_state.clip));
-        m_player->setLensSwapped(m_state.lensSwapped);
     }
+    givePlayerSettings();
     stateChanged();
 }
 
@@ -150,9 +149,24 @@ QUrl Project::suggestedFile() const {
 
 // ---- Following the player and the view
 
+void Project::givePlayerSettings() {
+    const QScopedValueRollback guard(m_applying, true);
+    m_player->setLensSwapped(m_state.lensSwapped);
+    m_player->setStabilizeSettings(m_state.stabilize);
+}
+
+void Project::takePlayerSettings() {
+    if (m_applying || !ready()) return;
+    // A drag of the slider is one undo; each tick box is its own.
+    const auto now = m_player->stabilizeSettings();
+    edit(now.smoothness != m_state.stabilize.smoothness ? "smoothness" : "", [&](ProjectState& s) {
+        s.lensSwapped = m_player->lensSwapped();
+        s.stabilize = now;
+    });
+}
+
 void Project::onClip() {
-    if (!m_applying && ready())
-        edit({}, [&](ProjectState& s) { s.lensSwapped = m_player->lensSwapped(); });
+    takePlayerSettings();
     if (ready()) {
         showCamera();
         // Queued, because the player goes to the start of the clip itself once we return.

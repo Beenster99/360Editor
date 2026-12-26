@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 env:
   QT_VERSION: 6.8.3
-  FFMPEG_BUILD: ffmpeg-n7.1-latest-win64-lgpl-shared-7.1
+  FFMPEG_BUILD: ffmpeg-n8.1-latest-win64-lgpl-shared-8.1
 jobs:
   build:
     runs-on: windows-2022
@@ -33,11 +33,16 @@ jobs:
           arch: win64_msvc2022_64
           modules: qtshadertools qtmultimedia
           cache: true
+      # Upstream removes old versions, so keep our own copy.
+      - uses: actions/cache@v4
+        with:
+          path: ffmpeg.zip
+          key: ${{ env.FFMPEG_BUILD }}
       - name: Get FFmpeg (LGPL build)
         run: |
           $ErrorActionPreference = 'Stop'
-          curl.exe -fsSL --retry 3 -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$env:FFMPEG_BUILD.zip"
-          if ($LASTEXITCODE) { throw 'FFmpeg download failed' }
+          if (-not (Test-Path ffmpeg.zip)) { curl.exe -fsSL --retry 3 -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$env:FFMPEG_BUILD.zip" }
+          if (-not (Test-Path ffmpeg.zip)) { throw 'FFmpeg download failed' }
           Expand-Archive ffmpeg.zip -DestinationPath $env:RUNNER_TEMP
           "FFMPEG_ROOT=$env:RUNNER_TEMP\$env:FFMPEG_BUILD" >> $env:GITHUB_ENV
       - name: Configure
@@ -52,17 +57,17 @@ jobs:
           python -m pip install -q numpy
           python tools/make_test_osv.py "$env:RUNNER_TEMP\synthetic.osv"
           if ($LASTEXITCODE) { throw 'test clip failed' }
+          python tools/make_test_osv.py "$env:RUNNER_TEMP\motion.osv" --motion --size 480 --seconds 2
+          if ($LASTEXITCODE) { throw 'motion test clip failed' }
       - name: Package
         run: ./packaging/package.ps1 -Build build -Ffmpeg $env:FFMPEG_ROOT
       - name: Test
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
-          & build\tests\test_media.exe "$env:RUNNER_TEMP\synthetic.osv"
-          if ($LASTEXITCODE) { exit 1 }
-          & build\tests\test_app.exe "$env:RUNNER_TEMP\synthetic.osv"
-          if ($LASTEXITCODE) { exit 1 }
-          & build\tests\test_project.exe "$env:RUNNER_TEMP\synthetic.osv"
-          if ($LASTEXITCODE) { exit 1 }
+          foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {
+            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv"
+            if ($LASTEXITCODE) { throw "$($t.Name) failed ($LASTEXITCODE)" }
+          }
       # Runs the zip's own contents with nothing else on the PATH, to catch missing files.
       - name: Try the packaged app
         run: |
