@@ -2,7 +2,7 @@
 
 **Front and back are the wrong way round, or the two halves don't meet.** Turn on **Swap front and back lenses** in the **Clip** tab. Cameras store the two lenses in different orders.
 
-**There is a visible join between the lenses.** Things close to the camera don't line up perfectly yet. A cleaner join is planned for version 0.4.
+**There is a visible join between the lenses.** Check that the corrections described under [the join between the lenses](10-join) are on. Something very close, like the hand holding the camera, can still show it.
 
 **The horizon tilts with the camera.** Turn on **Keep the horizon level**. If it is already on and the picture leans or swings the wrong way, turn off everything in the **Steady** tab and report it.
 

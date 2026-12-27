@@ -7,10 +7,10 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
 | `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
-| `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), and `Project`, which links them to the player with undo | `Player`, `render` |
+| `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
-| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project` |
-| `src/app` | `Player` (decode thread, clock, sound), `Help`, and the window in `qml` | everything |
+| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
+| `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
 
@@ -22,17 +22,32 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
   player does. Then they are shared Direct3D textures (`GpuPool`) and `PictureTextures` loads them for `view.frag`.
   `Picture::plane()` works either way, but is slow for a picture on the card.
 - **Sound leads.** `PlayClock` follows what the speakers are playing. Each sample has a fixed place in the clip (`SoundQueue`).
-- **Time** is seconds from the start of the clip, as `double`. A frame is found by its time, never by counting.
+- **Time** is seconds from the start of the clip, as `double`, also in every section. Only names that say so (`Project::now`, `goTo`, `length`, `shift`) count along the timeline. A frame is found by its time, never by counting.
 - **One renderer.** Export must draw with `view.frag` and `makeUniforms`, so it matches the preview.
 - **Original files are read only.** Never write beside them without asking.
-- **Edits live in `Project`.** Change them only through it, so that they undo and save. Export asks for `Project::camera()`, a copy safe on any thread, plus `trimStart`, `trimEnd` (first moment left out) and `shape`.
-- **Settings of other features** go in with `project.setSetting("name", value)` and come back with `project.setting("name")`. They are saved and undone for free.
+- **Edits live in `Project`.** Change them only through it, so that they undo and save. Export asks for `Project::jobs()`, copies of every section safe on any thread, and `shape`.
+- **Settings of other features** belong to a section. They go in with `project.setSetting("name", value)` and come back with `project.setting("name")`. They are saved and undone for free.
 - **`CameraPose::wide`** runs from 0 (straight lines) through 1 (stereographic) to 2 (crystal ball). Get the zoom from `halfHeight`, not from `tan(fov / 2)`.
 - **LGPL only.** Never ship a GPL FFmpeg (no x264 or x265). Encode with the graphics card or Media Foundation.
-- **The window.** `Main.qml` only places the parts: `EditorMenu`, `Transport`, `Inspector` (settings, right) and `Timeline`. A new kind of
+- **The window.** `Main.qml` only places the parts: `EditorMenu`, `MediaPanel` (clips, left), `Transport`, `Inspector` (settings, right) and `Timeline`. A new kind of
   setting is a tab in `Inspector.qml`, which also names its help page. A new kind of thing in time is a row in `Timeline.qml`, placed with `xOf(seconds)`.
   Use `IconButton`, `PushButton`, `SlimSlider` and `Tick` instead of the plain controls. Every command needs something to click; add a key only if every editor has it.
 - **Words on screen** are plain and short. New features add to a page in `help/` and a line in `packaging/RELEASE_NOTES.md`.
+
+## Several clips
+
+`ProjectState` has two lists of `Section`: `media`, the clips to choose from, and `sections`, the timeline. Both hold the same thing, a
+clip with its trim, camera, tracking, stabilisation and settings, so adding to the timeline is a copy. The person is always in one place: a section, or a
+clip on its own (`previewing`). `Project::here()` is that place, and everything in the inspector reads and changes it. The playhead decides the section.
+
+`Player` knows one clip at a time and counts in clip time. `Project` tells it which part to play and which comes next (`setCourse`).
+`DecodeThread` opens the next part two seconds early with its own reader and runs on into it; when its first picture is due, `Player::crossed`
+moves the project on. The clip before stays open too, so two are held in memory.
+
+`Exporter` gets the sections as a list of `ExportPart`. The sound is one line across all of them (`SoundLine`), so rounding at the cuts never adds up.
+
+A project with several clips is written as format 3. One clip used once is still written as 1 or 2, which older versions can open.
+`test_timeline` measures the pauses at the cuts.
 
 ## Osmo 360 II
 
@@ -46,8 +61,8 @@ header is 17% off in slow motion, so only the calibration is used. 6K modes have
 ## Stabilisation
 
 `Stabilizer` reads a clip's motion once and never changes, so threads can share it. For each picture,
-pass `stabilizer->bodyFromView(frame.time, settings)` to `makeUniforms`. An export copies `Player::stabilizer()` (may be null)
-and `Player::stabilizeSettings()` when it starts, and `Project` saves and undoes the settings. The view angles are relative to the stabilised view.
+pass `stabilizer->bodyFromView(frame.time, settings)` to `makeUniforms`. `Project::jobs()` gives an export each section's
+stabilizer (may be null) and settings, and `Project` saves and undoes the settings. The view angles are relative to the stabilised view.
 
 ## Tracking
 
@@ -59,7 +74,7 @@ A click usually means a whole person, but the model is often sure only of their 
 each of its answers, largest first, and takes the first it is then sure of.
 
 The path is `ProjectState::follow`. `FollowCamera` turns it into a view: pan and tilt from the subject, the rest from the keyframes.
-`Project::camera()` hands export the same thing. A project with a followed subject is written as format 2.
+`Project::jobs()` hands export the same thing. A project with a followed subject is written as format 2.
 
 The model is SAM 2.1 small, split into four ONNX files by `tools/export_tracker.py`, at half the usual picture size: four times
 quicker, and the window is already close in. Make the files once, before building: they are too big for the repository.

@@ -4,6 +4,9 @@
 
 **New**
 
+- Several clips in one project: import .osv files and ordinary video together, choose the parts you want and put them on one timeline
+- Drag sections into order, trim, split and remove them. Each has its own view, keyframes, tracking, stabilisation and colour
+- Export the whole timeline as one video
 - A new window, laid out like other video editors: menus at the top, the play buttons under the picture, settings in tabs on the right, and a timeline at the bottom with a row each for the video, the camera and tracking
 - A timeline that you can zoom
 - Every command has a button or a menu entry. The single-letter keys are gone, so a stray key press can't change your edit

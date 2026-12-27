@@ -284,7 +284,7 @@ Rectangle {
                                 Accessible.name: label + " " + (part.name ?? "")
                                 Image {
                                     id: still
-                                    visible: source != "" && block.width > 130
+                                    visible: source != "" && block.width > 180
                                     x: 14; y: 6; width: 78; height: 44
                                     source: block.part.picture ?? ""
                                     fillMode: Image.PreserveAspectCrop
