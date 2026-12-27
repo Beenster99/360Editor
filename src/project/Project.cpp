@@ -672,8 +672,10 @@ SectionJob Project::job(int i) const {
         const auto trail = makeTrail(*s.follow->path, j.stabilizer.get(), s.stabilize);
         const auto follow = std::make_shared<FollowCamera>(s.track, *s.follow, trail, s.follow->path->end);
         j.camera = [follow](double seconds) { return follow->at(seconds); };
+        j.sweep = [follow](double time, double from, double to) { return follow->sweep(time, from, to); };
     } else {
         j.camera = [track = s.track](double seconds) { return track.at(seconds); };
+        j.sweep = [track = s.track](double time, double from, double to) { return track.sweep(time, from, to); };
     }
     return j;
 }
@@ -741,6 +743,17 @@ void Project::showCamera() {
     // Standing on a keyframe shows exactly that keyframe, even if the frame's own time differs a little.
     const int key = m_player->playing() ? -1 : currentKey();
     m_view->setPose(poseAt(m_player->position(), key));
+}
+
+std::optional<Sweep> Project::sweepNow(double shutter) const {
+    if (shutter <= 0 || !m_view || !ready() || m_live || !m_player->is360() || outputFps() <= 0) return {};
+    const int key = m_player->playing() ? -1 : currentKey();
+    if (!(poseAt(m_player->position(), key) == m_view->pose())) return {};
+    const double time = key >= 0 ? here().track.keys[size_t(key)].time : m_player->position(), half = shutter / outputFps() / 2;
+    const Pace pace = this->pace();
+    const double watched = pace.watched(time), from = pace.clip(watched - half), to = pace.clip(watched + half);
+    if (const auto follow = followCamera()) return follow->sweep(time, from, to);
+    return here().track.sweep(time, from, to);
 }
 
 CameraPose Project::poseAt(double time, int key) const {

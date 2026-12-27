@@ -17,6 +17,12 @@ struct CameraPose {
     bool operator==(const CameraPose&) const = default;
 };
 
+// How the view moves while one picture is taken: where it is when the shutter opens and when it closes.
+struct Sweep {
+    CameraPose open, close;
+    bool operator==(const Sweep&) const = default;
+};
+
 inline constexpr double kNarrowestFov = 20;
 // The widest field of view that makes sense for a value of CameraPose::wide.
 double maxFov(double wide);
@@ -40,8 +46,10 @@ struct ViewUniforms {
     float flatMap[4];
     int32_t mode[4];
     float join[JoinFix::kSteps][4];
+    float endToBody[16];
+    float end[4];
 };
-static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3 + sizeof(JoinFix));
+static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3 + sizeof(JoinFix) + 64 + 16);
 
 // `bodyFromView` is Stabilizer::bodyFromView at the picture's time; leave it out for no stabilisation.
 // `lookSize` is LookTexture::size.
@@ -49,6 +57,10 @@ static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3 + sizeof
 ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
                           int outHeight, const Rotation& bodyFromView = kNoRotation,
                           const JoinFix* join = nullptr, int lookSize = 0);
+
+// Blurs the picture along `sweep`. Leaves it alone when that would not show, so a still view stays as sharp as it is.
+// `u` must come from makeUniforms with the same `bodyFromView` and size.
+void addSweep(ViewUniforms& u, const Sweep& sweep, int outWidth, int outHeight, const Rotation& bodyFromView = kNoRotation);
 
 // How far either side of the join both lenses still see clearly, in radians. 0 when that is too little to compare.
 double joinReach(const ClipInfo& clip);
