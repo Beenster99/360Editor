@@ -203,6 +203,29 @@ int main(int argc, char** argv) {
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::qWait(300);
 
+    // What is said, some of it chosen, with a caption in the picture.
+    std::string said;
+    double t = 1;
+    for (const char* sentence : {"Right, we are finally on the coast road.", "The sun is out and there is hardly any traffic.", "Um, I think the turning was back there.", "No, it is fine, this goes to the harbour as well.", "Look at that view!"}) {
+        for (const QString& w : QString(sentence).split(' ')) {
+            said += QString("%1 %2 %3\n").arg(int(t * 100)).arg(int(t * 100) + 25).arg(w).toStdString();
+            t += 0.3;
+        }
+        t += 0.35;
+    }
+    project.editSettings({}, [&](const Section& s, QVariantMap& settings) { settings["words.said"] = s.clip == project.here().clip ? QString::fromStdString(said) : QString(); });
+    project.setCaptions({{"show", true}});
+    project.removeTitle(0);
+    click("Sound");
+    click("Open the transcript");
+    at(5.2);
+    QQuickItem* text = need("What is said");
+    const auto from = session.transcript.text().indexOf("Um,"), to = session.transcript.text().indexOf("No,") - 1;
+    QMetaObject::invokeMethod(text, "select", Q_ARG(int, int(from)), Q_ARG(int, int(to)));
+    save(grab({window->width() * 0.3, 40, window->width() * 0.7, box("Help with this").bottom() - 40}), "transcript");
+    while (session.project.captions()["show"].toBool()) project.undo();
+    click("Back to the settings of the clip");
+
     click("Thumbnail");
     QTest::qWaitFor([&] { return session.thumbnail.searched() == 1; }, 60000);
     session.thumbnail.setTime(3);

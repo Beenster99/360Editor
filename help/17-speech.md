@@ -27,4 +27,6 @@ If it finds nothing, play the clip and check that you can hear yourself. If the 
 
 It finds any voice, not only yours. Someone else on the recording also turns the view to you, unless you leave that part out.
 
+To see what you say as words, make a [transcript](25-transcript).
+
 Listening happens on your own computer. Nothing is sent anywhere.

@@ -17,6 +17,7 @@
 #include "speech/VoiceSwitch.h"
 #include "thumbnail/ThumbnailMaker.h"
 #include "track/Tracker.h"
+#include "words/Transcript.h"
 
 class QQmlContext;
 
@@ -46,6 +47,8 @@ public:
     Highlights highlights{&player, &project};
     TravelView travel{&player, &project};
 
+    Transcript transcript{&player, &project};
+
     void give(QQmlContext* context);  // under the names the window knows
     // What an export in one of Exporter's shapes is made of.
     std::vector<ExportPart> parts(const QString& shape);
@@ -63,7 +66,10 @@ private:
     ExportPart part(SectionJob job, const QString& shape, double pop = 0);  // `pop` makes its colours stronger
     std::shared_ptr<MotionFinder> extraFrames();
 
+    std::vector<Title> lettering(double aspect) const;  // captions, and the titles over them
+
     std::shared_ptr<const TitleSet> m_titles;
+    int m_titlesVersion = -1;
     std::weak_ptr<MotionFinder> m_extraFrames;  // goes, with the memory it takes, when no export needs it
     // The neighbour as it was when last needed.
     struct {

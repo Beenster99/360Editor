@@ -120,6 +120,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
     context->setContextProperty("shadow", &shadow);
+    context->setContextProperty("transcript", &transcript);
     context->setContextProperty("light", &light);
 }
 
@@ -160,14 +161,25 @@ void Session::showLensAndEffects() {
 void Session::showTitles() {
     SphereView* view = player.view();
     if (!view) return;
-    const auto& titles = project.state().titles;
-    if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
+    if (!m_titles || m_titlesVersion != project.settingsVersion()) {
+        m_titlesVersion = project.settingsVersion();
+        if (auto all = lettering(project.aspect()); !m_titles || m_titles->titles() != all) m_titles = std::make_shared<TitleSet>(std::move(all));
+    }
+    const size_t captions = m_titles->titles().size() - project.state().titles.size();
+    const int solid = player.playing() || project.title() < 0 ? -1 : int(captions) + project.title();
     std::vector<Overlay> all;
     if (!project.previewing()) {
         all = gps.set()->at(project.now(), view->pixels());
-        for (Overlay& t : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title())) all.push_back(std::move(t));
+        for (Overlay& t : m_titles->at(project.now(), view->pixels(), solid)) all.push_back(std::move(t));
     }
     view->setOverlays(std::move(all));
+}
+
+std::vector<Title> Session::lettering(double aspect) const {
+    std::vector<Title> all = transcript.captionTitles(aspect);
+    const auto& titles = project.state().titles;
+    all.insert(all.end(), titles.begin(), titles.end());
+    return all;
 }
 
 void Session::showBlur() {
@@ -263,7 +275,8 @@ std::shared_ptr<MotionFinder> Session::extraFrames() {
 }
 
 OverlaysAt Session::overlays(const QString& shape) const {
-    auto titles = project.state().titles;
+    // The captions break their lines to fit each shape.
+    auto titles = lettering(shape == kSphere ? 16.0 / 9 : shapeAspect(shape));
     if (titles.empty() && project.state().gps.files.empty()) return {};
     const auto both = [gauges = gps.set()->copy()](const TitleSet& words, double seconds, QSize picture) {
         auto all = gauges->at(seconds, picture);
