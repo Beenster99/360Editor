@@ -80,6 +80,34 @@ void Player::open(const QUrl& file, bool lensSwapped, double at) {
     show(file.toLocalFile(), lensSwapped, at);
 }
 
+void Player::close() {
+    pause();
+    stopClock();
+    clearSound();
+    m_timer.stop();
+    m_motionPool.clear();
+    m_motions.clear();
+    ++m_job;  // an answer still on its way is no longer wanted
+    m_loading = m_waitingFrame = m_stale = false;
+    m_clip.reset();
+    m_path.clear();
+    m_proxy.reset();
+    m_preferProxy = m_usingProxy = m_lensSwapped = false;
+    m_now = {};
+    m_before.reset();
+    m_next.reset();
+    m_beside.reset();
+    m_error.clear();
+    m_position = m_shift = 0;
+    if (m_view) {
+        m_view->show(nullptr);
+        m_view->resetView();
+    }
+    emit clipChanged();
+    emit stabilizeChanged();
+    emit positionChanged();
+}
+
 void Player::show(const QString& clip, bool lensSwapped, double at, bool scrubbing) {
     const auto path = toPath(clip);
     if (path == m_path && lensSwapped == m_lensSwapped && (m_clip || m_loading)) return seek(at, scrubbing);

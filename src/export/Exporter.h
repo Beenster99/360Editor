@@ -17,6 +17,8 @@ class Exporter : public QObject {
     // How. Each is an index into the list of the same name.
     Q_PROPERTY(QStringList sizes READ sizes NOTIFY settingsChanged)
     Q_PROPERTY(QStringList rates READ rates CONSTANT)
+    Q_PROPERTY(QList<int> sizeLines READ sizeLines CONSTANT)    // the shorter side of each size
+    Q_PROPERTY(QList<double> rateValues READ rateValues CONSTANT)  // 0 for the same as the footage
     Q_PROPERTY(int size READ size WRITE setSize NOTIFY settingsChanged)
     Q_PROPERTY(int rate READ rate WRITE setRate NOTIFY settingsChanged)
     Q_PROPERTY(int quality READ quality WRITE setQuality NOTIFY settingsChanged)  // smaller, standard, best
@@ -49,9 +51,13 @@ public:
         QString shape = "16:9";  // "16:9", "9:16" or "1:1"
         QString name;            // for the file
         bool ready = false;
+        int lines = 2160;  // what the project asks for: the shorter side, and the frame rate or 0 for that of the footage
+        double rate = 0;
         bool operator==(const Subject&) const = default;
     };
-    void setSubject(const Subject& s) { change(m_subject, s); }
+    void setSubject(const Subject& s);
+    // Back to the size and frame rate of the project, after choosing others for one export.
+    Q_INVOKABLE void matchProject();
     // Asked for the parts, in order, when an export starts. It runs on another thread, so they must hold their own
     // copy of everything they need.
     void setParts(std::function<std::vector<ExportPart>()> parts) { m_parts = std::move(parts); }
@@ -61,6 +67,8 @@ public:
 
     QStringList sizes() const;
     QStringList rates() const;
+    QList<int> sizeLines() const;
+    QList<double> rateValues() const;
     int size() const { return m_size; }
     void setSize(int v) { change(m_size, v); }
     int rate() const { return m_rate; }

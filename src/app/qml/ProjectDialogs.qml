@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import "."
 
 // Opening, saving and the questions that go with them.
@@ -9,13 +10,21 @@ Item {
     property var afterSaving: null
 
     function open() { picker.open() }
-    function openFiles(files) { ifSafe(() => project.openAll(files)) }
+    // Clips opened into an empty project are its first clips, so nothing is lost.
+    function openFiles(files) {
+        const list = Array.from(files)
+        if (project.begun && project.mediaCount === 0 && !list.some(isProject)) project.openAll(list)
+        else ifSafe(() => project.openAll(list))
+    }
+    function newProject() { ifSafe(() => settingsDialog.openNew()) }
+    function settings() { settingsDialog.openCurrent() }
+    function isProject(file) { return file.toString().toLowerCase().endsWith(".360project") }
     function importClips() { importer.open() }
     function addMusic() { music.open() }
     // Clips join the project that is open. A project replaces it.
     function drop(files) {
         const list = Array.from(files)
-        if (list.some(f => f.toString().toLowerCase().endsWith(".360project"))) openFiles(list)
+        if (list.some(isProject)) openFiles(list)
         else project.importClips(list)
     }
     // Runs `action` at once, or after asking about work that would be lost.
@@ -43,6 +52,7 @@ Item {
     readonly property string clipFilter: qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)")
     readonly property string projectFilter: qsTr("360Editor project (*.360project)")
 
+    ProjectSettings { id: settingsDialog }
     FileDialog {
         id: picker
         title: qsTr("Open clips or a project")
@@ -96,6 +106,36 @@ Item {
         onAccepted: root.save()
         onDiscarded: { close(); root.finish() }
         onRejected: root.afterSaving = null
+    }
+    // Work that a crash or a power cut left behind. Closing the question keeps it for the next start.
+    Dialog {
+        id: leftBehind
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: 460
+        modal: true
+        padding: 20
+        background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 6 }
+        contentItem: ColumnLayout {
+            spacing: Theme.gap
+            Label { text: qsTr("Carry on with your unsaved work?"); color: Theme.text; font.pixelSize: 18; font.bold: true }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.text
+                text: qsTr("360Editor closed before “%1” was saved. This is your work as it was at %2. Your own project file has not been changed.").arg(recovery.found).arg(recovery.foundWhen)
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                PushButton { text: qsTr("Delete it"); onClicked: { recovery.forget(); leftBehind.close() } }
+                PushButton { text: qsTr("Not now"); onClicked: leftBehind.close() }
+                PushButton { text: qsTr("Open unsaved work"); highlighted: true; onClicked: { leftBehind.close(); root.ifSafe(() => recovery.open()) } }
+            }
+        }
+    }
+    Connections {
+        target: recovery
+        function onChanged() { if (recovery.found) leftBehind.open() }
     }
     Question {
         id: problem

@@ -11,7 +11,7 @@ ApplicationWindow {
     visible: true
     color: Theme.window
     title: named ? named + (project.dirty ? " *" : "") : qsTr("Open a clip to start")
-    readonly property string named: project.name || (project.mediaCount > 1 ? qsTr("New project") : player.loaded ? player.title : "")
+    readonly property string named: project.name || (project.begun || project.mediaCount > 1 ? qsTr("New project") : player.loaded ? player.title : "")
     palette {
         window: Theme.panel; windowText: Theme.text
         base: Theme.window; text: Theme.text; placeholderText: Theme.quiet
@@ -50,6 +50,9 @@ ApplicationWindow {
             EditorMenu {
                 id: menu
                 anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
+                onNewWanted: files.newProject()
+                onSettingsWanted: files.settings()
+                onRecentWanted: file => files.openFiles([file])
                 onOpenWanted: files.open()
                 onImportWanted: files.importClips()
                 onSaveWanted: files.save()
@@ -61,13 +64,13 @@ ApplicationWindow {
                 onHelpWanted: page => window.showHelp(page)
                 onQuitWanted: window.close()
             }
-            Label {
+            IconButton {
                 anchors.centerIn: parent
                 width: Math.min(implicitWidth, parent.width - 2 * Math.max(menu.width, actions.width) - 40)
-                elide: Text.ElideMiddle
-                text: window.named + (window.named && project.dirty ? qsTr(" (not saved)") : "")
-                color: Theme.quiet
-                font.pixelSize: 13
+                visible: window.named !== ""
+                text: window.named + (project.dirty ? qsTr(" (not saved)") : "")
+                tip: qsTr("Project settings")
+                onClicked: files.settings()
             }
             RowLayout {
                 id: actions
@@ -90,7 +93,7 @@ ApplicationWindow {
                 spacing: 0
                 SplitView.fillHeight: true
                 SplitView.minimumHeight: 260
-                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0; Layout.fillHeight: true; onImportWanted: files.importClips() }
+                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips() }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
@@ -121,27 +124,14 @@ ApplicationWindow {
                         }
                         TitleOverlay { anchors.fill: sphere }
                         TrackOverlay { view: sphere; anchors.fill: sphere }
-                        ColumnLayout {
+                        Welcome {
                             anchors.centerIn: parent
                             width: Math.min(parent.width - 48, 460)
-                            spacing: Theme.gap
                             visible: !player.loaded
-                            Label {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.Wrap
-                                color: player.error ? Theme.warning : Theme.text
-                                font.pixelSize: player.error ? 16 : 20
-                                text: player.loading ? qsTr("Opening…") : player.error ? player.error : qsTr("Drop your clips here")
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                visible: !player.loading && !player.error
-                                horizontalAlignment: Text.AlignHCenter
-                                color: Theme.quiet
-                                text: qsTr("360 clips (.osv) and ordinary video (.mp4, .mov)")
-                            }
-                            PushButton { visible: !player.loading; highlighted: true; text: qsTr("Open a clip"); onClicked: files.open(); Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 8 }
+                            onOpenWanted: files.open()
+                            onNewWanted: files.newProject()
+                            onImportWanted: files.importClips()
+                            onRecentWanted: file => files.openFiles([file])
                         }
                     }
                     Transport { Layout.fillWidth: true }

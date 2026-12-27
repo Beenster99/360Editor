@@ -41,18 +41,36 @@ struct Section {
     bool operator==(const Section&) const = default;
 };
 
-struct ProjectState {
+// Where the person was when the project was saved. It comes along with every save, but moving about is not a change.
+struct Bookmark {
+    bool media = false;  // looking at clip `index` on its own, instead of at section `index`
+    int index = 0;
+    double time = -1;  // of the clip, or -1 for its start
+    bool operator==(const Bookmark&) const { return true; }
+};
+
+// What the finished video should be, which the person chooses for the whole project.
+struct Output {
     QString shape = "16:9";
+    int lines = 2160;  // the shorter side
+    double fps = 0;    // or 0 for the same as the footage
+    bool operator==(const Output&) const = default;
+};
+
+struct ProjectState {
+    Output output;
     // The clips to choose from, each once. What is set on one of these is what a new section of it starts with.
     std::vector<Section> media;
     std::vector<Section> sections;  // the timeline, in order, without gaps
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
+    Bookmark place;
     bool operator==(const ProjectState&) const = default;
 };
 
 double shapeAspect(const QString& shape);  // width over height, 0 for a shape we don't know
+bool usable(const Output& output);
 
 bool saveProject(const QString& file, const ProjectState& state, QString& error);
 // Clip paths come back pointing at the footage if it can be found, even if all the files moved together.

@@ -1,16 +1,38 @@
-# Trimming and saving your work
+# Projects, trimming and undo
+
+A project is a file that holds your whole edit. Save it, close 360Editor, and carry on another day.
+
+## Start a project
+
+Choose **New project** in the **File** menu, or in the empty window. Choose what the finished video should be, then **Create project** and import your clips.
+
+| Setting | What it does |
+| --- | --- |
+| Picture shape | **16:9** for screens, **9:16** for phones, **1:1** for a square |
+| Frame size | How large the finished video is. **4K** fits together with other 4K footage |
+| Frame rate | The rate of the footage you will mix it with, or **Same as the footage** |
+
+To change them later, choose the project's name at the top of the window, or **Project settings** in the **File** menu. Every export starts from them, and you can still choose another size or rate for one export. The preview plays at the footage's own rate.
+
+You can also just open a clip and start. It becomes a project when you save it.
+
+## Save and come back
+
+Choose **Save** to save a project. It is a small file ending in .360project that holds your timeline and all your settings. It points to your clips and does not contain them, so keep the clips. **Save project as**, in the **File** menu, saves it under another name.
+
+Open a project with **Open**, or drop it on the window. **Open recent**, in the **File** menu, lists the last ones, and so does the empty window. A project opens at the place where you last saved it. If you move the clips and the project together they still find each other. Otherwise 360Editor asks where a clip is now.
+
+Projects from older versions open as before. A project with several clips can't be opened in version 0.4 or older.
+
+## If 360Editor closes unexpectedly
+
+While you edit, 360Editor keeps a separate copy of work you have not saved yet. After a crash or a power cut it offers that copy the next time you start. Choose **Open unsaved work** to carry on, then **Save**. At most the last few seconds are lost.
+
+Your own project file only changes when you choose **Save**. If you close 360Editor yourself and choose not to save, the copy is deleted.
 
 ## Trim
 
 Drag the yellow handles at the ends of the clip or section on the timeline. Or go to a frame and choose **Start here** or **End here**. Playback stays inside the part you keep. **Clear trim** brings the whole clip back.
-
-## Save
-
-Choose **Save** to save a project. It is a small file ending in .360project that holds your timeline and all your settings. It points to your clips and does not contain them, so keep the clips. **Save project as**, in the **File** menu, saves it under another name.
-
-Open a project with **Open**, or drop it on the window. If you move the clips and the project together they still find each other. Otherwise 360Editor asks where a clip is now.
-
-Projects from older versions open as before. A project with several clips can't be opened in version 0.4 or older.
 
 ## Undo
 

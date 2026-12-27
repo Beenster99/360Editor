@@ -111,7 +111,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     color: Theme.quiet
                     font.pixelSize: 12
-                    text: qsTr("Import more clips, or drop them here")
+                    text: project.mediaCount > 0 ? qsTr("Import more clips, or drop them here") : qsTr("Import clips, or drop them here")
                 }
             }
             Item { visible: !root.open; Layout.fillHeight: true }
