@@ -2,11 +2,13 @@
 // Synchronous and single-threaded by design: the player owns the thread.
 #pragma once
 
+#include "media/GpuPool.h"
 #include "media/SphereModel.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -18,7 +20,8 @@ namespace e360 {
 // A decoded picture: always NV12 (8 bit) or P010 (10 bit in the high bits of 16).
 class Picture {
 public:
-    explicit Picture(AVFrame* owned);
+    // With `gpu` the pixels are on the graphics card, and `owned` only describes them.
+    explicit Picture(AVFrame* owned, std::shared_ptr<const GpuPicture> gpu = nullptr);
     ~Picture();
     Picture(const Picture&) = delete;
     Picture& operator=(const Picture&) = delete;
@@ -26,14 +29,22 @@ public:
     int width() const;
     int height() const;
     bool tenBit() const;
-    const uint8_t* plane(int i) const;   // 0 = luma, 1 = interleaved chroma
+    // The pixels in system memory: 0 = luma, 1 = interleaved chroma. For a picture on the graphics card the
+    // first call fetches them, which is slow; nullptr if that fails.
+    const uint8_t* plane(int i) const;
     int stride(int i) const;
+    // Set when the picture is on the graphics card.
+    const GpuPicture* gpu() const { return m_gpu.get(); }
     bool fullRange() const;
     enum class Matrix { Bt601, Bt709, Bt2020 };
     Matrix matrix() const;
 
 private:
+    const AVFrame* pixels() const;
     AVFrame* m_frame;
+    std::shared_ptr<const GpuPicture> m_gpu;
+    mutable std::once_flag m_fetch;
+    mutable AVFrame* m_fetched = nullptr;
 };
 
 // The pictures that belong to one moment: one, or one per lens.
@@ -59,6 +70,12 @@ struct ClipInfo {
 
 struct ReaderOptions {
     bool hardware = true;
+    // Leave pictures on the graphics card for something that draws them there. Otherwise they are in system memory.
+    bool keepOnCard = false;
+    // For tests on machines with no video decoder: with keepOnCard, software pictures are put on the card too.
+    bool uploadSoftware = false;
+    // For tests: software pictures become 8 bit, which every Direct3D can share.
+    bool eightBit = false;
     SphereOptions sphere;
 };
 
@@ -81,6 +98,9 @@ public:
     // exact: the next call to next() returns the frame shown at `seconds`.
     // Otherwise it returns the keyframe at or before it, which is much quicker.
     bool seek(double seconds, bool exact);
+
+    // With keepOnCard: why the last picture had to go to system memory. Empty if it didn't.
+    std::string cardProblem() const;
 
 private:
     ClipReader();
