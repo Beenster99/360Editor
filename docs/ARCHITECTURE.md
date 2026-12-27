@@ -207,6 +207,19 @@ Give sizes as a part of the picture's shorter side, never in pixels, or an expor
 its pattern from the picture's time, so it is the same in both. A new effect needs a name in `Effects.h`, a few lines in
 `effects.frag` and an entry in `EffectsPanel.qml`.
 
+### Picture noise
+
+The setting `clean.picture` (0 to 1) makes `EffectPass` run `CleanPass` on the drawn view before the effects. It works on the view,
+not on the clip's own pictures: that is far fewer pixels, and it follows any way the view moves. Three steps, all shaders:
+
+1. `clean_find.frag` finds where each spot was in the picture before, from coarse to fine, in small copies of both.
+2. `clean_add.frag` fetches the cleaned past from there and adds the new picture to it, where the two agree. Alpha counts how many
+   pictures are in a pixel.
+3. `clean_smooth.frag` averages pixels with alike surroundings, the more so the fewer pictures a pixel holds.
+
+It keeps state, so the past is dropped at a cut, a jump or a change of size, and drawing the same picture twice counts once. Don't call
+a uniform `noise` or `step`: those are GLSL functions, get renamed for OpenGL, and then read as 0.
+
 ## Export
 
 `Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn

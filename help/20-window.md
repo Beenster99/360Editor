@@ -58,7 +58,7 @@ They belong to the section under the playhead, or to the clip you are looking at
 | **Track** | [Following a subject](09-track), [turning to you when you speak](17-speech) and [suggested moves](18-suggest) |
 | **Steady** | [Shake and horizon](05-stabilise) |
 | **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |
-| **Effects** | [Blur, glow, grain and others](16-effects) |
+| **Effects** | [Blur, glow, grain and others](16-effects), and [taking out picture noise](16-effects#take-out-picture-noise) |
 | **Sound** | [How loud the clip is](14-sound), and [cleaning up wind and noise](14-sound#clean-up-wind-and-noise) |
 | **Clip** | [Speed](15-speed), the [small preview file](03-playback), technical details and the [lens join](10-join) |
 
