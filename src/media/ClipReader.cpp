@@ -23,6 +23,7 @@ extern "C" {
 #include <cctype>
 #include <cmath>
 #include <deque>
+#include <map>
 #include <thread>
 #include <utility>
 
@@ -127,6 +128,7 @@ struct ClipReader::Impl {
     std::vector<int16_t> sound;
     double soundTime = 0.0;
     double startTime = 0.0;
+    int range = -1, matrix = -1;  // for a light copy: the colours of the clip, as FFmpeg numbers them
     double skipBefore = -1.0;  // frames ending before this are dropped (exact seek)
     bool drained = false;
 
@@ -238,6 +240,8 @@ struct ClipReader::Impl {
         FramePtr f(av_frame_alloc());
         while (avcodec_receive_frame(t.codec.get(), f.get()) >= 0) {
             const double time = seconds(t.stream, f->best_effort_timestamp);
+            if (range >= 0) f->color_range = AVColorRange(range);
+            if (matrix >= 0) f->colorspace = AVColorSpace(matrix);
             // Checked before the copy to system memory, which costs more than the decode.
             if (skipBefore < 0 || time + 0.5 / info.fps >= skipBefore) {
                 if (auto p = toPicture(t, f.get())) t.ready.emplace_back(time, std::move(p));
@@ -339,6 +343,7 @@ const ClipInfo& ClipReader::info() const { return d->info; }
 
 std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, const ReaderOptions& options,
                                              std::string& error) {
+    if (!options.lightOf.empty()) return openLight(path, options, error);
     std::unique_ptr<ClipReader> reader(new ClipReader);
     Impl& d = *reader->d;
     d.info.path = path;
@@ -445,6 +450,66 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
         const bool used = st == d.audioStream || std::find(videoStreams.begin(), videoStreams.end(), st) != videoStreams.end();
         st->discard = used ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
     }
+    return reader;
+}
+
+std::unique_ptr<ClipReader> ClipReader::openLight(const std::filesystem::path& path, ReaderOptions options,
+                                                  std::string& error) {
+    // What the clip says about itself. Remembered, because opening it takes longer than opening its copy.
+    struct Original {
+        std::filesystem::file_time_type written;
+        ClipInfo info;
+        int range, matrix;
+    };
+    static std::mutex mutex;
+    static std::map<std::pair<std::filesystem::path, bool>, Original> known;
+    const std::pair key(std::exchange(options.lightOf, {}), options.sphere.swapLenses);
+    std::error_code ec;
+    const auto written = std::filesystem::last_write_time(key.first, ec);
+    std::optional<Original> original;
+    {
+        std::lock_guard lock(mutex);
+        if (const auto it = known.find(key); it != known.end() && !ec && it->second.written == written) original = it->second;
+    }
+    if (!original) {
+        ReaderOptions look;
+        look.hardware = false;
+        look.sphere = options.sphere;
+        const auto whole = open(key.first, look, error);
+        if (!whole) return nullptr;
+        const AVCodecParameters* par = whole->d->video[0].stream->codecpar;
+        // Players guess the colours of an unmarked video from its size, which is not the same here.
+        const int matrix = par->color_space != AVCOL_SPC_UNSPECIFIED ? par->color_space : par->height < 720 ? AVCOL_SPC_SMPTE170M : AVCOL_SPC_BT709;
+        original = Original{written, whole->info(), par->color_range, matrix};
+        std::lock_guard lock(mutex);
+        known.insert_or_assign(key, *original);
+    }
+    auto reader = open(path, options, error);
+    if (!reader) return nullptr;
+    Impl& d = *reader->d;
+    d.startTime = 0;  // its pictures carry the clip's times as they are
+    d.range = original->range;
+    d.matrix = original->matrix;
+    ClipInfo info = original->info;
+    info.path = path;
+    info.light = true;
+    info.width = d.info.width;
+    info.height = d.info.height;
+    info.videoCodec = d.info.videoCodec;
+    info.decoder = d.info.decoder;
+    info.hasAudio = d.info.hasAudio;
+    if (info.sphere) {
+        SphereModel& s = *info.sphere;
+        const double x = info.width / 2.0 / s.lensWidth, y = double(info.height) / s.lensHeight;
+        for (Lens& l : s.lens) {
+            l.focal = {l.focal[0] * x, l.focal[1] * y};
+            l.centre = {l.centre[0] * x, l.centre[1] * y};
+        }
+        s.sideBySide = true;
+        s.lensWidth = info.width / 2;
+        s.lensHeight = info.height;
+    }
+    d.info = std::move(info);
     return reader;
 }
 

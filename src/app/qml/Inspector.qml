@@ -111,6 +111,7 @@ Rectangle {
                     page: "clip"
                     SpeedPanel { Layout.fillWidth: true }
                     ClipPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
+                    LightPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
                     JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
             }

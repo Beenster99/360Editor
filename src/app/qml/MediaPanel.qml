@@ -60,7 +60,7 @@ Item {
                     Accessible.role: Accessible.ListItem
                     Accessible.name: label
                     HoverHandler { id: hover }
-                    ToolTip.text: bad ? clip_.problem : qsTr("%1\nClick to look at it and choose a part").arg(label)
+                    ToolTip.text: bad ? clip_.problem : qsTr("%1\nClick to look at it and choose a part").arg(label) + (light.ready > 0 && light.has(clip_.clip) ? "\n" + qsTr("Has a light copy") : "")
                     ToolTip.visible: hover.hovered && !add.hovered && !remove.hovered
                     ToolTip.delay: 700
                     MouseArea { anchors.fill: parent; enabled: !card.bad; cursorShape: Qt.PointingHandCursor; onClicked: { project.lookAt(card.index); if (!root.roomy) root.open = false } }
@@ -115,6 +115,17 @@ Item {
                 }
             }
             Item { visible: !root.open; Layout.fillHeight: true }
+            ColumnLayout {
+                visible: root.open && light.making
+                Layout.fillWidth: true
+                Layout.margins: 10
+                spacing: 4
+                Label {
+                    text: light.waiting ? qsTr("Light copies wait") : light.left > 1 ? qsTr("Making %1 light copies").arg(light.left) : qsTr("Making a light copy")
+                    color: Theme.quiet; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true
+                }
+                ProgressBar { Layout.fillWidth: true; value: light.progress; palette.dark: Theme.accent; Accessible.name: qsTr("Progress of the light copy") }
+            }
         }
     }
     Rectangle { x: root.open ? root.full - 1 : parent.width - 1; width: 1; height: parent.height; color: Theme.window }

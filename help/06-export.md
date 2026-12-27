@@ -19,7 +19,7 @@ The video goes to your Videos folder unless you choose **Change**.
 | Frame rate | The rate of the footage you will mix it with. A lower rate skips frames and a higher one repeats them, so **Same as the footage** is smoothest. With clips of different rates, that is the one most of the video has. |
 | Sound | Clear the tick for a silent video, for example if you will add sound in another editor. It leaves out music too. |
 
-Exports always use the full-quality clip, even while you are playing the small preview file.
+Exports always use the full-quality clip, even while you are playing a [light copy](03-playback#light-copies) or the small preview file.
 
 ## 10-bit H.265 and ProRes
 

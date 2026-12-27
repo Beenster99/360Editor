@@ -43,6 +43,12 @@ Session::Session() {
             warning = tr("Missing from the export, because it could not be read: %1.").arg(bad.join(", ")).toStdString();
         return project.soundBed();
     });
+    // Light copies are made when nothing else wants the graphics card.
+    const auto share = [this] { light.setBusy(player.playing() || exporter.running() || tracker.running() || reframe.running()); };
+    connect(&player, &Player::playingChanged, this, share);
+    connect(&exporter, &Exporter::runningChanged, this, share);
+    connect(&tracker, &Tracker::stateChanged, this, share);
+    connect(&reframe, &AutoReframe::changed, this, share);
     exporter.setParts([this] { return parts(); });
     exporter.setOverlays([this]() -> OverlaysAt {
         if (project.state().titles.empty()) return {};
@@ -61,6 +67,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
     context->setContextProperty("colors", &colors);
+    context->setContextProperty("light", &light);
 }
 
 void Session::describe() {
@@ -105,7 +112,7 @@ void Session::showMix() {
 
 ExportPart Session::part(SectionJob job) {
     ExportPart p;
-    p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // never the small preview file
+    p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // always the original, whatever the preview plays
     p.reader.sphere.swapLenses = job.section.lensSwapped;
     p.camera = std::move(job.camera);
     p.stabilizer = std::move(job.stabilizer);

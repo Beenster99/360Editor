@@ -33,7 +33,9 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 ## Playing
 
-**A clip plays unevenly.** Turn on **Play the small preview file (.LRF)** in the **Clip** tab, if it is there. Then play the clip for a moment and look at **Show technical details** in the same tab. It should say *Pictures stay on the graphics card*. If it says they are copied through memory, connect the screen to the main graphics card and update its driver.
+**A clip plays unevenly.** Make a [light copy](03-playback#light-copies) of it in the **Clip** tab. If that doesn't help, play the clip for a moment and look at **Show technical details** in the same tab. It should say *Pictures stay on the graphics card*. If it says they are copied through memory, connect the screen to the main graphics card and update its driver.
+
+**Light copies are not being made.** They wait while you play, track or export. If there is a message in the **Clip** tab, it says what is wrong. Most often the drive is full: choose **Folder…** to put them on another one.
 
 **There is no sound.** Check the speaker under the picture. Then look in the **Sound** tab: **Mute** may be on for this section. Some clips are recorded without sound.
 

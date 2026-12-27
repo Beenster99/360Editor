@@ -124,3 +124,10 @@ target_link_libraries(test_reframe PRIVATE e360_reframe Qt6::Test)
 e360_needs_tracker(test_reframe)
 add_test(NAME reframe COMMAND test_reframe "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(reframe PROPERTIES FIXTURES_REQUIRED clip)
+
+# Light copies of large clips: made, played, and never exported. Needs a display.
+qt_add_executable(test_light test_light.cpp)
+target_link_libraries(test_light PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_light)
+add_test(NAME light COMMAND test_light "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(light PROPERTIES FIXTURES_REQUIRED "clip;motion")

@@ -19,7 +19,8 @@ namespace e360 {
 struct Stretch {
     int id = 0;
     std::filesystem::path clip;  // the original
-    std::filesystem::path file;  // what is read: the original, or the small preview file beside it
+    std::filesystem::path file;  // what is read: the original, or a smaller version of it
+    bool light = false;          // `file` is a light copy, see ReaderOptions::lightOf
     bool lensSwapped = false;
     double from = 0;
     double to = -1;  // the first moment left out, or -1 for the end of the clip. A real time when `out` is used.
@@ -70,7 +71,8 @@ public:
     ~DecodeThread() override;
 
     // Answers through Opened. Nothing is decoded until the first seek.
-    void open(int job, Stretch stretch);
+    // `anew` first closes every file that is open.
+    void open(int job, Stretch stretch, bool anew = false);
     void seek(Course course, double seconds, bool exact);
     // Changes what follows the stretch that is playing, while it plays. False if frames that are already waiting are
     // wrong now, and only a seek can help.
@@ -86,7 +88,7 @@ protected:
     void run() override;
 
 private:
-    struct OpenRequest { int job; Stretch stretch; };
+    struct OpenRequest { int job; Stretch stretch; bool anew; };
     struct SeekRequest { Course course; double seconds; bool exact; };
     struct Source {
         std::filesystem::path file;

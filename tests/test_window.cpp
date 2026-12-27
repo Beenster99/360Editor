@@ -415,6 +415,36 @@ int main(int argc, char** argv) {
         click("1×");
         check(project.speed() == 1 && std::abs(project.timelineLength() - normal) < 1e-6 && !find("At the end"), "back to normal");
 
+        // Light copies, further down the same tab.
+        QTemporaryDir copies;
+        session.light.setFolder(QUrl::fromLocalFile(copies.path()));
+        session.light.setEncoder("mpeg4");
+        const auto reach = [&](const QString& words) {
+            QQuickItem* item = need(words);
+            for (QQuickItem* up = item->parentItem(); up; up = up->parentItem())
+                if (up->property("contentY").isValid() && up->property("contentHeight").toDouble() > up->height()) {
+                    const double most = up->property("contentHeight").toDouble() - up->height();
+                    up->setProperty("contentY", std::clamp(up->property("contentY").toDouble() + item->mapToItem(up, {0, 0}).y() - up->height() / 2, 0.0, most));
+                    QTest::qWait(60);
+                    break;
+                }
+            click(words);
+        };
+        check(find("The clips of this project are small enough without them.") && !find("Folder…"), "small clips are not offered copies");
+        session.light.setLarge(1);
+        QTest::qWait(60);
+        reach(session.light.large() == 1 ? "Make a light copy" : QString("Make %1 light copies").arg(session.light.large()));
+        check(session.light.making(), "a button makes light copies");
+        check(QTest::qWaitFor([&] { return !session.light.making() && player.usingLight() && player.settled(); }, 60000), "and the player uses them: " + session.light.error());
+        reach("Play from light copies");
+        check(QTest::qWaitFor([&] { return player.usingOriginal() && player.settled(); }, 10000), "a tick goes back to the originals");
+        reach("Delete all…");
+        check(session.light.ready() > 0, "deleting asks first");
+        reach("Delete copies");
+        check(QTest::qWaitFor([&] { return !session.light.deleting(); }, 15000) && session.light.ready() == 0 && session.light.megabytes() == 0, "and then deletes");
+        session.light.setUse(true);
+        session.light.setLarge(8'000'000);
+
         // A title: add it, type, drag it in the picture and along the timeline.
         project.goTo(0.5);
         check(shows(one), "at the start");
