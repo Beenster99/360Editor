@@ -8,7 +8,6 @@
 #include <QGuiApplication>
 #include <QElapsedTimer>
 #include <QImage>
-#include <QPainter>
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
@@ -250,22 +249,6 @@ int main(int argc, char** argv) {
             CHECK(each < 250, "too slow: %.1f ms", each);
         }
     }
-    if (argc > 2) {  // to look at
-        QImage sheet(1280, 1440, QImage::Format_RGB32);
-        sheet.fill(QColor("#5f7f6a"));
-        QPainter p(&sheet);
-        for (int i = 0; i < 4; ++i) {
-            GpsLook l;
-            l.dial = i & 1;
-            l.nearby = l.box = i & 2;
-            l.miles = i & 1;
-            for (const Overlay& o : GaugeSet(l, {part}).at(35, {640, 720}))
-                p.drawImage(QPointF((i & 1) * 640 + o.place.x() * 640, (i / 2) * 720 + o.place.y() * 720), *o.image);
-        }
-        p.end();
-        sheet.save(argv[2]);
-    }
-
     // ---- in a project ----
     const QString clip = dir.filePath("CAM_20260930143040_0001_D.OSV"), second = dir.filePath("CAM_20260930143200_0002_D.OSV");
     if (!QFile::copy(argv[1], clip) || !QFile::copy(argv[1], second)) return 2;
