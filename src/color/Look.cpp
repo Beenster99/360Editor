@@ -114,8 +114,8 @@ const std::vector<Filter>& filters() {
 
 namespace {
 
+// Everything after the camera's profile.
 Rgb apply(const LookSettings& s, const std::optional<ColorMatch>& match, Rgb c) {
-    if (s.fromLog) c = dlogmCube()->at(c);
     if (match) c = mix(c, match->apply(c), float(s.matchAmount));
     if (s.lut) {
         limit(c);
@@ -139,7 +139,7 @@ std::optional<ColorMatch> matchOf(const LookSettings& s) {
 
 }  // namespace
 
-Rgb applyLook(const LookSettings& s, Rgb colour) { return apply(s, matchOf(s), colour); }
+Rgb applyLook(const LookSettings& s, Rgb colour) { return apply(s, matchOf(s), toNormal(s.filmed, colour)); }
 
 std::shared_ptr<const Cube> bakeLook(const LookSettings& s) {
     LookSettings does = s;  // without what has no effect
@@ -151,13 +151,17 @@ std::shared_ptr<const Cube> bakeLook(const LookSettings& s) {
     const auto match = matchOf(s);
     auto cube = std::make_shared<Cube>();
     // As fine as the finest table that goes in, within reason: DJI's own LUTs have 33 points a side.
-    cube->size = s.lut && s.lut->size > 33 ? 65 : 33;
+    const auto normal = profileCube(s.filmed);
+    cube->size = (s.lut && s.lut->size > 33) || (normal && normal->size > 33) ? 65 : 33;
     const int n = cube->size;
     cube->rgb.reserve(size_t(n * n * n));
     const float step = 1 / float(n - 1);
     for (int b = 0; b < n; ++b)
         for (int g = 0; g < n; ++g)
-            for (int r = 0; r < n; ++r) cube->rgb.push_back(apply(s, match, {float(r) * step, float(g) * step, float(b) * step}));
+            for (int r = 0; r < n; ++r) {
+                const Rgb c{float(r) * step, float(g) * step, float(b) * step};
+                cube->rgb.push_back(apply(s, match, !normal ? c : normal->size == n ? normal->rgb[cube->rgb.size()] : normal->at(c)));
+            }
     return cube;
 }
 

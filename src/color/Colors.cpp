@@ -49,7 +49,7 @@ void through(const Cube& cube, std::vector<uint8_t>& rgb) {
 }
 
 // What belongs to one clip and must not go to another with a grade.
-bool ownKey(const QString& key) { return key == "color.match" || key == "color.matchAmount" || key == "color.fromLog"; }
+bool ownKey(const QString& key) { return key == "color.match" || key == "color.matchAmount" || key == "color.profile" || key == "color.fromLog"; }
 
 bool seeClip(const ClipInfo& clip, const FrameSet& frames, const Rotation& bodyFromWindow, double fov, std::vector<uint8_t>& rgb) {
     std::vector<uint8_t> one;
@@ -59,7 +59,7 @@ bool seeClip(const ClipInfo& clip, const FrameSet& frames, const Rotation& bodyF
 }
 
 // The clip, or picture, that the first one should look like. A few moments of it, so that one odd frame can't decide.
-bool seeFile(const QString& file, std::vector<uint8_t>& rgb, bool& log, QString& error) {
+bool seeFile(const QString& file, std::vector<uint8_t>& rgb, Filmed& filmed, QString& error) {
     if (QImage image(file); !image.isNull()) {
         image = image.scaled(256, 256, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGB888);
         for (int y = 0; y < image.height(); ++y) rgb.insert(rgb.end(), image.constScanLine(y), image.constScanLine(y) + image.width() * 3);
@@ -72,7 +72,7 @@ bool seeFile(const QString& file, std::vector<uint8_t>& rgb, bool& log, QString&
         return false;
     }
     const ClipInfo& info = reader->info();
-    log = info.sphere && info.sphere->filmedInLog;
+    filmed = info.filmed;
     for (double part : {0.1, 0.3, 0.5, 0.7, 0.9}) {
         if (!reader->seek(part * info.duration, false)) continue;
         if (const auto f = reader->next()) seeClip(info, *f, kNoRotation, 100, rgb);
@@ -85,7 +85,7 @@ bool seeFile(const QString& file, std::vector<uint8_t>& rgb, bool& log, QString&
 struct Glimpses {
     QString clip;
     ReaderOptions options;
-    bool log = false;
+    bool special = false;  // not normal colour, which its preview file may be
     struct Stretch {
         CameraFunction camera;
         std::shared_ptr<const Stabilizer> stabilizer;  // may be null
@@ -102,7 +102,7 @@ ColorStats seeGlimpses(const Glimpses& g, const std::atomic<bool>& stop, QString
     const auto path = std::filesystem::path(g.clip.toStdU16String());
     std::unique_ptr<ClipReader> reader;
     // The small preview file shows the same and is far quicker to read.
-    if (const auto proxy = g.log ? std::nullopt : findProxy(path)) reader = ClipReader::open(*proxy, g.options, why);
+    if (const auto proxy = g.special ? std::nullopt : findProxy(path)) reader = ClipReader::open(*proxy, g.options, why);
     if (!reader) reader = ClipReader::open(path, g.options, why);
     if (!reader) {
         error = QString::fromStdString(why);
@@ -139,8 +139,10 @@ ColorStats seeGlimpses(const Glimpses& g, const std::atomic<bool>& stop, QString
     return measureColor(rgb);
 }
 
-void takeOutLog(std::vector<uint8_t>& rgb) {
-    through(*dlogmCube(), rgb);
+void makeNormal(std::vector<uint8_t>& rgb, const Filmed& filmed) {
+    LookSettings look;
+    look.filmed = filmed;
+    if (filmed.profile != ColorProfile::Normal) through(*bakeLook(look), rgb);
 }
 
 }  // namespace
@@ -200,7 +202,25 @@ void Colors::clearLut() {
     m_project->setSetting("color.lut", "");
 }
 
-void Colors::setFromLog(bool on) { m_project->setSetting("color.fromLog", on); }
+QVariantList Colors::profiles() const {
+    QVariantList out;
+    for (const ProfileName& p : e360::profiles()) out << QVariantMap{{"id", p.id}, {"name", tr(p.name)}};
+    return out;
+}
+QString Colors::profile() const {
+    for (const ProfileName& p : e360::profiles())
+        if (p.profile == m_look.filmed.profile) return p.id;
+    return {};
+}
+void Colors::setProfile(const QString& id) {
+    // The whole clip was filmed the same way. A match was worked out from the colours it had until now.
+    m_project->editSettings({}, [&, clip = m_project->here().clip](const Section& s, QVariantMap& settings) {
+        if (s.clip != clip) return;
+        for (const char* old : {"color.fromLog", "color.match", "color.matchAmount"}) settings.remove(old);
+        settings["color.profile"] = id;
+    });
+}
+bool Colors::profileFound() const { return m_player->clip() && m_player->clip()->filmed.profile != ColorProfile::Normal; }
 
 QString Colors::matchedTo() const { return m_project->setting("color.match").toMap()["name"].toString(); }
 void Colors::clearMatch() { m_project->setSetting("color.match", QVariantMap()); }
@@ -213,14 +233,14 @@ void Colors::matchTo(const QUrl& url) {
     m_matchProblem.clear();
     emit matchChanged();
     const Rotation camera = compose(view->bodyFromView(), poseMatrix(view->pose()));
-    m_pool.start([this, job = ++m_job, shown = view->shown(), camera, fov = view->pose().fov, file = url.toLocalFile(), log = fromLog()] {
+    m_pool.start([this, job = ++m_job, shown = view->shown(), camera, fov = view->pose().fov, file = url.toLocalFile(), filmed = m_look.filmed] {
         std::vector<uint8_t> mine, other;
         QString error;
-        bool otherLog = false;
+        Filmed otherFilmed;
         if (!seeClip(*shown->clip, shown->frames, camera, fov, mine)) error = tr("This clip's picture could not be read.");
-        else if (seeFile(file, other, otherLog, error)) {
-            if (log) takeOutLog(mine);
-            if (otherLog) takeOutLog(other);
+        else if (seeFile(file, other, otherFilmed, error)) {
+            makeNormal(mine, filmed);
+            makeNormal(other, otherFilmed);
         }
         QMetaObject::invokeMethod(this, [this, job, error, name = QFileInfo(file).fileName(), from = measureColor(mine), to = measureColor(other)] {
             if (job != m_job) return;
@@ -270,8 +290,8 @@ bool Colors::ofProject(const QVariantMap& settings) const {
 
 bool Colors::referenceGraded() const {
     if (clipCount() == 0) return false;
-    LookSettings look = const_cast<Colors*>(this)->lookOf(chosen(reference()).settings, false);
-    look.fromLog = false;
+    LookSettings look = const_cast<Colors*>(this)->lookOf(chosen(reference()).settings, {});
+    look.filmed = {};
     look.match.reset();
     look.matchAmount = 1;
     if (!look.lut) look.lutAmount = 1;
@@ -284,7 +304,7 @@ QVariantList Colors::clips() const {
     for (int i = 0; i < clipCount(); ++i) {
         const Section& s = chosen(i);
         const ClipFacts& facts = m_project->facts(s.clip);
-        const LookSettings look = const_cast<Colors*>(this)->lookOf(s.settings, facts.filmedInLog);
+        const LookSettings look = const_cast<Colors*>(this)->lookOf(s.settings, facts.filmed);
         Small& small = m_small[s.clip];
         if (small.plain != facts.picture || !(small.look == look)) {
             small = {facts.picture, facts.picture, look};
@@ -327,9 +347,9 @@ void Colors::evenOut(bool grade) {
         g.options.hardware = false;
         const Section& s = chosen(i);
         g.options.sphere.swapLenses = s.lensSwapped;
-        const LookSettings look = lookOf(s.settings, facts.filmedInLog);
-        g.log = facts.filmedInLog;
-        g.look.fromLog = look.fromLog;
+        const LookSettings look = lookOf(s.settings, facts.filmed);
+        g.special = facts.filmed.profile != ColorProfile::Normal || look.filmed.profile != ColorProfile::Normal;
+        g.look.filmed = look.filmed;
         // The others should look like the reference does now. But if it followed one of them until now, it leads as it was filmed.
         if (i == first && !ofProject(s.settings)) {
             g.look.match = look.match;
@@ -437,7 +457,7 @@ const Colors::Lut& Colors::lutFor(const QString& file) {
     return it->second;
 }
 
-LookSettings Colors::lookOf(const QVariantMap& settings, bool filmedInLog) {
+LookSettings Colors::lookOf(const QVariantMap& settings, const Filmed& filmed) {
     LookSettings s;
     const auto number = [&](const char* name, double low) {
         return std::clamp(settings.value(QStringLiteral("color.") + name, fallback(name)).toDouble(), low, low < -1 ? -low : 1.0);
@@ -453,8 +473,14 @@ LookSettings Colors::lookOf(const QVariantMap& settings, bool filmedInLog) {
     s.matchAmount = number("matchAmount", 0);
     s.filterAmount = number("filterAmount", 0);
     s.filter = settings.value("color.filter").toString().toStdString();
-    // The camera says whether it filmed in D-Log M, until the person says otherwise.
-    s.fromLog = settings.value("color.fromLog", filmedInLog).toBool();
+    // The file says how it was filmed, until the person says otherwise.
+    ColorProfile profile = filmed.profile;
+    // Projects from version 0.4 only know D-Log M.
+    if (const QVariant old = settings.value("color.fromLog"); old.isValid()) profile = old.toBool() ? ColorProfile::DLogM : ColorProfile::Normal;
+    const QString chosen = settings.value("color.profile").toString();
+    for (const ProfileName& p : e360::profiles())
+        if (chosen == QLatin1String(p.id)) profile = p.profile;
+    if (profile != ColorProfile::Normal) s.filmed = {profile, filmed.fullRange};
     const QVariantMap match = settings.value("color.match").toMap();
     if (LookSettings::Match m; fromList(match["from"].toList(), m.from) && fromList(match["to"].toList(), m.to)) s.match = m;
     s.lut = lutFor(settings.value("color.lut").toString()).cube;
@@ -463,7 +489,7 @@ LookSettings Colors::lookOf(const QVariantMap& settings, bool filmedInLog) {
 
 void Colors::update() {
     const auto clip = m_player->clip();
-    const LookSettings s = lookOf(m_project->here().settings, clip && clip->sphere && clip->sphere->filmedInLog);
+    const LookSettings s = lookOf(m_project->here().settings, clip ? clip->filmed : Filmed{});
     if (const QString file = m_project->setting("color.lut").toString(); file != m_lutFile) {
         m_lutFile = file;
         m_lutProblem = lutFor(file).problem;

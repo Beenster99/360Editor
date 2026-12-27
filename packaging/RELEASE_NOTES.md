@@ -1,5 +1,12 @@
 # Release notes
 
+## Next version
+
+**New**
+
+- Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
+- HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
+
 ## Version 0.5.0
 
 Edit a whole video in one place: several clips on a timeline, with transitions, titles, music, effects and subject tracking. This version also holds everything planned for versions 0.3 and 0.4.
@@ -21,7 +28,6 @@ Edit a whole video in one place: several clips on a timeline, with transitions, 
 - Every command has a button or a menu entry. The single-letter keys are gone, so a stray key press can't change your edit
 - Colour: filters, exposure, contrast, highlights, shadows, temperature, tint and saturation, in a tab of their own
 - Match a 360 clip to footage from another camera, so that the two cut together
-- Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
 - Export 10-bit H.265, or ProRes 422 HQ for editing
 - Effects for each section: blur, soft edges, sharpen, glow, vignette, film grain, colour fringe and pixelate, in a tab of their own
 - Use LUTs (.cube files), and convert D-Log M footage to normal colour

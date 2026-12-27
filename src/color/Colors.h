@@ -28,7 +28,9 @@ class Colors : public QObject {
     Q_PROPERTY(bool matching READ matching NOTIFY matchChanged)
     Q_PROPERTY(QString matchedTo READ matchedTo NOTIFY changed)  // the other clip's name, empty for none
     Q_PROPERTY(QString matchProblem READ matchProblem NOTIFY matchChanged)
-    Q_PROPERTY(bool fromLog READ fromLog WRITE setFromLog NOTIFY changed)
+    Q_PROPERTY(QVariantList profiles READ profiles CONSTANT)  // id and name of each
+    Q_PROPERTY(QString profile READ profile WRITE setProfile NOTIFY changed)  // the id of the one in use
+    Q_PROPERTY(bool profileFound READ profileFound NOTIFY changed)  // the clip itself says it is not normal colour
     // Evening out: every clip of the project made to look like one of them.
     // Each clip has: name, picture (with its colours as they are now), matchedTo, strength (0 to 1), problem.
     Q_PROPERTY(QVariantList clips READ clips NOTIFY clipsChanged)
@@ -78,12 +80,14 @@ public:
     Q_INVOKABLE void removeMatch(int clip);
     Q_INVOKABLE void removeAllMatches();  // those between clips of this project
 
-    bool fromLog() const { return m_look.fromLog; }
-    void setFromLog(bool on);
+    QVariantList profiles() const;
+    QString profile() const;
+    void setProfile(const QString& id);
+    bool profileFound() const;
     bool any() const { return m_cube != nullptr; }
     const LookSettings& look() const { return m_look; }
     // What a section's settings come to, for export.
-    LookSettings lookOf(const QVariantMap& settings, bool filmedInLog);
+    LookSettings lookOf(const QVariantMap& settings, const Filmed& filmed);
 
 signals:
     void changed();

@@ -410,6 +410,10 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
     d.info.height = par->height;
     if (par->sample_aspect_ratio.num > 0 && par->sample_aspect_ratio.den > 0)
         d.info.pixelAspect = av_q2d(par->sample_aspect_ratio);
+    d.info.filmed.fullRange = par->color_range == AVCOL_RANGE_JPEG;
+    d.info.filmed.profile = par->color_trc == AVCOL_TRC_ARIB_STD_B67 ? ColorProfile::Hlg
+                          : par->color_trc == AVCOL_TRC_SMPTE2084 ? ColorProfile::Pq
+                          : d.info.sphere ? d.info.sphere->profile : ColorProfile::Normal;
     d.info.videoCodec = avcodec_get_name(par->codec_id);
 
 #ifdef _WIN32

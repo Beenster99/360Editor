@@ -18,7 +18,8 @@ struct ClipFacts {
     QString error;  // why it can't be opened, fit to show a person
     double duration = 0, fps = 0;
     int width = 0, height = 0;
-    bool is360 = false, hasAudio = false, filmedInLog = false;
+    bool is360 = false, hasAudio = false;
+    Filmed filmed;
     std::optional<CameraModel> camera;  // set when the clip may have motion data
     QString picture;                    // an image as a data: address, empty until there is one
     bool usable() const { return known && error.isEmpty(); }
