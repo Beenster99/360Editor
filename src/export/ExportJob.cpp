@@ -76,7 +76,7 @@ public:
     ~EncodeBehind() { stop(true); }
 
     // Both return false once the encoder has failed; the reason comes from finish().
-    bool picture(QByteArray nv12) { return push({std::move(nv12), {}}); }
+    bool picture(QByteArray pixels) { return push({std::move(pixels), {}}); }
     bool sound(std::vector<int16_t> samples) { return push({{}, std::move(samples)}); }
 
     // Waits for everything to be encoded. False with `error` set if something could not be.
@@ -217,7 +217,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
         result.error = "The start of the export could not be found in the clip.";
         return;
     }
-    auto renderer = FrameRenderer::create(s.width, s.height, surface, result.error);
+    auto renderer = FrameRenderer::create(s.width, s.height, layoutFor(s.codec), surface, result.error);
     if (!renderer) return;
     renderer->setLook(s.look);
 
@@ -319,12 +319,12 @@ ExportResult runExport(const ExportSettings& settings, QOffscreenSurface* surfac
         // The old file may be open in another program. Never throw away a finished export for that.
         for (int i = 2; ec && i < 100; ++i) {
             result.output = settings.output.parent_path() / settings.output.stem();
-            result.output += " " + std::to_string(i) + ".mp4";
+            result.output += " " + std::to_string(i) + settings.output.extension().string();
             std::error_code none;
             if (!std::filesystem::exists(result.output, none)) std::filesystem::rename(part, result.output, ec);
         }
         if (ec) {
-            result.error = "The export finished but could not be renamed. Add .mp4 to the end of the .part file's name.";
+            result.error = "The export finished but could not be renamed. Take .part off the end of its name.";
             result.ok = false;
             return result;
         }

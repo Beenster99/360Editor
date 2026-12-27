@@ -42,7 +42,8 @@ int main(int argc, char** argv) {
     const QCommandLineOption trackTest("track-test", "Track a subject from the start of the clip, write how it went to <file> and quit.", "file");
     const QCommandLineOption at("at", "Where the --track-test subject is: pan and tilt in degrees.", "pan,tilt", "0,0");
     const QCommandLineOption processor("track-on-processor", "Track without the graphics card.");
-    args.addOptions({trackTest, at, processor, h264, shot, after, play, help, exportTo, speed});
+    const QCommandLineOption format("export-format", "The --export format: h265, h264, h265-10bit or prores.", "name", "h265");
+    args.addOptions({format, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
@@ -103,7 +104,9 @@ int main(int argc, char** argv) {
             if (!player.loading() && !player.error().isEmpty()) return QCoreApplication::exit(1);
             if (started || !exporter.ready()) return;
             started = true;
-            exporter.setH265(!args.isSet(h264));
+            const auto chosen = QStringList{"h265", "h264", "h265-10bit", "prores"}.indexOf(args.isSet(h264) ? "h264" : args.value(format));
+            if (chosen < 0) return QCoreApplication::exit(1);
+            exporter.setFormat(int(chosen));
             exporter.run(QUrl::fromLocalFile(QFileInfo(args.value(exportTo)).absoluteFilePath()));
         };
         QObject::connect(&exporter, &e360::Exporter::settingsChanged, &app, begin, Qt::QueuedConnection);

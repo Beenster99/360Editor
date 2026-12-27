@@ -51,6 +51,12 @@ struct Candidate {
 
 // Best first. Each one that this PC lacks fails to open within a moment.
 std::vector<Candidate> candidates(VideoCodec codec) {
+    if (codec == VideoCodec::ProRes) return {{"prores_ks", "the processor", {{"profile", "hq"}, {"vendor", "apl0"}}, 0}};
+    // Windows' own encoder makes only 8 bits.
+    if (codec == VideoCodec::H265Ten)
+        return {{"hevc_nvenc", "NVIDIA graphics card", {{"preset", "p5"}, {"tune", "hq"}, {"rc", "vbr"}, {"spatial-aq", "1"}, {"profile", "main10"}}, 0},
+                {"hevc_amf", "AMD graphics card", {{"usage", "transcoding"}, {"quality", "quality"}, {"rc", "vbr_peak"}, {"profile", "main10"}, {"bitdepth", "10"}}, 0},
+                {"hevc_qsv", "Intel graphics", {{"preset", "slow"}, {"profile", "main10"}}, 0}};
     const bool h264 = codec == VideoCodec::H264;
     std::vector<std::pair<const char*, const char*>> nvidia{{"preset", "p5"}, {"tune", "hq"}, {"rc", "vbr"}, {"spatial-aq", "1"}};
     if (h264) nvidia.push_back({"profile", "high"});
@@ -65,6 +71,17 @@ std::vector<Candidate> candidates(VideoCodec codec) {
 }
 
 }  // namespace
+
+const char* fileSuffix(VideoCodec codec) { return codec == VideoCodec::ProRes ? ".mov" : ".mp4"; }
+
+PixelLayout layoutFor(VideoCodec codec) {
+    return codec == VideoCodec::ProRes ? PixelLayout::P210 : codec == VideoCodec::H265Ten ? PixelLayout::P010 : PixelLayout::Nv12;
+}
+
+int64_t pictureBytes(PixelLayout layout, int width, int height) {
+    const int64_t luma = int64_t(width) * height;
+    return layout == PixelLayout::Nv12 ? luma * 3 / 2 : layout == PixelLayout::P010 ? luma * 3 : luma * 4;
+}
 
 Rate exactRate(double fps) {
     for (int whole : {24, 25, 30, 48, 50, 60, 100, 120}) {
@@ -83,6 +100,7 @@ struct VideoWriter::Impl {
     std::unique_ptr<AVPacket, PacketFree> packet{av_packet_alloc()};
     std::vector<int16_t> pending;  // sound short of a whole AAC frame
     int64_t pictures = 0, samples = 0;
+    PixelLayout layout = PixelLayout::Nv12;
     std::string name;
 
     CodecPtr openVideo(const WriterOptions& o, const Candidate& c) {
@@ -91,13 +109,21 @@ struct VideoWriter::Impl {
         CodecPtr ctx(avcodec_alloc_context3(codec));
         ctx->width = o.width;
         ctx->height = o.height;
-        ctx->pix_fmt = AV_PIX_FMT_NV12;
+        ctx->pix_fmt = layout == PixelLayout::P210   ? AV_PIX_FMT_YUV422P10LE
+                       : layout == PixelLayout::P010 ? AV_PIX_FMT_P010LE
+                                                     : AV_PIX_FMT_NV12;
         ctx->time_base = {o.fps.den, o.fps.num};
         ctx->framerate = {o.fps.num, o.fps.den};
         ctx->sample_aspect_ratio = {1, 1};
-        ctx->bit_rate = o.bitRate;
-        ctx->rc_max_rate = o.bitRate * 3 / 2;
-        ctx->rc_buffer_size = int(std::min<int64_t>(o.bitRate * 2, INT32_MAX));
+        if (o.codec == VideoCodec::ProRes) {  // sets its own size, and works on parts of a picture side by side
+            ctx->thread_count = 0;
+            ctx->thread_type = FF_THREAD_SLICE;
+            ctx->field_order = AV_FIELD_PROGRESSIVE;
+        } else {
+            ctx->bit_rate = o.bitRate;
+            ctx->rc_max_rate = o.bitRate * 3 / 2;
+            ctx->rc_buffer_size = int(std::min<int64_t>(o.bitRate * 2, INT32_MAX));
+        }
         // A keyframe every second keeps scrubbing quick in other editors.
         ctx->gop_size = std::max(1, int(std::lround(o.fps.value())));
         ctx->max_b_frames = c.bFrames;
@@ -114,15 +140,16 @@ struct VideoWriter::Impl {
         return ctx;
     }
 
-    CodecPtr openAudio() {
-        const AVCodec* codec = avcodec_find_encoder(AV_CODEC_ID_AAC);
+    // Editors expect plain samples beside ProRes.
+    CodecPtr openAudio(bool plain) {
+        const AVCodec* codec = avcodec_find_encoder(plain ? AV_CODEC_ID_PCM_S16LE : AV_CODEC_ID_AAC);
         if (!codec) return nullptr;
         CodecPtr ctx(avcodec_alloc_context3(codec));
         ctx->sample_rate = ClipReader::kAudioRate;
-        ctx->sample_fmt = AV_SAMPLE_FMT_FLTP;
+        ctx->sample_fmt = plain ? AV_SAMPLE_FMT_S16 : AV_SAMPLE_FMT_FLTP;
         ctx->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
         ctx->time_base = {1, ClipReader::kAudioRate};
-        ctx->bit_rate = 256000;
+        if (!plain) ctx->bit_rate = 256000;
         if (output->oformat->flags & AVFMT_GLOBALHEADER) ctx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
         if (avcodec_open2(ctx.get(), codec, nullptr) < 0) return nullptr;
         return ctx;
@@ -165,7 +192,8 @@ struct VideoWriter::Impl {
         f->sample_rate = audio->sample_rate;
         f->nb_samples = frames;
         if (av_frame_get_buffer(f.get(), 0) < 0) return false;
-        for (int c = 0; c < 2; ++c) {
+        if (audio->sample_fmt == AV_SAMPLE_FMT_S16) std::memcpy(f->data[0], in, size_t(frames) * 4);
+        else for (int c = 0; c < 2; ++c) {
             auto* out = reinterpret_cast<float*>(f->extended_data[c]);
             for (int i = 0; i < frames; ++i) out[i] = float(in[i * 2 + c]) / 32768.0f;
         }
@@ -186,11 +214,12 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
     const auto u8 = file.u8string();
     const std::string name(reinterpret_cast<const char*>(u8.data()), u8.size());
     AVFormatContext* raw = nullptr;
-    if (avformat_alloc_output_context2(&raw, nullptr, "mp4", name.c_str()) < 0) {
-        error = "The .mp4 file could not be set up.";
+    if (avformat_alloc_output_context2(&raw, nullptr, options.codec == VideoCodec::ProRes ? "mov" : "mp4", name.c_str()) < 0) {
+        error = "The video file could not be set up.";
         return nullptr;
     }
     d.output.reset(raw);
+    d.layout = layoutFor(options.codec);
 
     std::vector<Candidate> tries = candidates(options.codec);
     if (!options.encoder.empty()) tries = {{options.encoder.c_str(), options.encoder.c_str(), {}, 0}};
@@ -200,7 +229,9 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
             break;
         }
     if (!d.video) {
-        error = options.codec == VideoCodec::H265
+        error = options.codec == VideoCodec::H265Ten ? "This PC's graphics card can't make 10-bit H.265 video. Choose H.265 or ProRes and try again."
+                : options.codec == VideoCodec::ProRes ? "ProRes video can't be made at this size."
+                : options.codec == VideoCodec::H265
                     ? "This PC can't make H.265 video at this size. Choose H.264 and try again."
                     : "This PC can't make H.264 video at this size. Update the graphics driver, or choose a smaller size.";
         return nullptr;
@@ -210,7 +241,7 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
     // The tag that Windows, Apple and Adobe software expect for H.265.
     if (d.video->codec_id == AV_CODEC_ID_HEVC) d.videoStream->codecpar->codec_tag = MKTAG('h', 'v', 'c', '1');
     if (options.sound) {
-        d.audio = d.openAudio();
+        d.audio = d.openAudio(options.codec == VideoCodec::ProRes);
         if (!d.audio) {
             error = "The sound encoder could not start.";
             return nullptr;
@@ -226,7 +257,7 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
     return w;
 }
 
-bool VideoWriter::writePicture(const uint8_t* nv12, std::string& error) {
+bool VideoWriter::writePicture(const uint8_t* pixels, std::string& error) {
     AVCodecContext* ctx = d->video.get();
     FramePtr f(av_frame_alloc());
     f->format = ctx->pix_fmt;
@@ -242,19 +273,29 @@ bool VideoWriter::writePicture(const uint8_t* nv12, std::string& error) {
     f->color_trc = ctx->color_trc;
     f->chroma_location = ctx->chroma_sample_location;
     const size_t w = size_t(ctx->width), h = size_t(ctx->height);
-    for (size_t y = 0; y < h; ++y) std::memcpy(f->data[0] + ptrdiff_t(y) * f->linesize[0], nv12 + y * w, w);
-    for (size_t y = 0; y < h / 2; ++y) {
-        const uint8_t* in = nv12 + (h + y) * w;
-        if (f->format == AV_PIX_FMT_NV12) {
-            std::memcpy(f->data[1] + ptrdiff_t(y) * f->linesize[1], in, w);
-            continue;
-        }
-        uint8_t* cb = f->data[1] + ptrdiff_t(y) * f->linesize[1];
-        uint8_t* cr = f->data[2] + ptrdiff_t(y) * f->linesize[2];
+    const size_t row = d->layout == PixelLayout::Nv12 ? w : w * 2, colourRows = d->layout == PixelLayout::P210 ? h : h / 2;
+    const auto line = [&](int plane, size_t y) { return f->data[plane] + ptrdiff_t(y) * f->linesize[plane]; };
+    // Planar formats keep Cb and Cr apart, and their 10 bits at the bottom.
+    const auto split = [&]<class T>(const T* in, T* cb, T* cr, int shift) {
         for (size_t x = 0; x < w / 2; ++x) {
-            cb[x] = in[x * 2];
-            cr[x] = in[x * 2 + 1];
+            cb[x] = T(in[x * 2] >> shift);
+            cr[x] = T(in[x * 2 + 1] >> shift);
         }
+    };
+    for (size_t y = 0; y < h; ++y) {
+        const uint8_t* in = pixels + y * row;
+        if (f->format == AV_PIX_FMT_YUV422P10LE) {
+            const auto* from = reinterpret_cast<const uint16_t*>(in);
+            auto* to = reinterpret_cast<uint16_t*>(line(0, y));
+            for (size_t x = 0; x < w; ++x) to[x] = uint16_t(from[x] >> 6);
+        } else std::memcpy(line(0, y), in, row);
+    }
+    for (size_t y = 0; y < colourRows; ++y) {
+        const uint8_t* in = pixels + (h + y) * row;
+        if (f->format == AV_PIX_FMT_YUV422P10LE)
+            split(reinterpret_cast<const uint16_t*>(in), reinterpret_cast<uint16_t*>(line(1, y)), reinterpret_cast<uint16_t*>(line(2, y)), 6);
+        else if (f->format == AV_PIX_FMT_YUV420P) split(in, line(1, y), line(2, y), 0);
+        else std::memcpy(line(1, y), in, row);
     }
     f->pts = d->pictures++;
     return d->encode(ctx, d->videoStream, f.get(), error);

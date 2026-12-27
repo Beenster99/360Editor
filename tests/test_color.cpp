@@ -191,7 +191,7 @@ int main(int argc, char** argv) {
         WriterOptions o;
         o.codec = codec;
         std::string error;
-        if (VideoWriter::open(std::filesystem::path(dir.path().toStdU16String()) / "probe.mp4", o, error)) encoder = "real", exporter.setH265(codec == VideoCodec::H265);
+        if (VideoWriter::open(std::filesystem::path(dir.path().toStdU16String()) / "probe.mp4", o, error)) encoder = "real", exporter.setCodec(codec);
     }
     if (encoder.empty()) exporter.setEncoder("mpeg4");
     exporter.setEnd(0.1);

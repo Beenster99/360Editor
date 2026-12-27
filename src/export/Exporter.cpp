@@ -14,6 +14,7 @@ namespace e360 {
 namespace {
 
 constexpr int kShortSide[] = {2160, 1440, 1080};
+constexpr VideoCodec kFormats[] = {VideoCodec::H265, VideoCodec::H264, VideoCodec::H265Ten, VideoCodec::ProRes};  // as formats()
 constexpr double kRates[] = {0, 24000 / 1001.0, 24, 25, 30000 / 1001.0, 30, 50, 60000 / 1001.0, 60};
 
 std::filesystem::path toPath(const QUrl& url) { return std::filesystem::path(url.toLocalFile().toStdU16String()); }
@@ -51,6 +52,16 @@ QStringList Exporter::sizes() const {
     return out;
 }
 
+QStringList Exporter::formats() const {
+    return {tr("H.265: smaller files"), tr("H.264: plays everywhere"), tr("H.265 10-bit: smoother skies"), tr("ProRes 422 HQ: for editing, very large")};
+}
+
+int Exporter::format() const { return int(std::find(std::begin(kFormats), std::end(kFormats), m_codec) - std::begin(kFormats)); }
+
+void Exporter::setFormat(int index) {
+    if (index >= 0 && index < int(std::size(kFormats))) setCodec(kFormats[index]);
+}
+
 QStringList Exporter::rates() const {
     QStringList out{tr("Same as the clip")};
     for (size_t i = 1; i < std::size(kRates); ++i) out << tr("%1 fps").arg(QString::number(kRates[i], 'g', 4));
@@ -69,22 +80,24 @@ double Exporter::seconds() const {
 
 int64_t Exporter::bitRate() const {
     // Bits for each pixel shown. H.264 needs about half as much again for the same picture.
+    // ProRes always takes about this much, whatever is in the picture.
+    if (m_codec == VideoCodec::ProRes) return int64_t(double(pixels(m_size).width()) * pixels(m_size).height() * fps() * 3.55);
     constexpr double kBits[] = {0.10, 0.20, 0.32};
     const QSize p = pixels(m_size);
     // Neighbouring frames differ less at high rates, so twice the frames need fewer than twice the bits.
     const double frames = std::pow(std::max(1.0, fps()) / 30, 0.75) * 30;
-    const double bits = double(p.width()) * p.height() * frames * kBits[std::clamp(m_quality, 0, 2)] * (m_h265 ? 1 : 1.5);
+    const double bits = double(p.width()) * p.height() * frames * kBits[std::clamp(m_quality, 0, 2)] * (m_codec == VideoCodec::H264 ? 1.5 : 1);
     return int64_t(std::clamp(bits, 4e6, 200e6));
 }
 
-double Exporter::megabytes() const { return seconds() * (double(bitRate()) + (m_sound ? 256e3 : 0)) / 8e6; }
+double Exporter::megabytes() const { return seconds() * (double(bitRate()) + (!m_sound ? 0 : m_codec == VideoCodec::ProRes ? 1536e3 : 256e3)) / 8e6; }
 
 QUrl Exporter::suggestedFile() const {
     QString folder = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
     if (folder.isEmpty() || !QDir(folder).exists()) folder = QDir::homePath();
     const QString base = folder + '/' + QFileInfo(m_player->title()).completeBaseName() + tr(" reframed");
-    QString name = base + ".mp4";
-    for (int i = 2; QFileInfo::exists(name); ++i) name = QStringLiteral("%1 %2.mp4").arg(base).arg(i);
+    QString name = base + suffix();
+    for (int i = 2; QFileInfo::exists(name); ++i) name = QStringLiteral("%1 %2%3").arg(base).arg(i).arg(suffix());
     return QUrl::fromLocalFile(name);
 }
 
@@ -126,7 +139,7 @@ void Exporter::run(const QUrl& file) {
     s.width = pixels(m_size).width();
     s.height = pixels(m_size).height();
     s.fps = kRates[std::clamp(m_rate, 0, int(std::size(kRates)) - 1)];
-    s.codec = m_h265 ? VideoCodec::H265 : VideoCodec::H264;
+    s.codec = m_codec;
     s.bitRate = bitRate();
     s.sound = m_sound;
     s.encoder = m_forcedEncoder;

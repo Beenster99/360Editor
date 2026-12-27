@@ -38,8 +38,8 @@ Dialog {
         id: saver
         title: qsTr("Save the export as")
         fileMode: FileDialog.SaveFile
-        defaultSuffix: "mp4"
-        nameFilters: [qsTr("MP4 video (*.mp4)")]
+        defaultSuffix: exporter.suffix.slice(1)
+        nameFilters: [exporter.suffix === ".mov" ? qsTr("QuickTime video (*.mov)") : qsTr("MP4 video (*.mp4)")]
         onAccepted: root.file = selectedFile
     }
     Dialog {
@@ -94,12 +94,14 @@ Dialog {
             Label { text: qsTr("Format"); color: Theme.quiet }
             Choice {
                 Accessible.name: qsTr("Format")
-                model: [qsTr("H.265: smaller files"), qsTr("H.264: plays everywhere")]
-                currentIndex: exporter.h265 ? 0 : 1
-                onActivated: i => exporter.h265 = i === 0
+                model: exporter.formats
+                currentIndex: exporter.format
+                // The file keeps its name and place, but each format has its own ending.
+                onActivated: i => { exporter.format = i; root.file = root.file.toString().replace(/\.(mp4|mov)$/i, "") + exporter.suffix }
             }
-            Label { text: qsTr("Quality"); color: Theme.quiet }
+            Label { visible: exporter.hasQuality; text: qsTr("Quality"); color: Theme.quiet }
             Choice {
+                visible: exporter.hasQuality
                 Accessible.name: qsTr("Quality")
                 model: [qsTr("Smaller file"), qsTr("Standard"), qsTr("Best, for more editing")]
                 currentIndex: exporter.quality

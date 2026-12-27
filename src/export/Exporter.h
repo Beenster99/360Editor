@@ -26,7 +26,10 @@ class Exporter : public QObject {
     Q_PROPERTY(int size READ size WRITE setSize NOTIFY settingsChanged)
     Q_PROPERTY(int rate READ rate WRITE setRate NOTIFY settingsChanged)
     Q_PROPERTY(int quality READ quality WRITE setQuality NOTIFY settingsChanged)  // smaller, standard, best
-    Q_PROPERTY(bool h265 READ h265 WRITE setH265 NOTIFY settingsChanged)
+    Q_PROPERTY(QStringList formats READ formats CONSTANT)
+    Q_PROPERTY(int format READ format WRITE setFormat NOTIFY settingsChanged)
+    Q_PROPERTY(QString suffix READ suffix NOTIFY settingsChanged)            // of the file, with its dot
+    Q_PROPERTY(bool hasQuality READ hasQuality NOTIFY settingsChanged)       // ProRes has only one
     Q_PROPERTY(bool sound READ sound WRITE setSound NOTIFY settingsChanged)
     Q_PROPERTY(double seconds READ seconds NOTIFY settingsChanged)
     Q_PROPERTY(double megabytes READ megabytes NOTIFY settingsChanged)  // an estimate
@@ -63,8 +66,13 @@ public:
     void setRate(int v) { change(m_rate, v); }
     int quality() const { return m_quality; }
     void setQuality(int v) { change(m_quality, v); }
-    bool h265() const { return m_h265; }
-    void setH265(bool v) { change(m_h265, v); }
+    QStringList formats() const;
+    int format() const;
+    void setFormat(int index);
+    VideoCodec codec() const { return m_codec; }
+    void setCodec(VideoCodec v) { change(m_codec, v); }
+    QString suffix() const { return QString::fromLatin1(fileSuffix(m_codec)); }
+    bool hasQuality() const { return m_codec != VideoCodec::ProRes; }
     bool sound() const { return m_sound; }
     void setSound(bool v) { change(m_sound, v); }
     double seconds() const;
@@ -113,7 +121,8 @@ private:
     double m_start = 0, m_end = 0;
     QString m_shape = "16:9";
     int m_size = 0, m_rate = 0, m_quality = 1;
-    bool m_h265 = true, m_sound = true;
+    VideoCodec m_codec = VideoCodec::H265;
+    bool m_sound = true;
     std::string m_forcedEncoder;
 
     std::unique_ptr<QOffscreenSurface> m_surface;

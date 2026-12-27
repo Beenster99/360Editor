@@ -6,4 +6,4 @@ target_include_directories(e360_export PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(e360_export PUBLIC e360_player PRIVATE Qt6::GuiPrivate)
 qt_add_shaders(e360_export "e360_export_shaders" PREFIX "/e360" BASE shaders
   GLSL "330,300es" HLSL 50 MSL 12
-  FILES shaders/nv12.frag)
+  FILES shaders/yuv.frag)
