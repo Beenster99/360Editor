@@ -3,16 +3,16 @@
 The view can follow a person or an object by itself, all the way round the camera.
 
 1. Go to where the subject first matters and pause. Turn the view so that you can see it.
-2. Press **T**, or choose **Pick a subject**.
+2. Open the **Track** tab and choose **Pick a subject**.
 3. Click the subject. To choose exactly what to follow, drag a box round it instead.
-4. Watch it being followed, or wait for it to finish. Then press **Space** to play.
+4. Watch it being followed, or wait for it to finish. Then play it back.
 
-Tracking runs forward from where you are to the end of the clip, or to the end of your trim. To track less, trim first, or choose **Stop here**. Moving the playhead also stops it. The blue line under the timeline shows which part is followed.
+Tracking runs forward from where you are to the end of the clip, or to the end of your trim. To track less, trim first, or choose **Stop here**. Moving the playhead also stops it. The green bar in the **Tracking** row of the timeline shows which part is followed.
 
 | To do this | Do this |
 | --- | --- |
 | Place the subject to one side | Turn the view |
-| Put it back in the middle | Choose **Centre the subject**, or press **R** |
+| Put it back in the middle | Choose **Centre the subject** |
 | Zoom in or out | Use the mouse wheel, as always |
 | Make the view move more gently, or keep up better | Change **Calmness** |
 | Go back to the view without tracking | Choose **Stop following** |
@@ -29,7 +29,7 @@ Tracking does best with a subject that stands out from what is behind it. A box 
 
 ## Editing by hand
 
-**Turn into keyframes** replaces tracking with keyframes that make the same moves. You can then [change them one by one](07-keyframes). Press **Ctrl+Z** to go back to tracking.
+**Turn into keyframes** replaces tracking with keyframes that make the same moves. You can then [change them one by one](07-keyframes). Choose **Undo** to go back to tracking.
 
 ## How fast it is
 

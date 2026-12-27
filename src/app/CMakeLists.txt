@@ -12,15 +12,19 @@ target_link_libraries(360Editor PRIVATE e360_player e360_project e360_render e36
 
 e360_needs_tracker(360Editor)
 
-qt_add_resources(360Editor "ui" PREFIX "/ui" BASE qml
-  FILES qml/Main.qml qml/Theme.qml qml/ViewPanel.qml qml/Transport.qml qml/HelpWindow.qml qml/LabelledSlider.qml qml/StabilizePanel.qml qml/TrackPanel.qml qml/TrackOverlay.qml
-        qml/KeyframeStrip.qml qml/ProjectDialogs.qml qml/ViewPresets.qml qml/qmldir)
-qt_add_resources(360Editor "export_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/export/qml"
-  FILES "${CMAKE_SOURCE_DIR}/src/export/qml/ExportDialog.qml")
-file(GLOB E360_HELP CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/help/*.md")
-qt_add_resources(360Editor "help" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/help" FILES ${E360_HELP})
-qt_add_resources(360Editor "notes" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/packaging"
-  FILES "${CMAKE_SOURCE_DIR}/packaging/RELEASE_NOTES.md")
+# The window's files and the help pages, for the app and for the test that uses the window.
+function(e360_add_window target)
+  file(GLOB ui CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/app/qml/*.qml")
+  qt_add_resources(${target} "ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/app/qml"
+    FILES ${ui} "${CMAKE_SOURCE_DIR}/src/app/qml/qmldir")
+  qt_add_resources(${target} "export_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/export/qml"
+    FILES "${CMAKE_SOURCE_DIR}/src/export/qml/ExportDialog.qml")
+  file(GLOB pages CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/help/*.md")
+  qt_add_resources(${target} "help" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/help" FILES ${pages})
+  qt_add_resources(${target} "notes" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/packaging"
+    FILES "${CMAKE_SOURCE_DIR}/packaging/RELEASE_NOTES.md")
+endfunction()
+e360_add_window(360Editor)
 if(WIN32)
   configure_file("${CMAKE_SOURCE_DIR}/packaging/app.rc.in" app.rc @ONLY)
   target_sources(360Editor PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")

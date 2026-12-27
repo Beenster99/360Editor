@@ -1,0 +1,94 @@
+import QtQuick
+import QtQuick.Controls
+import "."
+
+// Every command by name. The few shortcuts are the usual ones and are shown beside their command.
+MenuBar {
+    id: root
+    signal openWanted()
+    signal saveWanted()
+    signal saveAsWanted()
+    signal exportWanted()
+    signal helpWanted(string page)
+    signal quitWanted()
+
+    background: null
+    spacing: 0
+    delegate: MenuBarItem {
+        id: heading
+        implicitHeight: 32
+        leftPadding: 10; rightPadding: 10
+        contentItem: Text { text: heading.text; color: Theme.text; font.pixelSize: 13; verticalAlignment: Text.AlignVCenter }
+        background: Rectangle { radius: 5; color: heading.highlighted ? Theme.raised : "transparent" }
+    }
+
+    component Entry: MenuItem {
+        id: entry
+        implicitWidth: 260
+        implicitHeight: 32
+        opacity: enabled ? 1 : 0.4
+        contentItem: Item {
+            Text { anchors.verticalCenter: parent.verticalCenter; text: entry.text; color: Theme.text; font.pixelSize: 13 }
+            Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: entry.action?.shortcut ?? ""; color: Theme.quiet; font.pixelSize: 12 }
+        }
+        background: Rectangle { color: entry.highlighted ? Theme.line : "transparent"; radius: 4 }
+    }
+    component Drop: Menu {
+        implicitWidth: 268
+        padding: 4
+        delegate: Entry {}
+        background: Rectangle { color: Theme.raised; border.color: Theme.line; radius: 6 }
+    }
+    component Line: MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: Theme.line } }
+
+    Drop {
+        title: qsTr("File")
+        Action { text: qsTr("Open…"); shortcut: "Ctrl+O"; onTriggered: root.openWanted() }
+        Action { text: qsTr("Save project"); shortcut: "Ctrl+S"; enabled: project.canSave; onTriggered: root.saveWanted() }
+        Action { text: qsTr("Save project as…"); enabled: project.canSave; onTriggered: root.saveAsWanted() }
+        Line {}
+        Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: player.loaded; onTriggered: root.exportWanted() }
+        Line {}
+        Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
+    }
+    Drop {
+        title: qsTr("Edit")
+        Action { text: qsTr("Undo"); shortcut: "Ctrl+Z"; enabled: project.canUndo; onTriggered: project.undo() }
+        Action { text: qsTr("Redo"); shortcut: "Ctrl+Y"; enabled: project.canRedo; onTriggered: project.redo() }
+        Line {}
+        Action { text: qsTr("Add keyframe"); enabled: player.is360 && project.currentKey < 0; onTriggered: project.addKeyframe() }
+        Action { text: qsTr("Remove keyframe"); shortcut: "Delete"; enabled: project.currentKey >= 0; onTriggered: project.removeKeyframe(project.currentKey) }
+        Line {}
+        Action { text: qsTr("Start the video here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
+        Action { text: qsTr("End the video here"); enabled: player.loaded; onTriggered: project.trimEndHere() }
+        Action { text: qsTr("Clear trim"); enabled: project.trimmed; onTriggered: project.clearTrim() }
+    }
+    Drop {
+        title: qsTr("View")
+        // In the order of e360::ViewPreset.
+        Action { text: qsTr("Linear"); enabled: player.is360; onTriggered: project.applyPreset(0) }
+        Action { text: qsTr("Dewarp"); enabled: player.is360; onTriggered: project.applyPreset(1) }
+        Action { text: qsTr("Ultra wide"); enabled: player.is360; onTriggered: project.applyPreset(2) }
+        Action { text: qsTr("Tiny planet"); enabled: player.is360; onTriggered: project.applyPreset(3) }
+        Action { text: qsTr("Crystal ball"); enabled: player.is360; onTriggered: project.applyPreset(4) }
+        Line {}
+        Action { text: qsTr("Reset view"); enabled: player.is360; onTriggered: project.resetView() }
+    }
+    Drop {
+        title: qsTr("Playback")
+        Action { text: player.playing ? qsTr("Pause") : qsTr("Play"); shortcut: "Space"; enabled: player.loaded; onTriggered: project.togglePlay() }
+        Line {}
+        Action { text: qsTr("Back one frame"); shortcut: "Left"; enabled: player.loaded; onTriggered: player.step(-1) }
+        Action { text: qsTr("Forward one frame"); shortcut: "Right"; enabled: player.loaded; onTriggered: player.step(1) }
+        Action { text: qsTr("Go to the start"); shortcut: "Home"; enabled: player.loaded; onTriggered: player.seek(0) }
+        Action { text: qsTr("Go to the end"); shortcut: "End"; enabled: player.loaded; onTriggered: player.seek(player.duration) }
+    }
+    Drop {
+        title: qsTr("Help")
+        Action { text: qsTr("Help"); shortcut: "F1"; onTriggered: root.helpWanted("") }
+        Action { text: qsTr("Getting started"); onTriggered: root.helpWanted("01-start") }
+        Action { text: qsTr("When something looks wrong"); onTriggered: root.helpWanted("04-problems") }
+        Line {}
+        Action { text: qsTr("Version %1").arg(appVersion); enabled: false }
+    }
+}
