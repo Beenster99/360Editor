@@ -82,6 +82,7 @@ public:
         double at = -1;      // where on the timeline it starts, or -1 when it isn't on one
         double volume = 1;
         Speed speed;             // needs a real time in `to` when it isn't 1
+        SoundCleaning clean;
     };
 
     // Starts afresh with this clip: forgets the view and everything known about other clips.

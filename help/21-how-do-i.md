@@ -33,7 +33,7 @@ Short answers to common wishes, with a link to the page that says more.
 
 ## Sound
 
-**Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.
+**Get rid of wind noise.** Open the **Sound** tab and move **Take out wind** to 100%. If you can't hear the voice well enough, move **Keep only voices** up too. [More](14-sound#clean-up-wind-and-noise)
 
 **Make the music quieter while I speak.** One piece of music has one volume. Lower it with **Volume**, or shorten it, add the same file again for the next part, and give each its own volume. **Skip the first part of the music** makes the second one carry on where the first stopped.
 
@@ -58,5 +58,4 @@ Short answers to common wishes, with a link to the page that says more.
 - Two pictures at the same time, such as a small one in the corner
 - Playing backwards, or freezing one picture
 - Captions made from what you say
-- Taking wind or engine noise out of the sound
 - Exporting in HDR, or as a 360 video

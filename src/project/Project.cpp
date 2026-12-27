@@ -350,7 +350,7 @@ Joint Project::joint(int i) const {
 
 Player::Part Project::part(int i) const {
     const Section& s = m_state.sections[size_t(i)];
-    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, joint(i), joint(i + 1), startOf(i), volumeOf(s), s.speed};
+    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, joint(i), joint(i + 1), startOf(i), volumeOf(s), s.speed, cleaningOf(s)};
     if (p.out.half > 0 || !s.speed.plain()) p.to = endOf(s);
     return p;
 }
@@ -377,7 +377,7 @@ void Project::setSpeed(double start, double end) {
 // Tells the player what to play and what lies on either side.
 void Project::setCourse() {
     const int i = sectionIndex();
-    if (i < 0) return m_player->setCourse({here().clip, here().lensSwapped, 0, here().trimEnd, {}, {}, -1, volumeOf(here())}, {}, {});
+    if (i < 0) return m_player->setCourse({here().clip, here().lensSwapped, 0, here().trimEnd, {}, {}, -1, volumeOf(here()), {}, cleaningOf(here())}, {}, {});
     std::optional<Player::Part> before, next;
     if (i > 0) before = part(i - 1);
     if (i + 1 < sectionCount()) next = part(i + 1);

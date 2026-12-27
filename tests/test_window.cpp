@@ -163,7 +163,7 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
 
     // Settings, one tab at a time.
-    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Sound", "Mute"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
+    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }

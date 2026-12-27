@@ -1,5 +1,6 @@
 #include "app/Session.h"
 
+#include <QCoreApplication>
 #include <QFileInfo>
 #include <QQmlContext>
 
@@ -48,6 +49,9 @@ Session::Session() {
         if (project.state().titles.empty()) return {};
         return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
     });
+    // The model comes with the tracker's files.
+    const QString models = qEnvironmentVariable("E360_TRACKER_DIR", QCoreApplication::applicationDirPath() + "/tracker");
+    setVoiceModel(std::filesystem::path((models + "/voice.onnx").toStdU16String()));
     describe();
 }
 
@@ -115,6 +119,7 @@ ExportPart Session::part(SectionJob job) {
     p.effects = effectsOf(job.section.settings);
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
+    p.clean = Project::cleaningOf(job.section);
     p.start = job.section.trimStart;
     p.end = job.section.trimEnd;
     p.in = job.in;

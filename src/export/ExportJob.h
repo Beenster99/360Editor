@@ -1,6 +1,7 @@
 // One export from start to finish: decode, draw through the camera, encode. Blocks, so run it on its own thread.
 #pragma once
 
+#include "clean/SoundCleaner.h"
 #include "color/Cube.h"
 #include "export/VideoWriter.h"
 #include "media/Pace.h"
@@ -37,6 +38,7 @@ struct ExportPart {
     double start = 0, end = 0;  // seconds of the clip; end 0 means to the end, and `out` needs a real one
     Joint in, out;              // how it takes over from the part before, and the next one from it
     double volume = 1;
+    SoundCleaning clean;
     Speed speed;                // the changes above are in the time of the export, not of the clip
 };
 

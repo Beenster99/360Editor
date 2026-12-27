@@ -12,6 +12,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees) | `speech`, `track`'s window, ONNX Runtime |
+| `src/clean` | `SoundCleaner`: takes wind, or everything but voices, out of a clip's sound (`WindFilter`, DPDFNet). No Qt | FFmpeg, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -80,6 +81,17 @@ move; it finds them again by `Section::id`, which is not saved.
 `Project::soundBed()` gives a function that adds all music to a stretch of the timeline; `Player` calls it for the next 0.4 s while playing, and
 the export's `SoundMixer` for each piece it hands to the encoder. A section's volume is the settings `volume` and `muted`: `Player::moveSound` applies it
 late, so that a slider is heard at once, and `SectionSound` in the export.
+
+## Cleaning up sound
+
+The settings `clean.wind` and `clean.others` belong to a section. `SoundCleaner` works on the clip's own sound before anything else happens to it, for playing (`DecodeThread::hear`)
+and for the export (`SoundMixer::add`), on a thread of its own. What comes out is as long as what went in, but up to `kDelay` later, so whoever reads the
+clip has to read that much past the end.
+
+A model (DPDFNet 2, `voice.onnx`, from `tools/get_tracker.py`) splits the sound into voices and the rest. Only the rest is changed: `WindFilter` takes out
+the smear that is strongest at the bottom and leaves the narrow peaks of an engine. Then both are added up again, so voices are never filtered.
+Real wind recordings mixed with voices, equally loud: the voice stood 8 dB above the rest after taking out wind and 14 dB with only voices. On a 2.6 GHz server
+processor the model takes 0.4 of the sound's own time for each microphone. No recording from a helmet has been tried.
 
 ## Speed
 

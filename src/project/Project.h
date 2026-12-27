@@ -196,7 +196,8 @@ public:
     SoundBed soundBed() const;  // all of it, for playing and export; empty when there is none
     QStringList unreadableMusic() const;
     double volumeOf(const Section& s) const;
-    Q_INVOKABLE void soundEverywhere();  // gives every section the volume of this one
+    static SoundCleaning cleaningOf(const Section& s);
+    Q_INVOKABLE void soundEverywhere();  // gives every section the volume and the cleaning up of this one
     // The change between section - 1 and section, as far as the sections are long enough for it.
     Joint joint(int section) const;
     // How the picture at the playhead is mixed, and with which section's (-1 for none).
