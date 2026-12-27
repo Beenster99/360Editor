@@ -19,7 +19,7 @@ Dialog {
     closePolicy: exporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape
     padding: 20
     background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 6 }
-    onAboutToShow: { if (!exporter.running) { exporter.clearResult(); file = exporter.suggestedFile() } }
+    onAboutToShow: { if (!exporter.running) { exporter.clearResult(); exporter.matchProject(); file = exporter.suggestedFile() } }
 
     function sizeText(mb) { return mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : Math.max(1, Math.round(mb)) + " MB" }
     function lengthText(s) { return Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0") }

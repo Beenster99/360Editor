@@ -7,6 +7,8 @@
 #include "project/Project.h"
 #include "reframe/AutoReframe.h"
 #include "speech/VoiceSwitch.h"
+#include "project/Recent.h"
+#include "project/Recovery.h"
 #include "track/Tracker.h"
 
 class QQmlContext;
@@ -20,6 +22,8 @@ public:
     Player player;
     Project project{&player};
     Exporter exporter;
+    Recent recent;
+    Recovery recovery{&project};  // idle until started
     Colors colors{&player, &project};
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};

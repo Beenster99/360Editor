@@ -661,6 +661,16 @@ int main(int argc, char** argv) {
         CHECK(exporter.suggestedFile().path().endsWith(".mov") && !exporter.hasQuality(), "ProRes goes in a .mov");
         exporter.setSubject({0.2, 30, "9:16", "dialog", true});
         CHECK(exporter.sizes().first() == QStringLiteral("4K (2160 × 3840)"), "%s", qPrintable(exporter.sizes().first()));
+        // The project's settings are where an export starts, until the person chooses others.
+        exporter.setSubject({0.2, 30, "16:9", "dialog", true, 1080, 25});
+        CHECK(exporter.size() == 2 && exporter.rateValues()[exporter.rate()] == 25, "follows the project: %d, %d", exporter.size(), exporter.rate());
+        exporter.setSize(0);
+        exporter.setSubject({0.3, 30, "16:9", "dialog", true, 1080, 25});
+        CHECK(exporter.size() == 0, "keeps what was chosen for this export");
+        exporter.matchProject();
+        CHECK(exporter.size() == 2, "and goes back to the project's");
+        exporter.setSubject({0.3, 30, "16:9", "dialog", true, 2160, 0});
+        CHECK(exporter.size() == 0 && exporter.rate() == 0, "the footage's own rate");
     }
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;

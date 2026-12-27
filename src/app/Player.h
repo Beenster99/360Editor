@@ -87,6 +87,7 @@ public:
     // Starts afresh with this clip: forgets the view and everything known about other clips.
     Q_INVOKABLE void open(const QUrl& file) { open(file, false, 0); }
     void open(const QUrl& file, bool lensSwapped, double at);
+    void close();  // back to showing nothing
     // Goes to a moment of any clip. Quick when it is the one on screen or the one before it. The old picture stays
     // until the new one is there.
     void show(const QString& clip, bool lensSwapped, double at, bool scrubbing = false);

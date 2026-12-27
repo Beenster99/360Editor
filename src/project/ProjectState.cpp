@@ -201,6 +201,10 @@ double shapeAspect(const QString& shape) {
     return 0;
 }
 
+bool usable(const Output& o) {
+    return shapeAspect(o.shape) > 0 && o.lines >= 240 && o.lines <= 4320 && (o.fps == 0 || (o.fps >= 1 && o.fps <= 240));
+}
+
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
@@ -227,7 +231,11 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     }
     root["app"] = "360Editor";
     root["format"] = format;
-    root["shape"] = s.shape;
+    root["shape"] = s.output.shape;
+    // Older versions leave these alone and choose them at export, as they always did.
+    root["lines"] = s.output.lines;
+    root["fps"] = s.output.fps;
+    if (s.place.time >= 0) root["place"] = QJsonObject{{"media", s.place.media}, {"index", s.place.index}, {"time", s.place.time}};
     // Written to one side and then swapped in, so a failed save never damages the last good one.
     QSaveFile out(file);
     const QByteArray json = QJsonDocument(root).toJson(format > 1 ? QJsonDocument::Compact : QJsonDocument::Indented);
@@ -255,7 +263,10 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     }
     const QDir folder = QFileInfo(file).absoluteDir();
     ProjectState s;
-    if (const QString shape = root["shape"].toString(); shapeAspect(shape) > 0) s.shape = shape;
+    if (const QString shape = root["shape"].toString(); shapeAspect(shape) > 0) s.output.shape = shape;
+    if (const Output o{s.output.shape, root["lines"].toInt(s.output.lines), root["fps"].toDouble()}; usable(o)) s.output = o;
+    if (const QJsonObject p = root["place"].toObject(); !p.isEmpty())
+        s.place = {p["media"].toBool(), std::max(0, p["index"].toInt()), p["time"].toDouble(-1)};
     if (format < 3) {
         s.sections.push_back(readSection(root, folder));
         s.media.push_back(untouched(s.sections[0].clip));
@@ -276,7 +287,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
     for (const auto& v : root["music"].toArray())
         if (Music m = readMusic(v.toObject(), folder); !m.file.isEmpty()) s.music.push_back(std::move(m));
-    if (s.media.empty()) {
+    if (s.media.empty() && !root["media"].isArray()) {
         error = damaged;
         return {};
     }

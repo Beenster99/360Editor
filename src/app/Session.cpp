@@ -24,6 +24,7 @@ EffectSettings effectsOf(const QVariantMap& settings) {
 Session::Session() {
     connect(&project, &Project::changed, this, &Session::describe);
     connect(&player, &Player::stabilizeChanged, this, &Session::describe);
+    connect(&project, &Project::fileUsed, &recent, &Recent::add);
     connect(&project, &Project::changed, this, &Session::showLensAndEffects);
     connect(&player, &Player::viewChanged, this, &Session::showLensAndEffects);
     connect(&player, &Player::clipShown, this, &Session::showLensAndEffects);
@@ -53,6 +54,8 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("player", &player);
     context->setContextProperty("project", &project);
     context->setContextProperty("exporter", &exporter);
+    context->setContextProperty("recent", &recent);
+    context->setContextProperty("recovery", &recovery);
     context->setContextProperty("tracker", &tracker);
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
@@ -61,7 +64,7 @@ void Session::give(QQmlContext* context) {
 
 void Session::describe() {
     const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
-    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady()});
+    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps()});
 }
 
 void Session::showLensAndEffects() {

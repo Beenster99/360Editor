@@ -385,13 +385,17 @@ int main(int argc, char** argv) {
     project.setEntrance(2, int(Blend::Wipe), 0.3);
     project.setFadeOut(0.2);
     QTemporaryDir dir;
+    project.goTo(project.sections()[1].toMap()["start"].toDouble() + 0.7);
+    check(QTest::qWaitFor([&] { return project.sectionIndex() == 1 && player.settled(); }, 10000), "goes to the second section");
+    const double left = player.position();
+    const QString leftIn = project.here().clip;
     check(project.saveAs(QUrl::fromLocalFile(dir.filePath("several"))) && !project.dirty(), "saves");
     const ProjectState saved = project.state();
     for (int i = project.sectionCount(); i-- > 0;) project.removeSection(i);
     check(project.sectionCount() == 0 && project.previewing(), "an empty timeline shows a clip");
     project.open(QUrl::fromLocalFile(dir.filePath("several.360project")));
-    settled(still, 0.5);
-    check(project.state() == saved && !project.dirty() && project.sectionIndex() == 0, "opens as saved");
+    settled(leftIn, left);
+    check(project.state() == saved && !project.dirty() && project.sectionIndex() == 1, "opens as saved, in the same place");
 
     // ---- the whole as one video ----
     check(QTest::qWaitFor([&] { return session.exporter.ready(); }, 10000), "ready to export");

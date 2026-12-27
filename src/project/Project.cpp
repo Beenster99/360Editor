@@ -80,6 +80,7 @@ void Project::restore(std::vector<Step>& from, std::vector<Step>& to) {
     m_place = from.back().place;
     from.pop_back();
     m_lastEdit.clear();
+    if (m_state.media.empty()) return stateChanged();  // nothing to show yet
     const Section& s = here();
     const double now = m_player->position();
     const bool shown = m_player->title() == QFileInfo(s.clip).fileName() && m_player->loaded() && m_player->lensSwapped() == s.lensSwapped;
@@ -111,6 +112,7 @@ QString Project::name() const { return QFileInfo(m_file).completeBaseName(); }
 
 // ---- Opening and saving
 
+static bool inside(const Section& s, double time) { return time >= s.trimStart && (s.trimEnd < 0 || time < s.trimEnd); }
 static bool isProject(const QString& file) { return QFileInfo(file).suffix().compare("360project", Qt::CaseInsensitive) == 0; }
 
 static std::vector<QString> clipsIn(const QList<QUrl>& files) {
@@ -124,7 +126,9 @@ static std::vector<QString> clipsIn(const QList<QUrl>& files) {
 void Project::openAll(const QList<QUrl>& files) {
     const auto project = std::find_if(files.begin(), files.end(), [](const QUrl& f) { return isProject(f.toLocalFile()); });
     if (project == files.end()) {
+        const bool filling = m_begun && m_state.media.empty();
         ProjectState fresh;
+        if (filling) fresh.output = m_state.output;
         for (const QString& clip : clipsIn(files)) {
             Section s;
             s.clip = clip;
@@ -132,7 +136,14 @@ void Project::openAll(const QList<QUrl>& files) {
             s.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
             if (files.size() == 1) fresh.sections.push_back(s);
         }
-        if (!fresh.media.empty()) start(std::move(fresh), {});
+        if (fresh.media.empty()) return;
+        const ProjectState empty = m_saved;
+        start(std::move(fresh), filling ? m_file : QString());
+        if (filling) {
+            m_begun = true;
+            m_saved = empty;
+            stateChanged();
+        }
         return;
     }
     const QString file = project->toLocalFile();
@@ -146,6 +157,7 @@ void Project::openAll(const QList<QUrl>& files) {
         m_missing = std::move(loaded);
         m_missingAsSaved = *m_missing;
         m_missingFile = file;
+        m_missingCopy.clear();
         emit clipMissing(m_missingClip);
         return;
     }
@@ -159,10 +171,56 @@ void Project::locateClip(const QUrl& file) {
         emit clipMissing(m_missingClip);
         return;
     }
-    const ProjectState asSaved = std::move(m_missingAsSaved);
-    start(std::move(*m_missing), m_missingFile);
-    m_saved = asSaved;  // the new place still has to be saved
+    openUnsaved(ProjectState(*m_missing), m_missingFile, ProjectState(m_missingAsSaved));  // the new place still has to be saved
+    if (!m_missingCopy.isEmpty()) emit recovered(m_missingCopy);
+}
+
+void Project::openUnsaved(ProjectState state, const QString& file, const ProjectState& asSaved) {
+    start(std::move(state), file);
+    m_begun = true;
+    m_saved = asSaved;
     stateChanged();
+}
+
+void Project::recover(const QString& copy, const QString& original) {
+    QString error;
+    auto loaded = loadProject(copy, error);
+    if (!loaded) {
+        emit failed(error);
+        return;
+    }
+    // Undoing back to what the person's own file holds should count as saved, if it can still be read.
+    auto asSaved = original.isEmpty() ? std::nullopt : loadProject(original, error);
+    if (!asSaved) asSaved = ProjectState();
+    if (m_missingClip = missingClip(*loaded); !m_missingClip.isEmpty()) {
+        m_missing = std::move(loaded);
+        m_missingAsSaved = *asSaved;
+        m_missingFile = original;
+        m_missingCopy = copy;
+        emit clipMissing(m_missingClip);
+        return;
+    }
+    openUnsaved(std::move(*loaded), original, *asSaved);
+    emit recovered(copy);
+}
+
+ProjectState Project::withPlace() const {
+    ProjectState s = m_state;
+    if (!s.media.empty()) s.place = {m_place.media, m_place.index, m_player->position()};
+    return s;
+}
+
+bool Project::saveCopy(const QString& file) const {
+    QString error;
+    return saveProject(file, withPlace(), error);
+}
+
+void Project::create(const QString& shape, int lines, double fps) {
+    ProjectState s;
+    if (const Output o{shape, lines, fps}; usable(o)) s.output = o;
+    start(std::move(s), {});
+    m_begun = true;
+    emit changed();
 }
 
 void Project::start(ProjectState state, const QString& file) {
@@ -171,6 +229,11 @@ void Project::start(ProjectState state, const QString& file) {
     m_saved = m_state;
     for (Section& s : m_state.sections) s.id = SectionId::fresh();
     m_place = {m_state.sections.empty(), 0};
+    const Bookmark& mark = m_state.place;
+    const auto& list = mark.media ? m_state.media : m_state.sections;
+    const bool marked = mark.time >= 0 && mark.index < int(list.size());
+    if (marked) m_place = {mark.media, mark.index};
+    m_begun = !file.isEmpty();
     m_title = m_music = -1;
     m_back = 0;
     m_file = file;
@@ -180,11 +243,16 @@ void Project::start(ProjectState state, const QString& file) {
     {
         const QScopedValueRollback guard(m_applying, true);
         const Section& s = here();
-        m_player->open(QUrl::fromLocalFile(s.clip), s.lensSwapped, s.trimStart);
-        m_player->setStabilizeSettings(s.stabilize);
-        setCourse();
+        if (s.clip.isEmpty()) {
+            m_player->close();
+        } else {
+            m_player->open(QUrl::fromLocalFile(s.clip), s.lensSwapped, marked && inside(s, mark.time) ? mark.time : s.trimStart);
+            m_player->setStabilizeSettings(s.stabilize);
+            setCourse();
+        }
     }
     stateChanged();
+    if (hasFile()) emit fileUsed(m_file);
 }
 
 bool Project::save() { return hasFile() && saveAs(QUrl::fromLocalFile(m_file)); }
@@ -192,21 +260,25 @@ bool Project::save() { return hasFile() && saveAs(QUrl::fromLocalFile(m_file)); 
 bool Project::saveAs(const QUrl& url) {
     QString file = url.toLocalFile(), error;
     if (QFileInfo(file).suffix().compare("360project", Qt::CaseInsensitive) != 0) file += ".360project";
+    m_state = withPlace();
     if (!saveProject(file, m_state, error)) {
         emit failed(error);
         return false;
     }
     m_file = file;
+    m_begun = true;
     m_saved = m_state;
     m_lastEdit.clear();
     emit changed();
+    emit fileUsed(m_file);
     return true;
 }
 
 QUrl Project::suggestedFile() const {
     if (hasFile()) return QUrl::fromLocalFile(m_file);
+    const QString clip = m_state.sections.empty() ? here().clip : m_state.sections[0].clip;
     return QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + '/' +
-                               QFileInfo(m_state.sections.empty() ? here().clip : m_state.sections[0].clip).completeBaseName() + ".360project");
+                               (clip.isEmpty() ? tr("New project") : QFileInfo(clip).completeBaseName()) + ".360project");
 }
 
 // ---- The timeline
@@ -441,7 +513,7 @@ void Project::importClips(const QList<QUrl>& files) {
     const auto clips = clipsIn(videos);
     if (clips.empty()) return;
     // Nothing worth keeping yet: an empty window, or one clip that couldn't be opened.
-    if (m_state.media.empty() || (mediaCount() == 1 && !m_player->loaded() && !m_player->loading())) return openAll(videos);
+    if (m_state.media.empty() || (mediaCount() == 1 && !m_begun && !m_player->loaded() && !m_player->loading())) return openAll(videos);
     editAll({}, [&](ProjectState& s) {
         for (const QString& clip : clips) {
             if (std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; })) continue;
@@ -726,7 +798,11 @@ void Project::clearTrim() {
 }
 
 void Project::setShape(const QString& shape) {
-    if (shapeAspect(shape) > 0) editAll({}, [&](ProjectState& s) { s.shape = shape; });
+    if (shapeAspect(shape) > 0) editAll({}, [&](ProjectState& s) { s.output.shape = shape; });
+}
+
+void Project::setOutput(const QString& shape, int lines, double fps) {
+    if (const Output o{shape, lines, fps}; usable(o)) editAll({}, [&](ProjectState& s) { s.output = o; });
 }
 
 void Project::setSetting(const QString& name, const QVariant& value) {
