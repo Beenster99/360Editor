@@ -1,0 +1,185 @@
+// Takes the pictures in help/pictures, by using the real window. Not a test. See "Help" in docs/ARCHITECTURE.md.
+#include "app/Help.h"
+#include "app/Session.h"
+#include "Hands.h"
+
+#include <QDir>
+#include <QGuiApplication>
+#include <QImage>
+#include <QPainter>
+#include <QPalette>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QSettings>
+#include <QTemporaryDir>
+
+using namespace e360;
+
+static QDir out;
+
+static QImage grab(QRectF part = {}) {
+    QTest::mouseMove(window, {window->width() - 3, window->height() - 3});  // off every button
+    QTest::qWait(500);
+    const QImage all = window->grabWindow();
+    return part.isEmpty() ? all : all.copy(part.toAlignedRect().intersected(all.rect()));
+}
+static void save(const QImage& image, const QString& name) {
+    check(!image.isNull() && image.save(out.filePath(name + ".jpg"), "JPG", 86), "writes " + name);
+}
+static QRectF box(const QString& words) {
+    QQuickItem* i = need(words);
+    return i->mapRectToScene({0, 0, i->width(), i->height()});
+}
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures"), 2;
+    before = qInstallMessageHandler(listen);
+    out = QDir(argv[4]);
+    app.setOrganizationName("360Editor-test");
+    app.setApplicationName("help-pictures");
+    QSettings().clear();
+    QQuickStyle::setStyle("Basic");
+    QPalette palette = app.palette();
+    palette.setColor(QPalette::Link, QColor("#4c9ffe"));
+    app.setPalette(palette);
+    qmlRegisterType<SphereView>("E360", 1, 0, "SphereView");
+    Session session;
+    Player& player = session.player;
+    Project& project = session.project;
+    Help pages;
+    QQmlApplicationEngine engine;
+    session.give(engine.rootContext());
+    engine.rootContext()->setContextProperty("help", &pages);
+    engine.rootContext()->setContextProperty("appVersion", "");
+    engine.load(QUrl("qrc:/ui/Main.qml"));
+    if (engine.rootObjects().isEmpty()) return 1;
+    window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    window->requestActivate();
+    if (!QTest::qWaitForWindowExposed(window)) return 2;
+    const auto settle = [&] {
+        QTest::qWaitFor([&] { return player.loaded() && !player.loading() && player.view()->shown(); }, 20000);
+        QTest::qWait(700);
+    };
+    const auto at = [&](double t) { project.goTo(t); settle(); };
+    const auto look = [&](double yaw, double pitch, double fov) {
+        player.view()->setYaw(yaw); player.view()->setPitch(pitch); player.view()->setFov(fov);
+        QTest::qWait(150);
+    };
+
+    // The ready-made views, side by side.
+    project.open(QUrl::fromLocalFile(argv[1]));
+    settle();
+    const QStringList views{"Linear", "Dewarp", "Ultra wide", "Tiny planet", "Crystal ball"};
+    const QSize cell(400, 225);
+    QImage sheet(cell.width() * 3 + 16, (cell.height() + 26) * 2, QImage::Format_RGB32);
+    sheet.fill(QColor("#121417"));
+    {
+        QPainter p(&sheet);
+        QFont font = app.font();
+        font.setPixelSize(14);
+        p.setFont(font);
+        p.setPen(QColor("#e8eaed"));
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        for (int i = 0; i < views.size(); ++i) {
+            click(views[i]);
+            QTest::qWait(300);
+            QQuickItem* v = player.view();
+            const QPoint corner((i % 3) * (cell.width() + 8), (i / 3) * (cell.height() + 26));
+            p.drawImage(QRect(corner, cell), grab(v->mapRectToScene({0, 0, v->width(), v->height()})).scaled(cell, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+            p.drawText(corner + QPoint(2, cell.height() + 18), views[i]);
+        }
+    }
+    save(sheet, "views");
+    while (project.canUndo()) project.undo();
+
+    // A part of a clip on its own.
+    project.importClips({QUrl::fromLocalFile(argv[2])});
+    QTest::qWaitFor([&] { return project.mediaCount() == 2 && project.media()[1].toMap()["length"].toDouble() > 0; }, 20000);
+    settle();
+    click(QFileInfo(argv[2]).fileName());
+    settle();
+    at(2);
+    click("Start here");
+    at(9);
+    click("End here");
+    at(5);
+    save(grab(), "choose-a-part");
+    click("Add to timeline");
+    click("Back to timeline");
+    settle();
+
+    // Three sections: the ride, the other camera, the ride again.
+    at(0);
+    project.trimStartHere();
+    at(18);
+    click("Cut this section in two at the playhead");
+    settle();
+    at(30);
+    project.trimEndHere();
+    settle();
+    project.moveSection(1, 2);
+    settle();
+    at(1);
+    look(-15, 0, 85);
+    click("Add keyframe");
+    at(7);
+    look(35, -3, 80);
+    at(13);
+    look(-60, 0, 95);
+    project.setEntrance(1, 1, 1.0);
+    at(2.5);
+    click("Add a title at the playhead");
+    project.setTitle(0, {{"text", "Day one: the coast road"}, {"seconds", 5.0}});
+    click("Name");
+    player.seek(3.5);  // it fades in; going there through the project would put the title aside
+    settle();
+    save(grab(), "title");
+    project.addMusic({QUrl::fromLocalFile(argv[3])});
+    QTest::qWait(2500);
+    click("Back to the settings of the clip");
+    at(4);
+
+    // The whole window, with a number on each part.
+    QImage whole = grab();
+    {
+        QPainter p(&whole);
+        p.setRenderHint(QPainter::Antialiasing);
+        QFont font = app.font();
+        font.setPixelSize(17);
+        font.setBold(true);
+        p.setFont(font);
+        const QList<QPointF> places{{window->width() * 0.30, 23}, {112, box("Import").bottom() + 330}, {window->width() * 0.42, 180}, {box("Go to the start").left() - 40, box("Go to the start").center().y()},
+                                    {window->width() - 30.0, box("Track").top() - 12}, {box("Fit the whole timeline").left() - 130, box("Fit the whole timeline").center().y()}, {window->width() * 0.62, window->height() - 60.0}};
+        for (int i = 0; i < places.size(); ++i) {
+            const QRectF spot(places[i] - QPointF(15, 15), QSizeF(30, 30));
+            p.setPen(QPen(QColor("#121417"), 2));
+            p.setBrush(QColor("#f0b35a"));
+            p.drawEllipse(spot);
+            p.drawText(spot, Qt::AlignCenter, QString::number(i + 1));
+        }
+    }
+    save(whole, "window");
+
+    // The choices that open from the timeline.
+    click("Move from keyframe 1 to 2: Smooth");
+    QTest::qWait(300);
+    const double lower = box("Play it").top() - 330;
+    save(grab({0, lower, window->width() * 0.62, window->height() - lower}), "moves");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(300);
+    click("Transition from section 1 to 2");
+    QTest::qWait(300);
+    const QRectF play = box("Play it");
+    save(grab({std::max(0.0, play.left() - 420), play.top() - 300, 900, window->height() - play.top() + 300}), "transitions");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(300);
+
+    click("Export");
+    QTest::qWait(500);
+    const QRectF name = box("Export video");
+    save(grab({name.left() - 40, name.top() - 40, 520, 440}), "export");
+    std::printf("%s\n", failures ? "FAILED" : "OK");
+    return failures != 0;
+}

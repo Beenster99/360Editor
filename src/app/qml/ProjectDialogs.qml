@@ -8,6 +8,7 @@ import "."
 Item {
     id: root
     property var afterSaving: null
+    signal helpWanted()
 
     function open() { picker.open() }
     // Clips opened into an empty project are its first clips, so nothing is lost.
@@ -52,7 +53,7 @@ Item {
     readonly property string clipFilter: qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)")
     readonly property string projectFilter: qsTr("360Editor project (*.360project)")
 
-    ProjectSettings { id: settingsDialog }
+    ProjectSettings { id: settingsDialog; onHelpWanted: root.helpWanted() }
     FileDialog {
         id: picker
         title: qsTr("Open clips or a project")

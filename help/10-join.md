@@ -1,4 +1,5 @@
 # Hiding the lens join
+<!-- also: stitch stitching seam line ghost double parallax -->
 
 A 360 camera films with two lenses, and 360Editor joins their pictures. Because the lenses sit a few centimetres apart, something close to the camera can look broken or doubled where they meet. One lens can also be a little brighter, for example when the sun shines on it.
 

@@ -1,0 +1,62 @@
+# How do I…?
+<!-- also: tips recipes questions faq ideas examples motorbike bike tour riding -->
+
+Short answers to common wishes, with a link to the page that says more.
+
+## The view
+
+**Show the road and then my face.** Point the view at the road and choose **Add keyframe**. Go on a little and turn the view to yourself. For a quick turn, put the keyframes close together. To have it happen whenever you talk, use [Turn to me when I speak](17-speech).
+
+**Follow another rider.** Open the **Track** tab, choose **Pick a subject** and click them. [More](09-track)
+
+**Cut between two directions without a sweep.** Click the round marker between the two keyframes and choose **Jump**. [More](07-keyframes#how-the-view-travels)
+
+**Hold the view still while the camera turns.** Turn on **Keep facing one way** in the **Steady** tab. [More](05-stabilise)
+
+**Start as a tiny planet and fly down.** At the start choose **Tiny planet**, then **Add keyframe**. Two or three seconds later choose **Linear**.
+
+**Show the lean of the bike in a bend.** Turn off **Keep the horizon level** for that section.
+
+## Putting it together
+
+**Mix 360 footage with my other 4K footage.** Import both into one project, and set its frame rate to that of the other camera. [More](12-timeline) To finish the film in another editor instead, [export](06-export) the 360 part with quality **Best, for more editing**.
+
+**Use two parts of one long clip.** Click the clip in the list, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
+
+**Cut out the middle of a section.** Choose **Split** where the bad part begins and again where it ends. Click the piece between and choose **Remove**.
+
+**Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)
+
+**Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps.
+
+**Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. The shape is the same for the whole video. To keep a wide version too, first use **Save project as…** in the **File** menu.
+
+## Sound
+
+**Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.
+
+**Make the music quieter while I speak.** One piece of music has one volume. Lower it with **Volume**, or shorten it, add the same file again for the next part, and give each its own volume. **Skip the first part of the music** makes the second one carry on where the first stopped.
+
+## Colour
+
+**Make two cameras look alike.** [Even out all clips](11-colour#even-out-all-clips).
+
+**Fix grey, flat footage.** It was filmed in a log profile. Choose which one under **Filmed in**, in the **Colour** tab. [More](11-colour#hdr-and-log-footage)
+
+**Give every section the same look.** Colours belong to a section, so set up the look before you split a clip: both halves keep it. To give the look of one clip to all others, use **Even out all clips** with the tick for its filter, LUT and adjustments on.
+
+## While you are filming
+
+- Keep close things, such as the handlebars, in front of a lens and not at the join between the two. [Why](10-join)
+- For slow motion, film at a high frame rate. [Why](15-speed#good-to-know)
+- Film a few seconds of the same place with both cameras. It makes matching colours easier.
+- Leave a second or two before and after the good part. Transitions use a little of it.
+- For [turning to you when you speak](17-speech), a microphone in the helmet helps a great deal.
+
+## Not possible yet
+
+- Two pictures at the same time, such as a small one in the corner
+- Playing backwards, or freezing one picture
+- Captions made from what you say
+- Taking wind or engine noise out of the sound
+- Exporting in HDR, or as a 360 video

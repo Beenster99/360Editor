@@ -127,12 +127,14 @@ MenuBar {
     Drop {
         title: qsTr("Help")
         Action { text: qsTr("Help"); shortcut: "F1"; onTriggered: root.helpWanted("") }
-        Action { text: qsTr("Getting started"); onTriggered: root.helpWanted("01-start") }
-        Action { text: qsTr("Putting clips together"); onTriggered: root.helpWanted("12-timeline") }
-        Action { text: qsTr("Titles"); onTriggered: root.helpWanted("13-titles") }
-        Action { text: qsTr("Speed"); onTriggered: root.helpWanted("15-speed") }
-        Action { text: qsTr("Music and sound"); onTriggered: root.helpWanted("14-sound") }
+        Line {}
+        Action { text: qsTr("Your first video"); onTriggered: root.helpWanted("19-first-video") }
+        Action { text: qsTr("The window, button by button"); onTriggered: root.helpWanted("20-window") }
+        Action { text: qsTr("How do I…?"); onTriggered: root.helpWanted("21-how-do-i") }
+        Action { text: qsTr("Keys and mouse"); onTriggered: root.helpWanted("22-keys") }
         Action { text: qsTr("When something looks wrong"); onTriggered: root.helpWanted("04-problems") }
+        Line {}
+        Action { text: qsTr("What is new"); onTriggered: root.helpWanted("RELEASE_NOTES") }
         Line {}
         Action { text: qsTr("Version %1").arg(appVersion); enabled: false }
     }

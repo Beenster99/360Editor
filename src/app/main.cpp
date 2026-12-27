@@ -33,7 +33,7 @@ int main(int argc, char** argv) {
     const QCommandLineOption shot("screenshot", "Save a picture of the window to <file> and quit.", "file");
     const QCommandLineOption after("after", "Seconds to wait before the screenshot.", "seconds", "2");
     const QCommandLineOption play("play", "Start playing straight away.");
-    const QCommandLineOption help("show-help", "Open the help window.");
+    const QCommandLineOption help("show-help", "Open the help at <page>, such as 01-start.", "page");
     const QCommandLineOption speed("speed-test", "Play the clip or project, write how it went to <file> and quit.", "file");
     const QCommandLineOption seconds("seconds", "How long --speed-test plays.", "seconds", "15");
     const QCommandLineOption match("match", "Match the colours to those of <clip>, for use with --screenshot.", "clip");
@@ -105,7 +105,7 @@ int main(int argc, char** argv) {
         QObject::connect(&exporter, &e360::Exporter::finished, &app, [](bool ok) { QCoreApplication::exit(ok ? 0 : 1); },
                          Qt::QueuedConnection);
     }
-    if (args.isSet(help)) QMetaObject::invokeMethod(engine.rootObjects().first(), "showHelp");
+    if (args.isSet(help)) QMetaObject::invokeMethod(engine.rootObjects().first(), "showHelp", Q_ARG(QVariant, args.value(help)));
     if (args.isSet(shot))
         QTimer::singleShot(int(args.value(after).toDouble() * 1000), &app, [&] {
             QQuickWindow* window = nullptr;

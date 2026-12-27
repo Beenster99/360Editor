@@ -1,4 +1,5 @@
 # Turning to you when you speak
+<!-- also: voice talk talking helmet microphone face vlog ai -->
 
 The app can listen to a clip, turn the view to you whenever you speak, and sweep back to the road when you stop. It works best with a microphone in your helmet, connected to the camera, but also copes with wind and engine noise.
 

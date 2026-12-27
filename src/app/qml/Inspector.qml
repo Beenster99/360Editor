@@ -10,6 +10,7 @@ Rectangle {
     color: Theme.panel
     signal musicWanted()
     signal evenColorsWanted()
+    signal helpWanted()
     readonly property var tabs: [
         { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
         { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
@@ -17,7 +18,7 @@ Rectangle {
         { id: "color", name: qsTr("Colour"), help: "11-colour", only360: false },
         { id: "effects", name: qsTr("Effects"), help: "16-effects", only360: false },
         { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false },
-        { id: "clip", name: qsTr("Clip"), help: "04-problems", only360: false }
+        { id: "clip", name: qsTr("Clip"), help: "15-speed", only360: false }
     ]
     readonly property var shown: tabs.filter(t => player.is360 || !t.only360)
     property string chosen: "view"
@@ -114,5 +115,7 @@ Rectangle {
                 }
             }
         }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+        IconButton { symbol: "help"; text: qsTr("Help with this"); tip: qsTr("Opens the help page for these settings"); onClicked: root.helpWanted(); Layout.margins: 4; Layout.leftMargin: 8 }
     }
 }

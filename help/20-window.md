@@ -1,0 +1,100 @@
+# The window, button by button
+<!-- also: interface layout reference overview menus toolbar buttons tour screen where find -->
+
+![The window with a project open](pictures/window.jpg)
+
+| Number | What it is |
+| --- | --- |
+| 1 | The menus, the name of your project, and **Open**, **Save** and **Export** |
+| 2 | Your clips |
+| 3 | The picture |
+| 4 | The buttons that play it |
+| 5 | The settings, in tabs |
+| 6 | The buttons that edit |
+| 7 | The timeline |
+
+Rest the mouse on any button to see what it does. A button that is grey can't be used where you are now.
+
+## The top
+
+| Button | What it does |
+| --- | --- |
+| **File** | Projects, importing and [exporting](06-export) |
+| **Edit** | Every editing command by name |
+| **View** | The [ready-made views](02-look-around#ready-made-views) |
+| **Playback** | Playing and moving frame by frame |
+| **Help** | This help |
+| The project's name | Opens the [project settings](08-projects) |
+| **Open** | Opens clips or a project |
+| **Save** | Saves your edit as a [project](08-projects) |
+| **Export** | Makes the finished video |
+
+## The clips
+
+| Button | What it does |
+| --- | --- |
+| **Import** | Adds clips to choose from |
+| The arrow | Folds the list away, and shows it again |
+| A clip | Click it to see it on its own and [choose a part](12-timeline) |
+| The plus on a clip | Puts it at the end of the timeline |
+| The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
+
+## Under the picture
+
+| Button | What it does |
+| --- | --- |
+| The time | Where the playhead is, and how long the video is |
+| The five play buttons | Go to the start, back one frame, play, forward one frame, go to the end |
+| **16:9 wide** | The [picture shape](07-keyframes#picture-shape) |
+| The speaker and its slider | How loud you hear it. The exported video does not change |
+
+## The settings
+
+They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs.
+
+| Tab | What is there |
+| --- | --- |
+| **View** | [Where the camera looks](02-look-around), and ready-made views |
+| **Track** | [Following a subject](09-track), [turning to you when you speak](17-speech) and [suggested moves](18-suggest) |
+| **Steady** | [Shake and horizon](05-stabilise) |
+| **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |
+| **Effects** | [Blur, glow, grain and others](16-effects) |
+| **Sound** | [How loud the clip is](14-sound) |
+| **Clip** | [Speed](15-speed), the [small preview file](03-playback), technical details and the [lens join](10-join) |
+
+When you click a title or a piece of music, its own settings take the place of the tabs. The cross at the top brings the tabs back.
+
+**Help with this**, at the bottom, opens the page for what you see.
+
+## Above the timeline
+
+| Button | What it does |
+| --- | --- |
+| The curved arrows | Undo and redo |
+| **Split** | Cuts the section in two at the playhead |
+| **Remove** | Takes the section off the timeline |
+| **Title** | Adds a [title](13-titles) at the playhead |
+| **Music** | Adds [music](14-sound) under the video |
+| **Start here**, **End here** | Cut off what comes before or after the playhead |
+| **Clear trim** | Brings the whole clip back. It shows when something is cut off |
+| **Add keyframe** | Remembers the [view](07-keyframes) at the playhead. On a keyframe it says **Remove keyframe** |
+| The two arrows | Go to the keyframe before or after |
+| **Smooth**, or another name | How the view travels to the next keyframe |
+| The magnifying glasses and slider | Show the timeline in more or less detail |
+| The last button | Fits the whole timeline in the window |
+
+In a small window these buttons show only their pictures.
+
+## The timeline
+
+| Row | What is in it |
+| --- | --- |
+| The ruler | Click or drag to move the red playhead |
+| **Titles** | A purple block for each title |
+| **Video** | Your sections in order. The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
+| **Camera** | Diamonds are keyframes. The round markers between them choose [how the view travels](07-keyframes#how-the-view-travels) |
+| **Tracking** | A green bar where the view follows a subject |
+| **Speech** | Where [someone speaks](17-speech) |
+| **Music** | A block for each piece of music |
+
+Rows appear when there is something in them.

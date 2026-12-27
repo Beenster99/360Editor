@@ -1,4 +1,5 @@
 # Steadying the picture
+<!-- also: stabilize stabilization stabilisation gimbal rocksteady horizon shake shaky smooth steady lock -->
 
 DJI 360 clips record how the camera moved. The **Steady** tab on the right uses that to hold the picture steady. It never crops the picture.
 

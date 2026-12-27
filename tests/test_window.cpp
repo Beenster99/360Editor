@@ -1,75 +1,27 @@
 // Uses the real window the way a person does: with the mouse on what is on screen, and the few usual keys.
 #include "app/Help.h"
 #include "app/Session.h"
+#include "Hands.h"
 
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QScopeGuard>
+#include <QSet>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
+#include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 
 using namespace e360;
-
-static int failures = 0;
-static void check(bool ok, const QString& what) {
-    if (ok) return;
-    ++failures;
-    std::printf("FAIL %s\n", qPrintable(what));
-}
-
-static QStringList complaints;
-static QtMessageHandler before;
-static void listen(QtMsgType type, const QMessageLogContext& context, const QString& text) {
-    if (type != QtDebugMsg && text.contains("qrc:/ui")) complaints << text;
-    before(type, context, text);
-}
-
-static QQuickWindow* window;
-
-// The first item in sight whose words or tooltip are these.
-static QQuickItem* find(QQuickItem* in, const QString& words) {
-    if (!in->isVisible()) return nullptr;
-    if (in->property("text").toString() == words || in->property("tip").toString() == words || in->property("label").toString() == words)
-        return in;
-    for (auto* child : in->childItems())
-        if (auto* found = find(child, words)) return found;
-    return nullptr;
-}
-static QQuickItem* find(const QString& words) { return find(window->contentItem()->parentItem() ? window->contentItem()->parentItem() : window->contentItem(), words); }
-// Stops here rather than crash later, when something the next steps need is missing.
-static QQuickItem* need(const QString& words) {
-    QQuickItem* item = nullptr;
-    if (QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 3000)) return item;
-    std::printf("FAIL \"%s\" is on screen, in a window of %d x %d\nFAILED\n", qPrintable(words), window->width(), window->height());
-    std::exit(1);
-}
-static QPoint middle(QQuickItem* item) { return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint(); }
-
-static void click(const QString& words) {
-    QQuickItem* item = nullptr;
-    check(QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 3000), "\"" + words + "\" is on screen");
-    if (!item) return;
-    check(item->isEnabled(), "\"" + words + "\" can be used");
-    QTest::mouseMove(window, middle(item));
-    QTest::mouseClick(window, Qt::LeftButton, {}, middle(item));
-    QTest::qWait(60);
-}
-static void drag(QPoint from, QPoint to) {
-    QTest::mousePress(window, Qt::LeftButton, {}, from);
-    for (int i = 1; i <= 5; ++i) QTest::mouseMove(window, from + (to - from) * i / 5, 15);
-    QTest::mouseRelease(window, Qt::LeftButton, {}, to);
-    QTest::qWait(60);
-}
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // a crash must not swallow what was found before it
@@ -99,6 +51,79 @@ int main(int argc, char** argv) {
     QTest::qWaitForWindowActive(window, 3000);
     check(find("Open clips or a project") && find("New project") && find("Drop your clips here"), "an empty window offers ways to begin");
     check(!find("Recent projects"), "no recent projects yet");
+
+    // The help: contents, search, links between pages, and the ways into it from the window.
+    {
+        const auto all = pages.pages();
+        QSet<QString> ids;
+        for (const auto& p : all) ids << p.toMap()["id"].toString();
+        const auto files = QDir(":/help").entryList({"*.md"}, QDir::Files);
+        check(files.size() == all.size() && ids.size() == all.size(), "contents.txt names every page once");
+        const auto goes = [&](const QString& where) {
+            if (!ids.contains(where.section('#', 0, 0))) return false;
+            const QString anchor = where.section('#', 1);
+            const auto pieces = pages.pieces(where.section('#', 0, 0));
+            return anchor.isEmpty() || std::any_of(pieces.begin(), pieces.end(), [&](const QVariant& i) { return i.toMap()["anchor"].toString() == anchor; });
+        };
+        static const QRegularExpression link(R"(\]\(([^)]+)\))");
+        for (const auto& p : all) {
+            const QString id = p.toMap()["id"].toString();
+            check(!p.toMap()["title"].toString().isEmpty() && !p.toMap()["group"].toString().isEmpty(), id + " has a title and a group");
+            for (const auto& i : pages.pieces(id)) {
+                const QString text = i.toMap()["text"].toString(), picture = i.toMap()["picture"].toString();
+                check(picture.isEmpty() || !QImage(picture.mid(3)).isNull(), id + " shows a picture that is there: " + picture);
+                check(!text.contains("<!--") && !text.contains("!["), id + " has nothing that would show as code");
+                for (auto m = link.globalMatch(text); m.hasNext();) {
+                    const QString to = m.next().captured(1);
+                    check(to.startsWith("http") || goes(to), id + " links to something that is there: " + to);
+                }
+            }
+        }
+        const auto first = [&](const QString& words) { return pages.search(words).value(0).toMap()["id"].toString(); };
+        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "13-titles"}, {"crossfade", "12-timeline"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
+            check(first(words) == page, QString("a search for \"%1\" finds %2 first, not %3").arg(words, page, first(words)));
+        check(pages.search("disk full")[0].toMap()["anchor"].toString() == "when-an-export-fails", "a search finds the place in the page");
+        check(pages.search("qwertyuiop").isEmpty() && pages.search(" ").isEmpty(), "and nothing where there is nothing");
+
+        QQuickWindow* const editor = window;
+        QQuickWindow* reader = nullptr;
+        for (auto* w : app.topLevelWindows())
+            if (w != editor && w->title() == "Help") reader = qobject_cast<QQuickWindow*>(w);
+        check(reader != nullptr, "the help has a window");
+        if (reader) {
+            const auto shown = [&] { return reader->property("page").toString(); };
+            click("Your first video, step by step");
+            check(QTest::qWaitForWindowExposed(reader) && shown() == "19-first-video", "the empty window leads to the walkthrough");
+            window = reader;
+            click("The window, button by button");
+            check(shown() == "20-window", "the contents open a page");
+            click("Back");
+            check(shown() == "19-first-video", "Back");
+            click("Forward again");
+            check(shown() == "20-window", "Forward");
+            QMetaObject::invokeMethod(reader, "go", Q_ARG(QVariant, "06-export#when-an-export-fails"));
+            QTest::qWait(300);
+            QQuickItem* heading = nullptr;
+            for (const auto& i : pages.pieces("06-export"))
+                if (i.toMap()["anchor"].toString() == "when-an-export-fails") heading = find(i.toMap()["text"].toString());
+            check(heading && heading->mapToScene({0, 0}).y() > 40 && heading->mapToScene({0, 0}).y() < reader->height() - 200, "a link goes to the heading it names");
+            click("Search help");
+            for (char c : std::string("slow motion")) QTest::keyClick(reader, c);
+            QTest::qWait(100);
+            check(!find("Looking around a 360 clip"), "typing leaves only what was found");
+            QTest::keyClick(reader, Qt::Key_Return);
+            check(shown() == "15-speed", "Enter opens the best one");
+            QTest::keyClick(reader, Qt::Key_Escape);
+            QTest::qWait(100);
+            check(reader->isVisible() && find("Looking around a 360 clip"), "Escape clears the search first");
+            QTest::keyClick(reader, Qt::Key_Escape);
+            QTest::qWait(100);
+            check(!reader->isVisible(), "and then closes the help");
+            window = editor;
+            window->requestActivate();
+            QTest::qWaitForWindowActive(window, 3000);
+        }
+    }
 
     // A new project with settings of its own, saved before it has a clip.
     click("New project");
@@ -143,6 +168,17 @@ int main(int argc, char** argv) {
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
     check(!find("Remove shake"), "only one tab shows");
+    for (const auto& [tab, page] : {std::pair{"Colour", "11-colour"}, {"Clip", "15-speed"}, {"Track", "09-track"}}) {
+        click(tab);
+        click("Help with this");
+        QQuickWindow* reader = nullptr;
+        for (auto* w : app.topLevelWindows())
+            if (w != window && w->title() == "Help") reader = qobject_cast<QQuickWindow*>(w);
+        check(reader && reader->isVisible() && reader->property("page").toString() == page, QString("help with the %1 tab").arg(tab));
+        if (reader) reader->close();
+    }
+    window->requestActivate();
+    QTest::qWaitForWindowActive(window, 3000);
 
     // An effect goes on with a button, has a strength, and comes off again.
     click("Effects");

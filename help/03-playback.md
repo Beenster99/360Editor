@@ -1,6 +1,9 @@
 # Playing and finding a moment
+<!-- also: preview scrub lag stutter slow choppy proxy lrf playhead -->
 
-The buttons under the picture play, go one frame back or forward, and go to the start or end. **Space** plays and pauses too, and the left and right arrow keys go one frame at a time.
+The buttons under the picture play, go one frame back or forward, and go to the start or end. **Space** plays and pauses too, and the left and right arrow keys go one frame at a time. **Home** and **End** go to the start and the end.
+
+The speaker and its slider set how loud you hear the video. They don't change the exported one: for that, see [music and sound](14-sound).
 
 ## The timeline
 

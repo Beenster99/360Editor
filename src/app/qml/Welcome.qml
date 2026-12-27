@@ -10,6 +10,7 @@ ColumnLayout {
     signal newWanted()
     signal importWanted()
     signal recentWanted(url file)
+    signal helpWanted(string page)
 
     spacing: Theme.gap
     Label {
@@ -35,6 +36,12 @@ ColumnLayout {
         PushButton { visible: project.begun; highlighted: true; text: qsTr("Import clips"); onClicked: root.importWanted() }
         PushButton { visible: !project.begun; text: qsTr("New project"); onClicked: root.newWanted() }
         PushButton { visible: !project.begun; highlighted: true; text: qsTr("Open clips or a project"); onClicked: root.openWanted() }
+    }
+    IconButton {
+        visible: !player.loading && !player.error && !project.begun
+        Layout.alignment: Qt.AlignHCenter
+        symbol: "help"; text: qsTr("Your first video, step by step"); tip: qsTr("Opens a walkthrough in the help")
+        onClicked: root.helpWanted("19-first-video")
     }
     ColumnLayout {
         visible: !player.loading && !project.begun && recent.projects.length > 0

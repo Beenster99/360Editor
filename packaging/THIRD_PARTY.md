@@ -13,6 +13,8 @@
 | spdlog | Logging | MIT | https://github.com/gabime/spdlog |
 | JSON for Modern C++ | Metadata output | MIT | https://github.com/nlohmann/json |
 
+The scenery in the help's pictures is "Simon's Town Road" and "Cape Hill" by Greg Zaal, from Poly Haven (CC0): https://polyhaven.com
+
 FFmpeg and Qt are separate DLL files beside the program. You may replace them with your own builds.
 
 360Editor is not affiliated with or endorsed by DJI. DJI and Osmo are trademarks of SZ DJI Technology Co., Ltd.

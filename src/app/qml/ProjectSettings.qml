@@ -7,6 +7,8 @@ import "."
 // Nothing happens until the last button is chosen.
 Dialog {
     id: root
+    signal helpWanted()
+    Shortcut { sequence: "F1"; enabled: root.visible; onActivated: root.helpWanted() }
     property bool fresh: false  // for a new project
     property string shape: "16:9"
     property int lines: 2160

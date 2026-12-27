@@ -1,4 +1,5 @@
 # Titles
+<!-- also: text caption subtitle font words lettering name -->
 
 Put words over the picture: a name at the start, a place, or a caption.
 
@@ -7,6 +8,7 @@ Put words over the picture: a name at the start, a place, or a caption.
 1. Move the playhead to where the title should appear.
 2. Choose **Title** above the timeline. In a small window the button shows only a letter T. It is in the **Edit** menu too.
 3. Type your words on the right. Press Enter for a new line.
+4. Go on a moment to see it. A new title fades in, so the picture shows nothing yet at the very start of it.
 
 The title gets a purple block on a row of its own, above the video.
 
@@ -20,7 +22,21 @@ The title gets a purple block on a row of its own, above the video.
 | Change its words or looks | Click its block, or click it in the picture |
 | Take it out | Click it, then choose **Remove title** at the bottom of its settings |
 
+![A title and its settings](pictures/title.jpg)
+
+## Its looks
+
 **Ready-made places** sets the size and place in one click: **Middle** for the name of the video, **Name** for a label in the lower left corner, and **Caption** for a line at the bottom.
+
+| Setting | What it does |
+| --- | --- |
+| **Standard font** | Choose another font. **Bold** and **Italic** are below it |
+| **Size** | How large the letters are, compared with the picture |
+| The coloured dots | The colour of the words. **Other…** gives any colour |
+| **Lines** | Lines them up on the left, in the middle or on the right |
+| **Behind the words** | **Shadow** or **Box** makes words easier to read on a busy picture |
+| **Shows for** | How long the title stays |
+| **Fades in and out** | How gently it comes and goes. 0 is at once |
 
 The cross at the top of the settings brings back the settings of the clip.
 
