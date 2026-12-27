@@ -21,6 +21,7 @@ struct Layer {
     JoinSettings join;
     std::shared_ptr<const Cube> look;  // null for the clip's own colours
     EffectSettings effects;
+    Framing framing;
     std::optional<Sweep> sweep = {};   // for motion blur; none for a sharp picture
     std::optional<InBetween> between = {};  // for a moment between two frames; exports only
 };

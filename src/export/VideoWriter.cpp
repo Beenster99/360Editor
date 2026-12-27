@@ -1,11 +1,13 @@
 #include "export/VideoWriter.h"
 
+#include "export/SphereTag.h"
 #include "media/ClipReader.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/opt.h>
+#include <libavutil/spherical.h>
 }
 
 #include <algorithm>
@@ -104,6 +106,8 @@ struct VideoWriter::Impl {
     PixelLayout layout = PixelLayout::Nv12;
     int64_t lasts = 0;  // each picture, in ticks; 0 when they are simply counted
     std::string name;
+    std::filesystem::path file;
+    bool sphere = false;
 
     CodecPtr openVideo(const WriterOptions& o, const Candidate& c) {
         const AVCodec* codec = avcodec_find_encoder_by_name(c.encoder);
@@ -223,6 +227,8 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
     d.output.reset(raw);
     d.layout = layoutFor(options.codec);
     if (options.ownTimes) d.lasts = std::lround(kTicks / options.fps.value());
+    d.file = file;
+    d.sphere = options.sphere;
 
     std::vector<Candidate> tries = candidates(options.codec);
     if (!options.encoder.empty()) tries = {{options.encoder.c_str(), options.encoder.c_str(), {}, 0}};
@@ -243,6 +249,14 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
     d.videoStream->avg_frame_rate = d.video->framerate;
     // The tag that Windows, Apple and Adobe software expect for H.265.
     if (d.video->codec_id == AV_CODEC_ID_HEVC) d.videoStream->codecpar->codec_tag = MKTAG('h', 'v', 'c', '1');
+    if (options.sphere) {
+        size_t size = 0;
+        AVSphericalMapping* map = av_spherical_alloc(&size);
+        map->projection = AV_SPHERICAL_EQUIRECTANGULAR;
+        AVCodecParameters* par = d.videoStream->codecpar;
+        if (!av_packet_side_data_add(&par->coded_side_data, &par->nb_coded_side_data, AV_PKT_DATA_SPHERICAL, map, size, 0)) av_free(map);
+        raw->strict_std_compliance = FF_COMPLIANCE_UNOFFICIAL;  // what FFmpeg calls the note that it is one
+    }
     if (options.sound) {
         d.audio = d.openAudio(options.codec == VideoCodec::ProRes || options.ownTimes);
         if (!d.audio) {
@@ -328,6 +342,10 @@ bool VideoWriter::finish(std::string& error) {
     const int closed = avio_closep(&d->output->pb);
     if (r >= 0) r = closed;
     if (r < 0) error = writeError(r);
+    else if (d->sphere && !tagAsSphere(d->file)) {
+        error = "The file could not be marked as a 360 video.";
+        return false;
+    }
     return r >= 0;
 }
 
