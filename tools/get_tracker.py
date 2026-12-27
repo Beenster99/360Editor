@@ -8,7 +8,7 @@ fetches RIFE and runs export_between.py.
 
 It downloads about 260 MB and takes about a minute. The files don't change, so once is enough.
 """
-import hashlib, os, shutil, subprocess, sys, tempfile, urllib.request, zipfile
+import hashlib, os, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
 
 CODE, COMMIT = "https://github.com/facebookresearch/sam2", "2b90b9f5ceec907a1c18123530e92e794ad901a4"
 CHECKPOINT = "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt"
@@ -24,7 +24,14 @@ BETWEEN_SHA256 = "1fa9b9cda3d9b8c3e301359e2595960902f97bf926c08598b0e9957a3f3f76
 
 
 def fetch(url, sha256, path):
-    with urllib.request.urlopen(url) as r, open(path, "wb") as f: shutil.copyfileobj(r, f)
+    for wait in (10, 30, 60, None):
+        try:
+            with urllib.request.urlopen(url) as r, open(path, "wb") as f: shutil.copyfileobj(r, f)
+            break
+        except OSError as e:  # a busy server; also when the connection breaks
+            if wait is None: raise
+            print(f"{url}: {e}. Trying again in {wait} s.", flush=True)
+            time.sleep(wait)
     with open(path, "rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != sha256: sys.exit(f"{url} is not the expected file.")
 
