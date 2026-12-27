@@ -20,11 +20,15 @@ Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(pl
     connect(player, &Player::viewChanged, this, watchView);
     connect(player, &Player::positionChanged, this, &Project::onPosition);
     connect(player, &Player::clipChanged, this, &Project::onClip);
-    connect(player, &Player::stabilizeChanged, this, &Project::takePlayerSettings);
+    connect(player, &Player::stabilizeChanged, this, [this] {
+        takePlayerSettings();
+        if (following()) showCamera();  // the motion data has arrived, or the view it is relative to has changed
+    });
     watchView();
 }
 
 CameraFunction Project::camera() const {
+    if (auto follow = followCamera()) return [follow](double seconds) { return follow->at(seconds); };
     return [track = m_state.track](double seconds) { return track.at(seconds); };
 }
 
@@ -160,6 +164,12 @@ void Project::takePlayerSettings() {
     // A drag of the slider is one undo; each tick box is its own.
     const auto now = m_player->stabilizeSettings();
     edit(now.smoothness != m_state.stabilize.smoothness ? "smoothness" : "", [&](ProjectState& s) {
+        // Swapping the lenses turns the scene half round, and the subject with it.
+        if (s.follow && s.lensSwapped != m_player->lensSwapped()) {
+            auto path = std::make_shared<SubjectPath>(*s.follow->path);
+            for (auto& p : path->points) p.direction = {-p.direction[0], -p.direction[1], p.direction[2]};
+            s.follow->path = std::move(path);
+        }
         s.lensSwapped = m_player->lensSwapped();
         s.stabilize = now;
     });
@@ -185,16 +195,39 @@ void Project::onPosition() {
 }
 
 void Project::showCamera() {
-    if (!m_view || !ready()) return;
+    if (!m_view || !ready() || m_live) return;
     const QScopedValueRollback guard(m_applying, true);
     // Standing on a keyframe shows exactly that keyframe, even if the frame's own time differs a little.
     const int key = m_player->playing() ? -1 : currentKey();
-    m_view->setPose(key >= 0 ? m_state.track.keys[size_t(key)].pose : m_state.track.at(m_player->position()));
+    m_view->setPose(poseAt(m_player->position(), key));
+}
+
+CameraPose Project::poseAt(double time, int key) const {
+    if (key >= 0) time = m_state.track.keys[size_t(key)].time;
+    if (const auto follow = followCamera()) return follow->at(time);
+    return key >= 0 ? m_state.track.keys[size_t(key)].pose : m_state.track.at(time);
 }
 
 void Project::viewMoved() {
-    if (m_applying || !ready() || !m_player->is360()) return;
-    const CameraPose pose = m_view->pose();
+    if (m_applying || m_live || !ready() || !m_player->is360()) return;
+    CameraPose pose = m_view->pose();
+    if (const auto follow = followCamera(); follow && follow->hold(m_player->position()) >= 1) {
+        const double now = m_player->position();
+        const CameraPose shown = poseAt(now, m_player->playing() ? -1 : currentKey());
+        // Turning the view frames the subject. A ready-made view sets the tilt as well as the look, and
+        // is not about the subject, so then the framing stays.
+        const bool turned = std::abs(std::remainder(pose.yaw - shown.yaw, 360.0)) > 1e-9 || std::abs(pose.pitch - shown.pitch) > 1e-9;
+        const bool look = pose.fov != shown.fov || pose.wide != shown.wide || std::abs(std::remainder(pose.roll - shown.roll, 360.0)) > 1e-9;
+        if (turned && !look) {
+            edit("framing", [&](ProjectState& s) { follow->frame(pose, now, s.follow->pan, s.follow->tilt); });
+            return;
+        }
+        if (!look) return;
+        // Only the look is left for the keyframes to keep. Where they point stays as it was.
+        const CameraPose under = m_state.track.at(now);
+        pose.yaw = under.yaw;
+        pose.pitch = under.pitch;
+    }
     if (m_state.track.keys.empty()) {
         edit("view", [&](ProjectState& s) { s.track.still = pose; });
         return;
@@ -207,6 +240,7 @@ void Project::viewMoved() {
         const int from = s.track.before(time);
         s.track.insert({time, pose, from >= 0 ? s.track.keys[size_t(from)].ease : Ease::Smooth});
     });
+    if (following()) showCamera();
 }
 
 void Project::togglePlay() {
@@ -247,6 +281,85 @@ void Project::setSetting(const QString& name, const QVariant& value) {
     edit("setting " + name, [&](ProjectState& s) { s.settings[name] = value; });
 }
 
+// ---- Following a subject
+
+std::shared_ptr<const FollowCamera> Project::followCamera() const {
+    if (!m_state.follow) return nullptr;
+    const Follow& f = *m_state.follow;
+    auto& made = m_made;
+    const auto stabilizer = m_player->stabilizer();
+    if (!made.trail || made.path != f.path || made.stabilizer != stabilizer || made.settings != m_state.stabilize) {
+        made.trail = makeTrail(*f.path, stabilizer.get(), m_state.stabilize);
+        made.path = f.path;
+        made.stabilizer = stabilizer;
+        made.settings = m_state.stabilize;
+        made.camera.reset();
+    }
+    if (!made.camera || !(made.follow == f) || made.track != m_state.track) {
+        made.camera = std::make_shared<FollowCamera>(m_state.track, f, made.trail, f.path->end);
+        made.follow = f;
+        made.track = m_state.track;
+    }
+    return made.camera;
+}
+
+void Project::setPath(std::shared_ptr<const SubjectPath> path) {
+    if (!path || path->points.empty()) return;
+    edit({}, [&](ProjectState& s) {
+        Follow f = s.follow.value_or(Follow{});
+        f.path = std::move(path);
+        s.follow = std::move(f);
+    });
+    showCamera();
+}
+
+void Project::showLive(const std::array<double, 3>& d) {
+    if (!m_view || !ready()) return;
+    m_live = true;
+    const QScopedValueRollback guard(m_applying, true);
+    const Rotation& r = m_view->bodyFromView();
+    const double x = r[0] * d[0] + r[3] * d[1] + r[6] * d[2], y = r[1] * d[0] + r[4] * d[1] + r[7] * d[2];
+    const double z = r[2] * d[0] + r[5] * d[1] + r[8] * d[2];
+    CameraPose pose = m_state.track.at(m_player->position());
+    pose.yaw = std::atan2(x, y) * 180 / M_PI;
+    pose.pitch = std::asin(std::clamp(z, -1.0, 1.0)) * 180 / M_PI;
+    m_view->setPose(pose);
+}
+
+void Project::endLive() {
+    if (!std::exchange(m_live, false)) return;
+    showCamera();
+}
+
+void Project::setFollowCalm(double calm) {
+    if (!following()) return;
+    if (edit("calm", [&](ProjectState& s) { s.follow->calm = std::clamp(calm, 0.0, 1.0); })) showCamera();
+}
+
+void Project::resetView() {
+    if (following()) centreSubject();
+    else if (m_view) m_view->resetView();
+}
+
+void Project::centreSubject() {
+    if (!following()) return;
+    if (edit({}, [](ProjectState& s) { s.follow->pan = s.follow->tilt = 0; })) showCamera();
+}
+
+void Project::stopFollowing() {
+    if (edit({}, [](ProjectState& s) { s.follow.reset(); })) showCamera();
+}
+
+void Project::followToKeyframes() {
+    const auto camera = followCamera();
+    if (!camera) return;
+    if (edit({}, [&](ProjectState& s) {
+            s.track = keyframesFor(*camera, s.track, followStart(), followEnd(), m_player->duration() - frame(), frame());
+            s.follow.reset();
+        }))
+        showCamera();
+}
+
 // ---- Keyframes
 
 QVariantList Project::keyTimes() const {
@@ -279,7 +392,13 @@ void Project::addKeyframe() {
     const double time = m_player->position();
     edit({}, [&](ProjectState& s) {
         const int from = s.track.before(time);
-        s.track.insert({time, m_view->pose(), from >= 0 ? s.track.keys[size_t(from)].ease : Ease::Smooth});
+        // While following, the view's direction is the subject's doing and not the keyframe's.
+        CameraPose pose = m_view->pose();
+        if (s.follow) {
+            pose.yaw = s.track.at(time).yaw;
+            pose.pitch = s.track.at(time).pitch;
+        }
+        s.track.insert({time, pose, from >= 0 ? s.track.keys[size_t(from)].ease : Ease::Smooth});
     });
 }
 

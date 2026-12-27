@@ -77,6 +77,8 @@ public:
     // While the timeline is being dragged pass scrubbing = true: quicker, and shows the nearest keyframe.
     Q_INVOKABLE void seek(double seconds, bool scrubbing = false);
     Q_INVOKABLE void step(int frames);
+    // Shows pictures of this clip that someone else has decoded. Only while paused.
+    void show(const FrameSet& frames);
 
     std::shared_ptr<const ClipInfo> clip() const { return m_clip; }
     const std::filesystem::path& file() const { return m_path; }  // the original, also while the preview file plays

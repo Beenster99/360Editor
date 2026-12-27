@@ -20,3 +20,5 @@ Open a project with **Open**, or drop it on the window. If you move the clip and
 | Ctrl+Shift+S | Save under another name |
 
 You can undo everything since you opened the clip or project. Your original footage is never changed.
+
+Next: [tracking a subject](09-track)

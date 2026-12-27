@@ -56,6 +56,8 @@ public:
     void setBodyFromView(const Rotation& r);
     const Rotation& bodyFromView() const { return m_bodyFromView; }
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
+    // The body direction under a point of the item, in pixels.
+    std::optional<std::array<double, 3>> directionAt(double x, double y) const;
     const CameraPose& pose() const { return m_pose; }
     const std::shared_ptr<PictureRoutes>& routes() const { return m_routes; }
     void setPose(CameraPose pose);  // everything at once, put within limits

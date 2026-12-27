@@ -4,6 +4,7 @@
 #include "export/Exporter.h"
 #include "project/Project.h"
 #include "render/SphereView.h"
+#include "track/TrackTest.h"
 
 #include <QCommandLineParser>
 #include <QFileInfo>
@@ -37,7 +38,10 @@ int main(int argc, char** argv) {
     const QCommandLineOption speed("speed-test", "Play the clip for 15 seconds, write how it went to <file> and quit.", "file");
     const QCommandLineOption exportTo("export", "Export the clip or project to <file> with the standard settings and quit.", "file");
     const QCommandLineOption h264("export-h264", "Use H.264 for --export instead of H.265.");
-    args.addOptions({h264, shot, after, play, help, exportTo, speed});
+    const QCommandLineOption trackTest("track-test", "Track a subject from the start of the clip, write how it went to <file> and quit.", "file");
+    const QCommandLineOption at("at", "Where the --track-test subject is: pan and tilt in degrees.", "pan,tilt", "0,0");
+    const QCommandLineOption processor("track-on-processor", "Track without the graphics card.");
+    args.addOptions({trackTest, at, processor, h264, shot, after, play, help, exportTo, speed});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
@@ -58,11 +62,14 @@ int main(int argc, char** argv) {
         syncExport();
         exporter.setCamera(project.camera());
     });
+    e360::Tracker tracker(&player, &project);
+    tracker.useProcessor(args.isSet(processor));
     e360::Help pages;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("player", &player);
     engine.rootContext()->setContextProperty("project", &project);
     engine.rootContext()->setContextProperty("exporter", &exporter);
+    engine.rootContext()->setContextProperty("tracker", &tracker);
     engine.rootContext()->setContextProperty("help", &pages);
     engine.rootContext()->setContextProperty("appVersion", E360_VERSION);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
@@ -76,6 +83,10 @@ int main(int argc, char** argv) {
         project.open(QUrl::fromLocalFile(args.positionalArguments().first()));
         if (args.isSet(play))
             QObject::connect(&player, &e360::Player::clipChanged, &player, [&] { if (player.loaded() && !player.loading()) player.play(); });
+    }
+    if (args.isSet(trackTest)) {
+        const QStringList where = args.value(at).split(',');
+        e360::runTrackTest(player, tracker, where.value(0).toDouble(), where.value(1).toDouble(), args.value(trackTest));
     }
     if (args.isSet(exportTo)) {
         const auto begin = [&, started = false]() mutable {

@@ -7,3 +7,5 @@ KeyframeStrip 1.0 KeyframeStrip.qml
 ProjectDialogs 1.0 ProjectDialogs.qml
 ViewPresets 1.0 ViewPresets.qml
 StabilizePanel 1.0 StabilizePanel.qml
+TrackPanel 1.0 TrackPanel.qml
+TrackOverlay 1.0 TrackOverlay.qml

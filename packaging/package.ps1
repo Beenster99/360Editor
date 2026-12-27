@@ -22,11 +22,22 @@ Remove-Item "$out\vc_redist*.exe" -ErrorAction SilentlyContinue
 $crt = Get-ChildItem "$env:VCToolsRedistDir\x64" -Directory -Filter 'Microsoft.VC*.CRT' | Select-Object -First 1
 Copy-Item "$($crt.FullName)\*.dll" $out
 
+# The tracker: ONNX Runtime and DirectML from the build, and the model.
+foreach ($dll in 'onnxruntime.dll', 'DirectML.dll') { Copy-Item "$($exe.DirectoryName)\$dll" $out }
+if (-not (Test-Path "$root\tracker\sam2-see.onnx")) { throw 'Make the tracker files first: tools/get_tracker.py' }
+New-Item -ItemType Directory "$out\tracker" | Out-Null
+Copy-Item "$root\tracker\sam2-*.onnx" "$out\tracker"
+
 Copy-Item "$root\packaging\RELEASE_NOTES.md" "$out\Release notes.md"
 $lic = New-Item -ItemType Directory "$out\licenses"
 Copy-Item "$root\packaging\THIRD_PARTY.md" $lic
 Copy-Item "$root\third_party\openosv\LICENSE" "$lic\OpenOSV-LICENSE.txt"
 Copy-Item "$root\third_party\openosv\NOTICE" "$lic\OpenOSV-NOTICE.txt"
+Copy-Item "$root\tracker\SAM2-LICENSE.txt" $lic
+$deps = "$Build\_deps"
+Copy-Item "$deps\onnxruntime_files-src\LICENSE" "$lic\ONNXRuntime-LICENSE.txt"
+Copy-Item "$deps\onnxruntime_files-src\ThirdPartyNotices.txt" "$lic\ONNXRuntime-ThirdPartyNotices.txt"
+Copy-Item "$deps\directml-src\LICENSE.txt" "$lic\DirectML-LICENSE.txt"
 Copy-Item "$Ffmpeg\LICENSE.txt" "$lic\FFmpeg-LICENSE.txt"
 Copy-Item "$root\packaging\licenses\*" $lic
 Compress-Archive $out "$out.zip"
