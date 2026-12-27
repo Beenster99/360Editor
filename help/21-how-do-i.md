@@ -23,6 +23,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Use two parts of one long clip.** Click the clip in the list, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
+**Get the best parts out of an hour of riding.** Import the clips and choose **Find highlights** below the list. [More](25-highlights)
+
 **Cut out the middle of a section.** Choose **Split** where the bad part begins and again where it ends. Click the piece between and choose **Remove**.
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)

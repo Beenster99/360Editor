@@ -86,7 +86,7 @@ qt_add_executable(test_window test_window.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.
 target_link_libraries(test_window PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 e360_needs_tracker(test_window)
 e360_add_window(test_window)
-add_test(NAME window COMMAND test_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+add_test(NAME window COMMAND test_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(window PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
 # Takes the pictures for the help. Built and run by hand: see docs/ARCHITECTURE.md.
@@ -124,3 +124,10 @@ target_link_libraries(test_reframe PRIVATE e360_reframe Qt6::Test)
 e360_needs_tracker(test_reframe)
 add_test(NAME reframe COMMAND test_reframe "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(reframe PROPERTIES FIXTURES_REQUIRED clip)
+
+# The best moments of long clips, with the real models. Needs a display.
+qt_add_executable(test_highlights test_highlights.cpp)
+target_link_libraries(test_highlights PRIVATE e360_highlights Qt6::Test)
+e360_needs_tracker(test_highlights)
+add_test(NAME highlights COMMAND test_highlights "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
+set_tests_properties(highlights PROPERTIES FIXTURES_REQUIRED "clip;motion")

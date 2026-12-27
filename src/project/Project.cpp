@@ -542,6 +542,45 @@ void Project::addToTimeline(int i) {
     editAll({}, [&](ProjectState& s) { s.sections.push_back(s.media[size_t(i)]); s.sections.back().id = SectionId::fresh(); });
 }
 
+int Project::addParts(const std::vector<ClipPart>& parts) {
+    int first = sectionCount();
+    editAll({}, [&](ProjectState& s) {
+        if (s.sections.size() == 1 && std::any_of(parts.begin(), parts.end(), [&](const ClipPart& p) {
+                if (p.media < 0 || p.media >= mediaCount()) return false;
+                Section opened = s.media[size_t(p.media)];
+                opened.trimStart = 0;
+                opened.trimEnd = -1;
+                opened.track.still = s.sections[0].track.still;  // looking around is not work
+                opened.stabilize = s.sections[0].stabilize;
+                return opened == s.sections[0];
+            })) {
+            s.sections.clear();
+            first = 0;
+        }
+        for (const ClipPart& p : parts) {
+            if (p.media < 0 || p.media >= mediaCount() || !m_library.facts(s.media[size_t(p.media)].clip).usable()) continue;
+            Section x = s.media[size_t(p.media)];
+            const double length = clipLength(x);
+            x.trimStart = std::clamp(p.start, 0.0, std::max(0.0, length - 0.1));
+            x.trimEnd = p.end >= length ? -1 : std::max(p.end, x.trimStart + 0.1);
+            if (p.track) x.track = *p.track;
+            x.id = SectionId::fresh();
+            s.sections.push_back(std::move(x));
+        }
+    });
+    return first;
+}
+
+void Project::markPart(int i, double start, double end) {
+    if (!previewing() || m_place.index != i) return;
+    editAll({}, [&](ProjectState& s) {
+        Section& m = s.media[size_t(i)];
+        m.trimStart = std::max(0.0, start);
+        m.trimEnd = end >= clipLength(m) ? -1 : end;
+    });
+    m_player->seek(std::max(0.0, start));
+}
+
 void Project::removeMedia(int i) {
     if (i < 0 || i >= mediaCount() || mediaCount() == 1) return;
     const QString clip = m_state.media[size_t(i)].clip;

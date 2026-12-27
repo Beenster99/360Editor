@@ -27,16 +27,18 @@ struct Seen {
 
 class Lookout {
 public:
-    static constexpr double kEvery = 0.5;  // seconds between looks
+    static constexpr double kEvery = 0.5;  // seconds between looks, unless told otherwise
+    explicit Lookout(double every = kEvery);
 
     // What is there in one picture. `level` turns level axes into body axes, so that people stand upright.
     static std::vector<Seen> look(ThingFinder& finder, const ClipInfo& clip, const FrameSet& frames, const Rotation& level);
     // Joins what was seen now to what was seen before.
     void add(double time, std::vector<Seen> seen);
-    // Everything seen for long enough to be worth a look.
-    std::vector<Subject> subjects() const;
+    // Everything seen for long enough to be worth a look, or for at least so many seconds.
+    std::vector<Subject> subjects(double least = 2.5) const;
 
 private:
+    double m_gone;  // seconds unseen before it counts as someone else
     std::vector<Subject> m_all;
 };
 
