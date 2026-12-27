@@ -34,7 +34,9 @@ int main(int argc, char** argv) {
     const QCommandLineOption after("after", "Seconds to wait before the screenshot.", "seconds", "2");
     const QCommandLineOption play("play", "Start playing straight away.");
     const QCommandLineOption help("show-help", "Open the help window.");
-    const QCommandLineOption speed("speed-test", "Play the clip for 15 seconds, write how it went to <file> and quit.", "file");
+    const QCommandLineOption speed("speed-test", "Play the clip or project, write how it went to <file> and quit.", "file");
+    const QCommandLineOption seconds("seconds", "How long --speed-test plays.", "seconds", "15");
+    const QCommandLineOption match("match", "Match the colours to those of <clip>, for use with --screenshot.", "clip");
     const QCommandLineOption exportTo("export", "Export the clip or project to <file> with the standard settings and quit.", "file");
     const QCommandLineOption h264("export-h264", "Use H.264 for --export instead of H.265.");
     const QCommandLineOption trackTest("track-test", "Track a subject from the start of the clip, write how it went to <file> and quit.", "file");
@@ -42,7 +44,7 @@ int main(int argc, char** argv) {
     const QCommandLineOption processor("track-on-processor", "Track without the graphics card.");
     const QCommandLineOption format("export-format", "The --export format: h265, h264, h265-10bit or prores.", "name", "h265");
     const QCommandLineOption speechTest("speech-test", "Find speech in the sound of the files, write where it is to <file> and quit.", "file");
-    args.addOptions({format, speechTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed});
+    args.addOptions({format, speechTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
@@ -68,8 +70,11 @@ int main(int argc, char** argv) {
     if (!args.isSet(shot) && !args.isSet(speed) && !args.isSet(exportTo) && !args.isSet(trackTest))
         session.recovery.start(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/unsaved");
 
-    if (args.isSet(speed) && !args.positionalArguments().isEmpty()) {
-        e360::runSpeedTest(player, args.positionalArguments().first(), args.value(speed), 15);
+    const bool testsProject = args.positionalArguments().value(0).endsWith(".360project", Qt::CaseInsensitive);
+    if (args.isSet(speed) && !args.positionalArguments().isEmpty())
+        e360::runSpeedTest(player, testsProject ? QString() : args.positionalArguments().first(), args.value(speed), args.value(seconds).toDouble());
+    if (args.isSet(speed) && !testsProject) {
+        // The test opens the clip itself.
     } else if (!args.positionalArguments().isEmpty()) {
         QList<QUrl> files;
         for (const QString& file : args.positionalArguments()) files << QUrl::fromLocalFile(QFileInfo(file).absoluteFilePath());
@@ -77,6 +82,10 @@ int main(int argc, char** argv) {
         if (args.isSet(play))
             QObject::connect(&player, &e360::Player::clipChanged, &player, [&] { if (player.loaded() && !player.loading()) player.play(); });
     }
+    if (args.isSet(match))
+        QObject::connect(&player, &e360::Player::presented, &session.colors, [&] {
+            session.colors.matchTo(QUrl::fromLocalFile(QFileInfo(args.value(match)).absoluteFilePath()));
+        }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
     if (args.isSet(trackTest)) {
         const QStringList where = args.value(at).split(',');
         e360::runTrackTest(player, tracker, where.value(0).toDouble(), where.value(1).toDouble(), args.value(trackTest));

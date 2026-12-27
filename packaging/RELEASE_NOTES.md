@@ -5,6 +5,13 @@
 **New**
 
 - Turn to me when I speak: finds your voice in the clip, also in wind and engine noise, turns the view to you and sweeps back to the road, or to other views you choose, when you stop. The result is ordinary keyframes
+
+## Version 0.5.0
+
+Edit a whole video in one place: several clips on a timeline, with transitions, titles, music, effects and subject tracking. This version also holds everything planned for versions 0.3 and 0.4.
+
+**New**
+
 - Projects: start one with New project, choose its picture shape, frame size and frame rate, and find it again under Open recent. It opens where you left off
 - Unsaved work is kept in a separate copy while you edit. After a crash or a power cut, 360Editor offers it when you start again
 - Several clips in one project: import .osv files and ordinary video together, choose the parts you want and put them on one timeline
@@ -29,6 +36,12 @@
 
 - The join between the lenses is much harder to see: close objects line up, and brightness is evened out. Both can be turned off for a clip
 - Exports keep the video on the graphics card until each frame is drawn, to make 8K clips export faster
+
+**Known limits**
+
+- Something very close to the camera, like the hand holding it, can still show a join
+- Projects with several clips, or with a curve you drew, can't be opened in version 0.2.0
+- The Osmo 360 II's 6K modes have not been checked
 
 ## Version 0.2.0
 
