@@ -138,6 +138,7 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
 QJsonObject writeMusic(const Music& m, const QDir& folder) {
     QJsonObject o{{"file", writeFile(m.file, folder)}, {"start", m.start}, {"from", m.from}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut}};
     if (m.seconds >= 0) o["seconds"] = m.seconds;
+    if (m.beat) o["beat"] = QJsonObject{{"rate", m.beatRate}, {"shift", m.beatShift}};
     return o;
 }
 
@@ -150,6 +151,9 @@ Music readMusic(const QJsonObject& o, const QDir& folder) {
     m.volume = std::clamp(o["volume"].toDouble(1), 0.0, 2.0);
     m.fadeIn = std::clamp(o["fadeIn"].toDouble(), 0.0, kLongestBlend);
     m.fadeOut = std::clamp(o["fadeOut"].toDouble(), 0.0, kLongestBlend);
+    m.beat = o["beat"].isObject();
+    m.beatRate = std::clamp(o["beat"]["rate"].toInt(), -1, 1);
+    m.beatShift = std::clamp(o["beat"]["shift"].toInt(), 0, 15);
     return m;
 }
 

@@ -23,7 +23,7 @@ QVariantList Project::musics() const {
         const double length = musicLength(m);
         out << QVariantMap{{"name", QFileInfo(m.file).completeBaseName()}, {"start", m.start}, {"seconds", std::max(length, kShortestMusic)}, {"from", m.from},
                            {"whole", e.sound ? e.sound->seconds() : 0.0}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut},
-                           {"problem", e.error}, {"reading", !e.known}};
+                           {"problem", e.error}, {"reading", !e.known}, {"beat", m.beat}, {"beatRate", m.beatRate}, {"beatShift", m.beatShift}};
     }
     return out;
 }
@@ -88,7 +88,14 @@ void Project::setMusic(int i, const QVariantMap& v) {
         m.volume = number("volume", m.volume, 0, kLoudest);
         m.fadeIn = number("fadeIn", m.fadeIn, 0, 10);
         m.fadeOut = number("fadeOut", m.fadeOut, 0, 10);
+        m.beat = v.value("beat", m.beat).toBool();
+        m.beatRate = std::clamp(v.value("beatRate", m.beatRate).toInt(), -1, 1);
+        m.beatShift = std::clamp(v.value("beatShift", m.beatShift).toInt(), 0, 15);
     });
+}
+
+std::shared_ptr<const SoundFile> Project::soundOf(int i) const {
+    return i < 0 || i >= int(m_state.music.size()) ? nullptr : m_sounds.entry(m_state.music[size_t(i)].file).sound;
 }
 
 std::vector<MusicPiece> Project::musicPieces() const {
@@ -124,12 +131,20 @@ double Project::volumeOf(const Section& s) const {
     return s.settings.value("muted", false).toBool() ? 0 : std::clamp(s.settings.value("volume", 1.0).toDouble(), 0.0, kLoudest);
 }
 
+SoundCleaning Project::cleaningOf(const Section& s) {
+    if (s.settings.value("muted", false).toBool()) return {};
+    const auto part = [&](const char* name) { const double v = s.settings.value(name).toDouble(); return v > 0 ? std::min(v, 1.0) : 0; };
+    return {part("clean.wind"), part("clean.others")};
+}
+
 void Project::soundEverywhere() {
-    const QVariant volume = setting("volume", 1.0), muted = setting("muted", false);
+    const QVariant volume = setting("volume", 1.0), muted = setting("muted", false), wind = setting("clean.wind", 0.0), others = setting("clean.others", 0.0);
     editAll({}, [&](ProjectState& s) {
         for (Section& x : s.sections) {
             x.settings["volume"] = volume;
             x.settings["muted"] = muted;
+            x.settings["clean.wind"] = wind;
+            x.settings["clean.others"] = others;
         }
     });
 }

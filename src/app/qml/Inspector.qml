@@ -124,7 +124,7 @@ Rectangle {
                 }
                 Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
                 Page { page: "color"; ColorPanel { onEvenWanted: root.evenColorsWanted(); Layout.fillWidth: true } }
-                Page { page: "effects"; EffectsPanel { Layout.fillWidth: true } }
+                Page { page: "effects"; EffectsPanel { Layout.fillWidth: true } CleanPanel { Layout.fillWidth: true; Layout.topMargin: 12 } }
                 Page {
                     page: "clip"
                     SpeedPanel { visible: !player.photo; Layout.fillWidth: true }
