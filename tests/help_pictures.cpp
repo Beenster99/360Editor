@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
     click("Export");
     QTest::qWait(500);
     const QRectF name = box("Export video");
-    save(grab({name.left() - 40, name.top() - 40, 520, 440}), "export");
+    save(grab({name.left() - 40, name.top() - 40, 540, 590}), "export");
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;
 }
