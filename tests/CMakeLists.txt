@@ -143,6 +143,14 @@ e360_needs_tracker(test_reframe)
 add_test(NAME reframe COMMAND test_reframe "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(reframe PROPERTIES FIXTURES_REQUIRED clip)
 
+# What is said: captions, cutting by words, and the speech reader, which E360_WORDS_DIR points at. Needs a display.
+qt_add_executable(test_words test_words.cpp)
+target_compile_definitions(test_words PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac")
+target_link_libraries(test_words PRIVATE e360_words Qt6::Test)
+e360_needs_tracker(test_words)
+add_test(NAME words COMMAND test_words "${E360_TEST_CLIP}")
+set_tests_properties(words PROPERTIES FIXTURES_REQUIRED clip)
+
 # Photos, from reading them to a batch of files. Needs a display.
 qt_add_executable(test_photos test_photos.cpp)
 target_link_libraries(test_photos PRIVATE e360_session Qt6::Test)

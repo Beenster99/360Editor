@@ -10,3 +10,4 @@ CMakeUserPresets.json
 __pycache__/
 tracker
 aqtinstall.log
+speech-reader

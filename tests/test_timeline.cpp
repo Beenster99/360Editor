@@ -477,6 +477,10 @@ int main(int argc, char** argv) {
         check(QTest::qWaitFor([&] { return !project.musicPieces().empty(); }, 10000) && song >= 0, "music");
         project.setMusic(song, {{"start", 0.5}, {"from", 1}, {"fadeIn", 0.2}, {"fadeOut", 0.3}, {"volume", 0.5}});
 
+        const double said = project.here().trimStart * 100;
+        project.setSetting("words.said", QString("%1 %2 Hello\n").arg(int(said) + 10).arg(int(said) + 50));
+        project.setCaptions({{"show", true}});
+
         Exporter& exporter = session.exporter;
         check(QTest::qWaitFor([&] { return exporter.ready(); }, 10000), "ready");
         exporter.setHandoff(true);
@@ -489,6 +493,9 @@ int main(int argc, char** argv) {
         const QDir folder = QFileInfo(xml).dir();
         check(xml.endsWith(" timeline.xml") && folder.entryList({"*.mp4"}).size() == 3 && folder.entryList({"title*.png"}).size() == 1 && folder.entryList({"music*.wav"}).size() == 1,
               "a folder with everything: " + folder.entryList(QDir::Files).join(", "));
+
+        QFile srt(folder.filePath("captions.srt"));
+        check(srt.open(QIODevice::ReadOnly) && srt.readAll().contains("Hello"), "with the captions as subtitles");
 
         // What the timeline says: for each track its clips, with the numbers an editor goes by.
         struct Item { QString kind, id, name, address; int start = 0, end = 0, in = 0, out = 0, frames = 0; };

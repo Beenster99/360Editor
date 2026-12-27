@@ -30,11 +30,17 @@ Rectangle {
     readonly property bool titled: project.title >= 0 && !project.previewing
     readonly property bool musical: project.music >= 0 && !project.previewing
     readonly property bool riding: gps.open && !project.previewing
-    readonly property bool apart: titled || musical || riding
+    onRidingChanged: if (riding) wordy = false
+    // So does the transcript, until the person closes it.
+    property bool wordy: false
+    readonly property bool reading: wordy && !titled && !musical && !riding
+    readonly property bool apart: titled || musical || riding || reading
+    signal subtitlesWanted()
+    function openTranscript() { project.title = project.music = -1; gps.open = false; wordy = true }
 
     component Page: ColumnLayout {
         property string page
-        visible: root.apart ? page === (root.titled ? "title" : root.musical ? "music" : "gps") : root.tab.id === page
+        visible: root.apart ? page === (root.titled ? "title" : root.musical ? "music" : root.riding ? "gps" : "") : root.tab.id === page
         Layout.fillWidth: true
         Layout.margins: 16
         spacing: Theme.gap
@@ -46,8 +52,8 @@ Rectangle {
         RowLayout {
             visible: root.apart
             Layout.margins: 8; Layout.leftMargin: 16
-            Label { text: root.titled ? qsTr("Title") : root.musical ? qsTr("Music") : qsTr("GPS"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
-            IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: { project.title = project.music = -1; gps.open = false } }
+            Label { text: root.titled ? qsTr("Title") : root.musical ? qsTr("Music") : root.riding ? qsTr("GPS") : qsTr("Transcript and captions"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
+            IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: { if (root.reading) root.wordy = false; project.title = project.music = -1; gps.open = false } }
         }
         // With several clips, everything below belongs to one of them.
         Label {
@@ -81,7 +87,9 @@ Rectangle {
             }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+        TranscriptPanel { visible: root.reading; onSubtitlesWanted: root.subtitlesWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
         ScrollView {
+            visible: !root.reading
             // Every page starts at its top, also when the one before was scrolled down.
             readonly property string page: root.titled ? "title" : root.musical ? "music" : root.tab.id
             onPageChanged: contentItem.contentY = 0
@@ -107,7 +115,7 @@ Rectangle {
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
                 Page { page: "music"; MusicPanel { Layout.fillWidth: true } }
                 Page { page: "gps"; GpsPanel { onFilesWanted: root.ridesWanted(); Layout.fillWidth: true } }
-                Page { page: "sound"; SoundPanel { onMusicWanted: root.musicWanted(); Layout.fillWidth: true } }
+                Page { page: "sound"; SoundPanel { onMusicWanted: root.musicWanted(); onWordsWanted: root.openTranscript(); Layout.fillWidth: true } }
                 Page {
                     page: "track"
                     TrackPanel { Layout.fillWidth: true }
