@@ -9,6 +9,7 @@ Rectangle {
     required property var view
     color: Theme.panel
     signal musicWanted()
+    signal evenColorsWanted()
     readonly property var tabs: [
         { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
         { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
@@ -103,7 +104,7 @@ Rectangle {
                     ReframePanel { Layout.fillWidth: true; Layout.topMargin: 12 }
                 }
                 Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
-                Page { page: "color"; ColorPanel { Layout.fillWidth: true } }
+                Page { page: "color"; ColorPanel { onEvenWanted: root.evenColorsWanted(); Layout.fillWidth: true } }
                 Page { page: "effects"; EffectsPanel { Layout.fillWidth: true } }
                 Page {
                     page: "clip"
