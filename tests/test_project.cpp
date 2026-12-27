@@ -123,7 +123,7 @@ static void testFile() {
     check(!saveProject(dir.filePath("nowhere/x.360project"), s, error), "reports a failed save");
 }
 
-// Checks tiny planet and crystal ball against the scene in tools/make_test_osv.py, worked out independently.
+// Checks a ready-made view against the scene in tools/make_test_osv.py, worked out independently.
 static void checkPreset(QQuickWindow& w, const SphereView& v, const QString& name) {
     const QImage img = w.grabWindow().convertToFormat(QImage::Format_RGB32);
     const auto m = poseMatrix(v.pose());
@@ -135,7 +135,7 @@ static void checkPreset(QQuickWindow& w, const SphereView& v, const QString& nam
             const double z = (1 - 2.0 * (py + 0.5) / img.height()) * half, r = std::hypot(x, z);
             const QColor got = img.pixelColor(px, py);
             // An eye `eye` radii behind the centre sees angle a at (eye + 1) sin a / (eye + cos a). Find a by search.
-            const double edge = eye > 1 ? std::acos(-1 / eye) : M_PI;
+            const double edge = eye > 1 ? std::acos(-1 / eye) : eye > 0 ? M_PI : M_PI / 2;
             const auto radius = [&](double a) { return (eye + 1) * std::sin(a) / (eye + std::cos(a)); };
             if (eye > 1 && r > radius(edge)) {
                 if (r > radius(edge) * 1.02) { ++black; check(got.lightness() == 0, name + " is black outside the ball"); }
@@ -188,10 +188,16 @@ static void testEditing(const QString& clip) {
     project.undo();
     check(view->pose() == CameraPose{} && !project.canUndo(), "undo looking around");
 
-    for (int p = 2; p < kPresetCount; ++p) {
-        project.applyPreset(p);
-        checkPreset(window, *view, p == 2 ? "tiny planet" : "crystal ball");
-    }
+    view->setPose({40, 10, 20, 150, 0.6});
+    project.applyPreset(int(ViewPreset::Dewarp));
+    check(view->pose() == CameraPose{40, 10, 0, 110, 0}, "dewarp straightens, levels, and keeps looking the same way");
+    checkPreset(window, *view, "dewarp");
+    project.applyPreset(int(ViewPreset::TinyPlanet));
+    checkPreset(window, *view, "tiny planet");
+    project.applyPreset(int(ViewPreset::Dewarp));
+    check(view->pitch() == 0, "dewarp looks at the horizon after a planet");
+    project.applyPreset(int(ViewPreset::CrystalBall));
+    checkPreset(window, *view, "crystal ball");
     view->resetView();
 
     // Keyframes at 0.5 s and 1.5 s; the second is made by turning the view.

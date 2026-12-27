@@ -29,12 +29,13 @@ ColumnLayout {
         columnSpacing: 8; rowSpacing: 8
         Repeater {
             // In the order of e360::ViewPreset.
-            model: [qsTr("Linear"), qsTr("Ultra wide"), qsTr("Tiny planet"), qsTr("Crystal ball")]
+            model: [qsTr("Linear"), qsTr("Dewarp"), qsTr("Ultra wide"), qsTr("Tiny planet"), qsTr("Crystal ball")]
             Button {
                 required property string modelData
                 required property int index
                 text: modelData
                 onClicked: project.applyPreset(index)
+                Layout.columnSpan: index === 4 ? 2 : 1  // the odd one out fills its row
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
             }
