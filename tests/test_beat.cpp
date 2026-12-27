@@ -155,7 +155,7 @@ static void timeline(const QString& still, const QString& moving) {
     writeWav(tune.toStdU16String(), 48000 * 20, [&](int64_t i) { return int16_t(std::clamp(band(double(i) / 48000, 0.2, beat), -1.0, 1.0) * 28000); });
 
     project.openAll({QUrl::fromLocalFile(still), QUrl::fromLocalFile(moving)});
-    check(QTest::qWaitFor([&] { return project.media().size() == 2 && project.facts(still).usable() && project.facts(moving).usable() && !player.loading(); }, 20000), "clips");
+    check(QTest::qWaitFor([&] { return project.media().size() == 2 && project.facts(project.state().media[0].clip).usable() && project.facts(project.state().media[1].clip).usable() && !player.loading(); }, 20000), "clips");
     project.addParts({{0, 0.5, 1.4, {}}, {1, 0.2, 1.3, {}}, {0, 1, 2.1, {}}});
     project.backToTimeline(0);
     check(QTest::qWaitFor([&] { return !player.loading() && project.sectionIndex() == 0; }, 10000), "on the timeline");
