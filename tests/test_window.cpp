@@ -424,6 +424,11 @@ int main(int argc, char** argv) {
         QTest::qWait(60);
         const auto title = [&] { return project.titles().value(0).toMap(); };
         check(title()["text"].toString() == "My day" && !player.playing(), "typing replaces the words: " + title()["text"].toString());
+        const auto strength = [&] { const auto all = player.view()->overlays(); return all.size() == 1 ? all[0].strength : -1; };
+        check(strength() == 1, QString("the new title shows while it is typed, not at %1").arg(strength()));
+        project.selectTitle(-1);
+        check(strength() >= 0 && strength() < 0.1, QString("unchosen, it has only begun to fade in: %1").arg(strength()));
+        project.selectTitle(0);
         QQuickItem* shown = need("Title 1 in the picture");
         drag(middle(shown), middle(shown) + QPoint(0, 90));
         check(title()["y"].toDouble() > 0.6 && std::abs(title()["x"].toDouble() - 0.5) < 1e-6, "dragging it in the picture moves it, held in the middle");

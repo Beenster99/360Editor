@@ -160,7 +160,7 @@ Overlay drawTitle(const Title& t, QSize picture) {
             {double(left) / picture.width(), double(top) / picture.height(), double(size.width()) / picture.width(), double(size.height()) / picture.height()}, 1};
 }
 
-std::vector<Overlay> TitleSet::at(double seconds, QSize picture) const {
+std::vector<Overlay> TitleSet::at(double seconds, QSize picture, int solid) const {
     std::vector<Overlay> out;
     const QMutexLocker lock(&m_mutex);
     if (m_size != picture) {
@@ -174,7 +174,7 @@ std::vector<Overlay> TitleSet::at(double seconds, QSize picture) const {
         if (!m_drawn[i].image) m_drawn[i] = drawTitle(m_titles[i], picture);
         if (!m_drawn[i].image) continue;
         out.push_back(m_drawn[i]);
-        out.back().strength = strength;
+        out.back().strength = int(i) == solid ? 1 : strength;
     }
     return out;
 }

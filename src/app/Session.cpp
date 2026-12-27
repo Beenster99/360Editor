@@ -32,6 +32,7 @@ Session::Session() {
     connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
     for (auto signal : {&Project::changed, &Project::placeChanged}) connect(&project, signal, this, &Session::showTitles);
     connect(&player, &Player::presented, this, &Session::showTitles);
+    connect(&player, &Player::playingChanged, this, &Session::showTitles);
     connect(&player, &Player::viewChanged, this, [this] {
         if (SphereView* view = player.view())
             for (auto signal : {&QQuickItem::widthChanged, &QQuickItem::heightChanged}) connect(view, signal, this, &Session::showTitles);
@@ -81,7 +82,7 @@ void Session::showTitles() {
     if (!view) return;
     const auto& titles = project.state().titles;
     if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
-    view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels()));
+    view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title()));
 }
 
 void Session::showMix() {

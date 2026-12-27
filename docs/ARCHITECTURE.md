@@ -71,7 +71,7 @@ after a run that ended badly. A lock file tells it which copies belong to window
 
 `ProjectState::titles` are in timeline time. `src/titles` draws one as a picture with a place in the frame (`Overlay`), on the processor and laid
 out in a picture 1000 high or wide, so that lines break alike at every size. `OverlayPainter` puts overlays on top of the finished mix, in the
-preview (`Session::showTitles`) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
+preview (`Session::showTitles`, which shows the chosen title without its fades while paused) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
 move; it finds them again by `Section::id`, which is not saved.
 
 ## Music and sound levels

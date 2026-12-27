@@ -11,6 +11,10 @@
 - Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
 - HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
 
+**Fixed**
+
+- A title that you type or change shows in the picture at once. Before, a new one was an empty box until you moved on, because it fades in
+
 ## Version 0.5.0
 
 Edit a whole video in one place: several clips on a timeline, with transitions, titles, music, effects and subject tracking. This version also holds everything planned for versions 0.3 and 0.4.

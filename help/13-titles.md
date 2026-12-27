@@ -8,7 +8,6 @@ Put words over the picture: a name at the start, a place, or a caption.
 1. Move the playhead to where the title should appear.
 2. Choose **Title** above the timeline. In a small window the button shows only a letter T. It is in the **Edit** menu too.
 3. Type your words on the right. Press Enter for a new line.
-4. Go on a moment to see it. A new title fades in, so the picture shows nothing yet at the very start of it.
 
 The title gets a purple block on a row of its own, above the video.
 

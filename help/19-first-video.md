@@ -53,7 +53,7 @@ More: [transitions](12-timeline#transitions-and-fades), [matching colours](11-co
 
 ## 6. Add a title and music
 
-1. Go to the start, choose **Title** and type your words. Then choose **Name** under **Ready-made places** to put them in the corner. The title fades in, so go on a moment to see it.
+1. Go to the start, choose **Title** and type your words. Then choose **Name** under **Ready-made places** to put them in the corner.
 2. Choose **Music** and pick your file. It plays until the video ends and fades out by itself.
 3. If the wind is louder than the music, click a section, open the **Sound** tab and lower **Volume** or choose **Mute**.
 
