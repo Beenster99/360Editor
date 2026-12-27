@@ -120,12 +120,12 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
     auto reader = ClipReader::open(s.clip, s.reader, result.error);
     if (!reader) return;
     const ClipInfo& info = reader->info();
-    const double start = std::clamp(s.start, 0.0, info.duration);
+    double start = std::clamp(s.start, 0.0, info.duration);
     const double end = s.end > 0 ? std::min(s.end, info.duration) : info.duration;
     const Rate rate = exactRate(s.fps > 0 ? s.fps : info.fps);
     const double fps = rate.value();
     // The small allowance stops a rounding error adding a frame.
-    const auto total = int64_t(std::ceil((end - start) * fps - 0.01));
+    auto total = int64_t(std::ceil((end - start) * fps - 0.01));
     if (total <= 0) {
         result.error = "There is nothing between the start and the end of the export.";
         return;
@@ -148,11 +148,22 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
     auto writer = VideoWriter::open(file, options, result.error);
     if (!writer) return;
     result.encoder = writer->encoderName();
-    progress(0, total, result.encoder);
 
-    SoundLine sound(*writer, start, options.sound ? int64_t(double(total) / fps * ClipReader::kAudioRate) : 0);
     DecodeAhead decoder(*reader);
-    std::optional<FrameSet> now, next;
+    const auto first = decoder.take();
+    if (!first.frame) {
+        result.error = "No pictures could be read from the clip.";
+        return;
+    }
+    // Some clips have sound a moment before the first picture. Begin with the picture, not with copies of it.
+    if (first.frame->time > start) {
+        start = first.frame->time;
+        total = std::max<int64_t>(1, int64_t(std::ceil((end - start) * fps - 0.01)));
+    }
+    progress(0, total, result.encoder);
+    SoundLine sound(*writer, start, options.sound ? int64_t(double(total) / fps * ClipReader::kAudioRate) : 0);
+    if (!sound.add(first, result.error)) return;
+    std::optional<FrameSet> now, next = first.frame;
     bool ended = false;
     const auto advance = [&] {
         auto item = decoder.take();
@@ -161,11 +172,6 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
         next = std::move(item.frame);
         return sound.add(item, result.error);
     };
-    if (!advance()) return;
-    if (!next) {
-        result.error = "No pictures could be read from the clip.";
-        return;
-    }
     QByteArray picture;
     for (int64_t n = 0; n < total; ++n) {
         const double t = start + double(n) / fps;
@@ -178,7 +184,8 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             result.cancelled = true;
             return;
         }
-        if (ended && t > now->time + 1.0 / info.fps + 0.001) break;  // the clip is shorter than it claims
+        // The last picture has had its time. A clip's stated length also covers its sound, which often runs on.
+        if (ended && t > now->time + 0.75 / info.fps) break;
         const CameraPose pose = s.camera ? s.camera(t) : CameraPose{};
         // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
         const Rotation steady = s.stabilizer ? s.stabilizer->bodyFromView(now->time, s.stabilize) : kNoRotation;

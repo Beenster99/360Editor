@@ -34,7 +34,8 @@ int main(int argc, char** argv) {
     const QCommandLineOption play("play", "Start playing straight away.");
     const QCommandLineOption help("show-help", "Open the help window.");
     const QCommandLineOption exportTo("export", "Export the clip or project to <file> with the standard settings and quit.", "file");
-    args.addOptions({shot, after, play, help, exportTo});
+    const QCommandLineOption h264("export-h264", "Use H.264 for --export instead of H.265.");
+    args.addOptions({h264, shot, after, play, help, exportTo});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
@@ -77,6 +78,7 @@ int main(int argc, char** argv) {
             if (!player.loading() && !player.error().isEmpty()) return QCoreApplication::exit(1);
             if (started || !exporter.ready()) return;
             started = true;
+            exporter.setH265(!args.isSet(h264));
             exporter.run(QUrl::fromLocalFile(QFileInfo(args.value(exportTo)).absoluteFilePath()));
         };
         QObject::connect(&exporter, &e360::Exporter::settingsChanged, &app, begin, Qt::QueuedConnection);
