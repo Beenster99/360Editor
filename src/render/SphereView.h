@@ -34,6 +34,7 @@ struct Beside {
     JoinSettings join;
     std::shared_ptr<const Cube> look;
     EffectSettings effects;
+    std::optional<Sweep> sweep = {};
 };
 
 class SphereView : public QQuickRhiItem {
@@ -75,6 +76,9 @@ public:
     const std::shared_ptr<const Cube>& look() const { return m_look; }
     void setEffects(const EffectSettings& s);
     const EffectSettings& effects() const { return m_effects; }
+    // Motion blur for the view as it is now. Moving the view takes it away.
+    void setSweep(const std::optional<Sweep>& s);
+    const std::optional<Sweep>& sweep() const { return m_sweep; }
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
     // How the picture is mixed with that of a neighbouring section. `beside` is only used where the mix asks for it.
     void setMix(const Mix& mix, const Beside& beside);
@@ -104,6 +108,7 @@ private:
     JoinSettings m_join;
     std::shared_ptr<const Cube> m_look;
     EffectSettings m_effects;
+    std::optional<Sweep> m_sweep;
     std::shared_ptr<const Shown> m_shown;
     Mix m_mix;
     Beside m_beside;

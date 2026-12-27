@@ -48,6 +48,8 @@ class FollowCamera {
 public:
     FollowCamera(CameraTrack track, const Follow& follow, std::shared_ptr<const SubjectTrail> trail, double end);
     CameraPose at(double time) const;
+    // See CameraTrack::sweep. Following is no reason for blur: a real camera that turns with a subject keeps it sharp.
+    Sweep sweep(double time, double from, double to) const;
     // How much the subject decides, 0..1.
     double hold(double time) const;
     // The framing that would point the view as `pose` does at `time`.
