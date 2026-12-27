@@ -28,6 +28,20 @@ This makes 360 footage cut together with footage from another camera.
 
 It compares brightness, contrast, white balance and how strong colours are. The two need not show the same thing. The other clip is only read, never changed. If it was filmed in a log profile or HDR, convert it first.
 
+## Even out all clips
+
+When a project has clips from several cameras, match them all in one go.
+
+1. Choose **Even out all clips…** in the **Colour** tab, or **Even out colour across clips…** in the **Edit** menu.
+2. Click the clip whose colours you like best. The others will follow it.
+3. Choose **Match all clips**. The small pictures show what each clip looks like now.
+
+Each clip has a **Strength** of its own, and the cross beside it brings back its own colours. A clip's match counts everywhere you use it, also in parts you add later. You can still change the colours of each section in the **Colour** tab.
+
+If the clip you chose has a filter, a LUT or adjustments, the others get those as well. They replace what those clips had. Clear the tick to match only the camera's colours.
+
+360Editor looks at a few moments of each clip, in the view you use. If one comes out wrong, lower its strength, or go to a section of it that shows a typical scene and use **Match another clip** there.
+
 ## LUT
 
 A LUT is a look saved in a .cube file. Many are sold or given away for other editors, and most of those work here. The project remembers where the file is, so keep it in the same place.

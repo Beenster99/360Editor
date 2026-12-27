@@ -16,6 +16,7 @@ MenuBar {
     signal musicWanted()
     signal changeWanted()
     signal moveWanted()
+    signal evenColorsWanted()
     signal helpWanted(string page)
     signal quitWanted()
 
@@ -96,6 +97,7 @@ MenuBar {
         Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
         Line {}
         Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.changeWanted() }
+        Action { text: qsTr("Even out colour across clips…"); enabled: colors.clipCount > 1; onTriggered: editing.afterwards = () => root.evenColorsWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
         Line {}
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }

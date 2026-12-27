@@ -4,16 +4,19 @@
 
 #include "color/Look.h"
 
+#include <QImage>
 #include <QObject>
 #include <QThreadPool>
 #include <QUrl>
 #include <QVariant>
+#include <atomic>
 #include <map>
 
 namespace e360 {
 
 class Player;
 class Project;
+struct Section;
 
 class Colors : public QObject {
     Q_OBJECT
@@ -26,6 +29,14 @@ class Colors : public QObject {
     Q_PROPERTY(QString matchedTo READ matchedTo NOTIFY changed)  // the other clip's name, empty for none
     Q_PROPERTY(QString matchProblem READ matchProblem NOTIFY matchChanged)
     Q_PROPERTY(bool fromLog READ fromLog WRITE setFromLog NOTIFY changed)
+    // Evening out: every clip of the project made to look like one of them.
+    // Each clip has: name, picture (with its colours as they are now), matchedTo, strength (0 to 1), problem.
+    Q_PROPERTY(QVariantList clips READ clips NOTIFY clipsChanged)
+    Q_PROPERTY(int clipCount READ clipCount NOTIFY clipsChanged)
+    Q_PROPERTY(int reference READ reference WRITE setReference NOTIFY clipsChanged)  // the clip the others follow
+    Q_PROPERTY(bool referenceGraded READ referenceGraded NOTIFY clipsChanged)        // it has a filter, a LUT or adjustments
+    Q_PROPERTY(bool evening READ evening NOTIFY clipsChanged)
+    Q_PROPERTY(int evened READ evened NOTIFY clipsChanged)  // clips looked at so far
     Q_PROPERTY(bool any READ any NOTIFY changed)  // something differs from the clip's own colours
 
 public:
@@ -52,6 +63,21 @@ public:
     QString matchedTo() const;
     QString matchProblem() const { return m_matchProblem; }
 
+    QVariantList clips() const;
+    int clipCount() const;
+    int reference() const;
+    void setReference(int clip);
+    bool referenceGraded() const;
+    bool evening() const { return m_evening; }
+    int evened() const { return m_evened; }
+    // Looks at a few moments of every clip, off this thread, then matches all to the reference as one change.
+    // With `grade`, they also get its filter, LUT and adjustments.
+    Q_INVOKABLE void evenOut(bool grade);
+    Q_INVOKABLE void stopEvening();
+    Q_INVOKABLE void setStrength(int clip, double strength);
+    Q_INVOKABLE void removeMatch(int clip);
+    Q_INVOKABLE void removeAllMatches();  // those between clips of this project
+
     bool fromLog() const { return m_look.fromLog; }
     void setFromLog(bool on);
     bool any() const { return m_cube != nullptr; }
@@ -62,6 +88,7 @@ public:
 signals:
     void changed();
     void matchChanged();
+    void clipsChanged();
 
 private:
     struct Lut {
@@ -70,6 +97,9 @@ private:
     };
     const Lut& lutFor(const QString& file);  // read once: playing from one section into the next must not wait for it
     void update();
+    const Section& chosen(int clip) const;  // what stands for the clip: its first section, or itself while it has none
+    bool ofProject(const QVariantMap& settings) const;  // is matched to a clip of this project
+    void finishEvening(const std::map<QString, ColorStats>& from, const std::optional<ColorStats>& to, const QString& reference, bool grade);
     void showOnView();
 
     Player* m_player;
@@ -80,6 +110,16 @@ private:
     QString m_lutFile, m_lutProblem, m_matchProblem;
     int m_version = 0, m_job = 0;
     bool m_matching = false;
+    QString m_reference;  // a clip's path; empty until one is chosen
+    std::map<QString, QString> m_unread;  // clips that could not be looked at, and why
+    std::shared_ptr<std::atomic<bool>> m_stop;
+    bool m_evening = false;
+    int m_evened = 0;
+    struct Small {
+        QString plain, picture;
+        LookSettings look;
+    };
+    mutable std::map<QString, Small> m_small;  // the pictures in `clips`, by path
     QThreadPool m_pool;
 };
 

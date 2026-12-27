@@ -32,6 +32,7 @@ ApplicationWindow {
         files.ifSafe(() => { leaving = true; Qt.quit() })
     }
     HelpWindow { id: helpWindow; palette: window.palette }
+    EvenColorsDialog { id: evenDialog; onHelpWanted: helpWindow.open("11-colour") }
     ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export") }
 
     Shortcut { sequence: "Escape"; enabled: tracker.picking || tracker.running; onActivated: tracker.running ? tracker.stop() : tracker.picking = false }
@@ -60,6 +61,7 @@ ApplicationWindow {
                 onExportWanted: exportDialog.open()
                 onMusicWanted: files.addMusic()
                 onChangeWanted: timeline.editNearestCut()
+                onEvenColorsWanted: evenDialog.open()
                 onMoveWanted: timeline.editMove(project.moveKey)
                 onHelpWanted: page => window.showHelp(page)
                 onQuitWanted: window.close()
@@ -136,7 +138,7 @@ ApplicationWindow {
                     }
                     Transport { Layout.fillWidth: true }
                 }
-                Inspector { id: inspector; onMusicWanted: files.addMusic(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
+                Inspector { id: inspector; onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
             }
             Timeline { id: timeline; onMusicWanted: files.addMusic(); SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
         }

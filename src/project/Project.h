@@ -255,6 +255,9 @@ public:
     int settingsVersion() const { return m_settingsVersion; }
     Q_INVOKABLE void clearSettings(const QString& prefix);  // back to their fallbacks, as one change
     Q_INVOKABLE void setSetting(const QString& name, const QVariant& value);
+    // Changes the settings of every section and every clip to choose from, as one undoable change. See edit() for `name`.
+    void editSettings(const QString& name, const std::function<void(const Section&, QVariantMap&)>& change);
+    const ClipFacts& facts(const QString& clip) const { return m_library.facts(clip); }
 
 signals:
     void changed();
