@@ -110,7 +110,7 @@ ExportPart Session::part(SectionJob job) {
     p.stabilizer = std::move(job.stabilizer);
     p.stabilize = job.section.stabilize;
     p.join = joinOf(job.section.settings);
-    p.look = bakeLook(colors.lookOf(job.section.settings, job.filmedInLog));
+    p.look = bakeLook(colors.lookOf(job.section.settings, job.filmed));
     p.effects = effectsOf(job.section.settings);
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);

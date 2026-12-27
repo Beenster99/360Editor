@@ -31,13 +31,25 @@ ColumnLayout {
     }
 
     PushButton { visible: colors.clipCount > 1; text: qsTr("Even out all clips…"); onClicked: root.evenWanted(); Layout.fillWidth: true }
-    Tick {
-        text: qsTr("Filmed in D-Log M")
-        checked: colors.fromLog
-        onToggled: colors.fromLog = checked
+    Heading { text: qsTr("Filmed in"); Layout.topMargin: 4 }
+    ComboBox {
+        id: filmed
+        Layout.fillWidth: true
+        palette.dark: Theme.quiet
+        popup.palette.window: Theme.raised
+        popup.palette.base: Theme.raised
+        palette.highlight: Theme.accent
+        palette.light: Theme.line
+        palette.midlight: Theme.line
+        model: colors.profiles
+        textRole: "name"; valueRole: "id"
+        currentIndex: colors.profiles.findIndex(p => p.id === colors.profile)
+        Accessible.name: qsTr("Filmed in")
+        onActivated: index => { colors.profile = colors.profiles[index].id; currentIndex = Qt.binding(() => colors.profiles.findIndex(p => p.id === colors.profile)) }
     }
+    Note { text: colors.profile !== "normal" ? qsTr("Turned into normal colour.") : colors.profileFound ? qsTr("Shown as it was recorded.") : qsTr("If the clip looks grey and flat, choose its log profile.") }
 
-    Heading { text: qsTr("Filter"); Layout.topMargin: 4 }
+    Heading { text: qsTr("Filter") }
     GridLayout {
         columns: 2
         columnSpacing: 8; rowSpacing: 8

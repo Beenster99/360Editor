@@ -32,10 +32,8 @@ ClipFacts look(const QString& clip) {
     f.height = c.height;
     f.is360 = c.projection != Projection::Flat;
     f.hasAudio = c.hasAudio;
-    if (c.sphere) {
-        f.camera = c.sphere->camera;
-        f.filmedInLog = c.sphere->filmedInLog;
-    }
+    if (c.sphere) f.camera = c.sphere->camera;
+    f.filmed = c.filmed;
     return f;
 }
 
