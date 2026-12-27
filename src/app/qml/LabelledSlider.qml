@@ -17,14 +17,10 @@ ColumnLayout {
         Label { text: root.label; color: Theme.quiet; Layout.fillWidth: true }
         Label { text: root.value.toFixed(root.decimals) + root.unit; color: Theme.text }
     }
-    Slider {
+    SlimSlider {
         id: slider
         Layout.fillWidth: true
         value: root.value
-        palette.dark: Theme.accent
-        palette.midlight: Theme.line
-        palette.window: Theme.text
-        palette.light: "white"
         Accessible.name: root.label
         onMoved: { const v = value; root.moved(v); value = Qt.binding(() => root.value) }
     }

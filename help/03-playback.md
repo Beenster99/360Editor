@@ -1,15 +1,19 @@
 # Playing and finding a moment
 
-| Key | What it does |
-| --- | --- |
-| Space | Play or pause |
-| Left, Right | Back or forward one frame |
-| Home, End | Go to the start or end |
-| Ctrl+O | Open a clip |
-| F1 | Help for what you are doing |
+The buttons under the picture play, go one frame back or forward, and go to the start or end. **Space** plays and pauses too, and the left and right arrow keys go one frame at a time.
 
-While you drag the timeline, the picture jumps between keyframes so that it keeps up. When you let go you get the exact frame.
+## The timeline
+
+Click or drag along the ruler to move the red playhead.
+
+| To do this | Do this |
+| --- | --- |
+| See more detail | Choose the plus button above the timeline, or hold **Ctrl** and turn the mouse wheel over it |
+| Move along when zoomed in | Turn the mouse wheel over the timeline, or drag the bar below it |
+| See the whole clip again | Choose **Fit the whole clip**, the last button on the right |
+
+While you drag the playhead, the picture jumps between keyframes so that it keeps up. When you let go you get the exact frame.
 
 On Windows the pictures stay on the graphics card from decoding to screen, which is what lets 8K clips play at full speed. The picture keeps time with the sound you hear.
 
-If a large clip still plays unevenly, turn on **Play the small preview file (.LRF)**. It appears when that file sits in the same folder as the clip. Turn it off to see full quality.
+If a large clip still plays unevenly, turn on **Play the small preview file (.LRF)** in the **Clip** tab. It appears when that file sits in the same folder as the clip. Turn it off to see full quality.

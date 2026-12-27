@@ -2,9 +2,20 @@
 
 360Editor opens footage from DJI 360 cameras and ordinary video. Choose what to show, then [export](06-export) an ordinary 4K video.
 
-1. Choose **Open clip**, or drop a file on the window.
+1. Choose **Open**, or drop a file on the window.
 2. Drag the picture to look around. Turn the mouse wheel to zoom.
-3. Press **Space** to play.
+3. Choose the play button under the picture.
+
+## Finding your way around
+
+| Where | What is there |
+| --- | --- |
+| Top | The menus, **Open**, **Save** and **Export** |
+| Middle | The picture, with the play buttons and the picture shape under it |
+| Right | The settings, in tabs: **View**, **Track**, **Steady** and **Clip** |
+| Bottom | The timeline, with the trim and keyframe buttons above it |
+
+Rest the mouse on a button to see what it does. Drag the line above the timeline to make it taller. The menus hold every editing command by name, and show the few keys you can use instead.
 
 ## Files you can open
 

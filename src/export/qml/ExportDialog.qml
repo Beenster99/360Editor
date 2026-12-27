@@ -54,8 +54,8 @@ Dialog {
             Label { text: qsTr("Stop the export? The unfinished file will be deleted."); color: Theme.text }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                Button { text: qsTr("Keep exporting"); onClicked: stopQuestion.close() }
-                Button { text: qsTr("Stop"); onClicked: { exporter.cancel(); stopQuestion.close() } }
+                PushButton { text: qsTr("Keep exporting"); onClicked: stopQuestion.close() }
+                PushButton { text: qsTr("Stop"); onClicked: { exporter.cancel(); stopQuestion.close() } }
             }
         }
     }
@@ -108,11 +108,11 @@ Dialog {
             Label { text: qsTr("Frame rate"); color: Theme.quiet }
             Choice { Accessible.name: qsTr("Frame rate"); model: exporter.rates; currentIndex: exporter.rate; onActivated: i => exporter.rate = i }
             Label { text: qsTr("Sound"); color: Theme.quiet }
-            CheckBox { text: qsTr("Include the clip's sound"); checked: exporter.sound; onToggled: exporter.sound = checked }
+            Tick { text: qsTr("Include the clip's sound"); checked: exporter.sound; onToggled: exporter.sound = checked }
             Label { text: qsTr("Save to"); color: Theme.quiet }
             RowLayout {
                 Label { text: root.localPath(root.file); color: Theme.text; elide: Text.ElideMiddle; Layout.fillWidth: true }
-                Button { text: qsTr("Change"); onClicked: { saver.selectedFile = root.file; saver.open() } }
+                PushButton { text: qsTr("Change"); onClicked: { saver.selectedFile = root.file; saver.open() } }
             }
         }
         Label {
@@ -145,14 +145,14 @@ Dialog {
 
         RowLayout {
             Layout.alignment: Qt.AlignRight
-            Button { visible: exporter.running; text: qsTr("Stop"); onClicked: root.askToStop() }
-            Button {
+            PushButton { visible: exporter.running; text: qsTr("Stop"); onClicked: root.askToStop() }
+            PushButton {
                 visible: root.done
                 text: qsTr("Open folder")
                 onClicked: Qt.openUrlExternally(exporter.result.toString().replace(/\/[^\/]*$/, ""))
             }
-            Button { visible: !exporter.running; text: root.done ? qsTr("Close") : qsTr("Cancel"); onClicked: root.close() }
-            Button { visible: !exporter.running && !root.done; text: qsTr("Export"); enabled: exporter.ready; opacity: enabled ? 1 : 0.4; highlighted: true; palette.dark: Theme.accent; onClicked: exporter.run(root.file) }
+            PushButton { visible: !exporter.running; text: root.done ? qsTr("Close") : qsTr("Cancel"); onClicked: root.close() }
+            PushButton { visible: !exporter.running && !root.done; text: qsTr("Export"); enabled: exporter.ready; opacity: enabled ? 1 : 0.4; highlighted: true; palette.dark: Theme.accent; onClicked: exporter.run(root.file) }
         }
     }
 }

@@ -3,7 +3,7 @@
 Exporting turns the view you have chosen into an ordinary .mp4 video that any editor can open. Your original clip is not changed.
 
 1. Set the view, keyframes, trim and picture shape you want.
-2. Choose **Export**, or press **Ctrl+E**.
+2. Choose **Export**, at the top right.
 3. Check the settings, then choose **Export**.
 
 The video goes to your Videos folder unless you choose **Change**.
