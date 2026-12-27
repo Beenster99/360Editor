@@ -78,8 +78,18 @@ void WordEdit::start(const QString& wish, bool several) {
     emit progressChanged();
 }
 
+bool WordEdit::follow() {
+    const ProjectState& now = m_project->state();
+    const auto same = [](const std::vector<Section>& a, const std::vector<Section>& b, bool cuts) {
+        return std::equal(a.begin(), a.end(), b.begin(), b.end(), [&](const Section& x, const Section& y) { return x.clip == y.clip && (!cuts || (x.trimStart == y.trimStart && x.trimEnd == y.trimEnd && x.speed == y.speed)); });
+    };
+    if (!m_own || !same(m_own->media, now.media, false) || !same(m_own->sections, now.sections, true)) return false;
+    m_own = now;
+    return true;
+}
+
 void WordEdit::send(const std::vector<Glance>& chosen, const Looker::Pictures& pictures) {
-    if (current() != -1) return say(tr("The video was changed in the meantime. Ask again."), true);
+    if (!follow()) return say(tr("The video was changed in the meantime. Ask again."), true);
     Question q;
     q.system = editRules();
     q.schema = editSchema();
@@ -118,10 +128,10 @@ void WordEdit::send(const std::vector<Glance>& chosen, const Looker::Pictures& p
 void WordEdit::onAnswer(const Claude::Answer& a) {
     m_cost = a.cost;
     if (!a.problem.isEmpty()) return say(a.problem, true);
-    if (current() != -1) return say(tr("The video was changed in the meantime. Ask again."), true);
+    const bool fits = follow();  // people look around while they wait
     for (const auto& v : a.value["edits"].toArray()) {
         Offer o{readPlan(v.toObject())};
-        const PlannedTimeline made = sectionsOf(o.plan, *m_project, m_project->state());
+        const PlannedTimeline made = sectionsOf(o.plan, *m_project, *m_own);
         if (made.sections.empty()) continue;
         for (const Section& s : made.sections) {
             const double end = s.trimEnd < 0 ? m_project->facts(s.clip).duration : s.trimEnd;
@@ -135,7 +145,8 @@ void WordEdit::onAnswer(const Claude::Answer& a) {
         const QString why = a.value["answer"].toString().trimmed();
         return say(why.isEmpty() ? tr("Nothing came of this. Try it in other words.") : why, true);
     }
-    if (m_several) say({}, false);
+    if (!fits) say(tr("You changed the video while Claude was thinking. Undo that to use what it made."), true);  // it has been paid for
+    else if (m_several) say({}, false);
     else use(0);
     emit arrived();
 }

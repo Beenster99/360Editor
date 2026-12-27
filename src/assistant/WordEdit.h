@@ -68,6 +68,8 @@ private:
         std::optional<ProjectState> made;  // the project with it, once it was tried
     };
     int glances() const;
+    // Whether a plan made for `m_own` still fits the video, though its views, colours or titles may have changed. Then those count.
+    bool follow();
     void start(const QString& wish, bool several);
     void send(const std::vector<Glance>& glances, const Looker::Pictures& pictures);
     void onAnswer(const Claude::Answer& answer);

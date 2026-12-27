@@ -206,6 +206,22 @@ int main(int argc, char** argv) {
     while (!(project.state() == own) && project.canUndo()) undo();
     check(settled(), "back at the start");
 
+    // While Claude thinks, the person may look around or even cut.
+    claude.answer = [&](const Asked&) { view.setYaw(33); return said(edits({shorter})); };
+    edit.ask("Shorter");
+    check(until([&] { return !edit.running(); }) && !edit.failed() && edit.current() == 0 && project.sectionCount() == 1, "looking around doesn't spoil the answer: " + edit.message());
+    edit.use(-1);
+    check(settled() && project.sectionCount() == 2, "back");
+    while (!(project.state() == own) && project.canUndo()) undo();
+    claude.answer = [&](const Asked&) { project.removeSection(0); return said(edits({shorter})); };
+    edit.ask("Shorter");
+    check(until([&] { return !edit.running(); }) && edit.failed() && edit.edits().size() == 1 && project.sectionCount() == 1 && edit.current() == -2, "a cut is not undone by it: " + edit.message());
+    undo();
+    check(project.state() == own && edit.current() == -1, "after undoing the cut");
+    edit.use(0);
+    check(settled() && edit.current() == 0, "the answer can still be used");
+    undo();
+
     // When things go wrong.
     int tries = 0;
     const auto fails = [&](const std::function<Reply(const Asked&)>& how, const QString& words, const char* what) {
