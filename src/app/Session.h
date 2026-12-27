@@ -27,7 +27,7 @@ public:
 
 private:
     void describe();  // the timeline to the exporter
-    void showJoin();
+    void showLensAndEffects();
     void showTitles();
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();

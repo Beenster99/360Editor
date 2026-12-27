@@ -4,6 +4,7 @@
 #include "color/Cube.h"
 #include "media/ClipReader.h"
 #include "render/Blend.h"
+#include "render/Effects.h"
 #include "render/ViewUniforms.h"
 
 #include <memory>
@@ -18,6 +19,7 @@ struct Layer {
     Rotation bodyFromView = kNoRotation;
     JoinSettings join;
     std::shared_ptr<const Cube> look;  // null for the clip's own colours
+    EffectSettings effects;
 };
 
 }  // namespace e360

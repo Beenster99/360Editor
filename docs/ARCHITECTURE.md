@@ -144,6 +144,17 @@ colourfulness, and stores those few numbers, so a project doesn't need the other
 `src/color/dlogm.bin` comes from OpenOSV's D-Log M to Rec.709 LUT through `tools/make_log_table.py`. The camera's
 own colour mode (`SphereModel::filmedInLog`) decides whether it is used. No D-Log M clip from a 360 II has been tried.
 
+## Effects
+
+A section's effects are settings named `effect.…`, from 0 to 1; one that isn't there is off. `Session` turns them into `EffectSettings`,
+which travels in the `Layer`. `LayerPainter` then draws the picture into a texture first, and `EffectPass` makes the blurred copies that
+are needed (`blur.frag`) and the result (`effects.frag`). That result is what gets mixed with a neighbour's picture, so transitions
+and titles know nothing of effects. Without effects nothing extra is drawn.
+
+Give sizes as a part of the picture's shorter side, never in pixels, or an export looks different from the preview. Grain takes
+its pattern from the picture's time, so it is the same in both. A new effect needs a name in `Effects.h`, a few lines in
+`effects.frag` and an entry in `EffectsPanel.qml`.
+
 ## Export
 
 `Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn

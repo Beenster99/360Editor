@@ -2,6 +2,7 @@
 // two, for the moments when two sections show at once.
 #pragma once
 
+#include "render/EffectPass.h"
 #include "render/JoinPass.h"
 #include "render/Layer.h"
 #include "render/LookTexture.h"
@@ -11,6 +12,12 @@
 #include <rhi/qrhi.h>
 
 namespace e360 {
+
+// Draw layers over one another into one kind of target: one as it is, or one that had effects.
+struct LayerPipelines {
+    std::unique_ptr<QRhiGraphicsPipeline> plain, effects;
+    explicit operator bool() const { return plain && effects; }
+};
 
 class LayerPainter {
 public:
@@ -23,10 +30,13 @@ public:
     bool compare(const Layer& layer, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch);
     void aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch);
 
-    // A pipeline for drawing layers over one another into this kind of target. Null if it can't be made.
-    static std::unique_ptr<QRhiGraphicsPipeline> pipeline(QRhi* rhi, LayerPainter& any, QRhiRenderPassDescriptor* target, int samples);
+    // Puts the effects on, if there are any. When true, `batch` is used up.
+    bool applyEffects(const Layer& layer, QSize size, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch);
+
+    // Both empty if they can't be made.
+    static LayerPipelines pipelines(QRhi* rhi, LayerPainter& any, QRhiRenderPassDescriptor* target, int samples);
     // Inside the pass: covers what is there by `strength`, from the left edge up to `part` of the width.
-    void draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QSize size, double strength, double part);
+    void draw(QRhiCommandBuffer* cb, const LayerPipelines& pipelines, QSize size, double strength, double part);
 
     const ClipInfo* clip() const { return m_clip.get(); }
     void forget();  // the next pictures are of another clip
@@ -35,11 +45,17 @@ public:
     std::pair<int, int> takeRoutes() { return {std::exchange(m_direct, 0), std::exchange(m_memory, 0)}; }
 
 private:
+    static std::unique_ptr<QRhiGraphicsPipeline> pipeline(QRhi* rhi, QRhiShaderResourceBindings* bindings, const char* fragment,
+                                                          QRhiRenderPassDescriptor* target, int samples);
+    void draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QRhiShaderResourceBindings* bindings, QSize size, double strength, double part);
     bool bind();
     QRhi* m_rhi;
     std::unique_ptr<PictureTextures> m_source[2];  // one for each lens
     JoinPass m_join;
     LookTexture m_look;
+    EffectPass m_effects;
+    std::unique_ptr<QRhiGraphicsPipeline> m_first;  // draws the picture that gets the effects
+    bool m_changed = false;  // it has them now
     std::unique_ptr<QRhiBuffer> m_correction, m_view;
     std::unique_ptr<QRhiSampler> m_smooth, m_wrap;
     std::unique_ptr<QRhiShaderResourceBindings> m_bindings;
@@ -61,7 +77,7 @@ public:
         return other && other->clip.get() == m_painter[0].clip() ? 1 : 0;
     }
     // Inside a pass that was cleared to black or white, as the mix asks.
-    void draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QSize size, int own, bool two, const Mix& mix);
+    void draw(QRhiCommandBuffer* cb, const LayerPipelines& pipelines, QSize size, int own, bool two, const Mix& mix);
 
 private:
     LayerPainter m_painter[2];

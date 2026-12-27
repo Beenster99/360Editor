@@ -36,6 +36,7 @@ struct FrameRenderer::Impl {
     std::unique_ptr<QRhiBuffer> clip;
     std::unique_ptr<QRhiSampler> exact;
     std::unique_ptr<LayerPair> layers;
+    LayerPipelines onView;
     std::unique_ptr<OverlayPainter> over;
     Pass view, yuv;
     bool prepared = false;
@@ -85,9 +86,9 @@ struct FrameRenderer::Impl {
         const auto deep = QRhiTexture::RGBA16F;
         const auto rgb = rhi->isTextureFormatSupported(deep, QRhiTexture::RenderTarget) ? deep : QRhiTexture::RGBA8;
         if (!makeTarget(view, rgb, size)) return false;
-        view.pipeline = LayerPainter::pipeline(rhi.get(), (*layers)[0], view.descriptor.get(), 1);
+        onView = LayerPainter::pipelines(rhi.get(), (*layers)[0], view.descriptor.get(), 1);
         over = OverlayPainter::create(rhi.get(), view.descriptor.get(), 1);
-        return view.pipeline && over && makeTarget(yuv, QRhiTexture::R8,
+        return onView && over && makeTarget(yuv, QRhiTexture::R8,
                           {layout == PixelLayout::Nv12 ? size.width() : size.width() * 2, layout == PixelLayout::P210 ? size.height() * 2 : size.height() * 3 / 2}) && bindYuv() &&
                makePipeline(yuv, ":/e360/yuv.frag.qsb");
     }
@@ -186,8 +187,10 @@ bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& m
         batch->updateDynamicBuffer(d->yuv.uniforms.get(), 0, sizeof info, info);
         d->prepared = true;
     }
+    for (int i = 0; i < 2 && todo[i]; ++i)
+        if (painter(i).applyEffects(*todo[i], d->size, cb, batch)) batch = rhi->nextResourceUpdateBatch();
     cb->beginPass(d->view.target.get(), mix.white ? Qt::white : Qt::black, {1.0f, 0}, batch);
-    d->layers->draw(cb, d->view.pipeline.get(), d->size, own, neighbour != nullptr, mix);
+    d->layers->draw(cb, d->onView, d->size, own, neighbour != nullptr, mix);
     d->over->draw(cb, d->size);
     cb->endPass();
     d->run(cb, d->yuv, nullptr);

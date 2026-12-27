@@ -17,15 +17,15 @@ public:
     void initialize(QRhiCommandBuffer*) override {
         if (m_rhi != rhi()) {
             m_rhi = rhi();
-            m_pipeline.reset();
+            m_pipelines = {};
             m_over.reset();
             m_layers = std::make_unique<LayerPair>(m_rhi);
             for (int i = 0; i < 2; ++i) (*m_layers)[i].onJoinFound([this] { update(); });
         }
-        if (m_pipeline) return;
-        m_pipeline = LayerPainter::pipeline(m_rhi, (*m_layers)[0], renderTarget()->renderPassDescriptor(), renderTarget()->sampleCount());
+        if (m_pipelines) return;
+        m_pipelines = LayerPainter::pipelines(m_rhi, (*m_layers)[0], renderTarget()->renderPassDescriptor(), renderTarget()->sampleCount());
         m_over = OverlayPainter::create(m_rhi, renderTarget()->renderPassDescriptor(), renderTarget()->sampleCount());
-        if (!m_pipeline || !m_over) qWarning("the preview pipeline could not be created");
+        if (!m_pipelines || !m_over) qWarning("the preview pipeline could not be created");
     }
 
     void synchronize(QQuickRhiItem* item) override {
@@ -33,9 +33,9 @@ public:
         m_routes = view->routes();
         m_mix = view->mix();
         m_overlays = view->overlays();
-        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look());
+        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look(), view->effects());
         const Beside& b = view->beside();
-        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look);
+        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look, b.effects);
         if (!m_two) m_other = {};
     }
 
@@ -55,28 +55,29 @@ public:
                 // While playing, a picture is drawn with what was found in the one before it.
                 if (painter.compare(layer, cb, batch)) batch = m_rhi->nextResourceUpdateBatch();
                 painter.aim(layer, size, batch);
+                if (painter.applyEffects(layer, size, cb, batch)) batch = m_rhi->nextResourceUpdateBatch();
             }
         }
         if (m_over && !m_over->load(m_ready ? m_overlays : std::vector<Overlay>{}, batch)) qWarning("no room for a title");
         // A second picture that hasn't come leaves the first one alone.
         const Mix mix = m_mix.other > 0 && !m_two ? Mix{} : m_mix;
         cb->beginPass(renderTarget(), mix.white ? Qt::white : Qt::black, {1.0f, 0}, batch);
-        if (m_ready && m_pipeline) m_layers->draw(cb, m_pipeline.get(), size, own, m_two, mix);
+        if (m_ready && m_pipelines) m_layers->draw(cb, m_pipelines, size, own, m_two, mix);
         if (m_over) m_over->draw(cb, size);
         cb->endPass();
     }
 
 private:
     static bool fill(Layer& layer, const std::shared_ptr<const Shown>& shown, const CameraPose& pose, const Rotation& bodyFromView,
-                     const JoinSettings& join, const std::shared_ptr<const Cube>& look) {
+                     const JoinSettings& join, const std::shared_ptr<const Cube>& look, const EffectSettings& effects) {
         if (!shown || !shown->frames.picture[0]) return false;
-        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look};
+        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look, effects};
         return true;
     }
 
     QRhi* m_rhi = nullptr;
     std::unique_ptr<LayerPair> m_layers;
-    std::unique_ptr<QRhiGraphicsPipeline> m_pipeline;
+    LayerPipelines m_pipelines;
     std::unique_ptr<OverlayPainter> m_over;
     std::vector<Overlay> m_overlays;
     Layer m_own, m_other;
@@ -155,6 +156,12 @@ void SphereView::setJoin(const JoinSettings& s) {
 void SphereView::setLook(std::shared_ptr<const Cube> cube) {
     if (cube == m_look) return;
     m_look = std::move(cube);
+    update();
+}
+
+void SphereView::setEffects(const EffectSettings& s) {
+    if (s == m_effects) return;
+    m_effects = s;
     update();
 }
 
