@@ -41,6 +41,7 @@ struct FrameRenderer::Impl {
     Pass view, yuv;
     bool prepared = false;
     int64_t direct = 0;
+    QRhiCommandBuffer* commands = nullptr;  // of the frame being drawn
 
     bool makeTarget(Pass& p, QRhiTexture::Format format, QSize s) {
         p.texture.reset(rhi->newTexture(format, s, 1, QRhiTexture::RenderTarget | QRhiTexture::UsedAsTransferSource));
@@ -135,9 +136,9 @@ std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, Pixe
     return r;
 }
 
-bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& mix, const std::vector<Overlay>& overlays, QByteArray& pixels, std::string& error) {
+bool FrameRenderer::paint(const Layer& mine, const Layer* neighbour, const Mix& mix, const std::vector<Overlay>& overlays, std::string& error) {
     QRhi* rhi = d->rhi.get();
-    QRhiCommandBuffer* cb = nullptr;
+    QRhiCommandBuffer*& cb = d->commands;
     if (rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess) {
         error = "The graphics card stopped responding during the export.";
         return false;
@@ -205,6 +206,13 @@ bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& m
     d->layers->draw(cb, d->onView, d->size, own, neighbour != nullptr, mix);
     d->over->draw(cb, d->size);
     cb->endPass();
+    return true;
+}
+
+bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& mix, const std::vector<Overlay>& overlays, QByteArray& pixels, std::string& error) {
+    if (!paint(mine, neighbour, mix, overlays, error)) return false;
+    QRhi* rhi = d->rhi.get();
+    QRhiCommandBuffer* cb = d->commands;
     d->run(cb, d->yuv, nullptr);
 
     QRhiReadbackResult result;
@@ -219,6 +227,26 @@ bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& m
     }
     pixels = std::move(result.data);
     return true;
+}
+
+bool FrameRenderer::drawStill(const Layer& layer, const std::vector<Overlay>& overlays, QImage& image, std::string& error) {
+    if (!paint(layer, nullptr, {}, overlays, error)) return false;
+    QRhi* rhi = d->rhi.get();
+    QRhiReadbackResult result;
+    QRhiResourceUpdateBatch* read = rhi->nextResourceUpdateBatch();
+    read->readBackTexture(QRhiReadbackDescription(d->view.texture.get()), &result);
+    d->commands->resourceUpdate(read);
+    const bool deep = d->view.texture->format() == QRhiTexture::RGBA16F;
+    const int w = d->size.width(), h = d->size.height(), stride = w * (deep ? 8 : 4);
+    if (rhi->endOffscreenFrame() != QRhi::FrameOpSuccess || result.data.size() != qsizetype(stride) * h) {
+        error = "The graphics card stopped responding while it drew the picture.";
+        return false;
+    }
+    const QImage raw(reinterpret_cast<const uchar*>(result.data.constData()), w, h, stride, deep ? QImage::Format_RGBX16FPx4 : QImage::Format_RGBX8888);
+    image = (rhi->isYUpInFramebuffer() ? raw.mirrored() : raw).convertToFormat(QImage::Format_RGB888);
+    if (!image.isNull()) return true;
+    error = "There is not enough memory for the picture.";
+    return false;
 }
 
 }  // namespace e360

@@ -61,7 +61,7 @@ Item {
                     Accessible.role: Accessible.ListItem
                     Accessible.name: label
                     HoverHandler { id: hover }
-                    ToolTip.text: bad ? clip_.problem : qsTr("%1\nClick to look at it and choose a part").arg(label)
+                    ToolTip.text: bad ? clip_.problem : (clip_.photo ? qsTr("%1\nClick to choose its view and colours") : qsTr("%1\nClick to look at it and choose a part")).arg(label) + (light.ready > 0 && light.has(clip_.clip) ? "\n" + qsTr("Has a light copy") : "")
                     ToolTip.visible: hover.hovered && !add.hovered && !remove.hovered
                     ToolTip.delay: 700
                     MouseArea { anchors.fill: parent; enabled: !card.bad; cursorShape: Qt.PointingHandCursor; onClicked: { project.lookAt(card.index); if (!root.roomy) root.open = false } }
@@ -71,7 +71,7 @@ Item {
                         width: 78; height: 44; radius: 3; color: "black"; clip: true
                         Image { anchors.fill: parent; source: card.clip_.picture ?? ""; fillMode: Image.PreserveAspectCrop }
                         Rectangle {
-                            visible: card.clip_.length > 0
+                            visible: card.clip_.length > 0 && !card.clip_.photo
                             anchors { right: parent.right; bottom: parent.bottom; margins: 2 }
                             width: time.width + 6; height: time.height + 2; radius: 2; color: "#c0000000"
                             Label { id: time; anchors.centerIn: parent; text: root.lengthText(card.clip_.length ?? 0); color: "white"; font.pixelSize: 10 }
@@ -83,7 +83,7 @@ Item {
                     }
                     Label {
                         anchors { left: picture.right; leftMargin: 8; bottom: parent.bottom; bottomMargin: 11 }
-                        text: card.bad ? qsTr("Can't be opened") : !card.clip_.length ? qsTr("Reading…") : (card.clip_.is360 ? "360" : qsTr("Video")) + (card.clip_.used ? " · " + qsTr("used") : "")
+                        text: card.bad ? qsTr("Can't be opened") : !card.clip_.length ? qsTr("Reading…") : (card.clip_.photo ? (card.clip_.is360 ? qsTr("360 photo") : qsTr("Photo")) : card.clip_.is360 ? "360" : qsTr("Video")) + (card.clip_.used ? " · " + qsTr("used") : "")
                         color: card.bad ? Theme.warning : Theme.quiet; font.pixelSize: 11
                     }
                     IconButton {
@@ -117,6 +117,17 @@ Item {
             }
             PushButton { visible: root.open && project.mediaCount > 0; enabled: highlights.ready || highlights.running; text: qsTr("Find highlights…"); onClicked: root.highlightsWanted(); Layout.fillWidth: true; Layout.margins: 8 }
             Item { visible: !root.open; Layout.fillHeight: true }
+            ColumnLayout {
+                visible: root.open && light.making
+                Layout.fillWidth: true
+                Layout.margins: 10
+                spacing: 4
+                Label {
+                    text: light.waiting ? qsTr("Light copies wait") : light.left > 1 ? qsTr("Making %1 light copies").arg(light.left) : qsTr("Making a light copy")
+                    color: Theme.quiet; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true
+                }
+                ProgressBar { Layout.fillWidth: true; value: light.progress; palette.dark: Theme.accent; Accessible.name: qsTr("Progress of the light copy") }
+            }
         }
     }
     Rectangle { x: root.open ? root.full - 1 : parent.width - 1; width: 1; height: parent.height; color: Theme.window }

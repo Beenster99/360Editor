@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <numbers>
 
 namespace e360 {
 namespace {
@@ -161,17 +162,19 @@ bool CleanPass::prepare(const Layer& layer, QRhiTexture* noisy, QRhiResourceUpda
         d->before = d->pose;
         d->now = 1 - d->now;
     }
-    d->pose = layer.pose;
+    const bool flat = layer.clip->projection == Projection::Flat;
+    const CameraPose pose = flat ? layer.pose : framed(layer.pose, layer.framing);
+    d->pose = pose;
 
     const double high = size.height(), wide = size.width();
     Info u{};
-    const Rotation from = poseMatrix(layer.pose), to = poseMatrix(d->before);
+    const Rotation from = poseMatrix(pose), to = poseMatrix(d->before);
     for (size_t r = 0; r < 3; ++r)
         for (size_t c = 0; c < 3; ++c)
             for (size_t k = 0; k < 3; ++k) u.beforeFromNow[c * 4 + r] += float(to[k * 3 + r] * from[k * 3 + c]);
     u.beforeFromNow[15] = 1;
-    u.lens[0] = float(halfHeight(layer.pose));
-    u.lens[1] = float(layer.pose.wide);
+    u.lens[0] = float(halfHeight(pose));
+    u.lens[1] = float(pose.wide);
     u.lens[2] = float(halfHeight(d->before));
     u.lens[3] = float(d->before.wide);
     u.size[0] = float(wide);
@@ -180,20 +183,19 @@ bool CleanPass::prepare(const Layer& layer, QRhiTexture* noisy, QRhiResourceUpda
     u.yUp = d->rhi->isYUpInFramebuffer() ? 1.0f : 0.0f;
     // The noise is as coarse as the clip's own pixels, which the view may enlarge.
     const ClipInfo& clip = *layer.clip;
-    const bool flat = clip.projection == Projection::Flat;
     double cell = 1;
     if (flat) {
         const bool turned = clip.rotation % 180 != 0;
         cell = std::min(high / (turned ? clip.width : clip.height), wide / ((turned ? clip.height : clip.width) * clip.pixelAspect));
     } else {
         const double perRadian = clip.sphere ? clip.sphere->lens[0].focal[0] : clip.width / 6.283;
-        cell = high / 2 / halfHeight(layer.pose) / std::max(1.0, perRadian);
+        cell = (pose.wide < 0 ? high / std::numbers::pi : high / 2 / halfHeight(pose)) / std::max(1.0, perRadian);
     }
     u.cell = float(std::clamp(cell, 1.0, 8.0));
     u.noise = float(0.004 + 0.076 * std::pow(std::clamp(layer.effects.noise, 0.0, 1.0), 1.5));
-    const bool moved = !flat && !(layer.pose == d->before);
+    const bool moved = !flat && !(pose == d->before);
     // Through a crystal ball there is no way back.
-    const bool lost = moved && (layer.pose.wide > 1 || d->before.wide > 1);
+    const bool lost = moved && (pose.wide > 1 || d->before.wide > 1);
     u.known = !d->follows || lost ? 0 : moved ? 2 : 1;
     batch->updateDynamicBuffer(d->info.get(), 0, sizeof u, &u);
     const QMatrix4x4 correction = d->rhi->clipSpaceCorrMatrix();

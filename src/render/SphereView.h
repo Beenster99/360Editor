@@ -34,6 +34,7 @@ struct Beside {
     JoinSettings join;
     std::shared_ptr<const Cube> look;
     EffectSettings effects;
+    Framing framing;
     ShadowSettings shadow = {};
     std::optional<Sweep> sweep = {};
 };
@@ -79,6 +80,10 @@ public:
     const EffectSettings& effects() const { return m_effects; }
     void setShadow(const ShadowSettings& s);  // for the picture being shown
     const ShadowSettings& shadow() const { return m_shadow; }
+    // On top of the pose, for the picture shape that shows.
+    void setFraming(const Framing& f);
+    const Framing& framing() const { return m_framing; }
+    CameraPose framedPose() const { return framed(m_pose, m_framing); }  // what 360 footage is really drawn with
     // Motion blur for the view as it is now. Moving the view takes it away.
     void setSweep(const std::optional<Sweep>& s);
     const std::optional<Sweep>& sweep() const { return m_sweep; }
@@ -112,6 +117,7 @@ private:
     std::shared_ptr<const Cube> m_look;
     EffectSettings m_effects;
     ShadowSettings m_shadow;
+    Framing m_framing;
     std::optional<Sweep> m_sweep;
     std::shared_ptr<const Shown> m_shown;
     Mix m_mix;

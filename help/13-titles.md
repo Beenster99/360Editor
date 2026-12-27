@@ -33,7 +33,7 @@ The title gets a purple block on a row of its own, above the video.
 | **Size** | How large the letters are, compared with the picture |
 | The coloured dots | The colour of the words. **Other…** gives any colour |
 | **Lines** | Lines them up on the left, in the middle or on the right |
-| **Behind the words** | **Shadow** or **Box** makes words easier to read on a busy picture |
+| **Behind the words** | **Shadow**, **Box** or **Outline** makes words easier to read on a busy picture |
 | **Shows for** | How long the title stays |
 | **Fades in and out** | How gently it comes and goes. 0 is at once |
 

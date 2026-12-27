@@ -5,7 +5,7 @@
 
 | Number | What it is |
 | --- | --- |
-| 1 | The menus, the name of your project, and **Open**, **Save** and **Export** |
+| 1 | The menus, the name of your project, and **Open**, **Save**, **Thumbnail** and **Export** |
 | 2 | Your clips |
 | 3 | The picture |
 | 4 | The buttons that play it |
@@ -22,12 +22,14 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | **File** | Projects, importing and [exporting](06-export) |
 | **Edit** | Every editing command by name |
 | **View** | The [ready-made views](02-look-around#ready-made-views) |
-| **Playback** | Playing and moving frame by frame |
+| **Playback** | Playing, moving frame by frame, and making [light copies](03-playback#light-copies) |
 | **Help** | This help |
 | The project's name | Opens the [project settings](08-projects) |
+| The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
-| **Export** | Makes the finished video |
+| **Thumbnail** | Makes the [picture people see](25-thumbnail) before they play your video |
+| **Export** | Makes the finished video. With only photos in the project, it saves [those](25-photos#saving-them) |
 
 ## The clips
 
@@ -40,6 +42,17 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | The plus on a clip | Puts it at the end of the timeline |
 | The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
 
+## Above the picture
+
+This bar shows while you look at a clip or a photo on its own.
+
+| Button | What it does |
+| --- | --- |
+| **Add to timeline** | Puts the marked part, or the photo, at the end of the timeline |
+| **Back to timeline** | Goes back to the finished video |
+| **Same for all** | Gives the other photos [this view or these colours](25-photos#the-same-for-all-photos). Only for photos |
+| **Export photos** | [Saves](25-photos#saving-them) this photo, or all of them |
+
 ## Under the picture
 
 | Button | What it does |
@@ -51,19 +64,19 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 
 ## The settings
 
-They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs.
+They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs, and photos have no **Track**, **Steady** or **Sound**.
 
 | Tab | What is there |
 | --- | --- |
-| **View** | [Where the camera looks](02-look-around), ready-made views, [ready-made moves](07-keyframes#ready-made-moves) and [motion blur](07-keyframes#motion-blur) |
+| **View** | [Where the camera looks](02-look-around), ready-made views, [framing for one shape](06-export#several-shapes-from-one-edit), [ready-made moves](07-keyframes#ready-made-moves) and [motion blur](07-keyframes#motion-blur) |
 | **Track** | [Following a subject](09-track), [turning to you when you speak](17-speech) and [suggested moves](18-suggest) |
 | **Steady** | [Shake and horizon](05-stabilise) |
 | **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |
 | **Effects** | [Blur, glow, grain and others](16-effects), and taking out [picture noise](16-effects#take-out-picture-noise) or [a shadow](16-effects#take-out-a-shadow) |
 | **Sound** | [How loud the clip is](14-sound), and [cleaning up wind and noise](14-sound#clean-up-wind-and-noise) |
-| **Clip** | [Speed](15-speed), [extra frames for slow motion](15-speed#make-slow-motion-smooth), the [small preview file](03-playback), technical details and the [lens join](10-join) |
+| **Clip** | [Speed](15-speed), [extra frames for slow motion](15-speed#make-slow-motion-smooth), [light copies](03-playback#light-copies) for smooth playing, technical details and the [lens join](10-join) |
 
-When you click a title or a piece of music, its own settings take the place of the tabs. The cross at the top brings the tabs back.
+When you click a title, a piece of music or a GPS gauge, its own settings take the place of the tabs. The cross at the top brings the tabs back.
 
 **Help with this**, at the bottom, opens the page for what you see.
 
@@ -76,6 +89,7 @@ When you click a title or a piece of music, its own settings take the place of t
 | **Remove** | Takes the section off the timeline |
 | **Title** | Adds a [title](13-titles) at the playhead |
 | **Music** | Adds [music](14-sound) under the video |
+| **GPS** | Shows [speed, route and elevation](25-gps) from the recording of a ride |
 | **Start here**, **End here** | Cut off what comes before or after the playhead |
 | **Clear trim** | Brings the whole clip back. It shows when something is cut off |
 | **Add keyframe** | Remembers the [view](07-keyframes) at the playhead. On a keyframe it says **Remove keyframe** |

@@ -80,7 +80,7 @@ void ShadowMarker::pick(double x0, double y0, double x1, double y1) {
     std::optional<ShadowBox> box;
     if (std::abs(x1 - x0) >= 8 && std::abs(y1 - y0) >= 8 && !outline.empty()) {
         std::array<double, 3> right{};
-        const Rotation pose = poseMatrix(view->pose()), &body = view->bodyFromView();
+        const Rotation pose = poseMatrix(view->framedPose()), &body = view->bodyFromView();
         for (size_t r = 0; r < 3; ++r)
             for (size_t k = 0; k < 3; ++k) right[r] += body[r * 3 + k] * pose[k * 3];
         box = boxRound(outline, right);
