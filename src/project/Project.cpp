@@ -809,6 +809,13 @@ void Project::setSetting(const QString& name, const QVariant& value) {
     edit("setting " + name, [&](Section& s) { s.settings[name] = value; });
 }
 
+void Project::editSettings(const QString& name, const std::function<void(const Section&, QVariantMap&)>& change) {
+    editAll(name, [&](ProjectState& s) {
+        for (auto* list : {&s.media, &s.sections})
+            for (Section& one : *list) change(one, one.settings);
+    });
+}
+
 // ---- Following a subject
 
 std::shared_ptr<const FollowCamera> Project::followCamera() const {

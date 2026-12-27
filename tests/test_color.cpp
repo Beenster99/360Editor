@@ -2,6 +2,7 @@
 #include "app/Player.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
+#include "export/VideoWriter.h"
 #include "project/Project.h"
 
 #include <QFile>
@@ -150,6 +151,117 @@ static void checkMatch() {
 
 static QColor centre(QQuickWindow& w) { return w.grabWindow().pixelColor(w.width() / 2 + 40, w.height() / 2 + 40); }
 
+// A short flat clip of made-up things, filmed by a camera that changes colours the given way.
+static void film(const QString& file, int seed, const LookSettings& camera) {
+    WriterOptions o;
+    o.width = 640, o.height = 360, o.fps = {10, 1}, o.sound = false, o.bitRate = 20'000'000;
+    o.encoder = "mpeg4";
+    std::string error;
+    auto w = VideoWriter::open(std::filesystem::path(file.toStdU16String()), o, error);
+    if (!w) std::printf("%s\n", error.c_str()), std::exit(1);
+    const std::vector<uint8_t> rgb = scene(seed, camera);
+    std::vector<uint8_t> nv12(640 * 360 * 3 / 2);
+    for (int y = 0; y < 360; ++y)
+        for (int x = 0; x < 640; ++x) {
+            const size_t i = size_t(y / 8 * 80 + x / 8) * 3;
+            const Rgb c{float(rgb[i]) / 255, float(rgb[i + 1]) / 255, float(rgb[i + 2]) / 255};
+            nv12[size_t(y * 640 + x)] = uint8_t(16.5f + 219 * luma(c));
+            uint8_t* uv = &nv12[size_t(640 * 360 + y / 2 * 640 + x / 2 * 2)];
+            uv[0] = uint8_t(128.5f + 224 * (c[2] - luma(c)) / 1.8556f);
+            uv[1] = uint8_t(128.5f + 224 * (c[0] - luma(c)) / 1.5748f);
+        }
+    for (int i = 0; i < 10; ++i) CHECK(w->writePicture(nv12.data(), error), "%s", error.c_str());
+    CHECK(w->finish(error), "%s", error.c_str());
+}
+
+// Several cameras in one project, made to look like one of them.
+static void checkEvening(const QString& folder, QQuickWindow& window, SphereView* view) {
+    LookSettings warm, dark;
+    warm.temperature = 0.5, warm.exposure = 0.4;
+    dark.temperature = -0.3, dark.exposure = -0.7, dark.contrast = -0.3;
+    film(folder + "/one.mp4", 0, {});
+    film(folder + "/two.mp4", 31, warm);
+    film(folder + "/three.mp4", 57, dark);
+    write(folder + "/broken.mp4", "not a video");
+    Player player;
+    player.setView(view);
+    Project project(&player);
+    Colors colors(&player, &project);
+    const auto settle = [&] { return QTest::qWaitFor([&] { return player.loaded() && !player.loading() && view->shown() && view->shown()->clip == player.clip(); }, 20000); };
+    const auto url = [&](const char* name) { return QUrl::fromLocalFile(folder + "/" + name); };
+    project.openAll({url("one.mp4"), url("two.mp4"), url("three.mp4"), url("broken.mp4")});
+    CHECK(settle() && QTest::qWaitFor([&] {
+        for (const auto& m : project.media())
+            if (m.toMap()["length"].toDouble() <= 0 && m.toMap()["problem"].toString().isEmpty()) return false;
+        return project.mediaCount() == 4;
+    }, 20000), "%d clips open", project.mediaCount());
+    while (project.sectionCount() > 0) project.removeSection(0);
+    for (int i : {0, 1, 1}) project.addToTimeline(i);
+    CHECK(project.sectionCount() == 3 && colors.clipCount() == 4 && colors.reference() == 0, "%d sections", project.sectionCount());
+
+    const auto stats = [&](int clip) {
+        project.lookAt(clip);
+        CHECK(settle(), "clip %d shows", clip);
+        QTest::qWait(50);
+        const QImage i = window.grabWindow().convertToFormat(QImage::Format_RGB888);
+        std::vector<uint8_t> rgb;
+        for (int y = 0; y < i.height(); ++y) rgb.insert(rgb.end(), i.constScanLine(y), i.constScanLine(y) + i.width() * 3);
+        return measureColor(rgb);
+    };
+    const auto away = [](const ColorStats& a, const ColorStats& b) {
+        float most = std::abs(a.luma[2] - b.luma[2]);
+        for (size_t c = 0; c < 3; ++c) most = std::max(most, std::abs(a.neutral[c] - b.neutral[c]));
+        return most;
+    };
+    const ColorStats lead = stats(0);
+    const float two = away(stats(1), lead), three = away(stats(2), lead);
+    const auto even = [&](bool grade) {
+        colors.evenOut(grade);
+        CHECK(colors.evening(), "starts");
+        CHECK(QTest::qWaitFor([&] { return !colors.evening(); }, 30000), "ends");
+    };
+    even(true);
+    std::printf("evening out: %.3f and %.3f away from the first clip, now %.3f and %.3f\n", two, three, away(stats(1), lead), away(stats(2), lead));
+    CHECK(two > 0.1f && three > 0.07f && away(stats(1), lead) < 0.03f && away(stats(2), lead) < 0.03f && away(stats(0), lead) < 0.005f, "the clips meet");
+    const auto matched = [&](int clip) { return colors.clips()[clip].toMap()["matchedTo"].toString(); };
+    CHECK(matched(0).isEmpty() && matched(1) == "one.mp4" && matched(2) == "one.mp4", "each says so");
+    CHECK(matched(3).isEmpty() && !colors.clips()[3].toMap()["problem"].toString().isEmpty(), "and one that can't be read says why");
+    const auto section = [&](size_t i) { return project.state().sections[i].settings; };
+    CHECK(!section(0).contains("color.match") && section(1) == section(2) && section(1).contains("color.match"), "every section of a clip gets it");
+
+    colors.setStrength(1, 0.4);
+    CHECK(section(2)["color.matchAmount"].toDouble() == 0.4 && !section(0).contains("color.matchAmount"), "a strength for the whole clip");
+    for (int i = 0; i < 2; ++i) project.undo(), settle();
+    CHECK(matched(1).isEmpty() && matched(2).isEmpty(), "one undo takes all matches back");
+    for (int i = 0; i < 2; ++i) project.redo(), settle();
+
+    // The reference's grade goes along when asked for, over what the others had, but not their strength.
+    project.backToTimeline(0);
+    CHECK(settle() && project.sectionIndex() == 0, "to the first section");
+    CHECK(!colors.referenceGraded(), "nothing to give yet");
+    colors.set("filter", "vivid");
+    CHECK(colors.referenceGraded(), "now there is");
+    even(false);
+    CHECK(!section(1).contains("color.filter"), "only when asked");
+    even(true);
+    CHECK(section(1)["color.filter"] == "vivid" && section(1)["color.matchAmount"].toDouble() == 0.4, "the grade goes along, the strength stays: %s, %f", qPrintable(section(1)["color.filter"].toString()), section(1)["color.matchAmount"].toDouble());
+    colors.removeMatch(1);
+    CHECK(matched(1).isEmpty() && matched(2) == "one.mp4" && !section(2).contains("color.matchAmount"), "one can go");
+
+    // Another clip leads: it is taken as it was filmed, not as it was matched.
+    colors.setReference(2);
+    even(false);
+    CHECK(matched(0) == "three.mp4" && matched(1) == "three.mp4" && matched(2).isEmpty(), "the third clip leads");
+    CHECK(colors.reference() == 2, "and stays chosen");
+    colors.removeAllMatches();
+    CHECK(matched(0).isEmpty() && matched(1).isEmpty(), "all can go");
+    colors.evenOut(false);
+    colors.stopEvening();
+    QTest::qWait(500);
+    CHECK(!colors.evening() && matched(0).isEmpty(), "stopping changes nothing");
+    player.setView(nullptr);
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     if (argc < 2) return 2;
@@ -256,6 +368,8 @@ int main(int argc, char** argv) {
     CHECK(QTest::qWaitFor([&] { return !colors.matching(); }, 30000) && colors.matchProblem().isEmpty(), "a 360 clip can be matched too");
     colors.matchTo(QUrl::fromLocalFile(dir.path() + "/bad.cube"));
     CHECK(QTest::qWaitFor([&] { return !colors.matching(); }, 20000) && !colors.matchProblem().isEmpty(), "a file that can't be read explains itself");
+    player.setView(nullptr);
+    checkEvening(dir.path(), window, view);
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;
 }

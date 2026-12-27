@@ -8,6 +8,7 @@ import "."
 ColumnLayout {
     id: root
     spacing: 8
+    signal evenWanted()
     function value(name) { colors.version; return colors.value(name) }
 
     component Heading: Label { color: Theme.text; font.bold: true; Layout.topMargin: 10 }
@@ -29,6 +30,7 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
+    PushButton { visible: colors.clipCount > 1; text: qsTr("Even out all clips…"); onClicked: root.evenWanted(); Layout.fillWidth: true }
     Tick {
         text: qsTr("Filmed in D-Log M")
         checked: colors.fromLog

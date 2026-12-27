@@ -7,6 +7,7 @@ ViewPresets 1.0 ViewPresets.qml
 StabilizePanel 1.0 StabilizePanel.qml
 JoinPanel 1.0 JoinPanel.qml
 ColorPanel 1.0 ColorPanel.qml
+EvenColorsDialog 1.0 EvenColorsDialog.qml
 EffectsPanel 1.0 EffectsPanel.qml
 TrackPanel 1.0 TrackPanel.qml
 TrackOverlay 1.0 TrackOverlay.qml

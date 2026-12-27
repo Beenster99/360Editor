@@ -305,6 +305,26 @@ int main(int argc, char** argv) {
         QTest::qWait(200);
         check(std::abs(project.timelineLength() - player.duration() - part) < 0.05, "both sections are on it");
 
+        // Colours of all clips at once, from the menu and from the Colour tab.
+        click("Edit");
+        click("Even out colour across clips…");
+        click("Match all clips");
+        check(QTest::qWaitFor([&] { return !session.colors.evening(); }, 30000), "the clips are compared");
+        check(find("The others follow this one") != nullptr && find("Remove all matches") != nullptr, "the list says which leads, and offers a way back");
+        check(session.colors.clips()[1].toMap()["matchedTo"].toString() == one, "the other clip is matched");
+        const QRectF even = box(need("Match again"));
+        check(QRectF(0, 0, window->width(), window->height()).contains(even), "the list fits in the window");
+        click("Remove all matches");
+        click("Close");
+        QTest::qWait(300);
+        click("Colour");
+        click("Even out all clips…");
+        check(find("Match all clips") != nullptr, "the tab opens it too");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::qWait(300);
+        for (int i = 0; i < 2; ++i) project.undo();
+        click("View");
+
         click("Section 2");
         check(shows(other) && project.sectionIndex() == 1, "a click on a section goes there");
         // A section's start can be dragged both ways, and the rest closes up afterwards.
