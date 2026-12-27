@@ -49,7 +49,7 @@ public:
     void setFraming(std::function<Framing(const QVariantMap& settings)> framing) { m_framing = std::move(framing); }
 
     bool active() const { return m_active; }
-    void setActive(bool on);
+    void setActive(bool on) { on ? wake(true) : sleep(); }
     QImage picture() const { return m_picture; }
     QString error() const { return m_error; }
     double time() const;
@@ -70,6 +70,12 @@ public:
     QString saveProblem() const { return m_saveProblem; }
 
     const Thumbnail& now() const;
+    // The one the person made, ready to draw at its full size. Nothing when there is none, or its moment has gone.
+    std::optional<Still> finished() const;
+    // Draws one into a file, on the painter's thread. Returns what went wrong.
+    static QString write(StillPainter& painter, Still& still, const QString& file);
+    // Shows it without looking for good moments, for as long as `active` is on.
+    Q_INVOKABLE void show() { wake(false); }
 
     Q_INVOKABLE void step(int frames);
     Q_INVOKABLE void turn(double dx, double dy);  // a drag, in parts of the picture's height
@@ -114,6 +120,8 @@ private:
     CameraPose videoView(int section, double clipTime) const;
     void edit(const QString& name, const std::function<void(Thumbnail&)>& change);
     void refresh();
+    void wake(bool search);
+    void sleep();
     Still still(QSize size) const;
     void look();   // for suggestions
     void run();    // the thread

@@ -33,7 +33,7 @@ Choose **For YouTube** at the top of the export window. It picks what YouTube as
 - Keep **4K**, even if few people watch in 4K. YouTube gives larger videos better quality, and that shows on a phone too.
 - Leave the frame rate at **Same as the footage** unless you mix clips with different rates.
 - At the end the file is written once more, so the last moment takes a little longer.
-- Make the [thumbnail](25-thumbnail) as well before you upload.
+- **Publish** does the same and adds the thumbnail, captions, title and description. [More](26-publish)
 
 For a video that people can look around in, use **Finished video** and tick [360 video](06-export#360-video).
 

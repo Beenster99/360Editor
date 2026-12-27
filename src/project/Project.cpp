@@ -53,7 +53,7 @@ bool Project::editAll(const QString& name, const std::function<void(ProjectState
         m_place = before.place;
         return false;
     }
-    carryTitles(before.state);
+    carryAlong(before.state);
     const bool same = !name.isEmpty() && name == m_lastEdit && m_sinceEdit.elapsed() < kSameEditMs;
     if (!same || m_undo.empty()) m_undo.push_back(std::move(before));
     if (m_undo.size() > kUndoSteps) m_undo.erase(m_undo.begin());

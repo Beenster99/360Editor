@@ -11,6 +11,7 @@
 #include "project/Project.h"
 #include "project/Recent.h"
 #include "project/Recovery.h"
+#include "publish/Publisher.h"
 #include "reframe/AutoReframe.h"
 #include "reframe/TravelView.h"
 #include "speech/VoiceSwitch.h"
@@ -46,6 +47,7 @@ public:
     TravelView travel{&player, &project};
 
     Transcript transcript{&player, &project};
+    Publisher publish{&project, &exporter, &thumbnail, &transcript};
 
     void give(QQmlContext* context);  // under the names the window knows
     // What an export in one of Exporter's shapes is made of.

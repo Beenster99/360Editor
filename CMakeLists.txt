@@ -32,6 +32,7 @@ add_subdirectory(src/slow)
 add_subdirectory(src/app)
 add_subdirectory(src/export)
 add_subdirectory(src/thumbnail)
+add_subdirectory(src/publish)
 add_subdirectory(src/light)
 
 if(E360_BUILD_TESTS)

@@ -151,6 +151,13 @@ e360_needs_tracker(test_words)
 add_test(NAME words COMMAND test_words "${E360_TEST_CLIP}")
 set_tests_properties(words PROPERTIES FIXTURES_REQUIRED clip)
 
+# What goes to YouTube beside the video: the rules, chapters, templates, and the folder. Needs a display.
+qt_add_executable(test_publish test_publish.cpp)
+target_link_libraries(test_publish PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_publish)
+add_test(NAME publish COMMAND test_publish "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(publish PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
 # Photos, from reading them to a batch of files. Needs a display.
 qt_add_executable(test_photos test_photos.cpp)
 target_link_libraries(test_photos PRIVATE e360_session Qt6::Test)

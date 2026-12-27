@@ -293,41 +293,62 @@ void ThumbnailMaker::removeStyle(int index) {
 
 // ---- Drawing it
 
-void ThumbnailMaker::setActive(bool on) {
-    on = on && m_project->sectionCount() > 0;
-    if (on == m_active) return;
-    m_active = on;
-    if (on) {
-        const auto& kept = m_project->state().thumbnail;
-        m_draft = kept ? *kept : Thumbnail{};
-        if (!kept || sectionOf(*kept) < 0) {
-            // Its moment is no longer in the video, or there was none yet. Begin where the playhead is.
-            const auto [section, at] = place(m_project->previewing() ? 0 : m_project->now());
-            m_draft.clip = m_project->state().sections[size_t(section)].clip;
-            m_draft.time = at;
-            m_draft.pose = videoView(section, at);
-        }
-        m_chosen = m_draft.words.empty() ? -1 : 0;
-        m_saved.clear();
-        m_saveProblem.clear();
-        emit savedChanged();
+void ThumbnailMaker::wake(bool search) {
+    if (m_active || m_project->sectionCount() == 0) return;
+    m_active = true;
+    const auto& kept = m_project->state().thumbnail;
+    m_draft = kept ? *kept : Thumbnail{};
+    if (!kept || sectionOf(*kept) < 0) {
+        // Its moment is no longer in the video, or there was none yet. Begin where the playhead is.
+        const auto [section, at] = place(m_project->previewing() ? 0 : m_project->now());
+        m_draft.clip = m_project->state().sections[size_t(section)].clip;
+        m_draft.time = at;
+        m_draft.pose = videoView(section, at);
     }
+    m_chosen = m_draft.words.empty() ? -1 : 0;
+    m_saved.clear();
+    m_saveProblem.clear();
+    emit savedChanged();
     {
         std::lock_guard lock(m_mutex);
-        m_awake = on;
-        if (!on) {
-            m_toShow.reset();
-            m_toLook.clear();
-            ++m_search;
-        }
+        m_awake = true;
+    }
+    refresh();
+    if (search) look();
+}
+
+void ThumbnailMaker::sleep() {
+    if (!m_active) return;
+    m_active = false;
+    {
+        std::lock_guard lock(m_mutex);
+        m_awake = false;
+        m_toShow.reset();
+        m_toLook.clear();
+        ++m_search;
     }
     m_wake.notify_all();
-    if (on) {
-        refresh();
-        look();
-    } else {
-        emit changed();
-    }
+    emit changed();
+}
+
+std::optional<Still> ThumbnailMaker::finished() const {
+    const auto& kept = m_project->state().thumbnail;
+    if (!kept || sectionOf(*kept) < 0) return {};
+    return still(kSaved);
+}
+
+QString ThumbnailMaker::write(StillPainter& painter, Still& still, const QString& file) {
+    std::string why;
+    const QImage image = painter.draw(still, why);
+    painter.forget(still.size);
+    if (image.isNull()) return QString::fromStdString(why);
+    QString problem;
+    const QByteArray bytes = encoded(image, file, problem);
+    if (bytes.isEmpty()) return problem;
+    QSaveFile out(file);
+    if (!(out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() && out.commit())) return tr("The picture could not be saved: %1").arg(out.errorString());
+    if (bytes.size() > kLargestFile) return tr("This file is larger than the 50 MB that YouTube takes. Save it as a .jpg instead.");
+    return {};
 }
 
 Still ThumbnailMaker::still(QSize size) const {
@@ -344,7 +365,7 @@ Still ThumbnailMaker::still(QSize size) const {
 }
 
 void ThumbnailMaker::refresh() {
-    if (m_project->sectionCount() == 0) return setActive(false);
+    if (m_project->sectionCount() == 0) return sleep();
     if (sectionOf(now()) < 0) {  // an undo took its section away
         const auto [section, at] = place(0);
         m_draft.clip = m_project->state().sections[size_t(section)].clip;
@@ -445,19 +466,11 @@ void ThumbnailMaker::run() {
         if (m_toSave) {
             Order order = *std::exchange(m_toSave, std::nullopt);
             lock.unlock();
-            const QImage image = painter->draw(order.still, why);
-            painter->forget(order.still.size);
-            QString problem = QString::fromStdString(why);
-            if (!image.isNull()) {
-                const QByteArray bytes = encoded(image, order.file, problem);
-                QSaveFile out(order.file);
-                if (!bytes.isEmpty() && !(out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() && out.commit())) problem = tr("The picture could not be saved: %1").arg(out.errorString());
-                else if (!bytes.isEmpty() && bytes.size() > kLargestFile) problem = tr("This file is larger than the 50 MB that YouTube takes. Save it as a .jpg instead.");
-            }
-            give([this, problem, file = order.file, ok = !image.isNull() && (problem.isEmpty() || QFileInfo::exists(order.file))] {
+            const QString problem = write(*painter, order.still, order.file);
+            give([this, problem, file = order.file] {
                 m_saving = false;
                 m_saveProblem = problem;
-                if (ok && problem.isEmpty()) m_saved = QUrl::fromLocalFile(file);
+                if (problem.isEmpty()) m_saved = QUrl::fromLocalFile(file);
                 emit savedChanged();
             });
         } else if (m_toShow) {

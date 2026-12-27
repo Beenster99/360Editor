@@ -84,6 +84,11 @@ bool Project::cutOut(double from, double to) {
             t.start -= goneIn(0, t.start);
             t.seconds = std::max(std::min(t.seconds, 0.2), t.seconds - inside);
         }
+        for (Chapter& c : s.chapters) c.start -= goneIn(0, c.start);
+        // Where nothing is left of a chapter, the next one begins there.
+        for (size_t i = s.chapters.size(); i-- > 1;)
+            if (s.chapters[i].start - s.chapters[i - 1].start < 0.05) s.chapters.erase(s.chapters.begin() + ptrdiff_t(i) - 1);
+        if (!s.chapters.empty() && s.chapters.front().start < 0.05) s.chapters.front().start = 0;
         m_place = {false, next < 0 ? int(s.sections.size()) - 1 : next};
     });
     if (m_state.titles.size() != count) selectTitle(-1);

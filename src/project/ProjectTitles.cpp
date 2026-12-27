@@ -85,26 +85,35 @@ void Project::setTitle(int i, const QVariantMap& v) {
     });
 }
 
-// When sections move or change length, a title stays with the picture it was put on.
-void Project::carryTitles(const ProjectState& before) {
-    if (m_state.titles.empty() || before.titles != m_state.titles || m_state.sections.empty()) return;
+// When sections move or change length, titles and chapters stay with the picture they were put on.
+void Project::carryAlong(const ProjectState& before) {
+    const bool titles = !m_state.titles.empty() && before.titles == m_state.titles, chapters = !m_state.chapters.empty() && before.chapters == m_state.chapters;
+    if ((!titles && !chapters) || m_state.sections.empty()) return;
     const auto known = [&](const Section& s) { return clipLength(s) > 0; };
     if (!std::all_of(before.sections.begin(), before.sections.end(), known) || !std::all_of(m_state.sections.begin(), m_state.sections.end(), known)) return;
-    for (Title& t : m_state.titles) {
+    const auto carried = [&](double at) {
         double start = 0;
         for (const Section& was : before.sections) {
             const double length = lengthOf(was);
-            if (t.start >= start + length - 1e-6 && &was != &before.sections.back()) {
+            if (at >= start + length - 1e-6 && &was != &before.sections.back()) {
                 start += length;
                 continue;
             }
             const auto now = std::find_if(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) { return s.id.value == was.id.value; });
-            // Where a section was taken out, its titles stay where they are.
+            // Where a section was taken out, what lay on it stays where it is.
             if (now != m_state.sections.end())
-                t.start = startOf(int(now - m_state.sections.begin())) + std::max(0.0, paceOf(*now).watched(paceOf(was).clip(was.trimStart + t.start - start)) - now->trimStart);
+                at = startOf(int(now - m_state.sections.begin())) + std::max(0.0, paceOf(*now).watched(paceOf(was).clip(was.trimStart + at - start)) - now->trimStart);
             break;
         }
-        t.start = std::clamp(t.start, 0.0, std::max(0.0, timelineLength() - kShortestTitle));
+        return at;
+    };
+    if (titles)
+        for (Title& t : m_state.titles) t.start = std::clamp(carried(t.start), 0.0, std::max(0.0, timelineLength() - kShortestTitle));
+    if (chapters) {
+        // The one at the very start stands for the start of the video, whatever is there.
+        for (Chapter& c : m_state.chapters)
+            if (c.start > 0) c.start = std::clamp(carried(c.start), 0.0, timelineLength());
+        std::stable_sort(m_state.chapters.begin(), m_state.chapters.end(), [](const Chapter& a, const Chapter& b) { return a.start < b.start; });
     }
 }
 
