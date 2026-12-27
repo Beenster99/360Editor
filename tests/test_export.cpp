@@ -1,6 +1,7 @@
 // Exports the synthetic clip and reads the result back: right size, length, colours, camera moves and sound.
 #include "app/Player.h"
 #include "export/Exporter.h"
+#include "export/FrameRenderer.h"
 
 #include <QGuiApplication>
 #include <QOffscreenSurface>
@@ -51,8 +52,11 @@ static void checkPicture(const Picture& p, const CameraPose& pose, double time, 
             double d[3], want[3];
             for (size_t i = 0; i < 3; ++i) d[i] = m[i * 3] * c[0] + m[i * 3 + 1] * c[1] + m[i * 3 + 2] * c[2];
             if (!expected(d, want, margin)) continue;
-            const uint8_t* uv = p.plane(1) + ptrdiff_t(py / 2) * p.stride(1) + px / 2 * 2;
-            const double got[3] = {double(p.plane(0)[ptrdiff_t(py) * p.stride(0) + px]), double(uv[0]), double(uv[1])};
+            const auto read = [&](int plane, int x_, int y_) {
+                const uint8_t* row = p.plane(plane) + ptrdiff_t(y_) * p.stride(plane);
+                return p.tenBit() ? double(reinterpret_cast<const uint16_t*>(row)[x_] >> 6) / 4 : double(row[x_]);
+            };
+            const double got[3] = {read(0, px, py), read(1, px / 2 * 2, py / 2), read(1, px / 2 * 2 + 1, py / 2)};
             for (int i = 0; i < 3; ++i) worst = std::max(worst, std::abs(got[i] - want[i]));
             ++compared;
         }
@@ -210,6 +214,75 @@ int main(int argc, char** argv) {
         CHECK(r.ok && r.frames == 10, "%d frames, expected 10 %s%s", int(r.frames), error.c_str(), r.error.c_str());
     }
 
+    // ---- ten bits ----
+    {
+        std::string error;
+        auto reader = ClipReader::open(clip, {}, error);
+        const auto frames = reader ? reader->next() : std::nullopt;
+        CHECK(frames, "%s", error.c_str());
+        for (PixelLayout layout : {PixelLayout::P010, PixelLayout::P210}) {
+            auto renderer = FrameRenderer::create(640, 360, layout, surface.get(), error);
+            QByteArray pixels;
+            const bool ok = frames && renderer && renderer->draw(reader->info(), *frames, {}, kNoRotation, {}, pixels, error);
+            CHECK(ok && pixels.size() == pictureBytes(layout, 640, 360), "%s", error.c_str());
+            if (!ok) continue;
+            // The scene is smooth, so its brightness must use the steps between those of 8 bits.
+            const auto* luma = reinterpret_cast<const uint16_t*>(pixels.constData());
+            int between = 0;
+            for (int i = 0; i < 640 * 360; ++i) {
+                CHECK((luma[i] & 63) == 0, "ten bits belong at the top");
+                between += (luma[i] >> 6) % 4 != 0;
+            }
+            CHECK(between > 640 * 360 / 2, "only %d finer values", between);
+        }
+
+        ExportSettings s;
+        s.clip = clip;
+        s.output = file(u"edit.mov");
+        s.camera = path;
+        s.width = 1280;
+        s.height = 720;
+        s.end = 1;
+        s.codec = VideoCodec::ProRes;
+        std::printf("ProRes\n");
+        const ExportResult r = exportNow(s, quiet);
+        CHECK(r.ok && r.frames == 30, "%s", r.error.c_str());
+        auto back = ClipReader::open(s.output, {}, error);
+        CHECK(back && back->info().hasAudio && back->info().videoCodec.find("prores") != std::string::npos, "%s %s", error.c_str(),
+              back ? back->info().videoCodec.c_str() : "");
+        std::vector<int16_t> sound;
+        double at = 0;
+        int n = 0;
+        for (; back; ++n) {
+            const auto f = back->next();
+            if (!f) break;
+            CHECK(f->picture[0]->tenBit(), "ProRes has ten bits");
+            if (n % 10 == 0) checkPicture(*f->picture[0], path(f->time), f->time);
+            const auto more = back->takeAudio(at);
+            sound.insert(sound.end(), more.begin(), more.end());
+        }
+        CHECK(n == 30 && loudness(sound) > 500 && std::abs(double(sound.size()) / 2 / ClipReader::kAudioRate - 1) < 0.05,
+              "%d frames, %zu samples, loudness %f", n, sound.size() / 2, loudness(sound));
+
+        WriterOptions o;
+        o.codec = VideoCodec::H265Ten;
+        auto w = VideoWriter::open(file(u"ten.mp4"), o, error);
+        std::printf("4K 10-bit H.265: %s\n", w ? w->encoderName().c_str() : error.c_str());
+        CHECK(w || !error.empty(), "a missing encoder must explain itself");
+        if (w) {
+            w.reset();
+            s.codec = VideoCodec::H265Ten;
+            s.output = file(u"ten out.mp4");
+            s.bitRate = 40'000'000;
+            const ExportResult ten = exportNow(s, quiet);
+            CHECK(ten.ok, "%s", ten.error.c_str());
+            back = ClipReader::open(s.output, {}, error);
+            const auto f = back ? back->next() : std::nullopt;
+            CHECK(f && f->picture[0]->tenBit(), "%s", error.c_str());
+            if (f) checkPicture(*f->picture[0], path(0), 0);
+        }
+    }
+
 #ifdef Q_OS_WIN
     // ---- pictures that stay on the graphics card must export the same. Works with Windows' software Direct3D too ----
     {
@@ -269,7 +342,7 @@ int main(int argc, char** argv) {
     {
         Player player;
         Exporter exporter(&player);
-        exporter.setH265(use == VideoCodec::H265);
+        exporter.setCodec(use);
         exporter.setEncoder(encoder);
         player.open(QUrl::fromLocalFile(argv[1]));
         CHECK(QTest::qWaitFor([&] { return exporter.ready(); }, 20000), "clip opens");
@@ -290,6 +363,8 @@ int main(int argc, char** argv) {
         CHECK(back && back->info().width == 3840 && back->info().height == 2160, "4K");
         if (back)
             if (auto f = back->next()) checkPicture(*f->picture[0], path(1), 1);
+        exporter.setCodec(VideoCodec::ProRes);
+        CHECK(exporter.suggestedFile().path().endsWith(".mov") && !exporter.hasQuality(), "ProRes goes in a .mov");
         exporter.setShape("9:16");
         CHECK(exporter.sizes().first() == QStringLiteral("4K (2160 × 3840)"), "%s", qPrintable(exporter.sizes().first()));
     }

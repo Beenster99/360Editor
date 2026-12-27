@@ -3,6 +3,7 @@
 #pragma once
 
 #include "color/Cube.h"
+#include "export/VideoWriter.h"
 #include "media/ClipReader.h"
 #include "render/ViewUniforms.h"
 
@@ -18,12 +19,13 @@ class FrameRenderer {
 public:
     // Width and height must be even. `surface` is only needed where the renderer is OpenGL, and must
     // come from the GUI thread. Returns nullptr with `error` set to a sentence fit to show a person.
-    static std::unique_ptr<FrameRenderer> create(int width, int height, QOffscreenSurface* surface, std::string& error);
+    static std::unique_ptr<FrameRenderer> create(int width, int height, PixelLayout layout, QOffscreenSurface* surface,
+                                                 std::string& error);
     ~FrameRenderer();
 
-    // Fills `nv12` with BT.709 limited range NV12, rows from the top with no gaps between them.
+    // Fills `pixels` with BT.709 limited range colours in the layout asked for, rows from the top without gaps.
     bool draw(const ClipInfo& clip, const FrameSet& frames, const CameraPose& pose, const Rotation& bodyFromView,
-              const JoinSettings& join, QByteArray& nv12, std::string& error);
+              const JoinSettings& join, QByteArray& pixels, std::string& error);
     // For every picture from here on. Null for the clip's own colours.
     void setLook(std::shared_ptr<const Cube> cube);
     // How many pictures were drawn without leaving the graphics card.

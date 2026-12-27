@@ -9,6 +9,7 @@
 - Every command has a button or a menu entry. The single-letter keys are gone, so a stray key press can't change your edit
 - Colour: filters, exposure, contrast, highlights, shadows, temperature, tint and saturation, in a tab of their own
 - Match a 360 clip to footage from another camera, so that the two cut together
+- Export 10-bit H.265, or ProRes 422 HQ for editing
 - Use LUTs (.cube files), and convert D-Log M footage to normal colour
 - Track a subject: click a person or an object and the view follows it, also from one lens to the other. If it is lost, pick it again and tracking carries on from there. Turn the result into keyframes to edit it by hand. It runs on your own computer; nothing is sent anywhere
 

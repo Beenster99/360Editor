@@ -97,12 +97,13 @@ own colour mode (`SphereModel::filmedInLog`) decides whether it is used. No D-Lo
 ## Export
 
 `Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn
-the picture into NV12 on the graphics card, encode. It has its own `ClipReader` and graphics device. Pictures stay on the
+the picture into the encoder's own layout on the graphics card (`yuv.frag`, `PixelLayout`), encode. It has its own `ClipReader` and graphics device. Pictures stay on the
 card until they are drawn (see `PictureTextures`); finished frames come back through system memory to the encoder. Decoding,
-drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is 8-bit BT.709.
+drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is BT.709:
+8 bits, or 10 as H.265 in an .mp4 or ProRes 422 HQ in a .mov. FFmpeg's `prores_ks` makes ProRes on the processor.
 
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
-Add `--export-h264` for H.264.
+Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
 
 ## Build

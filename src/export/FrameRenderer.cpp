@@ -33,10 +33,11 @@ struct Pass {
 struct FrameRenderer::Impl {
     std::unique_ptr<QRhi> rhi;  // first, so it outlives everything made from it
     QSize size;
+    PixelLayout layout = PixelLayout::Nv12;
     std::unique_ptr<QRhiBuffer> clip;
     std::unique_ptr<QRhiSampler> smooth, wrap, exact;
     std::unique_ptr<PictureTextures> source[2];  // one for each lens
-    Pass view, nv12;
+    Pass view, yuv;
     std::unique_ptr<JoinPass> join;
     std::unique_ptr<LookTexture> look;
     std::shared_ptr<const Cube> wantedLook;
@@ -81,14 +82,14 @@ struct FrameRenderer::Impl {
         return view.bindings->create();
     }
 
-    bool bindNv12() {
+    bool bindYuv() {
         const auto fragment = QRhiShaderResourceBinding::FragmentStage;
-        nv12.bindings->setBindings({
+        yuv.bindings->setBindings({
             QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, clip.get()),
-            QRhiShaderResourceBinding::uniformBuffer(1, fragment, nv12.uniforms.get()),
+            QRhiShaderResourceBinding::uniformBuffer(1, fragment, yuv.uniforms.get()),
             QRhiShaderResourceBinding::sampledTexture(2, fragment, view.texture.get(), exact.get()),
         });
-        return nv12.bindings->create();
+        return yuv.bindings->create();
     }
 
     bool init(QSize s) {
@@ -109,8 +110,9 @@ struct FrameRenderer::Impl {
         const auto rgb = rhi->isTextureFormatSupported(deep, QRhiTexture::RenderTarget) ? deep : QRhiTexture::RGBA8;
         return makeTarget(view, rgb, size, sizeof(ViewUniforms)) && bindView() &&
                makePipeline(view, ":/e360/view.frag.qsb") &&
-               makeTarget(nv12, QRhiTexture::R8, {size.width(), size.height() * 3 / 2}, 16) && bindNv12() &&
-               makePipeline(nv12, ":/e360/nv12.frag.qsb");
+               makeTarget(yuv, QRhiTexture::R8,
+                          {layout == PixelLayout::Nv12 ? size.width() : size.width() * 2, layout == PixelLayout::P210 ? size.height() * 2 : size.height() * 3 / 2}, 16) && bindYuv() &&
+               makePipeline(yuv, ":/e360/yuv.frag.qsb");
     }
 
     bool load(QRhiResourceUpdateBatch* batch, const ClipInfo& info, const FrameSet& frames, bool& replaced) {
@@ -143,8 +145,8 @@ FrameRenderer::~FrameRenderer() = default;
 void FrameRenderer::setLook(std::shared_ptr<const Cube> cube) { d->wantedLook = std::move(cube); }
 int64_t FrameRenderer::directPictures() const { return d->direct; }
 
-std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, QOffscreenSurface* surface,
-                                                     std::string& error) {
+std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, PixelLayout layout,
+                                                     QOffscreenSurface* surface, std::string& error) {
     std::unique_ptr<FrameRenderer> r(new FrameRenderer);
 #ifdef Q_OS_WIN
     Q_UNUSED(surface);
@@ -162,6 +164,7 @@ std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, QOff
         error = "The graphics card could not be started for the export.";
         return nullptr;
     }
+    r->d->layout = layout;
     if (!r->d->init({width, height})) {
         error = "The graphics card could not make room for the export. Close other programs that use it and try again.";
         return nullptr;
@@ -170,7 +173,7 @@ std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, QOff
 }
 
 bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const CameraPose& pose,
-                         const Rotation& bodyFromView, const JoinSettings& join, QByteArray& nv12,
+                         const Rotation& bodyFromView, const JoinSettings& join, QByteArray& pixels,
                          std::string& error) {
     QRhi* rhi = d->rhi.get();
     QRhiCommandBuffer* cb = nullptr;
@@ -201,24 +204,24 @@ bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const Cam
     if (!d->prepared) {
         const QMatrix4x4 correction = rhi->clipSpaceCorrMatrix();
         batch->updateDynamicBuffer(d->clip.get(), 0, 64, correction.constData());
-        const qint32 info[4] = {rhi->isYUpInFramebuffer() ? 1 : 0, 0, d->size.width(), d->size.height()};
-        batch->updateDynamicBuffer(d->nv12.uniforms.get(), 0, sizeof info, info);
+        const qint32 info[4] = {rhi->isYUpInFramebuffer() ? 1 : 0, qint32(d->layout), d->size.width(), d->size.height()};
+        batch->updateDynamicBuffer(d->yuv.uniforms.get(), 0, sizeof info, info);
         d->prepared = true;
     }
     d->run(cb, d->view, batch);
-    d->run(cb, d->nv12, nullptr);
+    d->run(cb, d->yuv, nullptr);
 
     QRhiReadbackResult result;
     QRhiResourceUpdateBatch* read = rhi->nextResourceUpdateBatch();
-    read->readBackTexture(QRhiReadbackDescription(d->nv12.texture.get()), &result);
+    read->readBackTexture(QRhiReadbackDescription(d->yuv.texture.get()), &result);
     cb->resourceUpdate(read);
     // Waits for the graphics card, so the read-back is complete afterwards.
     const bool ok = rhi->endOffscreenFrame() == QRhi::FrameOpSuccess;
-    if (!ok || result.data.size() != qsizetype(d->size.width()) * d->size.height() * 3 / 2) {
+    if (!ok || result.data.size() != pictureBytes(d->layout, d->size.width(), d->size.height())) {
         error = "The graphics card stopped responding during the export.";
         return false;
     }
-    nv12 = std::move(result.data);
+    pixels = std::move(result.data);
     return true;
 }
 

@@ -1,6 +1,6 @@
 # Exporting a video
 
-Exporting turns the view you have chosen into an ordinary .mp4 video that any editor can open. Your original clip is not changed.
+Exporting turns the view you have chosen into an ordinary video that any editor can open. Your original clip is not changed.
 
 1. Set the view, keyframes, trim and picture shape you want.
 2. Choose **Export**, at the top right.
@@ -11,12 +11,21 @@ The video goes to your Videos folder unless you choose **Change**.
 | Setting | What to choose |
 | --- | --- |
 | Size | **4K** to cut together with other 4K footage. The numbers follow the picture shape. |
-| Format | **H.265** gives smaller files. Choose **H.264** if another program can't open them. |
+| Format | **H.265** gives smaller files. Choose **H.264** if another program can't open them. The other two are explained below. |
 | Quality | **Best** if you will edit the video again. **Smaller file** for sharing. |
 | Frame rate | The rate of the footage you will mix it with. A lower rate skips frames and a higher one repeats them, so **Same as the clip** is smoothest. |
 | Sound | Turn it off if you will add your own. |
 
 Exports always use the full-quality clip, even while you are playing the small preview file.
+
+## 10-bit H.265 and ProRes
+
+Your camera records finer steps of colour than ordinary video keeps. Two formats keep them, which helps when you will change the colours again in another editor, and stops bands showing in clear skies.
+
+- **H.265 10-bit** is about as large as ordinary H.265 and needs a fairly recent graphics card.
+- **ProRes 422 HQ** makes a .mov file that is quick to edit, but very large: 4K at 30 frames a second takes up to 7 GB a minute. The processor makes it, so it takes longer to export.
+
+If you only want to watch or share the video, ordinary **H.265** looks the same.
 
 ## While it runs
 
