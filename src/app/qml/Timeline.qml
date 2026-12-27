@@ -183,7 +183,7 @@ Rectangle {
                                 visible: time <= player.duration
                                 x: root.xOf(time); height: ruler.height
                                 Rectangle { y: 16; width: 1; height: 8; color: Theme.quiet }
-                                Label { x: 5; y: 5; text: ruler.name(time); color: Theme.quiet; font { pixelSize: 11; features: { "tnum": 1 } } }
+                                Label { x: 5; y: 5; visible: parent.x + 5 + width <= sheet.width; text: ruler.name(time); color: Theme.quiet; font { pixelSize: 11; features: { "tnum": 1 } } }
                                 Repeater {
                                     model: 4
                                     Rectangle { required property int index; x: (index + 1) * ruler.step * root.scaleX / 5; y: 20; width: 1; height: 4; color: Theme.line }
@@ -225,7 +225,7 @@ Rectangle {
                         y: video.y + video.height + 4; width: parent.width; height: 30
                         Label {
                             visible: project.keyCount === 0
-                            x: view.contentX + 14; height: parent.height
+                            x: view.contentX + 24; height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             text: qsTr("Add a keyframe to start moving the camera"); color: Theme.quiet; font.pixelSize: 12
                         }

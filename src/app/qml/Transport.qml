@@ -48,7 +48,7 @@ Rectangle {
             model: [qsTr("16:9 wide"), qsTr("9:16 phone"), qsTr("1:1 square")]
             currentIndex: values.indexOf(project.shape)
             onActivated: index => { project.shape = values[index]; currentIndex = Qt.binding(() => values.indexOf(project.shape)) }
-            Layout.preferredWidth: 118; Layout.preferredHeight: 34
+            Layout.preferredWidth: root.width >= 780 ? 118 : 108; Layout.preferredHeight: 34
         }
         IconButton {
             property real before: 1
@@ -56,6 +56,6 @@ Rectangle {
             tip: player.volume > 0 ? qsTr("Turn the sound off") : qsTr("Turn the sound on")
             onClicked: if (player.volume > 0) { before = player.volume; player.volume = 0 } else player.volume = before
         }
-        SlimSlider { Accessible.name: qsTr("Volume"); value: player.volume; onMoved: player.volume = value; Layout.preferredWidth: 90 }
+        SlimSlider { visible: root.width >= 780; Accessible.name: qsTr("Volume"); value: player.volume; onMoved: player.volume = value; Layout.preferredWidth: 90 }
     }
 }

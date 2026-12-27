@@ -169,6 +169,12 @@ int main(int argc, char** argv) {
               QString("\"%1\" fits in a small window: %2 to %3 of %4").arg(words).arg(box.left()).arg(box.right()).arg(window->width()));
     }
 
+    // Nothing under the picture lies on top of anything else.
+    const auto box = [](QQuickItem* i) { return i ? i->mapRectToScene({0, 0, i->width(), i->height()}) : QRectF(); };
+    const QRectF last = box(find("Go to the end")), next = box(find("16:9 wide"));
+    check(!last.isEmpty() && !next.isEmpty() && last.right() <= next.left(),
+          QString("the last play button ends at %1, before the picture shape at %2").arg(last.right()).arg(next.left()));
+
     // An ordinary view must come back after an unreadable file.
     project.open(QUrl::fromLocalFile("/nonexistent.mp4"));
     QTest::qWaitFor([&] { return !player.loading(); }, 10000);
