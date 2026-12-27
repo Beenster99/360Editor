@@ -59,6 +59,15 @@ public:
     Q_INVOKABLE void toggle(double time);  // leaves out the stretch of speech at this clip time, or takes it back
     Q_INVOKABLE void make();            // the keyframes, in place of those within the trim
 
+    // Everything chosen here, for whoever makes the keyframes.
+    struct Plan {
+        std::vector<Speech> speech;   // without what was left out
+        TurnSettings how;
+        std::optional<Aim> speaker;   // when they said where they are
+        std::vector<Aim> views;       // for silences, at least one
+    };
+    Plan plan() const;
+
 signals:
     void changed();
     void progressChanged();

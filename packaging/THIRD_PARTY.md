@@ -6,8 +6,9 @@
 | FFmpeg 8.1 (LGPL build by BtbN) | Decoding and encoding video and sound | LGPL 3.0 | https://github.com/FFmpeg/FFmpeg, https://github.com/BtbN/FFmpeg-Builds |
 | Qt 6.8.3 | Interface | LGPL 3.0 | https://download.qt.io/official_releases/qt/6.8/6.8.3/ |
 | SAM 2.1 small, by Meta | Tracking a subject | Apache 2.0 | https://github.com/facebookresearch/sam2 |
+| D-FINE small, by Peng and others | Finding people, vehicles and animals | Apache 2.0 | https://github.com/Peterande/D-FINE |
 | Silero VAD 6.3 | Finding speech | MIT | https://github.com/snakers4/silero-vad |
-| ONNX Runtime 1.24.4 | Running both models | MIT | https://github.com/microsoft/onnxruntime |
+| ONNX Runtime 1.24.4 | Running these models | MIT | https://github.com/microsoft/onnxruntime |
 | DirectML 1.15.4 | Running it on the graphics card | Microsoft Software License | https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4 |
 | spdlog | Logging | MIT | https://github.com/gabime/spdlog |
 | JSON for Modern C++ | Metadata output | MIT | https://github.com/nlohmann/json |

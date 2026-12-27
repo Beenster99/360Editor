@@ -234,31 +234,32 @@ void VoiceSwitch::toggle(double time) {
     }
 }
 
-void VoiceSwitch::make() {
+VoiceSwitch::Plan VoiceSwitch::plan() const {
     const Section& s = m_project->here();
-    const QVariantMap who = s.settings.value("speech.speaker").toMap();
-    if (!ready() || !heard() || who.isEmpty()) return;
-    const QVariantMap chosen = settingsOf(s);
-    TurnSettings how;
-    how.before = chosen["before"].toDouble();
-    how.turn = chosen["cut"].toBool() ? 0 : chosen["turn"].toDouble();
-    how.pause = chosen["pause"].toDouble();
-    how.shortest = chosen["shortest"].toDouble();
-    how.longest = chosen["longest"].toDouble();
-    if (how.turn <= 0) how.before = std::min(how.before, 0.3);  // a cut needs no run-up
-
-    std::vector<Speech> speech;
+    const QVariantMap chosen = settingsOf(s), who = s.settings.value("speech.speaker").toMap();
+    Plan p;
+    p.how.before = chosen["before"].toDouble();
+    p.how.turn = chosen["cut"].toBool() ? 0 : chosen["turn"].toDouble();
+    p.how.pause = chosen["pause"].toDouble();
+    p.how.shortest = chosen["shortest"].toDouble();
+    p.how.longest = chosen["longest"].toDouble();
+    if (p.how.turn <= 0) p.how.before = std::min(p.how.before, 0.3);  // a cut needs no run-up
     for (const Speech& w : speechOf(s))
-        if (!isOff(s, w)) speech.push_back(w);
+        if (!isOff(s, w)) p.speech.push_back(w);
     // The speaker rides along with the camera. Other views are steadied like any other, and so stay with the way the
     // camera travels, except where stabilisation keeps facing one way.
-    const Aim speaker = aimOf(who, true);
-    std::vector<Aim> views;
-    for (const QVariant& v : othersOf(s)) views.push_back(aimOf(v.toMap(), s.stabilize.lockDirection));
+    if (!who.isEmpty()) p.speaker = aimOf(who, true);
+    for (const QVariant& v : othersOf(s)) p.views.push_back(aimOf(v.toMap(), s.stabilize.lockDirection));
+    return p;
+}
 
+void VoiceSwitch::make() {
+    const Section& s = m_project->here();
+    const Plan p = plan();
+    if (!ready() || !heard() || !p.speaker) return;
     const double frame = m_player->fps() > 0 ? 1 / m_player->fps() : 1.0 / 30, start = m_project->trimStart(), end = m_project->trimEnd();
-    const auto shots = planShots(speech, start, end, int(views.size()), how);
-    CameraTrack track = directShots(shots, std::max(start, end - frame), frame, speaker, views, how, m_player->stabilizer().get(), s.stabilize);
+    const auto shots = planShots(p.speech, start, end, int(p.views.size()), p.how);
+    CameraTrack track = directShots(shots, std::max(start, end - frame), frame, *p.speaker, p.views, p.how, m_player->stabilizer().get(), s.stabilize);
     for (const Keyframe& k : s.track.keys)
         if (k.time < start - frame / 2 || k.time > end - frame / 2) track.insert(k);
     const int turns = int(std::count_if(shots.begin(), shots.end(), [](const Shot& x) { return x.view == Shot::kSpeaker; }));

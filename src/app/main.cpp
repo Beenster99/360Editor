@@ -55,6 +55,7 @@ int main(int argc, char** argv) {
     e360::Exporter& exporter = session.exporter;
     e360::Tracker& tracker = session.tracker;
     tracker.useProcessor(args.isSet(processor));
+    session.reframe.useProcessor(args.isSet(processor));
     e360::Help pages;
     QQmlApplicationEngine engine;
     session.give(engine.rootContext());
