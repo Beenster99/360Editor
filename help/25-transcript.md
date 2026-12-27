@@ -7,7 +7,7 @@
 
 ## Write down what is said
 
-1. Open the **Sound** tab and choose **Open the transcript**. It is in the **Edit** menu too, as **Transcript and captions**.
+1. Open the **Sound** tab and choose **Open the transcript**. It is in the **Add** menu too, as **Transcript and captions**.
 2. The first time, choose **Download the speech reader**. It is 661 MB and you need it only once, also for later versions. If the download stops, choose it again and it carries on.
 3. Choose **Write down what is said**. You can go on editing meanwhile.
 

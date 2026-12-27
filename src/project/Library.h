@@ -38,6 +38,7 @@ public:
     const ClipFacts& facts(const QString& clip) const;
     // Finds out about these clips and forgets all others.
     void keep(const QStringList& clips);
+    void forget(const QString& clip) { m_facts.erase(clip); }  // to be read anew at the next keep()
 
 signals:
     void changed();

@@ -263,7 +263,7 @@ int main(int argc, char** argv) {
     click("Transcript");
     click("Back to the settings of the clip");
     check(find("Mute") != nullptr, "back to the tabs");
-    click("Edit");
+    click("Add");
     click("Transcript and captions");
     check(QTest::qWaitFor([] { return find("What is said") != nullptr; }, 3000), "the menu opens it too");
     click("Back to the settings of the clip");
@@ -277,8 +277,8 @@ int main(int argc, char** argv) {
     check(project.keyCount() == 1, "the button adds a keyframe");
     click("Remove keyframe");
     check(project.keyCount() == 0, "the button removes it");
-    click("Edit");
-    click("Add keyframe");
+    click("Add");
+    click("Keyframe");
     check(project.keyCount() == 1, "the menu adds a keyframe");
     QTest::qWait(200);
     click("Undo");
@@ -419,7 +419,7 @@ int main(int argc, char** argv) {
         check(std::abs(project.timelineLength() - player.duration() - part) < 0.05, "both sections are on it");
 
         // Colours of all clips at once, from the menu and from the Colour tab.
-        click("Edit");
+        click("Tools");
         click("Even out colour across clips…");
         click("Match all clips");
         check(QTest::qWaitFor([&] { return !session.colors.evening(); }, 30000), "the clips are compared");
@@ -439,7 +439,7 @@ int main(int argc, char** argv) {
 
         // Highlights of all clips, from the menu and from below the list of clips.
         if (!folded) click("Fold the clips away");  // the button there has the same words
-        click("Edit");
+        click("Tools");
         click("Find highlights…");
         check(find("New scenery") && find("Look through all 2 clips"), "the menu opens it");
         click("Close");
@@ -599,14 +599,21 @@ int main(int argc, char** argv) {
         click("Edit");
         click("Remove this title");
         check(project.titles().empty(), "removes it");
-        click("Edit");
-        click("Add a title");
+        click("Add");
+        click("Title");
         check(QTest::qWaitFor([&] { return project.title() == 0; }, 3000), "the menu adds one too");
         QTest::qWait(100);
         QTest::keyClick(window, 'A');
         check(title()["text"].toString() == "A", "and typing replaces its words: " + title()["text"].toString());
+        QTest::keyClick(window, Qt::Key_Escape);
+        project.addKeyframe();
         click("Edit");
         click("Remove this title");
+        check(project.titles().empty() && project.keyCount() == 1, "what is chosen goes, not the keyframe under the playhead");
+        project.undo();
+        project.undo();
+        project.selectTitle(0);
+        project.removeTitle(0);
 
         // The beat of the music: found, and held on to by what is dragged.
         {
@@ -715,7 +722,7 @@ int main(int argc, char** argv) {
         if (project.previewing()) project.backToTimeline();
         QTest::qWaitFor([&] { return project.timelineReady() && player.settled(); }, 20000);
         const int before_ = project.keyCount();
-        click("Thumbnail");
+        click("Make the picture people see before they play your video");
         need("Make a thumbnail");
         check(QTest::qWaitFor([&] { return !maker.picture().isNull() && maker.searched() == 1; }, 60000), "draws the picture and suggests moments");
         click("Good moment 1");
@@ -748,8 +755,8 @@ int main(int argc, char** argv) {
     {
         project.goTo(project.timelineLength() * 0.5);
         QTest::qWait(300);
-        click("Edit");
-        click("Add a chapter");
+        click("Add");
+        click("Chapter");
         need("Name of the chapter");
         QTest::qWait(300);
         for (char c : std::string("Pass")) QTest::keyClick(window, c);
@@ -760,7 +767,7 @@ int main(int argc, char** argv) {
         const QPoint flag = middle(need("Chapter 2"));
         drag(flag, flag + QPoint(-40, 0));
         check(project.chapters()[1].toMap()["start"].toDouble() < was, "it can be dragged");
-        click("Publish");
+        click("Get everything ready for YouTube");
         need("Publish to YouTube");
         QTest::qWait(300);
         check(!session.publish.ready() && find("Your video needs a title."), "says what is missing");
@@ -958,6 +965,92 @@ int main(int argc, char** argv) {
     click("Holiday");
     check(QTest::qWaitFor([&] { return project.name() == "Holiday"; }, 3000) && project.lines() == 1080 && project.mediaCount() == 0,
           "a recent project opens from the empty window");
+
+    // A project whose clip is gone: opened without it, and found from the empty picture or its card.
+    const QString one = QFileInfo(argv[1]).absoluteFilePath();
+    const auto shows = [&](const QString& clip) { return QTest::qWaitFor([&] { return player.loaded() && !player.loading() && project.clip() == clip && player.settled(); }, 10000); };
+    {
+        ProjectState lost;
+        for (const QString& clip : {QString("/nowhere/gone.osv"), one}) lost.media.emplace_back().clip = clip;
+        lost.sections = {lost.media[0], lost.media[1]};
+        lost.sections[0].trimEnd = 1;
+        QString error;
+        const QString file = folder.filePath("lost.360project");
+        check(saveProject(file, lost, error), "written");
+        project.open(QUrl::fromLocalFile(file));
+        need("A clip has moved");
+        QTest::qWait(300);
+        click("Open without it");
+        check(shows(one) && project.sectionCount() == 2, "opens at the clip that is there");
+        project.goTo(0);
+        need("Find this clip");
+        project.goTo(1.2);
+        check(shows(one), "and goes on");
+        QTest::qWait(200);
+        // Someone else saves the same project.
+        project.addKeyframe();
+        lost.sections.pop_back();
+        check(saveProject(file, lost, error), "written elsewhere");
+        QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+        need("Replace the newer project?");
+        QTest::qWait(300);
+        click("Replace it");
+        check(!project.dirty(), "replaces it when asked");
+        QTest::qWait(300);
+    }
+
+    // The first steps: one after the other, each ticked off by doing it.
+    {
+        check(!find("First steps: 1 of 5"), "not shown before they are begun");
+        project.open(QUrl::fromLocalFile(one));
+        check(shows(one), "a clip");
+        session.steps.begin();
+        QTest::qWait(200);
+        need("First steps: 1 of 5");
+        const QPoint picture = middle(need("More about this")) + QPoint(300, -60);
+        drag(picture, picture + QPoint(60, 0));
+        need("First steps: 2 of 5");
+        project.setTrimEnd(1);
+        need("Make the view move");
+        click("Skip");
+        need("Save your project");
+        check(project.saveAs(QUrl::fromLocalFile(folder.filePath("first"))), "saved");
+        need("Make the video");
+        click("Skip");
+        need("That's all you need");
+        click("Done");
+        check(!session.steps.showing() && !find("That's all you need"), "put away");
+        session.steps.begin();
+        check(!session.steps.showing(), "for good");
+        click("Help");
+        click("First steps");
+        check(session.steps.showing() && session.steps.step()["number"].toInt() > 0, "until asked for");
+        session.steps.close();
+    }
+
+    // The buttons at the top have room in the smallest window.
+    {
+        const QSize was = window->size();
+        window->resize(window->minimumSize());
+        QTest::qWait(400);
+        check(box(need("Help")).right() < box(need("Open clips or a project")).left(), "the menus end before the buttons begin");
+        window->resize(was);
+        QTest::qWait(400);
+    }
+
+    // After a crash the window says so once, and offers a report.
+    {
+        QDir().mkpath(folder.filePath("journal"));
+        QFile run(folder.filePath("journal/run-20260101-000000-000-1.txt"));
+        check(run.open(QIODevice::WriteOnly) && run.write("00:00 360Editor\nCRASHED: signal 0xb\n") > 0, "written");
+        run.close();
+        session.keepJournal(folder.filePath("journal"), "test");
+        QMetaObject::invokeMethod(engine.rootObjects().first()->property("dialogs").value<QObject*>(), "tellCrash");
+        need("360Editor crashed last time");
+        QTest::qWait(300);
+        click("Close");
+        check(!session.journal.crashed() && session.journal.report().contains("CRASHED"), "said once, and kept for the report");
+    }
 
     check(complaints.isEmpty(), "the window's own files complain:\n" + complaints.join('\n'));
     std::printf("%s\n", failures ? "FAILED" : "OK");

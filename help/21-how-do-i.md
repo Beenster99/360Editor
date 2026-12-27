@@ -51,13 +51,13 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Upload to YouTube from here.** Choose **Publish**, then **Upload…**. You need a free key from Google first. [More](27-upload)
 
-**Add chapters.** Go to where a part begins and choose **Add a chapter** in the **Edit** menu. [More](26-publish#chapters)
+**Add chapters.** Go to where a part begins and choose **Chapter** in the **Add** menu. [More](26-publish#chapters)
 
 **Make a video that people can look around in.** Tick **360 video** when you export. [More](06-export#360-video)
 
 **Export several videos overnight.** Use **Add to queue** for each, then **Start**. [More](06-export#the-queue)
 
-**Make 8K footage easier to edit.** Choose **Make light copies** in the **Playback** menu. The export still uses your originals. [More](03-playback#light-copies)
+**Make 8K footage easier to edit.** Choose **Make light copies** in the **Tools** menu. The export still uses your originals. [More](03-playback#light-copies)
 
 ## Photos
 

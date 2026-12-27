@@ -11,7 +11,7 @@ You never need a key: everything has a button or a place in the menus. These sav
 | **Left**, **Right** | One frame back or forward |
 | **Home**, **End** | Go to the start or the end |
 | **Ctrl+Z**, **Ctrl+Y** | Undo, redo |
-| **Delete** | Remove the keyframe under the playhead |
+| **Delete** | Remove the title or music you clicked, otherwise the keyframe under the playhead |
 | **Ctrl+N** | New project |
 | **Ctrl+O** | Open clips or a project |
 | **Ctrl+I** | Import clips |

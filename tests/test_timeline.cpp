@@ -386,6 +386,7 @@ int main(int argc, char** argv) {
     project.setEntrance(2, int(Blend::Wipe), 0.3);
     project.setFadeOut(0.2);
     QTemporaryDir dir;
+    QString trouble;
     project.goTo(project.sections()[1].toMap()["start"].toDouble() + 0.7);
     check(QTest::qWaitFor([&] { return project.sectionIndex() == 1 && player.settled(); }, 10000), "goes to the second section");
     const double left = player.position();
@@ -585,6 +586,54 @@ int main(int argc, char** argv) {
     check(project.sectionCount() == 3 && !project.previewing(), "and doesn't use it");
     project.removeMedia(2);
     check(project.mediaCount() == 2, "it can be taken away");
+
+    // ---- a project whose footage is partly gone ----
+    {
+        const QString away = dir.filePath("away.osv"), back = dir.filePath("back"), file = dir.filePath("holed.360project");
+        ProjectState holed = saved;
+        for (auto* list : {&holed.media, &holed.sections})
+            for (Section& s : *list)
+                if (s.clip == still) s.clip = away;
+        check(saveProject(file, holed, trouble), "written");
+        QString asked;
+        QObject::connect(&project, &Project::clipMissing, [&](const QString& path) { asked = path; });
+        project.open(QUrl::fromLocalFile(file));
+        check(asked == away, "asks for the clip that is gone");
+        project.openWithout();
+        settled(moving, left);
+        check(project.sectionIndex() == 1 && project.sectionCount() == 3 && !project.dirty(), "opens where there is something to see, and leaves the rest in place");
+        check(QTest::qWaitFor([&] { return project.unreadableClip() == "away.osv"; }, 10000) && session.exporter.missing() == "away.osv" && !session.exporter.ready(), "the export says which one it needs");
+        // Playing, looking and cutting go on around it.
+        project.togglePlay();
+        check(QTest::qWaitFor([&] { return !player.playing(); }, 15000), "playing ends before the hole");
+        project.goTo(0);
+        check(QTest::qWaitFor([&] { return !player.loading() && !player.error().isEmpty(); }, 10000) && project.sectionIndex() == 0 && project.clip() == away, "in the hole it says what is wrong");
+        project.goTo(project.sections()[1].toMap()["start"].toDouble() + 0.5);
+        settled(moving, 0.5 + project.here().trimStart);
+        project.addKeyframe();
+        project.goTo(0);
+        check(QTest::qWaitFor([&] { return !player.loading() && !player.error().isEmpty(); }, 10000), "back in the hole");
+        // It turns up under another name and place.
+        check(QDir().mkpath(back) && QFile::copy(still, back + "/found.osv"), "copied");
+        project.findClip(away, QUrl::fromLocalFile(back + "/found.osv"));
+        check(QTest::qWaitFor([&] { return player.loaded() && !player.loading() && shown() == "found.osv"; }, 10000), "shows once it is found");
+        check(project.state().sections[0].clip == back + "/found.osv" && project.state().sections[2].clip == back + "/found.osv" && project.dirty(), "in every section");
+        check(QTest::qWaitFor([&] { return session.exporter.ready(); }, 10000) && session.exporter.missing().isEmpty(), "and can be exported");
+        project.undo();
+        check(QTest::qWaitFor([&] { return !player.loading(); }, 10000), "looks for it again");
+        project.undo();
+        check(!project.dirty(), "undone");
+        // It comes back where it was, as with a disk that is plugged in again.
+        project.goTo(0);
+        check(QTest::qWaitFor([&] { return !player.loading() && !player.error().isEmpty(); }, 10000) && QFile::copy(still, away), "in the hole again");
+        project.findClip(away, QUrl::fromLocalFile(away));
+        check(QTest::qWaitFor([&] { return player.loaded() && session.exporter.ready(); }, 10000) && !project.dirty(), "the same file in the same place needs no change");
+        check(!project.changedElsewhere(), "nobody else has touched the project");
+        ProjectState other = holed;
+        other.sections.pop_back();
+        check(saveProject(file, other, trouble) && project.changedElsewhere(), "another window has");
+        check(project.save() && !project.changedElsewhere(), "saving makes it ours");
+    }
 
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;

@@ -8,7 +8,7 @@ Show how fast you were going, where you were and how high, over the video. The n
 ## Add a ride
 
 1. Get the recording out of the satnav or app as a **.gpx**, **.fit** or **.tcx** file. Look for "export" or "share" there.
-2. Choose **GPS** above the timeline. In a small window the button shows only a map pin. It is in the **Edit** menu too.
+2. Choose **GPS** above the timeline. In a small window the button shows only a map pin. It is in the **Add** menu too.
 3. Choose **Add a ride…** and pick the file. You can also drop the file on the window.
 
 One ride serves every clip that was filmed during it. For a tour of several days, add the file of each day.

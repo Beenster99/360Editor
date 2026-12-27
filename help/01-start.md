@@ -9,6 +9,12 @@ Is this your first time? [Your first video](19-first-video) takes you through a 
 2. Drag the picture to look around. Turn the mouse wheel to zoom.
 3. Choose the play button under the picture.
 
+## First steps
+
+With your first clip, a small card in the corner of the picture says what to do next: look around, trim, make the view move, save, and export. Each step is ticked off when you have done it, in any order. **More about this** opens the page about it, **Skip** goes to the next one, and the cross puts the card away. **First steps** in the **Help** menu brings it back.
+
+![The first steps, in the corner of the picture](pictures/first-steps.jpg)
+
 ## Finding your way around
 
 | Where | What is there |

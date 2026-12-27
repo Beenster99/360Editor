@@ -28,7 +28,7 @@ std::vector<int> lanesOf(const std::vector<Title>& titles) {
 
 }  // namespace
 
-QVariantList Project::titles() const {
+QVariantList Project::makeTitles() const {
     QVariantList out;
     const auto lanes = lanesOf(m_state.titles);
     for (size_t i = 0; i < m_state.titles.size(); ++i) {

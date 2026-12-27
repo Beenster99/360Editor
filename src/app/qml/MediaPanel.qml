@@ -9,7 +9,9 @@ Item {
     id: root
     signal importWanted()
     signal highlightsWanted()
+    signal findWanted(string clip)
     property bool roomy: true
+    readonly property var clips: project.media  // asked for once for each change, not by every card
     property bool open: roomy
     onRoomyChanged: open = roomy
     readonly property int full: 224
@@ -51,7 +53,7 @@ Item {
                 delegate: Rectangle {
                     id: card
                     required property int index
-                    readonly property var clip_: project.media[index] ?? ({})
+                    readonly property var clip_: root.clips[index] ?? ({})
                     readonly property bool bad: (clip_.problem ?? "") !== ""
                     property string label: clip_.name ?? ""
                     width: list.width; height: 64
@@ -62,7 +64,7 @@ Item {
                     Accessible.name: label
                     HoverHandler { id: hover }
                     ToolTip.text: bad ? clip_.problem : (clip_.photo ? qsTr("%1\nClick to choose its view and colours") : qsTr("%1\nClick to look at it and choose a part")).arg(label) + (light.ready > 0 && light.has(clip_.clip) ? "\n" + qsTr("Has a light copy") : "")
-                    ToolTip.visible: hover.hovered && !add.hovered && !remove.hovered
+                    ToolTip.visible: hover.hovered && !add.hovered && !remove.hovered && !find.hovered
                     ToolTip.delay: 700
                     MouseArea { anchors.fill: parent; enabled: !card.bad; cursorShape: Qt.PointingHandCursor; onClicked: { project.lookAt(card.index); if (!root.roomy) root.open = false } }
                     Rectangle {
@@ -96,8 +98,16 @@ Item {
                         onClicked: project.addToTimeline(card.index)
                     }
                     IconButton {
+                        id: find
+                        anchors { right: parent.right; rightMargin: 4; bottom: add.bottom }
+                        visible: card.bad
+                        implicitHeight: 28; implicitWidth: 28; symbolSize: 16
+                        symbol: "open"; tip: qsTr("Find this clip: show where it is now")
+                        onClicked: root.findWanted(card.clip_.clip)
+                    }
+                    IconButton {
                         id: remove
-                        anchors { right: add.visible ? add.left : parent.right; bottom: add.bottom; bottomMargin: 0 }
+                        anchors { right: add.visible ? add.left : find.left; bottom: add.bottom; bottomMargin: 0 }
                         visible: !card.clip_.used && project.mediaCount > 1 && (hover.hovered || card.bad)
                         implicitHeight: 28; implicitWidth: 28; symbolSize: 16
                         symbol: "clear"; tip: qsTr("Take this clip out of the project")

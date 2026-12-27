@@ -17,14 +17,21 @@ Rectangle {
     readonly property int inset: 14  // room for the handles at both ends
     readonly property bool busy: player.loaded || project.mediaCount > 1
 
+    // Each is made anew whenever it is asked for, so everything below asks for it here, once for each change.
+    readonly property var parts: project.sections
+    readonly property var titles: project.titles
+    readonly property var pieces: project.musics
+    readonly property var flags: project.chapters
+    readonly property var ways: project.moves
+    readonly property var spoken: voice.stretches
     // The blocks on the video row. A clip on its own is one block: the part between its trim marks.
-    readonly property var blocks: project.previewing
+    readonly property var blocks: previewing
         ? [{ name: player.title, picture: "", start: project.trimStart, end: project.trimEnd, keys: project.keyTimes,
              following: project.following, followStart: project.followStart, followEnd: project.followEnd, problem: "" }]
-        : project.sections
-    readonly property int blockCount: !busy ? 0 : project.previewing ? 1 : project.sectionCount
-    readonly property int current: project.previewing ? 0 : project.section
-    readonly property var best: project.previewing ? highlights.moments.map((m, i) => Object.assign(m, { index: i })).filter(m => m.clip === project.media.find(c => c.current)?.clip) : []
+        : parts
+    readonly property int blockCount: !busy ? 0 : previewing ? 1 : count
+    readonly property int current: previewing ? 0 : project.section
+    readonly property var best: previewing ? highlights.moments.map((m, i) => Object.assign(m, { index: i })).filter(m => m.clip === project.media.find(c => c.current)?.clip) : []
 
     // Fitted to the window until the person zooms or trims. A trim must not change the scale under the mouse.
     property bool fitted: true
@@ -59,6 +66,13 @@ Rectangle {
         return a === 1 && b === 1 ? "" : " · " + (a === b ? name(a) : qsTr("%1 to %2").arg(name(a)).arg(name(b)))
     }
     readonly property int count: project.sectionCount
+    // The project says that all of these changed whenever one did. Here only those that did are passed on to the many below.
+    readonly property int currentKey: project.currentKey
+    readonly property int title: project.title
+    readonly property int music: project.music
+    readonly property real whole: project.timelineLength
+    readonly property real fadeOut: project.fadeOut
+    readonly property real fadeHalf: project.fadeHalf
     onCountChanged: if (!zoomed) fit()
     Connections {
         target: project
@@ -71,7 +85,7 @@ Rectangle {
 
     // How sections turn into each other: a marker on every cut, and at both ends of the video.
     readonly property int cutCount: project.previewing || !busy || project.sectionCount === 0 ? 0 : project.sectionCount + 1
-    function cutTime(cut) { return cut === project.sectionCount ? project.timelineLength : project.sections[cut]?.start ?? 0 }
+    function cutTime(cut) { return cut === count ? whole : parts[cut]?.start ?? 0 }
     function editCut(cut) {
         change.cut = cut
         const x = view.x + xOf(cutTime(cut)) - view.contentX
@@ -79,7 +93,7 @@ Rectangle {
         change.open()
     }
     function editNearestCut() {
-        const i = project.section, part = project.sections[i]
+        const i = project.section, part = root.parts[i]
         if (part) editCut(project.now - part.start <= part.end - project.now ? i : i + 1)
     }
     ChangePopup { id: change; y: -height + 40; onAboutToShow: player.pause() }
@@ -98,7 +112,7 @@ Rectangle {
     // The chapters, as flags along the top.
     function addChapter() { editChapter(project.addChapter()) }
     function editChapter(index) {
-        const at = project.chapters[index]
+        const at = root.flags[index]
         if (!at) return
         if (project.previewing) project.backToTimeline()
         project.goTo(at.start)
@@ -113,7 +127,7 @@ Rectangle {
         id: edges
         property bool held: false
         property real lead: 0
-        function of(block) { return held && !project.previewing && block >= root.current ? lead : 0 }
+        function of(block) { return held && !root.previewing && block >= root.current ? lead : 0 }
     }
 
     component Divider: Rectangle { implicitWidth: 1; implicitHeight: 20; color: Theme.line; Layout.leftMargin: root.width < 980 ? 3 : 6; Layout.rightMargin: Layout.leftMargin }
@@ -168,7 +182,7 @@ Rectangle {
                 if (handle.atEnd) project.trimEnd = to
                 else {
                     project.trimStart = to
-                    edges.lead = Math.max(-(project.sections[project.section]?.start ?? 0), (project.trimStart - before) * 2 / (project.speed + project.speedAtEnd))
+                    edges.lead = Math.max(-(root.parts[project.section]?.start ?? 0), (project.trimStart - before) * 2 / (project.speed + project.speedAtEnd))
                 }
                 handle.show(true)
             }
@@ -185,7 +199,7 @@ Rectangle {
     // Holds on to the playhead, the cuts and both ends when something is dragged close to them.
     function snap(t, except) {
         let best = t, off = 7 / scaleX
-        for (const at of [project.now, project.timelineLength].concat(project.sections.map(s => s.start)))
+        for (const at of [project.now, project.timelineLength].concat(root.parts.map(s => s.start)))
             if (Math.abs(at - t) < off) { best = at; off = Math.abs(at - t) }
         return best === t ? toBeat(t, except) : best
     }
@@ -295,7 +309,7 @@ Rectangle {
                 visible: player.is360
                 enabled: project.moveKey >= 0
                 symbol: "curve"
-                text: root.width < 1180 ? "" : enabled ? move.nameOf(project.moves[project.moveKey]) : qsTr("Move")
+                text: root.width < 1180 ? "" : enabled ? move.nameOf(root.ways[project.moveKey]) : qsTr("Move")
                 tip: qsTr("How the view moves to the next keyframe")
                 onClicked: root.editMove(project.moveKey)
             }
@@ -333,13 +347,13 @@ Rectangle {
                 width: parent.width
                 spacing: 4
                 Row { id: highlightRow; heading: qsTr("Highlights"); symbol: "highlight"; height: 22; visible: root.best.length > 0 }
-                Row { id: chaptersRow; heading: qsTr("Chapters"); symbol: "chapter"; height: 22; visible: !project.previewing && project.chapters.length > 0 }
-                Row { id: titlesRow; heading: qsTr("Titles"); symbol: "title"; height: 26 * project.titleLanes; visible: !project.previewing && project.titles.length > 0 }
+                Row { id: chaptersRow; heading: qsTr("Chapters"); symbol: "chapter"; height: 22; visible: !project.previewing && root.flags.length > 0 }
+                Row { id: titlesRow; heading: qsTr("Titles"); symbol: "title"; height: 26 * project.titleLanes; visible: !project.previewing && root.titles.length > 0 }
                 Row { id: clipRow; heading: project.previewing ? qsTr("Clip") : qsTr("Video"); symbol: "clip"; height: 56 }
                 Row { heading: qsTr("Camera"); symbol: "view"; height: 30 }
                 Row { id: trackingRow; heading: qsTr("Tracking"); symbol: "track"; height: 22; visible: root.blocks.some(b => b.following) }
-                Row { id: speechRow; heading: qsTr("Speech"); symbol: "speech"; height: 22; visible: voice.stretches.length > 0 }
-                Row { id: musicRow; heading: qsTr("Music"); symbol: "music"; height: 38 * Math.max(1, project.musics.length); visible: !project.previewing && project.musics.length > 0 }
+                Row { id: speechRow; heading: qsTr("Speech"); symbol: "speech"; height: 22; visible: root.spoken.length > 0 }
+                Row { id: musicRow; heading: qsTr("Music"); symbol: "music"; height: 38 * Math.max(1, root.pieces.length); visible: !project.previewing && root.pieces.length > 0 }
                 Row { id: videoRow; heading: qsTr("Timeline"); symbol: "clip"; height: 30; visible: project.previewing }
             }
             Label { visible: !root.busy; x: root.headings + 16; y: ruler.height; height: 56; verticalAlignment: Text.AlignVCenter; text: qsTr("Your clip appears here when you open it"); color: Theme.quiet }
@@ -409,7 +423,7 @@ Rectangle {
                         id: video
                         y: rows.y + clipRow.y; width: parent.width; height: 56
                         // The parts of a clip that are left out.
-                        Rectangle { visible: project.previewing; x: root.xOf(0); width: root.xOf(player.duration) - x; height: parent.height; radius: 4; color: Theme.raised; opacity: 0.6 }
+                        Rectangle { visible: root.previewing; x: root.xOf(0); width: root.xOf(player.duration) - x; height: parent.height; radius: 4; color: Theme.raised; opacity: 0.6 }
                         Repeater {
                             model: root.blockCount
                             Rectangle {
@@ -417,15 +431,15 @@ Rectangle {
                                 required property int index
                                 readonly property var part: root.blocks[index] ?? ({ start: 0, end: 0 })
                                 readonly property bool current: root.current === index
-                                property string label: project.previewing ? "" : qsTr("Section %1").arg(index + 1)
+                                property string label: root.previewing ? "" : qsTr("Section %1").arg(index + 1)
                                 property bool moving: false
                                 property real moved: 0
                                 x: root.xOf(part.start) + edges.of(index) + (moving ? moved : 0)
-                                width: Math.max(2, (part.end - part.start) * root.scaleX - (project.previewing ? 0 : 1)); height: parent.height
+                                width: Math.max(2, (part.end - part.start) * root.scaleX - (root.previewing ? 0 : 1)); height: parent.height
                                 z: moving ? 2 : 0
                                 opacity: moving ? 0.8 : 1
                                 radius: 4; clip: true
-                                color: project.previewing ? Theme.looking : current ? Theme.clip : Qt.darker(Theme.clip, 1.35)
+                                color: root.previewing ? Theme.looking : current ? Theme.clip : Qt.darker(Theme.clip, 1.35)
                                 Accessible.name: label + " " + (part.name ?? "")
                                 Image {
                                     id: still
@@ -442,7 +456,7 @@ Rectangle {
                                 }
                                 Label {
                                     x: still.visible ? 102 : 18; y: 28
-                                    visible: !project.previewing
+                                    visible: !root.previewing
                                     width: Math.max(0, block.width - x - 14)
                                     text: block.part.problem ? qsTr("Can't be opened") : qsTr("%1 s").arg((block.part.end - block.part.start).toFixed(1)) + root.speedWords(block.part)
                                     color: block.part.problem ? Theme.warning : Theme.quiet; font.pixelSize: 11; elide: Text.ElideRight
@@ -450,7 +464,7 @@ Rectangle {
                                 // Clicking goes there. Dragging changes the order, when there is an order to change.
                                 MouseArea {
                                     anchors.fill: parent
-                                    enabled: !project.previewing && root.blockCount > 1
+                                    enabled: !root.previewing && root.blockCount > 1
                                     preventStealing: true
                                     cursorShape: block.moving ? Qt.ClosedHandCursor : Qt.ArrowCursor
                                     property real pressX
@@ -496,8 +510,8 @@ Rectangle {
                             model: root.cutCount
                             Rectangle {
                                 required property int index
-                                readonly property bool last: index === project.sectionCount
-                                readonly property real half: last ? project.fadeHalf : project.sections[index]?.half ?? 0
+                                readonly property bool last: index === root.count
+                                readonly property real half: last ? root.fadeHalf : root.parts[index]?.half ?? 0
                                 visible: half > 0 && !edges.held
                                 x: root.xOf(root.cutTime(index) - (index === 0 ? 0 : half)); width: (index === 0 || last ? 1 : 2) * half * root.scaleX
                                 height: parent.height; radius: 3
@@ -511,8 +525,8 @@ Rectangle {
                             AbstractButton {
                                 id: marker
                                 required property int index
-                                readonly property int kind: index === project.sectionCount ? (project.fadeOut > 0 ? 2 : 0) : (project.sections[index]?.half ?? 0) > 0 ? project.sections[index].entrance : 0
-                                readonly property string label: index === 0 ? qsTr("How the video starts") : index === project.sectionCount ? qsTr("How the video ends") : qsTr("Transition from section %1 to %2").arg(index).arg(index + 1)
+                                readonly property int kind: index === root.count ? (root.fadeOut > 0 ? 2 : 0) : (root.parts[index]?.half ?? 0) > 0 ? root.parts[index].entrance : 0
+                                readonly property string label: index === 0 ? qsTr("How the video starts") : index === root.count ? qsTr("How the video ends") : qsTr("Transition from section %1 to %2").arg(index).arg(index + 1)
                                 visible: !edges.held && slot.to < 0
                                 x: root.xOf(root.cutTime(index)) - width / 2
                                 y: parent.height - height + 3
@@ -558,6 +572,9 @@ Rectangle {
                                 // On the timeline, only what falls inside the section. A clip on its own shows them all.
                                 readonly property real from: root.previewing ? 0 : part.start - 0.001
                                 readonly property real to: root.previewing ? player.duration : part.end
+                                // Those of other sections show where they are in sight and far enough apart to tell one from the next.
+                                readonly property bool inSight: root.xOf(part.end) > view.contentX - 100 && root.xOf(part.start) < view.contentX + view.width + 100
+                                readonly property int shown: mine || (inSight && (part.end - part.start) * root.scaleX > 7 * part.keys.length) ? part.keys.length : 0
                                 readonly property var seen: part.keys.filter(k => k >= from && k < to)
                                 x: edges.of(index); width: parent.width; height: parent.height
                                 Rectangle {
@@ -566,11 +583,11 @@ Rectangle {
                                     y: (parent.height - height) / 2; height: 2; color: Theme.quiet; opacity: moves.mine ? 1 : 0.5
                                 }
                                 Repeater {
-                                    model: moves.mine ? project.moves.length : 0
+                                    model: moves.mine ? root.ways.length : 0
                                     AbstractButton {
                                         id: travel
                                         required property int index
-                                        readonly property var way: project.moves[index] ?? null
+                                        readonly property var way: root.ways[index] ?? null
                                         readonly property real from: moves.part.keys[index] ?? 0
                                         readonly property real to: moves.part.keys[index + 1] ?? 0
                                         readonly property bool lit: hovered || (move.visible && move.index === index)
@@ -590,12 +607,12 @@ Rectangle {
                                     }
                                 }
                                 Repeater {
-                                    model: moves.part.keys.length
+                                    model: moves.shown
                                     Item {
                                         id: key
                                         required property int index
                                         readonly property real time: moves.part.keys[index] ?? 0
-                                        readonly property bool current: moves.mine && project.currentKey === index
+                                        readonly property bool current: moves.mine && root.currentKey === index
                                         visible: time >= moves.from && time < moves.to
                                         x: root.xOf(time) - width / 2
                                         width: 22; height: camera.height
@@ -676,11 +693,11 @@ Rectangle {
                         }
                     }
                     Repeater {
-                        model: voice.stretches.length
+                        model: root.spoken.length
                         AbstractButton {
                             id: speech
                             required property int index
-                            readonly property var part: voice.stretches[index] ?? ({ start: 0, end: 0, section: -1, time: 0, off: false, mine: false })
+                            readonly property var part: root.spoken[index] ?? ({ start: 0, end: 0, section: -1, time: 0, off: false, mine: false })
                             property string label: !part.mine ? qsTr("Speech. Click to go here") : part.off ? qsTr("Left out. Click to turn to the speaker here again") : qsTr("Speech. Click to leave it out")
                             x: root.xOf(part.start) + edges.of(part.section); width: Math.max(4, (part.end - part.start) * root.scaleX)
                             y: rows.y + speechRow.y; height: 22
@@ -698,11 +715,11 @@ Rectangle {
                         }
                     }
                     Repeater {
-                        model: chaptersRow.visible ? project.chapters.length : 0
+                        model: chaptersRow.visible ? root.flags.length : 0
                         Rectangle {
                             id: flag
                             required property int index
-                            readonly property var part: project.chapters[index] ?? ({ start: 0, seconds: 1, name: "" })
+                            readonly property var part: root.flags[index] ?? ({ start: 0, seconds: 1, name: "" })
                             property string label: qsTr("Chapter %1").arg(index + 1)
                             x: root.xOf(part.start); y: rows.y + chaptersRow.y + 1
                             width: Math.max(6, part.seconds * root.scaleX - 2); height: 20; radius: 3
@@ -741,27 +758,27 @@ Rectangle {
                         }
                     }
                     Repeater {
-                        model: titlesRow.visible ? project.titles.length : 0
+                        model: titlesRow.visible ? root.titles.length : 0
                         Strip {
                             required property int index
-                            readonly property var title: project.titles[index] ?? ({ start: 0, seconds: 1, text: "", lane: 0 })
+                            readonly property var title: root.titles[index] ?? ({ start: 0, seconds: 1, text: "", lane: 0 })
                             y: rows.y + titlesRow.y + title.lane * 26 + 1; height: 24
                             start: title.start; seconds: title.seconds
                             words: title.text.replace(/\s+/g, " ")
                             label: qsTr("Title %1").arg(index + 1)
                             color: Theme.title
-                            chosen: project.title === index
+                            chosen: root.title === index
                             onPicked: project.title = index
                             onChanged: (start, seconds) => project.setTitle(index, { start: start, seconds: seconds })
                         }
                     }
 
                     Repeater {
-                        model: musicRow.visible ? project.musics.length : 0
+                        model: musicRow.visible ? root.pieces.length : 0
                         Strip {
                             id: tune
                             required property int index
-                            readonly property var piece: project.musics[index] ?? ({ start: 0, seconds: 1, from: 0, name: "", volume: 1, problem: "", reading: false })
+                            readonly property var piece: root.pieces[index] ?? ({ start: 0, seconds: 1, from: 0, name: "", volume: 1, problem: "", reading: false })
                             y: rows.y + musicRow.y + index * 38 + 1; height: 36
                             start: piece.start; seconds: piece.seconds
                             words: piece.problem ? qsTr("%1: can't be opened").arg(piece.name) : piece.reading ? qsTr("Reading %1…").arg(piece.name) : piece.name
@@ -769,7 +786,7 @@ Rectangle {
                             color: piece.problem ? Theme.raised : Theme.music
                             titled: true
                             itself: index
-                            chosen: project.music === index
+                            chosen: root.music === index
                             onPicked: project.music = index
                             onChanged: (start, seconds) => {
                                 // The start can't be drawn out past the beginning of the file, and the end not past its end.
@@ -850,18 +867,18 @@ Rectangle {
             // While a clip is looked at on its own: the video so far, always whole. A click goes back to it.
             Item {
                 id: soFar
-                visible: project.previewing
+                visible: root.previewing
                 x: root.headings + root.inset; y: rows.y + videoRow.y; width: view.width - 2 * root.inset; height: 30
                 Label {
-                    visible: project.sectionCount === 0
+                    visible: root.count === 0
                     x: 10; height: parent.height; verticalAlignment: Text.AlignVCenter
                     text: qsTr("Nothing on the timeline yet. Choose Add to timeline above the picture."); color: Theme.quiet; font.pixelSize: 12
                 }
                 Repeater {
-                    model: project.previewing ? project.sectionCount : 0
+                    model: root.previewing ? root.count : 0
                     Rectangle {
                         required property int index
-                        readonly property var part: project.sections[index] ?? ({ start: 0, end: 0 })
+                        readonly property var part: root.parts[index] ?? ({ start: 0, end: 0 })
                         readonly property real scaleX: soFar.width / Math.max(0.01, project.timelineLength)
                         property string label: qsTr("Go to section %1").arg(index + 1)
                         x: part.start * scaleX; width: Math.max(2, (part.end - part.start) * scaleX - 2); y: 3; height: 24; radius: 3

@@ -27,7 +27,7 @@ If large clips play unevenly, or the picture lags behind when you drag the playh
 2. Choose **Make a light copy**. With several large clips the button makes all of them.
 3. Go on editing. The copies are made in the background and wait while you play, track, or export. The picture changes over to each copy when it is ready.
 
-Copies are offered for clips of 4K and up. **Make light copies** in the **Playback** menu does the same.
+Copies are offered for clips of 4K and up. **Make light copies** in the **Tools** menu does the same.
 
 | To do this | Do this |
 | --- | --- |

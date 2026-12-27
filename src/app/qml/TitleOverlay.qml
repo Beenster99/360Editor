@@ -5,17 +5,18 @@ import "."
 Item {
     id: root
     visible: !project.previewing && !player.playing && !tracker.picking && !tracker.running && !shadow.picking
+    readonly property var titles: project.titles  // asked for once for each change, not by every title
     // Where a dragged title is held, in the middle of the picture.
     property bool middleX: false
     property bool middleY: false
     Rectangle { visible: root.middleX; anchors.horizontalCenter: parent.horizontalCenter; width: 1; height: parent.height; color: Theme.accent }
     Rectangle { visible: root.middleY; anchors.verticalCenter: parent.verticalCenter; height: 1; width: parent.width; color: Theme.accent }
     Repeater {
-        model: root.visible ? project.titles.length : 0
+        model: root.visible ? root.titles.length : 0
         Rectangle {
             id: frame
             required property int index
-            readonly property var title: project.titles[index] ?? ({ start: 0, end: 0, box: Qt.rect(0, 0, 0, 0), x: 0, y: 0 })
+            readonly property var title: root.titles[index] ?? ({ start: 0, end: 0, box: Qt.rect(0, 0, 0, 0), x: 0, y: 0 })
             readonly property bool chosen: project.title === index
             property string label: qsTr("Title %1 in the picture").arg(index + 1)
             visible: project.now >= title.start - 0.001 && project.now < title.end

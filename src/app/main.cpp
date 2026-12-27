@@ -65,7 +65,11 @@ int main(int argc, char** argv) {
     if (args.isSet(lightTest)) return e360::runLightTest(args.positionalArguments().value(0), args.value(lightTest));
 
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
+    // A person at the window, not a run that tries something out and quits.
+    const bool person = !args.isSet(shot) && !args.isSet(speed) && !args.isSet(exportTo) && !args.isSet(handOver) && !args.isSet(trackTest);
+    const QString kept = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     e360::Session session;
+    if (person) session.keepJournal(kept + "/journal", "360Editor " E360_VERSION);
     e360::Player& player = session.player;
     e360::Project& project = session.project;
     e360::Exporter& exporter = session.exporter;
@@ -73,8 +77,8 @@ int main(int argc, char** argv) {
     tracker.useProcessor(args.isSet(processor));
     session.reframe.useProcessor(args.isSet(processor));
     session.highlights.useProcessor(args.isSet(processor));
-    session.sceneSearch.keepIn(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/described");
-    session.highlights.keepIn(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/seen");
+    session.sceneSearch.keepIn(kept + "/described");
+    session.highlights.keepIn(kept + "/seen");
     e360::Help pages;
     QQmlApplicationEngine engine;
     session.give(engine.rootContext());
@@ -84,8 +88,10 @@ int main(int argc, char** argv) {
                      Qt::QueuedConnection);
     engine.load(QUrl("qrc:/ui/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
-    if (!args.isSet(shot) && !args.isSet(speed) && !args.isSet(exportTo) && !args.isSet(handOver) && !args.isSet(trackTest))
-        session.recovery.start(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/unsaved");
+    if (person) {
+        session.recovery.start(kept + "/unsaved");
+        session.steps.begin();
+    }
 
     const bool testsProject = args.positionalArguments().value(0).endsWith(".360project", Qt::CaseInsensitive);
     if (args.isSet(speed) && !args.positionalArguments().isEmpty())

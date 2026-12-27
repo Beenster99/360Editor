@@ -16,7 +16,7 @@ double Project::musicLength(const Music& m) const {
     return m.seconds < 0 ? std::min(have, std::max(0.0, timelineLength() - m.start)) : sound ? std::min(m.seconds, have) : m.seconds;
 }
 
-QVariantList Project::musics() const {
+QVariantList Project::makeMusics() const {
     QVariantList out;
     for (const Music& m : m_state.music) {
         const auto& e = m_sounds.entry(m.file);

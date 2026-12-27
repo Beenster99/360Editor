@@ -33,7 +33,7 @@ It compares brightness, contrast, white balance and how strong colours are. The 
 
 When a project has clips from several cameras, match them all in one go.
 
-1. Choose **Even out all clips…** in the **Colour** tab, or **Even out colour across clips…** in the **Edit** menu.
+1. Choose **Even out all clips…** in the **Colour** tab, or **Even out colour across clips…** in the **Tools** menu.
 2. Click the clip whose colours you like best. The others will follow it.
 3. Choose **Match all clips**. The small pictures show what each clip looks like now.
 

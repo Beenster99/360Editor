@@ -1,6 +1,8 @@
 // One window's worth of parts, joined up: what the project says, the preview shows and the exporter writes.
 #pragma once
 
+#include "app/FirstSteps.h"
+#include "app/Journal.h"
 #include "app/Player.h"
 #include "app/ShadowMarker.h"
 #include "assistant/Account.h"
@@ -37,10 +39,12 @@ class Session : public QObject {
 public:
     Session();
 
+    Journal journal;  // first, so that it is the last to go. Idle until keepJournal()
     Player player;
     Project project{&player};
     Exporter exporter;
     PhotoExporter photos;
+    FirstSteps steps{&player, &project, &exporter};  // not shown until begun
     Recent recent;
     Recovery recovery{&project};  // idle until started
     Colors colors{&player, &project};
@@ -65,6 +69,7 @@ public:
     Writer writer{&ai, &project};
     Voice voiceOver{&ai, &project};
 
+    void keepJournal(const QString& folder, const QString& about);
     void give(QQmlContext* context);  // under the names the window knows
     // What an export in one of Exporter's shapes is made of.
     std::vector<ExportPart> parts(const QString& shape);
