@@ -1,6 +1,7 @@
 #include "app/Help.h"
 #include "app/Session.h"
 #include "app/SpeedTest.h"
+#include "app/ToolTest.h"
 #include "highlights/HighlightTest.h"
 #include "light/LightTest.h"
 #include "speech/SpeechTest.h"
@@ -52,7 +53,9 @@ int main(int argc, char** argv) {
     const QCommandLineOption shape("export-shape", "The --export shape, instead of the project's: 16:9, 9:16, 1:1 or 360.", "name");
     const QCommandLineOption handOver("hand-over", "Make a folder for another editor inside <folder>, with the --export-format, and quit.", "folder");
     const QCommandLineOption highlightTest("highlight-test", "Find the best moments of the clips, write where they are to <file> and quit.", "file");
-    args.addOptions({subtitles, lightTest, handOver, shape, format, speechTest, highlightTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
+    const QCommandLineOption useTool("use-tool", "Use a tool on the clip or project and quit: moves, travel or even. Needs --save-to.", "name");
+    const QCommandLineOption saveTo("save-to", "Where --use-tool writes the project it made, with a report beside it.", "file");
+    args.addOptions({useTool, saveTo, subtitles, lightTest, handOver, shape, format, speechTest, highlightTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
@@ -66,7 +69,7 @@ int main(int argc, char** argv) {
 
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
     // A person at the window, not a run that tries something out and quits.
-    const bool person = !args.isSet(shot) && !args.isSet(speed) && !args.isSet(exportTo) && !args.isSet(handOver) && !args.isSet(trackTest);
+    const bool person = !args.isSet(shot) && !args.isSet(speed) && !args.isSet(exportTo) && !args.isSet(handOver) && !args.isSet(trackTest) && !args.isSet(useTool);
     const QString kept = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     e360::Session session;
     if (person) session.keepJournal(kept + "/journal", "360Editor " E360_VERSION);
@@ -113,6 +116,7 @@ int main(int argc, char** argv) {
         const QStringList where = args.value(at).split(',');
         e360::runTrackTest(player, tracker, where.value(0).toDouble(), where.value(1).toDouble(), args.value(trackTest));
     }
+    if (args.isSet(useTool) && (!args.isSet(saveTo) || !e360::runToolTest(session, args.value(useTool), QFileInfo(args.value(saveTo)).absoluteFilePath()))) return 1;
     if (args.isSet(exportTo) || args.isSet(handOver)) {
         const auto begin = [&, started = false]() mutable {
             if (!player.loading() && !player.error().isEmpty()) return QCoreApplication::exit(1);

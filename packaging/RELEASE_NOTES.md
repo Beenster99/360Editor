@@ -1,6 +1,8 @@
 # Release notes
 
-## Next version
+## Version 0.9.0
+
+The test version before 1.0. It holds everything in the plan, and also what was meant for 0.5.0.
 
 **New**
 
@@ -54,6 +56,12 @@
 
 - Opening a 360 clip no longer closes the app when its name or folder has letters from another script, such as Japanese or Greek
 - A title that you type or change shows in the picture at once. Before, a new one was an empty box until you moved on, because it fades in
+
+**Known limits**
+
+- Much of this version has not run on a real graphics card or on real ride footage yet
+- Extra frames for slow motion show in the exported video, not in the preview
+- The transcript reads English only
 
 ## Version 0.5.0
 
