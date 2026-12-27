@@ -9,6 +9,9 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QScopeGuard>
+#include <QSettings>
+#include <QTemporaryDir>
 #include <QTest>
 #include <cmath>
 #include <cstdio>
@@ -72,6 +75,10 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     if (argc < 2) return 2;
     before = qInstallMessageHandler(listen);
+    // Recent projects of its own, not those of the person whose computer this is.
+    app.setOrganizationName("360Editor-test");
+    app.setApplicationName(QString("window-%1").arg(app.applicationPid()));
+    const auto forget = qScopeGuard([] { QSettings().clear(); });
     QQuickStyle::setStyle("Basic");
     qmlRegisterType<SphereView>("E360", 1, 0, "SphereView");
     Session session;
@@ -89,7 +96,36 @@ int main(int argc, char** argv) {
     window->requestActivate();
     if (!QTest::qWaitForWindowExposed(window)) return 2;
     QTest::qWaitForWindowActive(window, 3000);
-    check(find("Open a clip") != nullptr, "an empty window offers to open a clip");
+    check(find("Open clips or a project") && find("New project") && find("Drop your clips here"), "an empty window offers ways to begin");
+    check(!find("Recent projects"), "no recent projects yet");
+
+    // A new project with settings of its own, saved before it has a clip.
+    click("New project");
+    need("Create project");
+    QTest::qWait(300);
+    click("Shape of the project");
+    click("9:16 phone");
+    click("Frame size of the project");
+    click("1080p (1080 × 1920)");
+    click("Create project");
+    check(project.begun() && project.shape() == "9:16" && project.lines() == 1080, "makes a project with those settings");
+    check(find("Import clips") != nullptr, "and asks for clips");
+    QTemporaryDir folder;
+    check(project.saveAs(QUrl::fromLocalFile(folder.filePath("Holiday.360project"))), "saves");
+    QTest::qWait(300);
+    click("Holiday");  // its name, at the top
+    need("Project settings");
+    QTest::qWait(300);
+    click("Frame rate of the project");
+    click("25 fps");
+    click("Use these settings");
+    check(project.fps() == 25 && project.lines() == 1080 && project.shape() == "9:16", "the name opens the settings, which change it");
+    project.undo();
+    QTest::qWait(300);
+    click("File");
+    check(need("Open recent")->isEnabled(), "the menu has recent projects");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(300);
 
     project.open(QUrl::fromLocalFile(argv[1]));
     check(QTest::qWaitFor([&] { return player.loaded() && !player.loading() && player.view()->shown(); }, 20000), "clip opens: " + player.error());
@@ -366,7 +402,12 @@ int main(int argc, char** argv) {
     // An ordinary view must come back after an unreadable file.
     project.open(QUrl::fromLocalFile("/nonexistent.mp4"));
     QTest::qWaitFor([&] { return !player.loading(); }, 10000);
-    check(find("Open a clip") != nullptr, "after a file that won't open, the window offers to open another");
+    check(find("Open clips or a project") != nullptr, "after a file that won't open, the window offers to open another");
+
+    // From there, back into the project of the start.
+    click("Holiday");
+    check(QTest::qWaitFor([&] { return project.name() == "Holiday"; }, 3000) && project.lines() == 1080 && project.mediaCount() == 0,
+          "a recent project opens from the empty window");
 
     check(complaints.isEmpty(), "the window's own files complain:\n" + complaints.join('\n'));
     std::printf("%s\n", failures ? "FAILED" : "OK");

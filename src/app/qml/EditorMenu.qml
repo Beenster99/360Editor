@@ -5,6 +5,9 @@ import "."
 // Every command by name. The few shortcuts are the usual ones and are shown beside their command.
 MenuBar {
     id: root
+    signal newWanted()
+    signal settingsWanted()
+    signal recentWanted(url file)
     signal openWanted()
     signal importWanted()
     signal saveWanted()
@@ -31,9 +34,10 @@ MenuBar {
         implicitWidth: 260
         implicitHeight: 32
         opacity: enabled ? 1 : 0.4
+        arrow: null
         contentItem: Item {
             Text { anchors.verticalCenter: parent.verticalCenter; text: entry.text; color: Theme.text; font.pixelSize: 13 }
-            Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: entry.action?.shortcut ?? ""; color: Theme.quiet; font.pixelSize: 12 }
+            Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: entry.subMenu ? "›" : entry.action?.shortcut ?? ""; color: Theme.quiet; font.pixelSize: 12 }
         }
         background: Rectangle { color: entry.highlighted ? Theme.line : "transparent"; radius: 4 }
     }
@@ -47,10 +51,25 @@ MenuBar {
 
     Drop {
         title: qsTr("File")
+        Action { text: qsTr("New project…"); shortcut: "Ctrl+N"; onTriggered: root.newWanted() }
         Action { text: qsTr("Open…"); shortcut: "Ctrl+O"; onTriggered: root.openWanted() }
+        Drop {
+            id: recents
+            title: qsTr("Open recent")
+            enabled: recent.projects.length > 0
+            Instantiator {
+                model: recent.projects
+                delegate: Entry { required property var modelData; text: modelData.name; onTriggered: root.recentWanted(modelData.url) }
+                onObjectAdded: (index, entry) => recents.insertItem(index, entry)
+                onObjectRemoved: (index, entry) => recents.removeItem(entry)
+            }
+            Line {}
+            Action { text: qsTr("Clear this list"); onTriggered: recent.clear() }
+        }
         Action { text: qsTr("Import clips…"); shortcut: "Ctrl+I"; onTriggered: root.importWanted() }
         Action { text: qsTr("Save project"); shortcut: "Ctrl+S"; enabled: project.canSave; onTriggered: root.saveWanted() }
         Action { text: qsTr("Save project as…"); enabled: project.canSave; onTriggered: root.saveAsWanted() }
+        Action { text: qsTr("Project settings…"); onTriggered: root.settingsWanted() }
         Line {}
         Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
         Line {}

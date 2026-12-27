@@ -33,6 +33,9 @@ class Project : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY changed)
     Q_PROPERTY(double aspect READ aspect NOTIFY changed)
+    // What an export starts from: the shorter side in pixels, and frames a second or 0 for the same as the footage.
+    Q_PROPERTY(int lines READ lines NOTIFY changed)
+    Q_PROPERTY(double fps READ fps NOTIFY changed)
     // The timeline, or the clip being looked at: how far along the playhead is, and how long the whole is. Seconds.
     Q_PROPERTY(double now READ now NOTIFY placeChanged)
     Q_PROPERTY(double length READ length NOTIFY changed)
@@ -88,6 +91,9 @@ class Project : public QObject {
     Q_PROPERTY(bool dirty READ dirty NOTIFY changed)
     Q_PROPERTY(bool hasFile READ hasFile NOTIFY changed)
     Q_PROPERTY(QString name READ name NOTIFY changed)
+    Q_PROPERTY(QString file READ file NOTIFY changed)
+    // Made with New project, or a file. Clips opened on their own are not a project until they are saved.
+    Q_PROPERTY(bool begun READ begun NOTIFY changed)
     // Mention this in a binding that calls setting(), so that it follows undo and opening another project.
     Q_PROPERTY(int settingsVersion READ settingsVersion NOTIFY changed)
 
@@ -99,9 +105,12 @@ public:
 
     const ProjectState& state() const { return m_state; }
     const Section& here() const { return at(m_state); }  // what every setting below reads and changes
-    QString shape() const { return m_state.shape; }
+    QString shape() const { return m_state.output.shape; }
     void setShape(const QString& shape);
-    double aspect() const { return shapeAspect(m_state.shape); }
+    double aspect() const { return shapeAspect(m_state.output.shape); }
+    int lines() const { return m_state.output.lines; }
+    double fps() const { return m_state.output.fps; }
+    Q_INVOKABLE void setOutput(const QString& shape, int lines, double fps);  // as one change
     double trimStart() const { return here().trimStart; }
     void setTrimStart(double seconds);
     double trimEnd() const;
@@ -116,10 +125,12 @@ public:
     QVariantList moves() const;
     bool canUndo() const { return !m_undo.empty(); }
     bool canRedo() const { return !m_redo.empty(); }
-    bool canSave() const { return !m_state.media.empty() && (m_player->loaded() || mediaCount() > 1 || hasFile()); }
+    bool canSave() const { return m_begun || (!m_state.media.empty() && (m_player->loaded() || mediaCount() > 1)); }
     bool dirty() const;
     bool hasFile() const { return !m_file.isEmpty(); }
     QString name() const;
+    QString file() const { return m_file; }
+    bool begun() const { return m_begun; }
 
     double now() const;
     double length() const;
@@ -189,7 +200,8 @@ public:
     // How the picture at the playhead is mixed, and with which section's (-1 for none).
     Mix mixNow(int& neighbour) const;
 
-    // Opens a project or clips. Clips start a new project; one alone goes straight on its timeline.
+    Q_INVOKABLE void create(const QString& shape, int lines, double fps);  // an empty project, waiting for clips
+    // Opens a project or clips. Clips start a new project, or fill an empty one; one alone goes straight on its timeline.
     Q_INVOKABLE void open(const QUrl& file) { openAll({file}); }
     Q_INVOKABLE void openAll(const QList<QUrl>& files);
     // Answers clipMissing with the footage's new place.
@@ -246,6 +258,7 @@ signals:
     void placeChanged();
     void failed(const QString& message);
     void clipMissing(const QString& path);
+    void fileUsed(const QString& path);  // a project was opened or saved
 
 private:
     // Where the person is: section or clip number `index`.
@@ -317,6 +330,7 @@ private:
         CameraTrack track;
         std::shared_ptr<const FollowCamera> camera;
     } m_made;
+    bool m_begun = false;
     bool m_live = false;  // tracking is running and turns the view
     int m_settingsVersion = 0;
     bool m_applying = false;   // we are moving the view or player ourselves
