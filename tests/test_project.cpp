@@ -1,4 +1,5 @@
 #include "project/Project.h"
+#include "project/Recovery.h"
 
 #include <QJsonDocument>
 #include <QFile>
@@ -629,6 +630,96 @@ static void testEditing(const QString& clip) {
     project.open(QUrl::fromLocalFile(clip));
     check(QTest::qWaitFor([&] { return player.loaded() && !player.loading(); }, 20000), "opens a clip by itself");
     check(!project.begun() && !project.hasFile() && project.shape() == "16:9" && project.lines() == 2160, "which starts afresh");
+    // Work that isn't saved, after a run that ended badly. That run is played by copying its files while it goes on.
+    {
+        const QString kept = dir.filePath("kept"), crashed = dir.filePath("crashed");
+        const auto filesIn = [](const QString& folder, const QString& kind) { return QDir(folder).entryList({"*" + kind}, QDir::Files); };
+        const auto isKept = [&](bool there) { return QTest::qWaitFor([&] { return filesIn(kept, ".360project").isEmpty() != there; }, 5000); };
+        const auto bytes = [](const QString& file) {
+            QFile f(file);
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        };
+        const auto crash = [&] {
+            QDir(crashed).removeRecursively();
+            check(QDir().mkpath(crashed), "folder");
+            for (const char* kind : {".360project", ".from"})
+                for (const QString& f : filesIn(kept, kind)) check(QFile::copy(kept + '/' + f, crashed + '/' + f), "copy");
+        };
+        project.open(QUrl::fromLocalFile(made));
+        check(QTest::qWaitFor([&] { return player.loaded() && !player.loading() && player.settled(); }, 20000), "opens");
+        const QByteArray own = bytes(made);
+        ProjectState work;
+        {
+            Recovery recovery(&project);
+            recovery.start(kept, 50);
+            check(recovery.found().isEmpty(), "nothing was left behind");
+            QTest::qWait(300);
+            check(filesIn(kept, ".360project").isEmpty(), "saved work needs no copy");
+            project.setOutput("9:16", 1440, 50);
+            check(isKept(true) && project.dirty(), "unsaved work is copied, and still counts as unsaved");
+            check(bytes(made) == own, "the person's own file is left alone");
+            work = project.state();
+            crash();
+            Recovery second(&project);
+            second.start(kept, 50);
+            check(second.found().isEmpty(), "a window that is still open keeps its copy to itself");
+            check(project.save() && isKept(false), "saving removes the copy");
+            project.setOutput("1:1", 1080, 25);
+            check(project.save(), "back as it was");
+            project.setShape("16:9");
+            check(isKept(true), "copied again");
+        }
+        check(filesIn(kept, "").isEmpty(), "leaving in the ordinary way removes everything");
+        project.create("16:9", 2160, 0);
+        {
+            Recovery recovery(&project);
+            recovery.start(crashed, 50);
+            check(recovery.found() == "made" && !recovery.foundWhen().isEmpty(), "finds what was left behind");
+        }
+        check(filesIn(crashed, ".360project").size() == 1, "it stays until the person decides");
+        const QByteArray before = bytes(made);
+        {
+            Recovery recovery(&project);
+            recovery.start(crashed, 50);
+            const QString old = filesIn(crashed, ".360project").value(0);
+            recovery.open();
+            check(QTest::qWaitFor([&] { return player.loaded() && !player.loading(); }, 20000), "its clip opens");
+            check(project.state() == work && project.file() == made && project.dirty(), "the work is back, unsaved, and belongs to its file");
+            check(QTest::qWaitFor([&] { return recovery.found().isEmpty(); }, 5000), "it is no longer offered");
+            const QStringList now = filesIn(crashed, ".360project");
+            check(now.size() == 1 && now[0] != old, "there is a new copy instead");
+            check(bytes(made) == before, "the person's file is still untouched");
+            crash();
+        }
+        // Its clip has gone too, and the person gives up looking for it: other work must not push it out.
+        {
+            QDir(crashed).removeRecursively();
+            check(QDir().mkpath(crashed), "folder");
+            ProjectState gone = work;
+            gone.media[0].clip = gone.sections[0].clip = "/nowhere/clip.osv";
+            check(saveProject(crashed + "/gone.360project", gone, error), "save");
+            project.create("16:9", 2160, 0);
+            Recovery recovery(&project);
+            recovery.start(crashed, 50);
+            missing.clear();
+            recovery.open();
+            check(missing == "/nowhere/clip.osv", "asks for its clip");
+            project.setShape("1:1");
+            QTest::qWait(300);
+            check(QFile::exists(crashed + "/gone.360project") && !recovery.found().isEmpty(), "still there after other work");
+            recovery.open();
+            project.locateClip(QUrl::fromLocalFile(clip));
+            check(!QFile::exists(crashed + "/gone.360project") && recovery.found().isEmpty() && project.dirty(), "opened once its clip is found");
+            check(QTest::qWaitFor([&] { return player.loaded() && !player.loading(); }, 20000), "the found clip opens");
+        }
+        project.create("16:9", 2160, 0);
+        QFile::copy(made, dir.filePath("crashed/lone.360project"));  // never had a file of its own
+        Recovery recovery(&project);
+        recovery.start(crashed, 50);
+        check(recovery.found() == "New project", "work that was never saved is found too");
+        recovery.forget();
+        check(recovery.found().isEmpty() && filesIn(crashed, ".360project").isEmpty(), "and can be deleted");
+    }
     // Leaving while a clip is still being opened.
     project.open(QUrl::fromLocalFile(made));
     project.create("16:9", 2160, 0);

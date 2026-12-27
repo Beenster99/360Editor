@@ -62,6 +62,8 @@ would lose it. Change moves with `Project::setMove`.
 `ProjectState::output` is what the finished video should be: shape, size and frame rate. `Exporter` starts from it and may differ for one export.
 `ProjectState::place` is where the person was at the last save. It never counts as a change. `Project::create` makes a project without clips;
 the first clips imported into it keep its settings and its file. `Recent` lists the last projects, in the program's own settings.
+`Recovery` writes unsaved work to a copy in the program's data folder a few seconds after a change, never to the person's own file, and offers it
+after a run that ended badly. A lock file tells it which copies belong to windows that are still open.
 
 ## Titles
 

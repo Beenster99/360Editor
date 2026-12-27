@@ -12,6 +12,7 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QTimer>
 #include <algorithm>
 
@@ -60,6 +61,8 @@ int main(int argc, char** argv) {
                      Qt::QueuedConnection);
     engine.load(QUrl("qrc:/ui/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
+    if (!args.isSet(shot) && !args.isSet(speed) && !args.isSet(exportTo) && !args.isSet(trackTest))
+        session.recovery.start(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/unsaved");
 
     if (args.isSet(speed) && !args.positionalArguments().isEmpty()) {
         e360::runSpeedTest(player, args.positionalArguments().first(), args.value(speed), 15);

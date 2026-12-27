@@ -2,6 +2,7 @@
 #include "app/Help.h"
 #include "app/Session.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -398,6 +399,15 @@ int main(int argc, char** argv) {
                   QString("\"%1\" fits in a small window with several clips").arg(words));
         }
     }
+
+    // Work left behind by a run that ended badly.
+    check(QDir(folder.path()).mkdir("left") && project.saveCopy(folder.filePath("left/unsaved.360project")), "a copy");
+    session.recovery.start(folder.filePath("left"), 50);
+    need("Carry on with your unsaved work?");
+    QTest::qWait(300);
+    click("Delete it");
+    check(session.recovery.found().isEmpty() && !QFile::exists(folder.filePath("left/unsaved.360project")), "is deleted when asked");
+    QTest::qWait(300);
 
     // An ordinary view must come back after an unreadable file.
     project.open(QUrl::fromLocalFile("/nonexistent.mp4"));

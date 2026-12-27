@@ -157,6 +157,7 @@ void Project::openAll(const QList<QUrl>& files) {
         m_missing = std::move(loaded);
         m_missingAsSaved = *m_missing;
         m_missingFile = file;
+        m_missingCopy.clear();
         emit clipMissing(m_missingClip);
         return;
     }
@@ -170,10 +171,48 @@ void Project::locateClip(const QUrl& file) {
         emit clipMissing(m_missingClip);
         return;
     }
-    const ProjectState asSaved = std::move(m_missingAsSaved);
-    start(std::move(*m_missing), m_missingFile);
-    m_saved = asSaved;  // the new place still has to be saved
+    openUnsaved(ProjectState(*m_missing), m_missingFile, ProjectState(m_missingAsSaved));  // the new place still has to be saved
+    if (!m_missingCopy.isEmpty()) emit recovered(m_missingCopy);
+}
+
+void Project::openUnsaved(ProjectState state, const QString& file, const ProjectState& asSaved) {
+    start(std::move(state), file);
+    m_begun = true;
+    m_saved = asSaved;
     stateChanged();
+}
+
+void Project::recover(const QString& copy, const QString& original) {
+    QString error;
+    auto loaded = loadProject(copy, error);
+    if (!loaded) {
+        emit failed(error);
+        return;
+    }
+    // Undoing back to what the person's own file holds should count as saved, if it can still be read.
+    auto asSaved = original.isEmpty() ? std::nullopt : loadProject(original, error);
+    if (!asSaved) asSaved = ProjectState();
+    if (m_missingClip = missingClip(*loaded); !m_missingClip.isEmpty()) {
+        m_missing = std::move(loaded);
+        m_missingAsSaved = *asSaved;
+        m_missingFile = original;
+        m_missingCopy = copy;
+        emit clipMissing(m_missingClip);
+        return;
+    }
+    openUnsaved(std::move(*loaded), original, *asSaved);
+    emit recovered(copy);
+}
+
+ProjectState Project::withPlace() const {
+    ProjectState s = m_state;
+    if (!s.media.empty()) s.place = {m_place.media, m_place.index, m_player->position()};
+    return s;
+}
+
+bool Project::saveCopy(const QString& file) const {
+    QString error;
+    return saveProject(file, withPlace(), error);
 }
 
 void Project::create(const QString& shape, int lines, double fps) {
@@ -221,7 +260,7 @@ bool Project::save() { return hasFile() && saveAs(QUrl::fromLocalFile(m_file)); 
 bool Project::saveAs(const QUrl& url) {
     QString file = url.toLocalFile(), error;
     if (QFileInfo(file).suffix().compare("360project", Qt::CaseInsensitive) != 0) file += ".360project";
-    if (!m_state.media.empty()) m_state.place = {m_place.media, m_place.index, m_player->position()};
+    m_state = withPlace();
     if (!saveProject(file, m_state, error)) {
         emit failed(error);
         return false;
