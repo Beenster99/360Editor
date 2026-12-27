@@ -403,7 +403,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             if (own->ended && t > own->now->time + 0.75 / info.fps) break;
             const Layer mine = own->layer(t);
             const std::optional<Layer> other = neighbour ? std::optional(neighbour->layer(at)) : std::nullopt;
-            if (!renderer->draw(mine, other ? &*other : nullptr, mix.other > 0 && !other ? Mix{} : mix, picture, result.error)) return;
+            if (!renderer->draw(mine, other ? &*other : nullptr, mix.other > 0 && !other ? Mix{} : mix, s.overlays ? s.overlays(double(result.frames) / fps, {s.width, s.height}) : std::vector<Overlay>{}, picture, result.error)) return;
             if (!encoder->picture(std::move(picture))) return encoderFailed();
             progress(++result.frames, std::max(all, result.frames), result.encoder);
             // Sound is stored a little behind the pictures. Give up a second later, when there is simply none.

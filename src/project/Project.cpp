@@ -39,13 +39,14 @@ CameraFunction Project::camera() const {
     return [track = here().track](double seconds) { return track.at(seconds); };
 }
 
-template <class F> bool Project::editAll(const QString& name, F&& change) {
+bool Project::editAll(const QString& name, const std::function<void(ProjectState&)>& change) {
     Step before{m_state, m_place};
     change(m_state);
     if (m_state == before.state) {
         m_place = before.place;
         return false;
     }
+    carryTitles(before.state);
     const bool same = !name.isEmpty() && name == m_lastEdit && m_sinceEdit.elapsed() < kSameEditMs;
     if (!same || m_undo.empty()) m_undo.push_back(std::move(before));
     if (m_undo.size() > kUndoSteps) m_undo.erase(m_undo.begin());
@@ -62,6 +63,7 @@ template <class F> bool Project::edit(const QString& name, F&& change) {
 }
 
 void Project::stateChanged() {
+    if (m_title >= int(m_state.titles.size())) m_title = -1;
     keepFacts();
     ++m_settingsVersion;
     emit changed();
@@ -165,7 +167,9 @@ void Project::start(ProjectState state, const QString& file) {
     m_state = std::move(state);
     m_missing.reset();
     m_saved = m_state;
+    for (Section& s : m_state.sections) s.id = SectionId::fresh();
     m_place = {m_state.sections.empty(), 0};
+    m_title = -1;
     m_back = 0;
     m_file = file;
     m_undo.clear();
@@ -430,7 +434,7 @@ void Project::backToTimeline(int section) {
 
 void Project::addToTimeline(int i) {
     if (i < 0 || i >= mediaCount() || !m_library.facts(m_state.media[size_t(i)].clip).usable()) return;
-    editAll({}, [&](ProjectState& s) { s.sections.push_back(s.media[size_t(i)]); });
+    editAll({}, [&](ProjectState& s) { s.sections.push_back(s.media[size_t(i)]); s.sections.back().id = SectionId::fresh(); });
 }
 
 void Project::removeMedia(int i) {
@@ -499,6 +503,7 @@ void Project::split() {
         s.sections[i].trimEnd = at;
         Section& rest = *s.sections.insert(s.sections.begin() + ptrdiff_t(i) + 1, whole);
         rest.trimStart = at;
+        rest.id = SectionId::fresh();
         rest.entrance = Blend::None;
         ++m_place.index;
     });

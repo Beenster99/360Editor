@@ -34,7 +34,7 @@ set_tests_properties(project PROPERTIES FIXTURES_REQUIRED clip)
 
 # Exports with the real renderer and reads the file back.
 qt_add_executable(test_export test_export.cpp)
-target_link_libraries(test_export PRIVATE e360_export Qt6::Test)
+target_link_libraries(test_export PRIVATE e360_titles e360_export Qt6::Test)
 add_test(NAME export COMMAND test_export "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(export PROPERTIES FIXTURES_REQUIRED "clip;motion")
 

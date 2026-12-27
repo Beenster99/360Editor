@@ -6,6 +6,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | --- | --- | --- |
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
+| `src/titles` | `Title`: words over the picture, drawn into an `Overlay` | Qt Gui, `render/Overlay.h` |
 | `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
@@ -53,6 +54,13 @@ Both draw through `LayerPair`, so the preview is what you get. Sounds are separa
 
 A project with several clips is written as format 3. One clip used once is still written as 1 or 2, which older versions can open.
 `test_timeline` measures the pauses at the cuts.
+
+## Titles
+
+`ProjectState::titles` are in timeline time. `src/titles` draws one as a picture with a place in the frame (`Overlay`), on the processor and laid
+out in a picture 1000 high or wide, so that lines break alike at every size. `OverlayPainter` puts overlays on top of the finished mix, in the
+preview (`Session::showTitles`) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
+move; it finds them again by `Section::id`, which is not saved.
 
 ## Osmo 360 II
 

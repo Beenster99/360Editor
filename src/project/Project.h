@@ -49,6 +49,11 @@ class Project : public QObject {
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
     Q_PROPERTY(double fadeOut READ fadeOut WRITE setFadeOut NOTIFY changed)
     Q_PROPERTY(double fadeHalf READ fadeHalf NOTIFY changed)  // as long as it fits
+    // Each has what e360::Title has, by the same names, and: end, lane (its row, from 0), box (where it lies, in parts of
+    // the picture).
+    Q_PROPERTY(QVariantList titles READ titles NOTIFY changed)
+    Q_PROPERTY(int titleLanes READ titleLanes NOTIFY changed)
+    Q_PROPERTY(int title READ title WRITE selectTitle NOTIFY changed)  // the one whose settings show, or -1
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
@@ -144,6 +149,13 @@ public:
     double fadeOut() const { return m_state.fadeOut; }
     void setFadeOut(double seconds);
     double fadeHalf() const { return joint(sectionCount()).half; }
+    QVariantList titles() const;
+    int titleLanes() const;
+    int title() const { return m_title; }
+    void selectTitle(int index);
+    Q_INVOKABLE void addTitle();  // at the playhead
+    Q_INVOKABLE void removeTitle(int index);
+    Q_INVOKABLE void setTitle(int index, const QVariantMap& values);  // only the ones that are named
     // The change between section - 1 and section, as far as the sections are long enough for it.
     Joint joint(int section) const;
     // How the picture at the playhead is mixed, and with which section's (-1 for none).
@@ -229,11 +241,12 @@ private:
     void arrive(double clipTime, bool scrubbing = false);
     void goToTimeline(double seconds, bool scrubbing);
     void setCourse();
+    void carryTitles(const ProjectState& before);
     Player::Part part(int section) const;
     void clampToTrim();
     // Makes one undoable change. Changes with the same name in quick succession undo together.
     template <class F> bool edit(const QString& name, F&& change);         // to the place the person is
-    template <class F> bool editAll(const QString& name, F&& change);      // to anything
+    bool editAll(const QString& name, const std::function<void(ProjectState&)>& change);  // to anything
     void start(ProjectState state, const QString& file);
     void restore(std::vector<Step>& from, std::vector<Step>& to);
     void showCamera();
@@ -252,6 +265,7 @@ private:
     QPointer<SphereView> m_view;
     ProjectState m_state, m_saved;
     Place m_place;
+    int m_title = -1;
     double m_back = 0;  // where on the timeline the playhead was before looking at a clip
     std::vector<Step> m_undo, m_redo;
     QString m_file, m_missingFile, m_missingClip, m_lastEdit;

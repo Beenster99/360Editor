@@ -128,6 +128,33 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
     return s;
 }
 
+constexpr const char* kBackNames[kTitleBackCount] = {"none", "shadow", "box"};
+
+QJsonObject writeTitle(const Title& t) {
+    return {{"start", t.start}, {"seconds", t.seconds}, {"fade", t.fade}, {"text", t.text}, {"font", t.font}, {"size", t.size},
+            {"bold", t.bold}, {"italic", t.italic}, {"color", t.color.name()}, {"align", t.align},
+            {"back", kBackNames[int(t.back)]}, {"x", t.x}, {"y", t.y}};
+}
+
+Title readTitle(const QJsonObject& o) {
+    Title t;
+    t.start = std::max(0.0, o["start"].toDouble());
+    t.seconds = std::clamp(o["seconds"].toDouble(t.seconds), 0.1, 3600.0);
+    t.fade = std::clamp(o["fade"].toDouble(t.fade), 0.0, kLongestBlend);
+    t.text = o["text"].toString();
+    t.font = o["font"].toString();
+    t.size = std::clamp(o["size"].toDouble(t.size), 1.0, 50.0);
+    t.bold = o["bold"].toBool(t.bold);
+    t.italic = o["italic"].toBool();
+    if (const QColor c = QColor::fromString(o["color"].toString()); c.isValid()) t.color = c;
+    t.align = std::clamp(o["align"].toInt(), -1, 1);
+    for (int b = 0; b < kTitleBackCount; ++b)
+        if (o["back"].toString() == QLatin1String(kBackNames[b])) t.back = TitleBack(b);
+    t.x = std::clamp(o["x"].toDouble(0.5), 0.0, 1.0);
+    t.y = std::clamp(o["y"].toDouble(0.5), 0.0, 1.0);
+    return t;
+}
+
 // A clip nobody has set anything on.
 Section untouched(const QString& clip) {
     Section s;
@@ -147,7 +174,7 @@ double shapeAspect(const QString& shape) {
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0;
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty();
     QJsonObject root;
     int format = kFormat;
     if (single) {
@@ -160,6 +187,9 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         root["media"] = media;
         root["sections"] = sections;
         if (s.fadeOut > 0) root["fadeOut"] = s.fadeOut;
+        QJsonArray titles;
+        for (const Title& t : s.titles) titles.append(writeTitle(t));
+        if (!titles.isEmpty()) root["titles"] = titles;
         root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
     }
     root["app"] = "360Editor";
@@ -210,6 +240,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
         s.sections.push_back(std::move(x));
     }
     s.fadeOut = std::clamp(root["fadeOut"].toDouble(), 0.0, kLongestBlend);
+    for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
     if (s.media.empty()) {
         error = damaged;
         return {};

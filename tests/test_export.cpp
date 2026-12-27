@@ -1,4 +1,5 @@
 // Exports the synthetic clip and reads the result back: right size, length, colours, camera moves and sound.
+#include "titles/Title.h"
 #include "export/Exporter.h"
 #include "export/FrameRenderer.h"
 #include "render/Layer.h"
@@ -335,6 +336,38 @@ int main(int argc, char** argv) {
         });
         CHECK(part(heard, 0.98, 1.02) < 1500, "quiet in the middle: %f", part(heard, 0.98, 1.02));
 
+        // Words over the picture, in the right place, coming and going.
+        std::printf("a title\n");
+        Title words;
+        words.text = QString::fromUtf8("\u2588\u2588\u2588\u2588");  // solid, so that its brightness is known
+        words.back = TitleBack::None;
+        words.fade = 0.3;
+        words.start = 0.2;
+        words.seconds = 0.6;
+        words.x = 0.1;
+        words.align = -1;
+        words.y = 0.25;
+        words.size = 20;
+        const QRectF at_ = titleBox(words, double(s.width) / s.height);
+        CHECK(std::abs(at_.left() - 0.1) < 1e-6 && std::abs(at_.center().y() - 0.25) < 1e-6 && at_.width() > 0.1 && at_.width() < 0.7, "box: %f %f", at_.left(), at_.width());
+        ExportSettings w = m;
+        w.parts.resize(1);
+        w.parts[0].in = w.parts[0].out = {};
+        w.overlays = [set = std::make_shared<TitleSet>(std::vector{words})](double t, QSize size) { return set->at(t, size); };
+        CHECK(exportNow(w, quiet).ok, "exports a title");
+        if (auto in = ClipReader::open(w.output, {}, error)) {
+            const double x = at_.center().x(), y = at_.center().y();
+            for (int n = 0;; ++n) {
+                const auto f = in->next();
+                if (!f) break;
+                const Picture& p = *f->picture[0];
+                const double t = n / 30.0, strength = t < 0.199 || t > 0.799 ? 0 : std::min({1.0, (t - 0.2) / 0.3, (0.8 - t) / 0.3});
+                const double want = 128 + (235 - 128) * strength;
+                CHECK(std::abs(luma(p, x, y) - want) < 7, "frame %d: %f, not %f", n, luma(p, x, y), want);
+                CHECK(std::abs(luma(p, x, 1 - y) - 128) < 4 && std::abs(luma(p, 0.05, y) - 128) < 4 && std::abs(luma(p, at_.right() + 0.05, y) - 128) < 4, "only there, frame %d", n);
+            }
+        }
+
         s.parts[1].clip = file(u"not there.mp4");
         const ExportResult bad = exportNow(s, quiet);
         CHECK(!bad.ok && bad.error.find("not there.mp4") != std::string::npos, "says which clip is the trouble: %s", bad.error.c_str());
@@ -377,7 +410,7 @@ int main(int argc, char** argv) {
         for (PixelLayout layout : {PixelLayout::P010, PixelLayout::P210}) {
             auto renderer = FrameRenderer::create(640, 360, layout, surface.get(), error);
             QByteArray pixels;
-            const bool ok = frames && renderer && renderer->draw({std::make_shared<ClipInfo>(reader->info()), *frames, {}, kNoRotation, {}, {}}, nullptr, {}, pixels, error);
+            const bool ok = frames && renderer && renderer->draw({std::make_shared<ClipInfo>(reader->info()), *frames, {}, kNoRotation, {}, {}}, nullptr, {}, {}, pixels, error);
             CHECK(ok && pixels.size() == pictureBytes(layout, 640, 360), "%s", error.c_str());
             if (!ok) continue;
             // The scene is smooth, so its brightness must use the steps between those of 8 bits.

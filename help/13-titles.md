@@ -1,0 +1,32 @@
+# Titles
+
+Put words over the picture: a name at the start, a place, or a caption.
+
+## Add a title
+
+1. Move the playhead to where the title should appear.
+2. Choose **Title** above the timeline. In a small window the button shows only a letter T. It is in the **Edit** menu too.
+3. Type your words on the right. Press Enter for a new line.
+
+The title gets a purple block on a row of its own, above the video.
+
+## Move and change it
+
+| To do this | Do this |
+| --- | --- |
+| Put it somewhere else in the picture | Pause, then drag it in the picture. It holds on to the middle |
+| Show it earlier or later | Drag its block on the timeline |
+| Show it longer or shorter | Drag an end of its block |
+| Change its words or looks | Click its block, or click it in the picture |
+| Take it out | Click it, then choose **Remove title** at the bottom of its settings |
+
+**Ready-made places** sets the size and place in one click: **Middle** for the name of the video, **Name** for a label in the lower left corner, and **Caption** for a line at the bottom.
+
+The cross at the top of the settings brings back the settings of the clip.
+
+## Good to know
+
+- Two titles can show at once. Each gets its own row.
+- A title stays with its picture. If you move or trim a section, the titles on it move along.
+- A title lies on top of transitions and fades, so it stays bright while the picture fades to black. End it earlier if you don't want that.
+- **Font** lists the fonts on your computer. If you open the project on another computer that doesn't have the font, another one is used.

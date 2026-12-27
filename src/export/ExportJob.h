@@ -4,6 +4,7 @@
 #include "color/Cube.h"
 #include "export/VideoWriter.h"
 #include "render/Blend.h"
+#include "render/Overlay.h"
 #include "render/ViewUniforms.h"
 
 #include <atomic>
@@ -16,6 +17,9 @@ namespace e360 {
 
 // Where the camera points at a moment of the clip (seconds). Called on the export thread.
 using CameraPath = std::function<CameraPose(double)>;
+
+// What lies over the picture at a moment of the export, for a picture of this size. Called on the export thread.
+using OverlaysAt = std::function<std::vector<Overlay>(double seconds, QSize picture)>;
 
 // Part of a clip, and how to draw it.
 struct ExportPart {
@@ -33,6 +37,7 @@ struct ExportPart {
 struct ExportSettings {
     std::filesystem::path output;
     std::vector<ExportPart> parts;  // one after the other
+    OverlaysAt overlays;        // may be empty
     int width = 3840, height = 2160;
     double fps = 0;             // 0 keeps the first clip's own
     VideoCodec codec = VideoCodec::H265;

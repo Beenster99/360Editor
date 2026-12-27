@@ -3,10 +3,12 @@
 #pragma once
 
 #include "export/VideoWriter.h"
+#include "render/Overlay.h"
 
 #include <QByteArray>
 #include <memory>
 #include <string>
+#include <vector>
 
 class QOffscreenSurface;
 
@@ -25,7 +27,8 @@ public:
 
     // Fills `pixels` with BT.709 limited range colours in the layout asked for, rows from the top without gaps.
     // `other` is the neighbouring section's picture, or null when the mix needs none.
-    bool draw(const Layer& own, const Layer* other, const Mix& mix, QByteArray& pixels, std::string& error);
+    // `overlays` lie on top of both.
+    bool draw(const Layer& own, const Layer* other, const Mix& mix, const std::vector<Overlay>& overlays, QByteArray& pixels, std::string& error);
     // How many pictures were drawn without leaving the graphics card.
     int64_t directPictures() const;
 

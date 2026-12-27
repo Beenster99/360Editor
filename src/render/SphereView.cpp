@@ -1,6 +1,9 @@
 #include "render/SphereView.h"
 
 #include "render/LayerPainter.h"
+#include "render/OverlayPainter.h"
+
+#include <QQuickWindow>
 
 #include <algorithm>
 #include <cmath>
@@ -15,18 +18,21 @@ public:
         if (m_rhi != rhi()) {
             m_rhi = rhi();
             m_pipeline.reset();
+            m_over.reset();
             m_layers = std::make_unique<LayerPair>(m_rhi);
             for (int i = 0; i < 2; ++i) (*m_layers)[i].onJoinFound([this] { update(); });
         }
         if (m_pipeline) return;
         m_pipeline = LayerPainter::pipeline(m_rhi, (*m_layers)[0], renderTarget()->renderPassDescriptor(), renderTarget()->sampleCount());
-        if (!m_pipeline) qWarning("the preview pipeline could not be created");
+        m_over = OverlayPainter::create(m_rhi, renderTarget()->renderPassDescriptor(), renderTarget()->sampleCount());
+        if (!m_pipeline || !m_over) qWarning("the preview pipeline could not be created");
     }
 
     void synchronize(QQuickRhiItem* item) override {
         auto* view = static_cast<SphereView*>(item);
         m_routes = view->routes();
         m_mix = view->mix();
+        m_overlays = view->overlays();
         m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look());
         const Beside& b = view->beside();
         m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look);
@@ -51,10 +57,12 @@ public:
                 painter.aim(layer, size, batch);
             }
         }
+        if (m_over && !m_over->load(m_ready ? m_overlays : std::vector<Overlay>{}, batch)) qWarning("no room for a title");
         // A second picture that hasn't come leaves the first one alone.
         const Mix mix = m_mix.other > 0 && !m_two ? Mix{} : m_mix;
         cb->beginPass(renderTarget(), mix.white ? Qt::white : Qt::black, {1.0f, 0}, batch);
         if (m_ready && m_pipeline) m_layers->draw(cb, m_pipeline.get(), size, own, m_two, mix);
+        if (m_over) m_over->draw(cb, size);
         cb->endPass();
     }
 
@@ -69,6 +77,8 @@ private:
     QRhi* m_rhi = nullptr;
     std::unique_ptr<LayerPair> m_layers;
     std::unique_ptr<QRhiGraphicsPipeline> m_pipeline;
+    std::unique_ptr<OverlayPainter> m_over;
+    std::vector<Overlay> m_overlays;
     Layer m_own, m_other;
     Mix m_mix;
     bool m_ready = false, m_two = false;
@@ -153,6 +163,17 @@ void SphereView::setMix(const Mix& mix, const Beside& beside) {
     m_mix = mix;
     m_beside = mix.other > 0 ? beside : Beside{};
     update();
+}
+
+void SphereView::setOverlays(std::vector<Overlay> overlays) {
+    if (overlays == m_overlays) return;
+    m_overlays = std::move(overlays);
+    update();
+}
+
+QSize SphereView::pixels() const {
+    const double scale = window() ? window()->effectiveDevicePixelRatio() : 1;
+    return {int(std::lround(width() * scale)), int(std::lround(height() * scale))};
 }
 
 void SphereView::show(std::shared_ptr<const Shown> shown) {

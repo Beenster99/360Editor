@@ -20,7 +20,17 @@ Session::Session() {
     connect(&player, &Player::clipShown, this, &Session::showJoin);
     connect(&player, &Player::presented, this, &Session::showMix);
     connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
+    for (auto signal : {&Project::changed, &Project::placeChanged}) connect(&project, signal, this, &Session::showTitles);
+    connect(&player, &Player::presented, this, &Session::showTitles);
+    connect(&player, &Player::viewChanged, this, [this] {
+        if (SphereView* view = player.view())
+            for (auto signal : {&QQuickItem::widthChanged, &QQuickItem::heightChanged}) connect(view, signal, this, &Session::showTitles);
+    });
     exporter.setParts([this] { return parts(); });
+    exporter.setOverlays([this]() -> OverlaysAt {
+        if (project.state().titles.empty()) return {};
+        return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
+    });
     describe();
 }
 
@@ -41,6 +51,14 @@ void Session::showJoin() {
     SphereView* view = player.view();
     // The clip before keeps its own until the new one has a picture.
     if (view && !(view->shown() && view->shown()->clip != player.clip())) view->setJoin(joinOf(project.here().settings));
+}
+
+void Session::showTitles() {
+    SphereView* view = player.view();
+    if (!view) return;
+    const auto& titles = project.state().titles;
+    if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
+    view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels()));
 }
 
 void Session::showMix() {

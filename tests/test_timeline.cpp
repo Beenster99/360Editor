@@ -204,6 +204,38 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 3; ++i) project.setEntrance(i, 0, 1);
     project.setFadeOut(0);
 
+    // ---- titles ----
+    project.goTo(first + 0.2);
+    settled(moving, 0.2);
+    project.addTitle();
+    check(project.title() == 0 && project.titles().size() == 1, "adds a title and chooses it");
+    project.setTitle(0, {{"text", "Second"}, {"fade", 0}, {"seconds", 0.6}});
+    const auto startOfTitle = [&] { return project.titles()[0].toMap()["start"].toDouble(); };
+    near(startOfTitle(), first + 0.2, 0.02, "at the playhead");
+    check(view->overlays().size() == 1 && view->overlays()[0].strength == 1, "it shows");
+    project.goTo(first + 0.1);
+    settled(moving, 0.1);
+    check(view->overlays().empty(), "not before its time");
+    project.moveSection(1, 2);
+    near(startOfTitle(), project.timelineLength() - (second - first) + 0.2, 0.05, "it moves with its section");
+    project.undo();
+    near(startOfTitle(), first + 0.2, 0.02, "and back");
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    project.removeSection(0);
+    near(startOfTitle(), 0.2, 0.02, "it moves up when a section before it goes");
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    project.undo();
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    project.addTitle();
+    check(project.titleLanes() == 1 || project.titles().size() == 2, "a second one");
+    project.setTitle(1, {{"start", first + 0.3}});
+    check(project.titleLanes() == 2, "two at once take two rows");
+    project.removeTitle(1);
+    project.removeTitle(0);
+    check(project.titles().empty() && project.title() == -1 && view->overlays().empty(), "removed");
+    project.goTo(0);
+    settled(still, 0.5);
+
     // ---- cutting and arranging ----
     project.goTo(first + 1);
     settled(moving, 1);

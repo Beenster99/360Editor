@@ -21,3 +21,5 @@ SlimSlider 1.0 SlimSlider.qml
 Tick 1.0 Tick.qml
 MediaPanel 1.0 MediaPanel.qml
 PreviewBar 1.0 PreviewBar.qml
+TitlePanel 1.0 TitlePanel.qml
+TitleOverlay 1.0 TitleOverlay.qml

@@ -1,6 +1,7 @@
 #include "export/FrameRenderer.h"
 
 #include "render/LayerPainter.h"
+#include "render/OverlayPainter.h"
 
 #include <QFile>
 #include <QMatrix4x4>
@@ -35,6 +36,7 @@ struct FrameRenderer::Impl {
     std::unique_ptr<QRhiBuffer> clip;
     std::unique_ptr<QRhiSampler> exact;
     std::unique_ptr<LayerPair> layers;
+    std::unique_ptr<OverlayPainter> over;
     Pass view, yuv;
     bool prepared = false;
     int64_t direct = 0;
@@ -84,7 +86,8 @@ struct FrameRenderer::Impl {
         const auto rgb = rhi->isTextureFormatSupported(deep, QRhiTexture::RenderTarget) ? deep : QRhiTexture::RGBA8;
         if (!makeTarget(view, rgb, size)) return false;
         view.pipeline = LayerPainter::pipeline(rhi.get(), (*layers)[0], view.descriptor.get(), 1);
-        return view.pipeline && makeTarget(yuv, QRhiTexture::R8,
+        over = OverlayPainter::create(rhi.get(), view.descriptor.get(), 1);
+        return view.pipeline && over && makeTarget(yuv, QRhiTexture::R8,
                           {layout == PixelLayout::Nv12 ? size.width() : size.width() * 2, layout == PixelLayout::P210 ? size.height() * 2 : size.height() * 3 / 2}) && bindYuv() &&
                makePipeline(yuv, ":/e360/yuv.frag.qsb");
     }
@@ -131,7 +134,7 @@ std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, Pixe
     return r;
 }
 
-bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& mix, QByteArray& pixels, std::string& error) {
+bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& mix, const std::vector<Overlay>& overlays, QByteArray& pixels, std::string& error) {
     QRhi* rhi = d->rhi.get();
     QRhiCommandBuffer* cb = nullptr;
     if (rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess) {
@@ -170,6 +173,12 @@ bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& m
         batch = rhi->nextResourceUpdateBatch();
     }
     for (int i = 0; i < 2 && todo[i]; ++i) painter(i).aim(*todo[i], d->size, batch);
+    if (!d->over->load(overlays, batch)) {
+        batch->release();
+        rhi->endOffscreenFrame();
+        error = "The graphics card ran out of room for a title.";
+        return false;
+    }
     if (!d->prepared) {
         const QMatrix4x4 correction = rhi->clipSpaceCorrMatrix();
         batch->updateDynamicBuffer(d->clip.get(), 0, 64, correction.constData());
@@ -179,6 +188,7 @@ bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& m
     }
     cb->beginPass(d->view.target.get(), mix.white ? Qt::white : Qt::black, {1.0f, 0}, batch);
     d->layers->draw(cb, d->view.pipeline.get(), d->size, own, neighbour != nullptr, mix);
+    d->over->draw(cb, d->size);
     cb->endPass();
     d->run(cb, d->yuv, nullptr);
 
