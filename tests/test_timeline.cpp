@@ -1,6 +1,8 @@
 // Several clips on one timeline: cutting, arranging, undo, and playing across the cuts without a pause.
 #include "app/Session.h"
 
+#include "Wav.h"
+
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QTemporaryDir>
@@ -73,7 +75,9 @@ int main(int argc, char** argv) {
     project.addToTimeline(0);
     check(project.sectionCount() == 3 && project.previewing(), "three sections");
     // 0: still 0.5 to 1.533, 1: moving, all 2 s, 2: still 2 to 2.433
-    const double first = 31 / 30.0, second = first + project.media()[1].toMap()["length"].toDouble(), end = second + 13 / 30.0;
+    double end;
+    const double first = 31 / 30.0, second = first + project.media()[1].toMap()["length"].toDouble();
+    end = second + 13 / 30.0;
     near(project.timelineLength(), end, 0.01, "length of the timeline");
     check(QTest::qWaitFor([&] { return session.exporter.ready(); }, 10000), "ready to export once the motion has been read");
     near(session.exporter.seconds(), end, 0.01, "export knows the length");
@@ -203,6 +207,138 @@ int main(int argc, char** argv) {
     check(project.joint(2).both(), "undo");
     for (int i = 0; i < 3; ++i) project.setEntrance(i, 0, 1);
     project.setFadeOut(0);
+
+    // ---- titles ----
+    project.goTo(first + 0.2);
+    settled(moving, 0.2);
+    project.addTitle();
+    check(project.title() == 0 && project.titles().size() == 1, "adds a title and chooses it");
+    project.setTitle(0, {{"text", "Second"}, {"fade", 0}, {"seconds", 0.6}});
+    const auto startOfTitle = [&] { return project.titles()[0].toMap()["start"].toDouble(); };
+    near(startOfTitle(), first + 0.2, 0.02, "at the playhead");
+    check(view->overlays().size() == 1 && view->overlays()[0].strength == 1, "it shows");
+    project.goTo(first + 0.1);
+    settled(moving, 0.1);
+    check(view->overlays().empty(), "not before its time");
+    project.moveSection(1, 2);
+    near(startOfTitle(), project.timelineLength() - (second - first) + 0.2, 0.05, "it moves with its section");
+    project.undo();
+    near(startOfTitle(), first + 0.2, 0.02, "and back");
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    project.removeSection(0);
+    near(startOfTitle(), 0.2, 0.02, "it moves up when a section before it goes");
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    project.undo();
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    project.addTitle();
+    check(project.titleLanes() == 1 || project.titles().size() == 2, "a second one");
+    project.setTitle(1, {{"start", first + 0.3}});
+    check(project.titleLanes() == 2, "two at once take two rows");
+    project.removeTitle(1);
+    project.removeTitle(0);
+    check(project.titles().empty() && project.title() == -1 && view->overlays().empty(), "removed");
+    project.goTo(0);
+    settled(still, 0.5);
+
+    // ---- music, and how loud each section is ----
+    QTemporaryDir songs;
+    const QString song = songs.filePath(QString::fromUtf8("n\u00fcmbers.wav"));
+    // Every sample says which millisecond of the file it is.
+    writeWav(std::filesystem::path(song.toStdU16String()), 48000 * 5, [](int64_t i) { return int16_t(i / 48); });
+    project.importClips({QUrl::fromLocalFile(song)});
+    check(project.musics().size() == 1 && project.music() == 0 && project.mediaCount() == 2, "a sound file goes on the music row");
+    const auto piece = [&] { return project.musics()[0].toMap(); };
+    check(QTest::qWaitFor([&] { return !piece()["reading"].toBool(); }, 5000) && piece()["problem"].toString().isEmpty(), "it is read");
+    near(piece()["whole"].toDouble(), 5, 0.01, "its length");
+    near(piece()["seconds"].toDouble(), end, 0.01, "it stops with the video");
+    check(project.musicPeaks(0, 0, 5, 10).size() == 10 && project.musicPeaks(0, 0, 5, 10)[9].toDouble() > 0.12, "its loudness can be drawn");
+    project.setMusic(0, {{"fadeOut", 0}});
+    project.setSetting("muted", true);
+    project.soundEverywhere();
+    const auto plays = [&](double from, double offset, double volume, const QString& what) {
+        project.goTo(from);
+        check(QTest::qWaitFor([&] { return player.settled(); }, 5000), what + ": arrives");
+        const double began = project.now(), clip = player.position();
+        double wrong = 0;
+        int compared = 0;
+        const auto listen = QObject::connect(&player, &Player::presented, [&] {
+            if (!player.playing() || project.now() > end - 0.1) return;
+            // Playing time goes on from where the first clip was.
+            const auto s = player.audio().peek(clip + project.now() - began + 0.05, 1);
+            wrong = std::max(wrong, std::abs(s[0] / volume - (project.now() + 0.05 + offset) * 1000));
+            ++compared;
+        });
+        project.togglePlay();
+        QTest::qWaitFor([&] { return !player.playing(); }, 15000);
+        QObject::disconnect(listen);
+        std::printf("%s: music at most %.1f ms off in %d pictures\n", qPrintable(what), wrong, compared);
+        check(compared > 10 && wrong < 3, what);
+    };
+    plays(0.2, 0, 1, "music across the cuts");
+    project.setMusic(0, {{"start", 0.3}, {"from", 1.0}, {"volume", 0.5}});
+    plays(second - 0.5, 0.7, 0.5, "music moved, cut and softer");
+    project.setMusic(0, {{"seconds", 60}});
+    near(piece()["seconds"].toDouble(), 4, 0.01, "no longer than the file");
+
+    // ---- faster and slower ----
+    project.setMusic(0, {{"start", 0}, {"from", 0}, {"volume", 1}});
+    project.goTo(first + 0.1);
+    settled(moving, 0.1);
+    project.setSpeed(2, 2);
+    near(project.timelineLength(), end - 1, 0.01, "twice as fast takes half as long");
+    near(project.now(), first + 0.05, 0.02, "the playhead stays with its picture");
+    project.goTo(first + 0.5);
+    settled(moving, 1);
+    const double usual = end;
+    const auto across = [&](double length, const QString& what) {
+        end = project.timelineLength();
+        near(end, length, 0.01, what + ": length");
+        project.setEntrance(2, int(Blend::Dissolve), 0.3);
+        plays(0.6, 0, 1, what + ", with music");
+        near(project.now(), end - 1 / 30.0, 0.05, what + ": stops at the end");
+        project.setEntrance(2, 0, 0.3);
+    };
+    across(usual - 1, "twice as fast");
+    project.goTo(first + 0.1);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    project.setSpeed(0.5, 3);
+    across(first + 4 / 3.5 + usual - second, "half to three times");
+    // Cutting it in two changes nothing about how it plays.
+    project.goTo(first + 0.6);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    const double place = player.position();
+    project.split();
+    near(project.timelineLength(), end, 1e-6, "a cut leaves the speed as it was");
+    near(project.sections()[1].toMap()["speedAtEnd"].toDouble(), project.sections()[2].toMap()["speed"].toDouble(), 1e-9, "goes on at the same speed");
+    near(player.position(), place, 1e-6, "in the same place");
+    project.undo();
+    project.goTo(first + 0.1);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    const double before = player.position();
+    project.step(1);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    near(player.position(), before + 1 / 30.0, 0.005, "a step is one picture, however slow it plays");
+    project.setSpeed(1, 1);
+    end = usual;
+    near(project.timelineLength(), end, 0.01, "back to normal");
+    std::vector<int32_t> bed(2);
+    project.setMusic(0, {{"start", 0}, {"from", 0}, {"volume", 1}, {"seconds", 2}, {"fadeIn", 1}, {"fadeOut", 1}});
+    project.soundBed()(24000, bed.data(), 1);
+    near(bed[0], 250, 2, "fades in");
+    bed = {0, 0};
+    project.soundBed()(72000, bed.data(), 1);
+    near(bed[1], 750, 2, "fades out");
+    project.addMusic({QUrl::fromLocalFile("/nowhere/song.mp3")});
+    check(QTest::qWaitFor([&] { return !project.musics()[1].toMap()["problem"].toString().isEmpty(); }, 5000), "says so when a file can't be read");
+    check(project.unreadableMusic() == QStringList{"song.mp3"} && project.timelineReady(), "and exports without it");
+    project.removeMusic(1);
+    project.removeMusic(0);
+    check(project.musics().empty() && project.music() == -1 && !project.soundBed(), "removed");
+    project.setSetting("muted", false);
+    check(project.volumeOf(project.state().sections[size_t(project.sectionIndex())]) == 1 && project.volumeOf(project.state().sections[0]) == 0, "each section has its own");
+    project.soundEverywhere();
+    project.goTo(0);
+    settled(still, 0.5);
 
     // ---- cutting and arranging ----
     project.goTo(first + 1);

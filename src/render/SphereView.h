@@ -4,6 +4,7 @@
 #include "color/Cube.h"
 #include "media/ClipReader.h"
 #include "render/Blend.h"
+#include "render/Overlay.h"
 #include "render/ViewUniforms.h"
 
 #include <QQuickRhiItem>
@@ -75,6 +76,11 @@ public:
     void setMix(const Mix& mix, const Beside& beside);
     const Mix& mix() const { return m_mix; }
     const Beside& beside() const { return m_beside; }
+    // Pictures that lie over the video, the last on top.
+    void setOverlays(std::vector<Overlay> overlays);
+    const std::vector<Overlay>& overlays() const { return m_overlays; }
+    // The size of the picture in pixels of the screen.
+    QSize pixels() const;
     // The body direction under a point of the item, in pixels.
     std::optional<std::array<double, 3>> directionAt(double x, double y) const;
     const CameraPose& pose() const { return m_pose; }
@@ -96,6 +102,7 @@ private:
     std::shared_ptr<const Shown> m_shown;
     Mix m_mix;
     Beside m_beside;
+    std::vector<Overlay> m_overlays;
     std::shared_ptr<PictureRoutes> m_routes = std::make_shared<PictureRoutes>();
 };
 

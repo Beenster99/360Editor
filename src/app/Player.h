@@ -6,6 +6,7 @@
 #include "app/DecodeThread.h"
 #include "app/PlayClock.h"
 #include "media/ClipReader.h"
+#include "media/SoundFile.h"
 #include "media/Stabilizer.h"
 #include "render/SphereView.h"
 
@@ -78,6 +79,9 @@ public:
         double from = 0;
         double to = -1;  // the first moment left out, or -1 for the end of the clip. A real time when `out` is used.
         Joint in, out;   // how it takes over from the part before, and the next one from it
+        double at = -1;      // where on the timeline it starts, or -1 when it isn't on one
+        double volume = 1;
+        Speed speed;             // needs a real time in `to` when it isn't 1
     };
 
     // Starts afresh with this clip: forgets the view and everything known about other clips.
@@ -89,6 +93,8 @@ public:
     // Which part of the clip on screen to play, and its neighbours. When playing gets to its end, `crossed` is sent and
     // the next part becomes the clip of this player.
     void setCourse(const Part& now, const std::optional<Part>& before, const std::optional<Part>& next);
+    // What plays along with the timeline, such as music. May be empty.
+    void setMusic(SoundBed music) { m_music = std::move(music); }
     // The picture of the part before or after, while one turns into the other. Null otherwise.
     const std::shared_ptr<const Shown>& beside() const { return m_beside; }
     // The picture on screen is the one that was asked for.
@@ -129,6 +135,7 @@ public:
         bool sound = false;       // a sound device is playing
         double soundOffset = 0;   // furthest the picture has been from the sound, in seconds
     };
+    AudioOut& audio() { return m_audio; }  // for tests; times are as the clip's until playing runs into another part
     const Health& health() const { return m_health; }
 
 signals:
@@ -155,7 +162,7 @@ private:
         bool read = false;
     };
     const Motion* motionOf(const std::filesystem::path& clip) const;
-    Stretch stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to);
+    Stretch stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to, const Pace& pace = {});
     void cross(const DecodeThread::Frame& f);
     void stabilize();
     void reopen(double at);
@@ -167,10 +174,14 @@ private:
     void startClock(double from);
     void stopClock();
     void moveSound();
+    void addMusic(double from);
+    void clearSound();
 
     QPointer<SphereView> m_view;
     std::unique_ptr<DecodeThread> m_thread;
     AudioOut m_audio;
+    SoundBed m_music;
+    int64_t m_musicTo = 0;  // how far it has been added, in samples of playing time
     QTimer m_timer;
     QElapsedTimer m_elapsed;
     PlayClock m_clock;

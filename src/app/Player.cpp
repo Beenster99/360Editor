@@ -3,6 +3,7 @@
 #include <QFileInfo>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace e360 {
 
@@ -94,8 +95,8 @@ void Player::show(const QString& clip, bool lensSwapped, double at, bool scrubbi
     reopen(at);
 }
 
-Stretch Player::stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to) {
-    Stretch s{++m_stretches, clip, clip, lensSwapped, from, to};
+Stretch Player::stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to, const Pace& pace) {
+    Stretch s{++m_stretches, clip, clip, lensSwapped, from, to, {}, {}, pace};
     if (m_preferProxy)
         if (const auto proxy = findProxy(clip)) s.file = *proxy;
     return s;
@@ -107,10 +108,12 @@ void Player::setCourse(const Part& part, const std::optional<Part>& before, cons
     const auto keep = [&](const std::optional<Part>& p, std::optional<Stretch>& mine) {
         std::optional<Stretch> s;
         if (p) {
-            s = stretch(toPath(p->clip), p->lensSwapped, p->from, p->to);
+            s = stretch(toPath(p->clip), p->lensSwapped, p->from, p->to, Pace(p->from, p->to, p->speed));
             s->in = p->in;
             s->out = p->out;
             if (mine && mine->samePart(*s)) s = mine;
+            s->at = p->at;
+            s->volume = p->volume;
         }
         const bool changed = (s ? s->id : 0) != (mine ? mine->id : 0);
         mine = s;
@@ -122,9 +125,13 @@ void Player::setCourse(const Part& part, const std::optional<Part>& before, cons
     now.to = part.to;
     now.in = part.in;
     now.out = part.out;
+    now.pace = Pace(part.from, part.to, part.speed);
+    now.at = m_now.at = part.at;
+    now.volume = m_now.volume = part.volume;
     if (now.samePart(m_now) && !moved) return;
     const auto beside = [&](const Stretch& s) {
-        return (s.in.half > 0 && m_position < s.from + s.in.half) || (s.out.half > 0 && m_position > s.to - s.out.half);
+        const double at = s.pace.watched(m_position);
+        return (s.in.half > 0 && at < s.from + s.in.half) || (s.out.half > 0 && at > s.pace.watched(s.to) - s.out.half);
     };
     const bool mixed = beside(now) || beside(m_now);
     m_now = now;
@@ -137,15 +144,17 @@ void Player::setCourse(const Part& part, const std::optional<Part>& before, cons
 void Player::reopen(double at) {
     pause();
     stopClock();
-    m_audio.clear();
+    clearSound();
     m_loading = true;
     m_error.clear();
     m_position = m_reopenAt = at;
     // The same parts again, but from other files.
     const auto again = [this](Stretch& s, const std::filesystem::path& clip, bool swapped) {
-        Stretch fresh = stretch(clip, swapped, s.from, s.to);
+        Stretch fresh = stretch(clip, swapped, s.from, s.to, s.pace);
         fresh.in = s.in;
         fresh.out = s.out;
+        fresh.at = s.at;
+        fresh.volume = s.volume;
         s = fresh;
     };
     again(m_now, m_path, m_lensSwapped);
@@ -276,7 +285,7 @@ void Player::seek(double seconds, bool scrubbing) {
     if (!m_clip) return;
     seconds = std::clamp(seconds, 0.0, m_clip->duration);
     stopClock();
-    m_audio.clear();
+    clearSound();
     m_shift = 0;
     m_stale = false;
     // Someone may look at what lies beyond the end of the part. From there, only the clip itself goes on.
@@ -306,7 +315,8 @@ void Player::show(const FrameSet& frames) {
 }
 
 void Player::startClock(double from) {
-    m_health.sound = (m_clip->hasAudio || m_next) && m_audio.start(from);
+    addMusic(from);
+    m_health.sound = (m_clip->hasAudio || m_next || (m_music && m_now.at >= 0)) && m_audio.start(from);
     m_clock.start(from, wall(), m_health.sound);
     m_clockRunning = true;
 }
@@ -317,7 +327,36 @@ void Player::stopClock() {
 }
 
 void Player::moveSound() {
-    for (auto& s : m_thread->takeSound()) m_audio.append(s.due, std::move(s.samples), s.line);
+    for (auto& s : m_thread->takeSound()) {
+        // The volume comes in here, close to the speakers, so that a change is heard at once.
+        double volume = m_now.volume;
+        for (const auto* other : {&m_before, &m_next})
+            if (*other && (*other)->id == s.stretch) volume = (*other)->volume;
+        if (volume != 1)
+            for (int16_t& v : s.samples) v = louder(v, volume);
+        m_audio.append(s.due, std::move(s.samples), s.line);
+    }
+}
+
+void Player::clearSound() {
+    m_audio.clear();
+    m_musicTo = std::numeric_limits<int64_t>::min();
+}
+
+// Keeps the music a little ahead of what is heard. `from` is in playing time.
+void Player::addMusic(double from) {
+    constexpr double kAhead = 0.4;
+    constexpr int64_t kLeast = 2048;
+    if (!m_music || m_now.at < 0) return;
+    const auto samples = [](double seconds) { return int64_t(std::llround(seconds * SoundFile::kRate)); };
+    const int64_t first = std::max(m_musicTo, samples(from)), count = samples(from + kAhead) - first;
+    if (count < kLeast) return;
+    std::vector<int32_t> sum(size_t(count) * 2);
+    m_music(first + samples(m_now.at - m_now.from - m_shift), sum.data(), count);
+    std::vector<int16_t> out(sum.size());
+    for (size_t i = 0; i < sum.size(); ++i) out[i] = int16_t(std::clamp(sum[i], -32768, 32767));
+    m_audio.append(double(first) / SoundFile::kRate, std::move(out), -1);
+    m_musicTo = first + count;
 }
 
 // The next part takes over. Everyone hears of it before its first picture is drawn.
@@ -363,7 +402,7 @@ void Player::tick() {
         if (!waiting && !ended) return;
         const double wanted = m_position;
         int unused = 0;
-        if (auto f = m_thread->take(wanted + 0.6 / m_clip->fps, unused)) {
+        if (auto f = m_thread->take(m_now.pace.watched(wanted + 0.6 / m_clip->fps), unused)) {
             cross(*f);
             present(f->set, besideOf(*f));
         }
@@ -382,11 +421,12 @@ void Player::tick() {
         // Let a few frames build up so playback starts smoothly.
         auto [waiting, ended] = m_thread->state();
         if (waiting < DecodeThread::kAhead - 1 && !ended) return;
-        startClock(m_position + m_shift);
+        startClock(m_now.pace.watched(m_position) + m_shift);
     }
     if (m_health.sound && !m_clock.follow(m_audio.heard(), wall())) m_audio.skipTo(clock());
 
     const double now = clock();
+    addMusic(now);
     auto frame = m_thread->take(now, m_health.skipped);
     if (frame) {
         cross(*frame);

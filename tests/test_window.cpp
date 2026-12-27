@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
 
     // Settings, one tab at a time.
-    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
+    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Sound", "Mute"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
@@ -238,11 +238,60 @@ int main(int argc, char** argv) {
         click("Transition at the nearest cut…");
         check(find("Fade in from black") != nullptr, "the menu opens the same choices");
         QTest::keyClick(window, Qt::Key_Escape);
-        QTest::qWait(300);
+        check(QTest::qWaitFor([&] { return !find("Fade in from black"); }, 3000), "Escape closes them here too");
         project.undo();
         check(QTest::qWaitFor([&] { return !player.loading(); }, 5000), "undo arrives");
         project.undo();
         check(!project.joint(1).both() && project.fadeOut() == 0, QString("undo: %1 s at the cut, %2 s at the end").arg(project.joint(1).half).arg(project.fadeOut()));
+        project.goTo(project.timelineLength());
+        check(shows(other), "back at the end");
+        QTest::qWait(300);
+
+        // How fast a section plays.
+        project.goTo(0.5);
+        check(shows(one), "at the start");
+        QTest::qWait(300);
+        click("Clip");
+        const double normal = project.timelineLength();
+        click("2×");
+        check(project.speed() == 2 && project.timelineLength() < normal - 0.5, "a button makes it twice as fast");
+        click("Speed up or slow down on the way");
+        check(find("At the end") != nullptr, "a second slider for the speed at the end");
+        click("1×");
+        check(project.speed() == 1 && std::abs(project.timelineLength() - normal) < 1e-6 && !find("At the end"), "back to normal");
+
+        // A title: add it, type, drag it in the picture and along the timeline.
+        project.goTo(0.5);
+        check(shows(one), "at the start");
+        QTest::qWait(300);
+        click("Add a title at the playhead");
+        for (char c : std::string("My day")) QTest::keyClick(window, c);
+        QTest::qWait(60);
+        const auto title = [&] { return project.titles().value(0).toMap(); };
+        check(title()["text"].toString() == "My day" && !player.playing(), "typing replaces the words: " + title()["text"].toString());
+        QQuickItem* shown = need("Title 1 in the picture");
+        drag(middle(shown), middle(shown) + QPoint(0, 90));
+        check(title()["y"].toDouble() > 0.6 && std::abs(title()["x"].toDouble() - 0.5) < 1e-6, "dragging it in the picture moves it, held in the middle");
+        QQuickItem* strip = need("Title 1");
+        const double began = title()["start"].toDouble(), lasts = title()["seconds"].toDouble();
+        drag(middle(strip), middle(strip) + QPoint(50, 0));
+        check(title()["start"].toDouble() > began + 0.1 && std::abs(title()["seconds"].toDouble() - lasts) < 1e-6, "dragging its block moves it in time");
+        click("Name");
+        check(title()["back"].toInt() == 2, "a box behind it");
+        click("Back to the settings of the clip");
+        check(find("Track") != nullptr && project.title() == -1, "back to the settings of the clip");
+        click("Title 1");
+        click("Edit");
+        click("Remove this title");
+        check(project.titles().empty(), "removes it");
+        click("Edit");
+        click("Add a title");
+        check(QTest::qWaitFor([&] { return project.title() == 0; }, 3000), "the menu adds one too");
+        QTest::qWait(100);
+        QTest::keyClick(window, 'A');
+        check(title()["text"].toString() == "A", "and typing replaces its words: " + title()["text"].toString());
+        click("Edit");
+        click("Remove this title");
         project.goTo(project.timelineLength());
         check(shows(other), "back at the end");
         QTest::qWait(300);

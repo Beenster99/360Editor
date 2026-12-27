@@ -128,8 +128,8 @@ int main(int argc, char** argv) {
         {"right, close", {90, 0, 0, 60, 0}}, {"up", {0, 90, 0, 60, 0}}, {"left, far", {-90, 0, 0, 60, 0}}, {"down", {0, -90, 0, 60, 0}}};
     for (const auto& v : views) {
         QByteArray before, after;
-        CHECK(renderer->draw({info, *frames, v.pose, kNoRotation, {false, false}, {}}, nullptr, {}, before, error), "%s", error.c_str());
-        CHECK(renderer->draw({info, *frames, v.pose, kNoRotation, {}, {}}, nullptr, {}, after, error), "%s", error.c_str());
+        CHECK(renderer->draw({info, *frames, v.pose, kNoRotation, {false, false}, {}}, nullptr, {}, {}, before, error), "%s", error.c_str());
+        CHECK(renderer->draw({info, *frames, v.pose, kNoRotation, {}, {}}, nullptr, {}, {}, after, error), "%s", error.c_str());
         const Error a = compare(before, 1280, 720, v.pose), b = compare(after, 1280, 720, v.pose);
         std::printf("%-12s error %.1f%% -> %.1f%%, brightness step %.1f%% -> %.1f%%\n", v.name, a.shape * 100, b.shape * 100,
                     a.light * 100, b.light * 100);

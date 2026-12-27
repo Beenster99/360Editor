@@ -10,6 +10,7 @@ MenuBar {
     signal saveWanted()
     signal saveAsWanted()
     signal exportWanted()
+    signal musicWanted()
     signal changeWanted()
     signal helpWanted(string page)
     signal quitWanted()
@@ -36,6 +37,9 @@ MenuBar {
         background: Rectangle { color: entry.highlighted ? Theme.line : "transparent"; radius: 4 }
     }
     component Drop: Menu {
+        // For what takes the keyboard: a closing menu gives that back to whoever had it before.
+        property var afterwards: null
+        onClosed: { const next = afterwards; afterwards = null; if (next) next() }
         implicitWidth: 268
         padding: 4
         delegate: Entry {}
@@ -55,6 +59,7 @@ MenuBar {
         Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
     }
     Drop {
+        id: editing
         title: qsTr("Edit")
         Action { text: qsTr("Undo"); shortcut: "Ctrl+Z"; enabled: project.canUndo; onTriggered: project.undo() }
         Action { text: qsTr("Redo"); shortcut: "Ctrl+Y"; enabled: project.canRedo; onTriggered: project.redo() }
@@ -63,7 +68,12 @@ MenuBar {
         Action { text: qsTr("Remove keyframe"); shortcut: "Delete"; enabled: project.currentKey >= 0; onTriggered: project.removeKeyframe(project.currentKey) }
         Line {}
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
-        Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: root.changeWanted() }
+        Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => project.addTitle() }
+        Action { text: qsTr("Add music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
+        Action { text: qsTr("Remove this title"); enabled: project.title >= 0 && !project.previewing; onTriggered: project.removeTitle(project.title) }
+        Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
+        Line {}
+        Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.changeWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
         Line {}
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
@@ -95,6 +105,9 @@ MenuBar {
         Action { text: qsTr("Help"); shortcut: "F1"; onTriggered: root.helpWanted("") }
         Action { text: qsTr("Getting started"); onTriggered: root.helpWanted("01-start") }
         Action { text: qsTr("Putting clips together"); onTriggered: root.helpWanted("12-timeline") }
+        Action { text: qsTr("Titles"); onTriggered: root.helpWanted("13-titles") }
+        Action { text: qsTr("Speed"); onTriggered: root.helpWanted("15-speed") }
+        Action { text: qsTr("Music and sound"); onTriggered: root.helpWanted("14-sound") }
         Action { text: qsTr("When something looks wrong"); onTriggered: root.helpWanted("04-problems") }
         Line {}
         Action { text: qsTr("Version %1").arg(appVersion); enabled: false }

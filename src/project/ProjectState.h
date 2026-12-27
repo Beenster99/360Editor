@@ -1,9 +1,12 @@
 // Everything a project remembers, and how it is written to a .360project file (JSON).
 #pragma once
 
+#include "media/Pace.h"
 #include "project/CameraTrack.h"
 #include "project/Follow.h"
+#include "project/Music.h"
 #include "render/Blend.h"
+#include "titles/Title.h"
 
 #include <QString>
 #include <QVariantMap>
@@ -12,6 +15,13 @@
 
 namespace e360 {
 
+// Tells the sections of a timeline apart while the program runs. It is not saved, and says nothing about what is in them.
+struct SectionId {
+    int value = 0;
+    static SectionId fresh() { static int last = 0; return {++last}; }
+    bool operator==(const SectionId&) const { return true; }
+};
+
 // Part of one clip, with everything the person chose for it. Times are seconds of the clip, wherever the section
 // sits on the timeline.
 struct Section {
@@ -19,6 +29,7 @@ struct Section {
     bool lensSwapped = false;
     double trimStart = 0;
     double trimEnd = -1;  // the first moment left out, or -1 for the end of the clip
+    Speed speed;          // only counts on the timeline
     CameraTrack track;
     std::optional<Follow> follow;  // the subject the view follows, if any
     StabilizeSettings stabilize;
@@ -26,6 +37,7 @@ struct Section {
     // How it takes over from the section before. The first section can only come out of black or white.
     Blend entrance = Blend::None;
     double entranceSeconds = 1;
+    SectionId id;
     bool operator==(const Section&) const = default;
 };
 
@@ -35,6 +47,8 @@ struct ProjectState {
     std::vector<Section> media;
     std::vector<Section> sections;  // the timeline, in order, without gaps
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
+    std::vector<Title> titles;      // the last lies on top
+    std::vector<Music> music;
     bool operator==(const ProjectState&) const = default;
 };
 

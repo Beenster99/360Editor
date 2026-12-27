@@ -110,6 +110,8 @@ void Exporter::run(const QUrl& file) {
     if (m_thread.joinable()) m_thread.join();
     ExportSettings s;
     if (m_parts) s.parts = m_parts();
+    if (m_overlays) s.overlays = m_overlays();
+    if (m_music) s.music = m_music(s.warning);
     s.output = toPath(file);
     s.width = pixels(m_size).width();
     s.height = pixels(m_size).height();

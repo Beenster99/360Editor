@@ -26,10 +26,12 @@ public:
 private:
     void describe();  // the timeline to the exporter
     void showJoin();
+    void showTitles();
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();
     ExportPart part(SectionJob job);
 
+    std::shared_ptr<const TitleSet> m_titles;
     // The neighbour as it was when last needed.
     struct {
         ExportPart part;

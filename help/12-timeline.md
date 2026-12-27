@@ -29,7 +29,7 @@ Each block is a section of a clip.
 | Cut it in two | Move the playhead to the place and choose **Split** |
 | Take it out | Click it and choose **Remove**. The clip stays in the list |
 
-In a small window, **Split** and **Remove** show only their pictures: two arrows with a line between them, and a bin. Both are in the **Edit** menu too.
+In a small window, **Split**, **Remove** and other buttons show only their pictures. Hold the mouse on one to see what it does. All of them are in the **Edit** menu too.
 
 ## Transitions and fades
 

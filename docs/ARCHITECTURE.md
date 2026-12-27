@@ -6,6 +6,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | --- | --- | --- |
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
+| `src/titles` | `Title`: words over the picture, drawn into an `Overlay` | Qt Gui, `render/Overlay.h` |
 | `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
@@ -22,7 +23,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
   player does. Then they are shared Direct3D textures (`GpuPool`) and `PictureTextures` loads them for `view.frag`.
   `Picture::plane()` works either way, but is slow for a picture on the card.
 - **Sound leads.** `PlayClock` follows what the speakers are playing. Each sample has a fixed place in the clip (`SoundQueue`).
-- **Time** is seconds from the start of the clip, as `double`, also in every section. Only names that say so (`Project::now`, `goTo`, `length`, `shift`) count along the timeline. A frame is found by its time, never by counting.
+- **Time** is seconds from the start of the clip, as `double`, also in every section. Only names that say so (`Project::now`, `goTo`, `length`) count along the timeline. A frame is found by its time, never by counting.
 - **One renderer.** Export must draw with `view.frag` and `makeUniforms`, so it matches the preview.
 - **Original files are read only.** Never write beside them without asking.
 - **Edits live in `Project`.** Change them only through it, so that they undo and save. Export asks for `Project::jobs()`, copies of every section safe on any thread, and `shape`.
@@ -53,6 +54,27 @@ Both draw through `LayerPair`, so the preview is what you get. Sounds are separa
 
 A project with several clips is written as format 3. One clip used once is still written as 1 or 2, which older versions can open.
 `test_timeline` measures the pauses at the cuts.
+
+## Titles
+
+`ProjectState::titles` are in timeline time. `src/titles` draws one as a picture with a place in the frame (`Overlay`), on the processor and laid
+out in a picture 1000 high or wide, so that lines break alike at every size. `OverlayPainter` puts overlays on top of the finished mix, in the
+preview (`Session::showTitles`) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
+move; it finds them again by `Section::id`, which is not saved.
+
+## Music and sound levels
+
+`ProjectState::music` is in timeline time. `SoundLibrary` reads each file whole (`SoundFile`), so any moment of it can be mixed at once.
+`Project::soundBed()` gives a function that adds all music to a stretch of the timeline; `Player` calls it for the next 0.4 s while playing, and
+the export's `SoundMixer` for each piece it hands to the encoder. A section's volume is the settings `volume` and `muted`: `Player::moveSound` applies it
+late, so that a slider is heard at once, and `SectionSound` in the export.
+
+## Speed
+
+A section's `Speed` is one number for its start and one for its end. `Pace` turns the clip's own time into *watched time*, which is the same at the
+start of the section, and back. Positions, trims, keyframes and tracking stay in clip time; lengths on the timeline, transitions, titles and music are in
+watched time. `Project::onTimeline` and `inClip` convert for the window. The decoder gives every frame its watched time (`Frame::watched`) and leaves out
+those that would show for less than 1/75 s. `SoundPacer` stretches the sound to match, for playing and export.
 
 ## Osmo 360 II
 

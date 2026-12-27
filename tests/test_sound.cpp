@@ -1,4 +1,5 @@
 // Checks that sound keeps its place in the clip, and that the clock follows it. Needs no sound card.
+#include "media/SoundPacer.h"
 #include "app/AudioOut.h"
 #include "app/PlayClock.h"
 
@@ -79,7 +80,55 @@ static void clockTest() {
     check(c.follow(c.at(102.01), 102.01), "and then the two carry on together");
 }
 
+static void speeds() {
+    for (const Speed s : {Speed{2, 2}, Speed{0.25, 0.25}, Speed{1, 4}, Speed{3, 0.5}}) {
+        const Pace p(5, 9, s);
+        const double lasts = p.watched(9) - 5;
+        check(std::abs(lasts - 8 / (s.start + s.end)) < 1e-9 && p.watched(5) == 5, "how long a section lasts");
+        double worst = 0, last = p.watched(3);
+        bool forward = true;
+        for (double t = 3; t < 12; t += 0.01) {
+            worst = std::max(worst, std::abs(p.clip(p.watched(t)) - t));
+            forward &= t == 3 || p.watched(t) > last;
+            last = p.watched(t);
+        }
+        check(worst < 1e-9 && forward, "there and back again");
+        check(std::abs(p.speedAt(5) - s.start) < 1e-9 && std::abs(p.speedAt(9) - s.end) < 1e-9, "its speed at both ends");
+        // Half way in time, the speed is half way too.
+        check(std::abs(p.speedAt(p.clip(5 + lasts / 2)) - (s.start + s.end) / 2) < 1e-9, "changes evenly");
+
+        // A tone that comes in at 7 s of the clip keeps its pitch and comes in when it should.
+        SoundPacer pacer(p);
+        std::vector<int16_t> out;
+        double first = -1, expected = -1;
+        for (int64_t at = 5 * 48000; at < 9 * 48000 + 9600; at += 1024) {
+            std::vector<int16_t> in;
+            for (int64_t i = at; i < at + 1024; ++i)
+                for (int c = 0; c < 2; ++c) in.push_back(int16_t(i < 7 * 48000 ? 0 : 10000 * std::sin(double(i) * 2 * M_PI * 440 / 48000)));
+            double time = double(at) / 48000;
+            const auto more = pacer.pace(in, time);
+            if (first < 0 && !more.empty()) first = expected = time;
+            check(more.empty() || std::abs(time - expected) < 1e-6, "no gaps");
+            if (!more.empty()) expected = time + double(more.size() / 2) / 48000;
+            out.insert(out.end(), more.begin(), more.end());
+        }
+        check(std::abs(first - 5) < 1e-6 && expected >= 5 + lasts - 0.001, "as long as its pictures");
+        size_t begins = 0;
+        while (begins < out.size() / 2 && std::abs(int(out[begins * 2])) < 2000) ++begins;
+        check(std::abs(double(begins) / 48000 - (p.watched(7) - 5)) < 0.025 / std::min(1.0, p.speedAt(7)), "comes in at the right moment");
+        const auto end = size_t(lasts * 48000);
+        int crossings = 0;
+        double power = 0;
+        for (size_t i = begins + 2000; i + 1 < end; ++i) crossings += out[i * 2] < 0 && out[i * 2 + 2] >= 0, power += double(out[i * 2]) * out[i * 2];
+        const double seconds = double(end - begins - 2000) / 48000;
+        std::printf("%g to %g times: %.1f Hz, loudness %.0f\n", s.start, s.end, crossings / seconds, std::sqrt(power / (seconds * 48000)));
+        check(std::abs(crossings / seconds - 440) < 8, "keeps its pitch");
+        check(std::sqrt(power / (seconds * 48000)) > 6300, "keeps its loudness");
+    }
+}
+
 int main() {
+    speeds();
     queue();
     clockTest();
     std::printf("%s\n", failures ? "FAILED" : "OK");

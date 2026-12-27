@@ -20,7 +20,23 @@ Session::Session() {
     connect(&player, &Player::clipShown, this, &Session::showJoin);
     connect(&player, &Player::presented, this, &Session::showMix);
     connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
+    for (auto signal : {&Project::changed, &Project::placeChanged}) connect(&project, signal, this, &Session::showTitles);
+    connect(&player, &Player::presented, this, &Session::showTitles);
+    connect(&player, &Player::viewChanged, this, [this] {
+        if (SphereView* view = player.view())
+            for (auto signal : {&QQuickItem::widthChanged, &QQuickItem::heightChanged}) connect(view, signal, this, &Session::showTitles);
+    });
+    connect(&project, &Project::changed, this, [this] { player.setMusic(project.soundBed()); });
+    exporter.setMusic([this](std::string& warning) {
+        if (const QStringList bad = project.unreadableMusic(); !bad.isEmpty())
+            warning = tr("Missing from the export, because it could not be read: %1.").arg(bad.join(", ")).toStdString();
+        return project.soundBed();
+    });
     exporter.setParts([this] { return parts(); });
+    exporter.setOverlays([this]() -> OverlaysAt {
+        if (project.state().titles.empty()) return {};
+        return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
+    });
     describe();
 }
 
@@ -43,6 +59,14 @@ void Session::showJoin() {
     if (view && !(view->shown() && view->shown()->clip != player.clip())) view->setJoin(joinOf(project.here().settings));
 }
 
+void Session::showTitles() {
+    SphereView* view = player.view();
+    if (!view) return;
+    const auto& titles = project.state().titles;
+    if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
+    view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels()));
+}
+
 void Session::showMix() {
     SphereView* view = player.view();
     if (!view) return;
@@ -54,7 +78,9 @@ void Session::showMix() {
     }
     const ExportPart& p = m_beside.part;
     // Its own moment: the two meet at the cut.
-    const double t = neighbour < project.sectionIndex() ? p.end + player.position() - project.trimStart() : p.start + player.position() - project.trimEnd();
+    const Pace pace(p.start, p.end, p.speed), own = project.pace();
+    const double now = own.watched(player.position());
+    const double t = pace.clip(neighbour < project.sectionIndex() ? pace.watched(p.end) + now - project.trimStart() : p.start + now - own.watched(project.trimEnd()));
     const FrameSet& frames = player.beside()->frames;
     view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look});
 }
@@ -68,6 +94,8 @@ ExportPart Session::part(SectionJob job) {
     p.stabilize = job.section.stabilize;
     p.join = joinOf(job.section.settings);
     p.look = bakeLook(colors.lookOf(job.section.settings, job.filmedInLog));
+    p.speed = job.section.speed;
+    p.volume = project.volumeOf(job.section);
     p.start = job.section.trimStart;
     p.end = job.section.trimEnd;
     p.in = job.in;

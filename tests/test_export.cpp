@@ -1,4 +1,6 @@
 // Exports the synthetic clip and reads the result back: right size, length, colours, camera moves and sound.
+#include "Wav.h"
+#include "titles/Title.h"
 #include "export/Exporter.h"
 #include "export/FrameRenderer.h"
 #include "render/Layer.h"
@@ -335,6 +337,138 @@ int main(int argc, char** argv) {
         });
         CHECK(part(heard, 0.98, 1.02) < 1500, "quiet in the middle: %f", part(heard, 0.98, 1.02));
 
+        // Music under everything, also under a clip without sound, and the clip's own volume.
+        std::printf("music\n");
+        {
+            writeWav(file(u"song.wav"), 48000 * 2, [](int64_t i) { return int16_t(6000 * std::sin(i * 0.05)); });
+            const std::atomic<bool> no{false};
+            const auto song = SoundFile::read(file(u"song.wav"), no, error);
+            CHECK(song && song->length() == 48000 * 2 && song->peaks.size() == 100, "reads a sound file: %s", error.c_str());
+            ExportSettings u = m;
+            u.parts.resize(1);
+            u.parts[0].in = u.parts[0].out = {};
+            const auto exported = [&] {
+                CHECK(exportNow(u, quiet).ok, "exports");
+                std::vector<int16_t> all_;
+                if (auto in = ClipReader::open(u.output, {}, error))
+                    while (in->next()) {
+                        const auto more = in->takeAudio(at);
+                        all_.insert(all_.end(), more.begin(), more.end());
+                    }
+                return all_;
+            };
+            const double own = part(exported(), 0.2, 0.8);
+            u.parts[0].volume = 0.25;
+            const double soft = part(exported(), 0.2, 0.8);
+            CHECK(std::abs(soft / own - 0.25) < 0.03, "a quarter as loud: %f and %f", soft, own);
+            u.parts[0].volume = 0;
+            u.music = [song](int64_t from, int32_t* sum, int64_t count) {
+                for (int64_t i = 0; i < count; ++i)
+                    if (from + i >= 24000 && from + i < 24000 + song->length()) sum[i * 2] += song->samples[size_t(from + i - 24000) * 2], sum[i * 2 + 1] += song->samples[size_t(from + i - 24000) * 2];
+            };
+            const auto both = exported();
+            CHECK(part(both, 0, 0.45) < 60 && std::abs(part(both, 0.55, 0.95) - 6000 / std::sqrt(2.0)) < 300, "music from half a second on: %f %f", part(both, 0, 0.45), part(both, 0.55, 0.95));
+            const auto silent = file(u"silent.mp4");
+            std::thread([&] {
+                WriterOptions o;
+                o.width = 640, o.height = 360, o.fps = {30, 1}, o.codec = s.codec, o.encoder = s.encoder, o.sound = false;
+                auto writer = VideoWriter::open(silent, o, error);
+                const std::vector<uint8_t> grey(640 * 360 * 3 / 2, 128);
+                for (int i = 0; writer && i < 30; ++i) writer->writePicture(grey.data(), error);
+                CHECK(writer && writer->finish(error), "%s", error.c_str());
+            }).join();
+            u.parts[0].clip = silent;
+            u.parts[0].start = 0;
+            u.parts[0].end = 1;
+            const auto alone = exported();
+            CHECK(std::abs(double(alone.size()) / 96000 - 1) < 0.06 && std::abs(part(alone, 0.55, 0.95) - 6000 / std::sqrt(2.0)) < 300, "music under a silent clip: %zu, %f", alone.size(), part(alone, 0.55, 0.95));
+        }
+
+        // Faster, slower and changing on the way. Every picture says by its brightness which one it is.
+        std::printf("speeds\n");
+        {
+            const auto steps = file(u"steps.mp4");
+            std::thread([&] {
+                WriterOptions o;
+                o.width = 640, o.height = 360, o.fps = {30, 1}, o.codec = s.codec, o.encoder = s.encoder, o.bitRate = 20'000'000;
+                auto writer = VideoWriter::open(steps, o, error);
+                std::vector<uint8_t> grey(640 * 360 * 3 / 2, 128);
+                std::vector<int16_t> tone(size_t(ClipReader::kAudioRate) * 3 * 2);
+                for (size_t i = 0; i < tone.size(); ++i) tone[i] = int16_t(12000 * std::sin(double(i / 2) * 2 * M_PI * 440 / 48000));
+                for (int i = 0; writer && i < 90; ++i) {
+                    std::fill_n(grey.begin(), 640 * 360, uint8_t(30 + i * 2));
+                    writer->writePicture(grey.data(), error);
+                }
+                CHECK(writer && writer->writeSound(tone.data(), tone.size() / 2, error) && writer->finish(error), "%s", error.c_str());
+            }).join();
+            for (const Speed speed : {Speed{2, 2}, Speed{0.5, 0.5}, Speed{0.5, 3}}) {
+                ExportSettings u = m;
+                u.parts.assign(2, m.parts[0]);
+                u.parts[0].clip = steps;
+                u.parts[0].start = 0.5;
+                u.parts[0].end = 2.5;
+                u.parts[0].speed = speed;
+                u.parts[0].in = {};
+                u.parts[0].out = u.parts[1].in = {Blend::Dissolve, 0.1};
+                u.parts[1].out = {};
+                const Pace pace(0.5, 2.5, speed);
+                const double lasts = pace.watched(2.5) - 0.5;
+                const ExportResult r = exportNow(u, quiet);
+                CHECK(r.ok && r.warning.empty() && std::abs(double(r.frames) - (lasts + 1) * 30) <= 1, "%d frames %s%s", int(r.frames), r.error.c_str(), r.warning.c_str());
+                auto in = ClipReader::open(u.output, {}, error);
+                double worst = 0;
+                std::vector<int16_t> heard_;
+                for (int n = 0; in; ++n) {
+                    const auto f = in->next();
+                    if (!f) break;
+                    const auto more = in->takeAudio(at);
+                    heard_.insert(heard_.end(), more.begin(), more.end());
+                    if (n / 30.0 > lasts - 0.12) continue;
+                    worst = std::max(worst, std::abs((luma(*f->picture[0], 0.5, 0.5) - 30) / 2 - pace.clip(0.5 + n / 30.0) * 30));
+                }
+                int crossings = 0;
+                const auto from = size_t(0.1 * 48000), to = size_t((lasts - 0.2) * 48000);
+                for (size_t i = from; i < to && i + 1 < heard_.size() / 2; ++i) crossings += heard_[i * 2] < 0 && heard_[i * 2 + 2] >= 0;
+                const double pitch = crossings / (double(to - from) / 48000);
+                std::printf("%g to %g times: pictures at most %.2f off, %.0f Hz\n", speed.start, speed.end, worst, pitch);
+                CHECK(worst < 1.7, "shows the right pictures, %f", worst);
+                CHECK(std::abs(pitch - 440) < 12, "keeps the pitch: %f", pitch);
+                CHECK(std::abs(double(heard_.size()) / 96000 - lasts - 1) < 0.06, "sound as long as the pictures: %f", double(heard_.size()) / 96000);
+            }
+        }
+
+        // Words over the picture, in the right place, coming and going.
+        std::printf("a title\n");
+        Title words;
+        words.text = QString::fromUtf8("\u2588\u2588\u2588\u2588");  // solid, so that its brightness is known
+        words.back = TitleBack::None;
+        words.fade = 0.3;
+        words.start = 0.2;
+        words.seconds = 0.6;
+        words.x = 0.1;
+        words.align = -1;
+        words.y = 0.25;
+        words.size = 20;
+        const QRectF at_ = titleBox(words, double(s.width) / s.height);
+        CHECK(std::abs(at_.left() - 0.1) < 1e-6 && std::abs(at_.center().y() - 0.25) < 1e-6 && at_.width() > 0.1 && at_.width() < 0.7, "box: %f %f", at_.left(), at_.width());
+        ExportSettings w = m;
+        w.parts.resize(1);
+        w.parts[0].in = w.parts[0].out = {};
+        w.overlays = [set = std::make_shared<TitleSet>(std::vector{words})](double t, QSize size) { return set->at(t, size); };
+        CHECK(exportNow(w, quiet).ok, "exports a title");
+        if (auto in = ClipReader::open(w.output, {}, error)) {
+            const double x = at_.center().x(), y = at_.center().y();
+            for (int n = 0;; ++n) {
+                const auto f = in->next();
+                if (!f) break;
+                const Picture& p = *f->picture[0];
+                const double t = n / 30.0, strength = t < 0.199 || t > 0.799 ? 0 : std::min({1.0, (t - 0.2) / 0.3, (0.8 - t) / 0.3});
+                const double want = 128 + (235 - 128) * strength;
+                CHECK(std::abs(luma(p, x, y) - want) < 7, "frame %d: %f, not %f", n, luma(p, x, y), want);
+                CHECK(std::abs(luma(p, x, 1 - y) - 128) < 4 && std::abs(luma(p, 0.05, y) - 128) < 4 && std::abs(luma(p, at_.right() + 0.05, y) - 128) < 4, "only there, frame %d", n);
+            }
+        }
+
         s.parts[1].clip = file(u"not there.mp4");
         const ExportResult bad = exportNow(s, quiet);
         CHECK(!bad.ok && bad.error.find("not there.mp4") != std::string::npos, "says which clip is the trouble: %s", bad.error.c_str());
@@ -377,7 +511,7 @@ int main(int argc, char** argv) {
         for (PixelLayout layout : {PixelLayout::P010, PixelLayout::P210}) {
             auto renderer = FrameRenderer::create(640, 360, layout, surface.get(), error);
             QByteArray pixels;
-            const bool ok = frames && renderer && renderer->draw({std::make_shared<ClipInfo>(reader->info()), *frames, {}, kNoRotation, {}, {}}, nullptr, {}, pixels, error);
+            const bool ok = frames && renderer && renderer->draw({std::make_shared<ClipInfo>(reader->info()), *frames, {}, kNoRotation, {}, {}}, nullptr, {}, {}, pixels, error);
             CHECK(ok && pixels.size() == pictureBytes(layout, 640, 360), "%s", error.c_str());
             if (!ok) continue;
             // The scene is smooth, so its brightness must use the steps between those of 8 bits.

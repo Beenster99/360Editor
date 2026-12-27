@@ -36,12 +36,14 @@ class Project : public QObject {
     // The timeline, or the clip being looked at: how far along the playhead is, and how long the whole is. Seconds.
     Q_PROPERTY(double now READ now NOTIFY placeChanged)
     Q_PROPERTY(double length READ length NOTIFY changed)
-    // Add this to a clip time of the section the playhead is in to get its place on the timeline.
-    Q_PROPERTY(double shift READ shift NOTIFY changed)
+    // How fast the section at the playhead plays at its start and its end.
+    Q_PROPERTY(double speed READ speed NOTIFY changed)
+    Q_PROPERTY(double speedAtEnd READ speedAtEnd NOTIFY changed)
     // Each has: clip, name, picture, length, fps, is360, high (picture lines), used (on the timeline), current, problem.
     Q_PROPERTY(QVariantList media READ media NOTIFY changed)
-    // Each has: name, picture, start and end (on the timeline), shift, keys (clip times), from and to (clip times),
-    // following, followStart, followEnd, problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
+    // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
+    // left where they would be), speed, speedAtEnd,
+    // following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY changed)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
@@ -49,6 +51,15 @@ class Project : public QObject {
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
     Q_PROPERTY(double fadeOut READ fadeOut WRITE setFadeOut NOTIFY changed)
     Q_PROPERTY(double fadeHalf READ fadeHalf NOTIFY changed)  // as long as it fits
+    // Each has what e360::Title has, by the same names, and: end, lane (its row, from 0), box (where it lies, in parts of
+    // the picture).
+    Q_PROPERTY(QVariantList titles READ titles NOTIFY changed)
+    Q_PROPERTY(int titleLanes READ titleLanes NOTIFY changed)
+    Q_PROPERTY(int title READ title WRITE selectTitle NOTIFY changed)  // the one whose settings show, or -1
+    // Each has what e360::Music has, by the same names (seconds is how long it really plays), and: name, whole (seconds
+    // of the file), problem, reading.
+    Q_PROPERTY(QVariantList musics READ musics NOTIFY changed)
+    Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
@@ -108,7 +119,13 @@ public:
 
     double now() const;
     double length() const;
-    double shift() const { return previewing() ? 0 : startOf(m_place.index) - here().trimStart; }
+    // Between a time of the clip at the playhead and its place on the timeline.
+    Q_INVOKABLE double onTimeline(double clipTime) const;
+    Q_INVOKABLE double inClip(double seconds) const;
+    double speed() const { return previewing() ? 1 : here().speed.start; }
+    double speedAtEnd() const { return previewing() ? 1 : here().speed.end; }
+    Q_INVOKABLE void setSpeed(double start, double end);
+    Pace pace() const { return previewing() ? Pace() : paceOf(here()); }
     QVariantList media() const;
     QVariantList sections() const;
     int mediaCount() const { return int(m_state.media.size()); }
@@ -144,6 +161,25 @@ public:
     double fadeOut() const { return m_state.fadeOut; }
     void setFadeOut(double seconds);
     double fadeHalf() const { return joint(sectionCount()).half; }
+    QVariantList titles() const;
+    int titleLanes() const;
+    int title() const { return m_title; }
+    void selectTitle(int index);
+    Q_INVOKABLE void addTitle();  // at the playhead
+    Q_INVOKABLE void removeTitle(int index);
+    Q_INVOKABLE void setTitle(int index, const QVariantMap& values);  // only the ones that are named
+    QVariantList musics() const;
+    int music() const { return m_music; }
+    void selectMusic(int index);
+    Q_INVOKABLE void addMusic(const QList<QUrl>& files);
+    Q_INVOKABLE void removeMusic(int index);
+    Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
+    // How loud the file is, 0 to 1, in `count` steps between two of its moments.
+    Q_INVOKABLE QVariantList musicPeaks(int index, double from, double to, int count) const;
+    SoundBed soundBed() const;  // all of it, for playing and export; empty when there is none
+    QStringList unreadableMusic() const;
+    double volumeOf(const Section& s) const;
+    Q_INVOKABLE void soundEverywhere();  // gives every section the volume of this one
     // The change between section - 1 and section, as far as the sections are long enough for it.
     Joint joint(int section) const;
     // How the picture at the playhead is mixed, and with which section's (-1 for none).
@@ -221,19 +257,23 @@ private:
     Section& at(ProjectState& s) const { return const_cast<Section&>(at(std::as_const(s))); }
     double clipLength(const Section& s) const;  // 0 until it is known
     double endOf(const Section& s) const;       // clip time, a real one
-    double lengthOf(const Section& s) const { return std::max(0.0, endOf(s) - s.trimStart); }
+    Pace paceOf(const Section& s) const { return s.speed.plain() ? Pace() : Pace(s.trimStart, endOf(s), s.speed); }
+    // On the timeline.
+    double lengthOf(const Section& s) const { return std::max(0.0, paceOf(s).watched(endOf(s)) - s.trimStart); }
     double startOf(int section) const;
+    double musicLength(const Music& m) const;
     double lastFrameOf(const Section& s) const;  // the time of the last frame shown
     void keepFacts();
     void goThere(Place place, double clipTime, bool scrubbing = false);
     void arrive(double clipTime, bool scrubbing = false);
     void goToTimeline(double seconds, bool scrubbing);
     void setCourse();
+    void carryTitles(const ProjectState& before);
     Player::Part part(int section) const;
     void clampToTrim();
     // Makes one undoable change. Changes with the same name in quick succession undo together.
     template <class F> bool edit(const QString& name, F&& change);         // to the place the person is
-    template <class F> bool editAll(const QString& name, F&& change);      // to anything
+    bool editAll(const QString& name, const std::function<void(ProjectState&)>& change);  // to anything
     void start(ProjectState state, const QString& file);
     void restore(std::vector<Step>& from, std::vector<Step>& to);
     void showCamera();
@@ -252,6 +292,8 @@ private:
     QPointer<SphereView> m_view;
     ProjectState m_state, m_saved;
     Place m_place;
+    SoundLibrary m_sounds;
+    int m_title = -1, m_music = -1;
     double m_back = 0;  // where on the timeline the playhead was before looking at a clip
     std::vector<Step> m_undo, m_redo;
     QString m_file, m_missingFile, m_missingClip, m_lastEdit;

@@ -55,6 +55,9 @@ public:
     // Asked for the parts, in order, when an export starts. It runs on another thread, so they must hold their own
     // copy of everything they need.
     void setParts(std::function<std::vector<ExportPart>()> parts) { m_parts = std::move(parts); }
+    // May set a warning for the person to see at the end.
+    void setMusic(std::function<SoundBed(std::string& warning)> music) { m_music = std::move(music); }
+    void setOverlays(std::function<OverlaysAt()> overlays) { m_overlays = std::move(overlays); }
 
     QStringList sizes() const;
     QStringList rates() const;
@@ -115,6 +118,8 @@ private:
 
     Subject m_subject;
     std::function<std::vector<ExportPart>()> m_parts;
+    std::function<OverlaysAt()> m_overlays;
+    std::function<SoundBed(std::string&)> m_music;
     int m_size = 0, m_rate = 0, m_quality = 1;
     VideoCodec m_codec = VideoCodec::H265;
     bool m_sound = true;

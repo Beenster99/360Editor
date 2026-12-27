@@ -271,8 +271,25 @@ static void testFile() {
         many.sections = {tracked, many.media[1], s};
         many.sections[1].entrance = Blend::Wipe;
         many.sections[1].entranceSeconds = 0.6;
+        many.sections[1].speed = {0.5, 4};
         many.sections[2].entrance = Blend::Dissolve;
         many.fadeOut = 1.5;
+        Title words;
+        words.text = QString::fromUtf8("Zo\u00eb \"at\" the lake\n\u6e56");
+        words.start = 1.25;
+        words.color = QColor("#ffd24a");
+        words.align = 1;
+        words.back = TitleBack::Box;
+        words.y = 0.8;
+        many.titles = {words, Title{}};
+        Music tune;
+        tune.file = dir.filePath("new/tune.mp3");
+        tune.start = 0.5;
+        tune.from = 2;
+        tune.volume = 0.4;
+        tune.fadeIn = 1.5;
+        many.music = {tune, tune};
+        many.music[1].seconds = 3;
         const QString several = dir.filePath("new/several.360project");
         check(saveProject(several, many, error), "saves several clips");
         back = loadProject(several, error);
@@ -292,6 +309,9 @@ static void testFile() {
         check(formatOf(one) < 3, "older versions can open a plain clip");
         one.fadeOut = 0.5;
         check(formatOf(one) == 3, "but not one that fades out");
+        one.fadeOut = 0;
+        one.titles = {words};
+        check(formatOf(one) == 3, "or has a title");
         // Two of them moved to another folder: showing where one is finds the other.
         check(QDir(dir.path()).mkdir("moved") && QFile::rename(second, dir.filePath("moved/second.mp4")) &&
                   QFile::rename(third, dir.filePath("moved/third.mp4")), "move");

@@ -5,6 +5,9 @@
 **New**
 
 - Several clips in one project: import .osv files and ordinary video together, choose the parts you want and put them on one timeline
+- Speed for each section, from 0.1 to 16 times, also speeding up or slowing down on the way. The sound keeps its pitch
+- Music under the video, with volume and fades, and a volume for each section
+- Titles: type them, drag them into place in the picture, and choose their font, colour, shadow or box
 - Drag sections into order, trim, split and remove them. Each has its own view, keyframes, tracking, stabilisation and colour
 - Export the whole timeline as one video
 - Transitions between sections: dissolve, wipe, and through black or white. Fade in at the start and out at the end
