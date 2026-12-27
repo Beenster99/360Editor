@@ -173,6 +173,18 @@ int main(int argc, char** argv) {
     check(captions.readAll().contains("Hello there."), "the captions");
     check(make().dirName() == "Alps day 2 2", "another one gets a name of its own");
 
+    // Uploading makes the same folder. Nobody is signed in here, so it waits.
+    {
+        bool ended = false;
+        const auto link = QObject::connect(&exporter, &Exporter::finished, [&] { ended = true; });
+        const QDir folder(publish.upload("unlisted", {}, false).toLocalFile());
+        const auto state = [&] { return session.uploader.uploads().value(0).toMap()["state"].toString(); };
+        check(state() == "making", "the upload waits for its video: " + state());
+        check(QTest::qWaitFor([&] { return ended; }, 120000) && state() == "waiting" && QFile::exists(folder.filePath("Alps day 2.mp4")), "and is ready when it is made: " + state());
+        QObject::disconnect(link);
+        session.uploader.remove(0);
+    }
+
     std::printf(failures ? "FAILED\n" : "ok\n");
     return failures ? 1 : 0;
 }

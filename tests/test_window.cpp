@@ -3,6 +3,7 @@
 #include "app/Session.h"
 #include "Band.h"
 #include "Hands.h"
+#include "keys/KeyStore.h"
 #include "Wav.h"
 
 #include <QDir>
@@ -33,10 +34,13 @@ int main(int argc, char** argv) {
     // Recent projects of its own, not those of the person whose computer this is.
     app.setOrganizationName("360Editor-test");
     app.setApplicationName(QString("window-%1").arg(app.applicationPid()));
-    const auto forget = qScopeGuard([] { QSettings().clear(); });
+    // Signed in to a channel, at an address where nobody answers.
+    keepKey("youtube", R"({"id":"test","secret":"test","refresh":"test","channel":"Coast rides"})");
+    const auto forget = qScopeGuard([] { forgetKey("youtube"); QSettings().clear(); });
     QQuickStyle::setStyle("Basic");
     qmlRegisterType<SphereView>("E360", 1, 0, "SphereView");
     Session session;
+    session.youtube.setPlaces({QUrl("http://127.0.0.1:1/"), QUrl("http://127.0.0.1:1/"), QUrl("http://127.0.0.1:1/"), "http://127.0.0.1:1"});
     Player& player = session.player;
     Project& project = session.project;
     Tracker& tracker = session.tracker;
@@ -749,10 +753,24 @@ int main(int argc, char** argv) {
         for (char c : std::string("Tour")) QTest::keyClick(window, c);
         QTest::keyClick(window, Qt::Key_Return);
         check(session.publish.templates() == QStringList("Tour") && find("Tour"), "a template is kept");
-        for (const char* words : {"Make the folder", "Close", "Size", "Title of the video", "Playlist"}) {
+        for (const char* words : {"Make the folder", "Upload…", "Close", "Size", "Title of the video", "Playlist"}) {
             QQuickItem* item = find(words);
             check(item && QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})), QString("\"%1\" fits in a small window").arg(words));
         }
+        // Not sent anywhere: only what the window offers.
+        click("Upload…");
+        need("Your channel: Coast rides");
+        QTest::qWait(300);
+        check(find("Only me (private)") && !find("Day"), "private to begin with");
+        click("Who can watch the video");
+        click("Everyone, from a day I choose");
+        QTest::qWait(300);
+        QQuickItem* send = find("Make the video and upload it");
+        check(find("Day") && find("Time") && send && send->isEnabled(), "a day and a time, tomorrow at first");
+        check(send && QRectF(0, 0, window->width(), window->height()).contains(send->mapRectToScene({0, 0, send->width(), send->height()})), "the button to upload fits");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::qWait(300);
+        check(!find("Who can watch it") && find("Publish to YouTube"), "back to the details");
         click("Close");
         QTest::qWait(300);
         check(!find("Publish to YouTube"), "closes");

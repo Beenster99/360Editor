@@ -122,6 +122,8 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("colors", &colors);
     context->setContextProperty("transcript", &transcript);
     context->setContextProperty("publish", &publish);
+    context->setContextProperty("youtube", &youtube);
+    context->setContextProperty("uploader", &uploader);
     context->setContextProperty("light", &light);
 }
 

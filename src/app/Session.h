@@ -49,7 +49,9 @@ public:
     TravelView travel{&player, &project};
 
     Transcript transcript{&player, &project};
-    Publisher publish{&project, &exporter, &thumbnail, &transcript};
+    YouTubeAccount youtube;
+    Uploader uploader{&youtube};
+    Publisher publish{&project, &exporter, &thumbnail, &transcript, &uploader};
 
     void give(QQmlContext* context);  // under the names the window knows
     // What an export in one of Exporter's shapes is made of.

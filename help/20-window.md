@@ -26,10 +26,11 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | **Help** | This help |
 | The project's name | Opens the [project settings](08-projects) |
 | The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
+| The arrow out of a tray | Shows the [uploads to YouTube](27-upload), when there are any |
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
 | **Thumbnail** | Makes the [picture people see](25-thumbnail) before they play your video |
-| **Publish** | Gets [everything for YouTube](26-publish) ready |
+| **Publish** | Gets [everything for YouTube](26-publish) ready and uploads it |
 | **Export** | Makes the finished video. With only photos in the project, it saves [those](25-photos#saving-them) |
 
 ## The clips

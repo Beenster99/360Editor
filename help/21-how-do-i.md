@@ -45,6 +45,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Get my video ready for YouTube, with its title and description.** Choose **Publish** at the top of the window. [More](26-publish)
 
+**Upload to YouTube from here.** Choose **Publish**, then **Upload…**. You need a free key from Google first. [More](27-upload)
+
 **Add chapters.** Go to where a part begins and choose **Add a chapter** in the **Edit** menu. [More](26-publish#chapters)
 
 **Make a video that people can look around in.** Tick **360 video** when you export. [More](06-export#360-video)

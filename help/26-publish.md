@@ -1,7 +1,7 @@
 # Publishing to YouTube
 <!-- also: youtube upload publish title description tags hashtags playlist chapters chapter marker markers timestamps template folder captions check seo channel -->
 
-**Publish** puts everything that goes with your video in one place: the title, description, tags, chapters, thumbnail and captions. It checks them against YouTube's rules and makes a folder with all of it, ready to upload.
+**Publish** puts everything that goes with your video in one place: the title, description, tags, chapters, thumbnail and captions. It checks them against YouTube's rules and sends all of it to your channel, or puts it in a folder for you to upload.
 
 ![The Publish screen](pictures/publish.jpg)
 
@@ -9,7 +9,7 @@
 2. Choose **Publish** at the top of the window. It is in the **File** menu too, as **Publish to YouTube**.
 3. Fill in the details, or choose a template you kept earlier.
 4. Look at **Before you publish** and put right what matters to you.
-5. Choose **Make the folder**.
+5. Choose **Upload…** to [send it to your channel](27-upload), or **Make the folder** to upload it yourself.
 
 What you write is saved with your project.
 

@@ -26,6 +26,8 @@ function(e360_add_window target)
     FILES "${CMAKE_SOURCE_DIR}/src/export/qml/ExportDialog.qml" "${CMAKE_SOURCE_DIR}/src/export/qml/ExportQueue.qml" "${CMAKE_SOURCE_DIR}/src/export/qml/PhotoDialog.qml")
   qt_add_resources(${target} "publish_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/publish/qml"
     FILES "${CMAKE_SOURCE_DIR}/src/publish/qml/PublishDialog.qml" "${CMAKE_SOURCE_DIR}/src/publish/qml/ChapterPopup.qml")
+  qt_add_resources(${target} "youtube_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/youtube/qml"
+    FILES "${CMAKE_SOURCE_DIR}/src/youtube/qml/UploadDialog.qml")
   file(GLOB pages CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/help/*.md" "${CMAKE_SOURCE_DIR}/help/pictures/*")
   qt_add_resources(${target} "help" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/help"
     FILES ${pages} "${CMAKE_SOURCE_DIR}/help/contents.txt")

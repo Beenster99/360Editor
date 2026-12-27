@@ -34,6 +34,8 @@ add_subdirectory(src/slow)
 add_subdirectory(src/app)
 add_subdirectory(src/export)
 add_subdirectory(src/thumbnail)
+add_subdirectory(src/keys)
+add_subdirectory(src/youtube)
 add_subdirectory(src/publish)
 add_subdirectory(src/light)
 
