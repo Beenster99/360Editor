@@ -67,9 +67,9 @@ int main(int argc, char** argv) {
     Project& project = session.project;
     ThumbnailMaker& maker = session.thumbnail;
     QQuickWindow window;
-    window.resize(1280, 720);
+    window.resize(960, 540);  // the build server has no room for a window as large as the picture
     SphereView view(window.contentItem());
-    view.setSize({1280, 720});
+    view.setSize({960, 540});
     session.player.setView(&view);
     window.show();
     const QString still = QString::fromLocal8Bit(argv[1]), moving = QString::fromLocal8Bit(argv[2]);
@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
     const auto drawn = [&](const char* what) {
         int count = 0;
         const auto link = QObject::connect(&maker, &ThumbnailMaker::pictureChanged, [&] { ++count; });
-        QTest::qWaitFor([&] { return count > 0; }, 20000);
+        (void)QTest::qWaitFor([&] { return count > 0; }, 20000);
         QTest::qWait(400);  // later ones, after quick changes
         QObject::disconnect(link);
         CHECK(count > 0 && maker.error().isEmpty() && !maker.picture().isNull(), "%s: %s", what, qPrintable(maker.error()));
@@ -91,7 +91,7 @@ int main(int argc, char** argv) {
     const QImage first = drawn("draws the first picture");
     CHECK(!project.dirty() || !project.state().thumbnail, "looking is not a change");
     CHECK(first.size() == ThumbnailMaker::kShown, "at the size for the window");
-    const QImage window_ = window.grabWindow().convertToFormat(QImage::Format_RGB888).scaled(first.size());
+    const QImage window_ = window.grabWindow().convertToFormat(QImage::Format_RGB888).scaled(first.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     std::printf("against the preview: %.2f of 255\n", apart(first, window_));
     CHECK(apart(first, window_) < 3, "the same as the preview, the right way up: %.2f", apart(first, window_));
 
@@ -189,9 +189,9 @@ int main(int argc, char** argv) {
 
     // Several sections: a thumbnail stays with its picture, and falls back when that is gone.
     project.importClips({QUrl::fromLocalFile(moving)});
-    QTest::qWaitFor([&] { return project.mediaCount() == 2 && project.facts(moving).usable(); }, 20000);
+    (void)QTest::qWaitFor([&] { return project.mediaCount() == 2 && project.facts(moving).usable(); }, 20000);
     project.addToTimeline(1);
-    QTest::qWaitFor([&] { return project.sectionCount() == 2 && project.timelineReady(); }, 20000);
+    (void)QTest::qWaitFor([&] { return project.sectionCount() == 2 && project.timelineReady(); }, 20000);
     project.backToTimeline();
     maker.setTime(project.timelineLength() - 0.5);
     CHECK(maker.now().clip == project.state().sections[1].clip, "a moment of the second section");
