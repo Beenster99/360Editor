@@ -8,6 +8,7 @@
 #include "project/Recent.h"
 #include "project/Recovery.h"
 #include "reframe/AutoReframe.h"
+#include "reframe/TravelView.h"
 #include "speech/VoiceSwitch.h"
 #include "track/Tracker.h"
 
@@ -28,6 +29,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    TravelView travel{&player, &project};
 
     void give(QQmlContext* context);  // under the names the window knows
 

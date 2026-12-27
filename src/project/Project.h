@@ -236,6 +236,8 @@ public:
     void setTrack(CameraTrack track);  // all keyframes at once, in place of a followed subject too
     Q_INVOKABLE void goToKeyframe(int direction);              // -1 the one before, 1 the one after
     Q_INVOKABLE void applyPreset(int preset);                  // a ViewPreset
+    // Adds a ReadyMove as keyframes. A roll or turn begins at the playhead; the planets go at the start and the end.
+    Q_INVOKABLE void addReadyMove(int move, double seconds, bool otherWay = false);
 
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
@@ -247,7 +249,7 @@ public:
     void setFollowCalm(double calm);
     bool subjectCentred() const { return !following() || (here().follow->pan == 0 && here().follow->tilt == 0); }
     // Follows a new path. Framing and calmness carry over from the one before.
-    void setPath(std::shared_ptr<const SubjectPath> path);
+    void setPath(std::shared_ptr<const SubjectPath> path, bool fresh = false);  // `fresh` starts with the usual ones
     // While tracking runs: turns the view to the subject without changing the project. Call endLive when done.
     void showLive(const std::array<double, 3>& bodyDirection);
     void endLive();
