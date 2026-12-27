@@ -4,6 +4,8 @@
 
 **New**
 
+- Transcript: the app writes down what is said in your clips, in English. Click a word to go there, choose words and cut them from the video, and correct what it misheard. It runs on your own computer, after a one-time download of 661 MB
+- Captions made from the transcript. They follow every edit, in the look you choose, and can be saved as an .srt subtitle file for YouTube
 - Make a thumbnail for YouTube: choose a moment, or one that the app suggests, turn the 360 view to its best angle, add bold words and stronger colours, and save it at 3840 × 2160. Keep your looks as a style for the next video
 - Export for YouTube with one click: the size, format and quality that YouTube asks for. The app remembers it for your next video
 - Titles can have a black outline

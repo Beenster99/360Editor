@@ -1,5 +1,5 @@
 // What another editor needs to carry on with a project: a finished video of each section with some spare frames, the
-// titles as pictures, the music as sound files, and a timeline that puts them together.
+// titles as pictures, the captions as subtitles, the music as sound files, and a timeline that puts them together.
 #include "app/Session.h"
 #include "export/Handoff.h"
 
@@ -114,7 +114,8 @@ ExportTask Session::handoff(const ExportSettings& base, const QString& folder) {
         plan.sounds.push_back({file, whole, frames(m.at), from, std::min(frames(m.length), whole - from), frames(m.fadeIn), frames(m.fadeOut), m.volume});
     }
 
-    task.finish = [plan = std::move(plan), wanted = std::move(wanted), words = std::move(words), music = std::move(music), folder = task.folder](const std::vector<ExportResult>& made) mutable {
+    const QByteArray subtitles = project.state().captions.show && transcript.captionCount() > 0 ? transcript.subtitles() : QByteArray();
+    task.finish = [subtitles, plan = std::move(plan), wanted = std::move(wanted), words = std::move(words), music = std::move(music), folder = task.folder](const std::vector<ExportResult>& made) mutable {
         ExportResult r;
         bool shorter = false;
         for (size_t i = 0; i < plan.clips.size(); ++i) {
@@ -144,6 +145,11 @@ ExportTask Session::handoff(const ExportSettings& base, const QString& folder) {
         }
         for (size_t i = 0; i < music.size(); ++i)
             if (!writeSound(plan.sounds[i].file, *music[i].sound)) return fail(plan.sounds[i].file);
+        if (!subtitles.isEmpty()) {
+            const auto file = folder / "captions.srt";
+            QFile srt(QString::fromStdU16String(file.u16string()));
+            if (!srt.open(QIODevice::WriteOnly) || srt.write(subtitles) != subtitles.size() || !srt.flush()) return fail(file);
+        }
         r.output = folder / toPath(plan.name + " timeline.xml");
         QFile xml(QString::fromStdU16String(r.output.u16string()));
         const QByteArray text = writeTimeline(plan);

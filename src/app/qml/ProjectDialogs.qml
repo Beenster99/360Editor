@@ -22,6 +22,10 @@ Item {
     function isProject(file) { return file.toString().toLowerCase().endsWith(".360project") }
     function importClips() { importer.open() }
     function addMusic() { music.open() }
+    function saveSubtitles() {
+        subtitles.selectedFile = transcript.suggestedFile()
+        subtitles.open()
+    }
     function addRides() { rides.open() }
     function isRide(file) { return /\.(gpx|fit|tcx)$/i.test(file) }
     // Clips join the project that is open. A project replaces it.
@@ -79,6 +83,14 @@ Item {
         fileMode: FileDialog.OpenFiles
         nameFilters: [qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)"), qsTr("All files (*)")]
         onAccepted: project.addMusic(selectedFiles)
+    }
+    FileDialog {
+        id: subtitles
+        title: qsTr("Save subtitles")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "srt"
+        nameFilters: [qsTr("Subtitles (*.srt)")]
+        onAccepted: transcript.saveSubtitles(selectedFile)
     }
     FileDialog {
         id: rides

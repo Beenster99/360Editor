@@ -180,6 +180,25 @@ Title readTitle(const QJsonObject& o) {
     return t;
 }
 
+QJsonObject writeCaptions(const CaptionStyle& c) {
+    return {{"show", c.show}, {"amount", c.amount}, {"size", c.size}, {"rise", c.rise}, {"font", c.font}, {"bold", c.bold},
+            {"color", c.color.name()}, {"back", kBackNames[int(c.back)]}};
+}
+
+CaptionStyle readCaptions(const QJsonObject& o) {
+    CaptionStyle c;
+    c.show = o["show"].toBool();
+    c.amount = std::clamp(o["amount"].toInt(), 0, 2);
+    c.size = std::clamp(o["size"].toDouble(c.size), 2.0, 15.0);
+    c.rise = std::clamp(o["rise"].toDouble(c.rise), 0.0, 90.0);
+    c.font = o["font"].toString();
+    c.bold = o["bold"].toBool(c.bold);
+    if (const QColor color = QColor::fromString(o["color"].toString()); color.isValid()) c.color = color;
+    for (int b = 0; b < kTitleBackCount; ++b)
+        if (o["back"].toString() == QLatin1String(kBackNames[b])) c.back = TitleBack(b);
+    return c;
+}
+
 QJsonObject writeThumbnail(const Thumbnail& t, const QDir& folder) {
     QJsonArray words;
     for (const Title& w : t.words) words.append(writeTitle(w));
@@ -262,7 +281,7 @@ bool usable(const Output& o) {
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.gps.files.empty() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
     int format = kFormat;
     if (single) {
@@ -281,6 +300,7 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         QJsonArray music;
         for (const Music& m : s.music) music.append(writeMusic(m, folder));
         if (!music.isEmpty()) root["music"] = music;
+        if (s.captions != CaptionStyle()) root["captions"] = writeCaptions(s.captions);
         if (!s.gps.files.empty()) root["gps"] = writeGps(s.gps, folder);
         root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
     }
@@ -345,6 +365,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
     for (const auto& v : root["music"].toArray())
         if (Music m = readMusic(v.toObject(), folder); !m.file.isEmpty()) s.music.push_back(std::move(m));
+    if (root["captions"].isObject()) s.captions = readCaptions(root["captions"].toObject());
     s.gps = readGps(root["gps"].toObject(), folder);
     if (s.media.empty() && !root["media"].isArray()) {
         error = damaged;

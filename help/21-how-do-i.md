@@ -33,6 +33,10 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)
 
+**Cut out what I said wrong.** Open the [transcript](25-transcript), drag over the words and choose **Cut from the video**.
+
+**Show what I say as text.** Open the [transcript](25-transcript#captions), have it written down, then turn on **Show captions in the video**.
+
 **Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps. If it looks jerky, [have extra frames made](15-speed#make-slow-motion-smooth).
 
 **Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. For a wide version as well, tick both shapes when you [export](06-export#several-shapes-from-one-edit).
@@ -81,6 +85,5 @@ Short answers to common wishes, with a link to the page that says more.
 
 - Two pictures at the same time, such as a small one in the corner
 - Playing backwards, or freezing one picture
-- Captions made from what you say
 - Taking wind or engine noise out of the sound
 - Exporting in HDR
