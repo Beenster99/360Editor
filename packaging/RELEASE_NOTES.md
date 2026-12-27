@@ -15,6 +15,7 @@
 
 **Fixed**
 
+- Opening a 360 clip no longer closes the app when its name or folder has letters from another script, such as Japanese or Greek
 - A title that you type or change shows in the picture at once. Before, a new one was an empty box until you moved on, because it fades in
 
 ## Version 0.5.0
