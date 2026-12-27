@@ -107,6 +107,7 @@ struct Scene {
     double move;  // pixels of the clip a picture
     double better, colour;  // decibels at least
     double wide = 0;
+    Framing framing = {};
 };
 
 int main(int argc, char** argv) {
@@ -121,6 +122,7 @@ int main(int argc, char** argv) {
                            Scene{"passing", Projection::Flat, 640, 360, 0.05, 0, 5.3, 4.5, 8},
                            Scene{"turning", Projection::Equirect, 2048, 1024, 0.05, 1.7, 0, 4.5, 8},
                            Scene{"turning, wide", Projection::Equirect, 2048, 1024, 0.05, 1.7, 0, 3.5, 7, 1},
+                           Scene{"turning, framed", Projection::Equirect, 2048, 1024, 0.05, 1.7, 0, 4.5, 8, 0, {40, 25, 1.5}},
                            Scene{"light noise", Projection::Equirect, 2048, 1024, 0.02, 1.7, 0, 2, 5},
                            Scene{"heavy noise", Projection::Equirect, 2048, 1024, 0.1, 1.7, 0, 7, 9}}) {
         auto clip = std::make_shared<ClipInfo>();
@@ -132,6 +134,7 @@ int main(int argc, char** argv) {
             l.frames.time = i / 30.0;
             l.frames.picture[0] = made(s.w, s.h, s.move * i / s.w, noise, unsigned(i + 1));
             l.pose = {i * s.turn, i * s.turn / 5, 0, s.wide > 0 ? 130.0 : 90.0, s.wide};
+            l.framing = s.framing;
             return l;
         };
         Drawn wanted, noisy, cleaned;
