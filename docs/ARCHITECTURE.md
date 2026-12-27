@@ -35,7 +35,7 @@ The owner's camera is an Osmo 360 II. Checked on two real 8K clips (24 and 60 fp
 field layout, front lens in the first video track. The calibration measures both lenses from the front lens, not from the body;
 `readDjiSphereModel` turns that into our body axes. OpenOSV sees such a clip as an Avata 360,
 and its `AttitudeTrack` applies that drone's `productMount()`; `Stabilizer::load` takes it off again. Every mode shows
-the whole lens picture, only smaller: scale 1 at 3840, 0.25 in the .LRF, and by the same rule 0.5 at 1920 (slow motion). The focal length in the clip
+the whole lens picture, only smaller: scale 1 at 3840, 0.5 at 1920 (slow motion), 0.25 in the .LRF, each checked on a real clip. The focal length in the clip
 header is 17% off in slow motion, so only the calibration is used. 6K modes have not been checked.
 
 ## Stabilisation
