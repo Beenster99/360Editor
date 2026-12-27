@@ -4,6 +4,9 @@
 
 **New**
 
+- A new window, laid out like other video editors: menus at the top, the play buttons under the picture, settings in tabs on the right, and a timeline at the bottom with a row each for the video, the camera and tracking
+- A timeline that you can zoom
+- Every command has a button or a menu entry. The single-letter keys are gone, so a stray key press can't change your edit
 - Track a subject: click a person or an object and the view follows it, also from one lens to the other. If it is lost, pick it again and tracking carries on from there. Turn the result into keyframes to edit it by hand. It runs on your own computer; nothing is sent anywhere
 
 **Improved**

@@ -1,6 +1,6 @@
 # Steadying the picture
 
-DJI 360 clips record how the camera moved. **Stabilise**, in the panel on the right, uses that to hold the picture steady. It never crops the picture.
+DJI 360 clips record how the camera moved. The **Steady** tab on the right uses that to hold the picture steady. It never crops the picture.
 
 | Setting | What it does |
 | --- | --- |

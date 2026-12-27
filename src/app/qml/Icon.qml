@@ -1,0 +1,55 @@
+import QtQuick
+import QtQuick.Shapes
+import "."
+
+// Line icons drawn on a 24 x 24 grid, so that they stay sharp at any screen scale.
+Item {
+    id: root
+    property string name
+    property color color: Theme.text
+    readonly property var paths: ({
+        undo: "M9 6 L4 11 L9 16 M4 11 H14 A5.5 5.5 0 0 1 14 20 H11",
+        redo: "M15 6 L20 11 L15 16 M20 11 H10 A5.5 5.5 0 0 0 10 20 H13",
+        play: "M8 5 L19 12 L8 19 Z",
+        pause: "M8 5 V19 M16 5 V19",
+        back: "M15 6 L7 12 L15 18 Z M18 6 V18",
+        forward: "M9 6 L17 12 L9 18 Z M6 6 V18",
+        start: "M18 6 L9 12 L18 18 Z M6 6 V18",
+        end: "M6 6 L15 12 L6 18 Z M18 6 V18",
+        volume: "M4 10 V14 H8 L13 18 V6 L8 10 Z M16 9 A4.5 4.5 0 0 1 16 15 M18.5 6.5 A8 8 0 0 1 18.5 17.5",
+        muted: "M4 10 V14 H8 L13 18 V6 L8 10 Z M16.5 9.5 L21 14.5 M21 9.5 L16.5 14.5",
+        keyAdd: "M10 7 L16 13 L10 19 L4 13 Z M19 3 V9 M16 6 H22",
+        keyRemove: "M10 7 L16 13 L10 19 L4 13 Z M16 6 H22",
+        previous: "M14 6 L8 12 L14 18",
+        next: "M10 6 L16 12 L10 18",
+        trimStart: "M10 4 H6 V20 H10 M20 12 H11 M14 8.5 L10.5 12 L14 15.5",
+        trimEnd: "M14 4 H18 V20 H14 M4 12 H13 M10 8.5 L13.5 12 L10 15.5",
+        clear: "M6 6 L18 18 M18 6 L6 18",
+        zoomIn: "M11 5 A6 6 0 1 1 10.99 5 Z M15.5 15.5 L20 20 M8.5 11 H13.5 M11 8.5 V13.5",
+        zoomOut: "M11 5 A6 6 0 1 1 10.99 5 Z M15.5 15.5 L20 20 M8.5 11 H13.5",
+        fit: "M4 6 V18 M20 6 V18 M7 12 H17 M9.5 9.5 L7 12 L9.5 14.5 M14.5 9.5 L17 12 L14.5 14.5",
+        view: "M12 4 A8 8 0 1 1 11.99 4 Z M4 12 H20 M12 4 A4 8 0 0 0 12 20 M12 4 A4 8 0 0 1 12 20",
+        track: "M4 8 V4 H8 M16 4 H20 V8 M20 16 V20 H16 M8 20 H4 V16 M12 9 A3 3 0 1 1 11.99 9 Z",
+        steady: "M3 12 H7 M17 12 H21 M7 12 A5 5 0 0 1 17 12 M9 12 H15 M12 12 V16",
+        clip: "M4 5 H20 V19 H4 Z M8 5 V19 M16 5 V19 M4 9.7 H8 M4 14.3 H8 M16 9.7 H20 M16 14.3 H20",
+        "export": "M12 15 V4 M8 8 L12 4 L16 8 M5 14 V20 H19 V14",
+        save: "M5 4 H16 L20 8 V20 H4 V4 Z M8 4 V9 H15 V4 M8 20 V14 H16 V20",
+        tick: "M6 12.5 L10.5 17 L18 8",
+        open: "M3 19 V5 H9 L11 8 H20 V19 Z"
+    })
+    implicitWidth: 20; implicitHeight: 20
+    Shape {
+        width: 24; height: 24
+        scale: root.width / 24
+        transformOrigin: Item.TopLeft
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: root.color
+            strokeWidth: 1.8
+            fillColor: root.name === "play" ? root.color : "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathSvg { path: root.paths[root.name] ?? "" }
+        }
+    }
+}

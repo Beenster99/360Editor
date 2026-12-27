@@ -1,0 +1,80 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "."
+
+// The settings of the clip, one tab for each kind. A new feature adds a tab here and a page below.
+Rectangle {
+    id: root
+    required property var view
+    color: Theme.panel
+    readonly property var tabs: [
+        { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
+        { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
+        { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true },
+        { id: "clip", name: qsTr("Clip"), help: "04-problems", only360: false }
+    ]
+    readonly property var shown: tabs.filter(t => player.is360 || !t.only360)
+    property string chosen: "view"
+    readonly property var tab: shown.find(t => t.id === chosen) ?? shown[0]
+
+    component Page: ColumnLayout {
+        property string page
+        visible: root.tab.id === page
+        Layout.fillWidth: true
+        Layout.margins: 16
+        spacing: Theme.gap
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.margins: 6
+            spacing: 2
+            Repeater {
+                model: root.shown
+                IconButton {
+                    required property var modelData
+                    stacked: true
+                    symbol: modelData.id
+                    text: modelData.name
+                    checked: root.tab.id === modelData.id
+                    Accessible.role: Accessible.PageTab
+                    onClicked: root.chosen = modelData.id
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Rectangle { visible: parent.checked; anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } width: 28; height: 2; radius: 1; color: Theme.accent }
+                }
+            }
+        }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: availableWidth
+            ColumnLayout {
+                width: parent.width
+                Page {
+                    page: "view"
+                    ViewPresets { Layout.fillWidth: true }
+                    Label { text: qsTr("Camera"); color: Theme.text; font.bold: true; Layout.topMargin: 4 }
+                    LabelledSlider { label: qsTr("Pan"); from: -180; to: 180; value: root.view.yaw; onMoved: v => root.view.yaw = v; Layout.fillWidth: true }
+                    LabelledSlider { label: qsTr("Tilt"); from: -90; to: 90; value: root.view.pitch; onMoved: v => root.view.pitch = v; Layout.fillWidth: true }
+                    LabelledSlider { label: qsTr("Roll"); from: -180; to: 180; value: root.view.roll; onMoved: v => root.view.roll = v; Layout.fillWidth: true }
+                    LabelledSlider { label: qsTr("Field of view"); from: 20; to: root.view.maxFov; value: root.view.fov; onMoved: v => root.view.fov = v; Layout.fillWidth: true }
+                    LabelledSlider { label: qsTr("Soften edges"); unit: "%"; from: 0; to: 100; value: Math.min(100, root.view.wide * 100); onMoved: v => root.view.wide = v / 100; Layout.fillWidth: true }
+                    PushButton { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
+                }
+                Page { page: "track"; TrackPanel { Layout.fillWidth: true } }
+                Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
+                Page {
+                    page: "clip"
+                    ClipPanel { Layout.fillWidth: true }
+                    JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
+                }
+            }
+        }
+    }
+}

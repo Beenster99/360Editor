@@ -2,13 +2,16 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property color window: "#15171a"
-    readonly property color panel: "#1e2126"
+    readonly property color window: "#121417"
+    readonly property color panel: "#1c1f24"
     readonly property color raised: "#2a2e35"
-    readonly property color line: "#343942"
+    readonly property color line: "#3a3f49"
     readonly property color text: "#e8eaed"
     readonly property color quiet: "#a3a9b3"
     readonly property color accent: "#4c9ffe"
     readonly property color warning: "#f0b35a"
+    readonly property color clip: "#27507d"      // the clip on the timeline
+    readonly property color follow: "#3f9d78"    // the part that follows a subject
+    readonly property color playhead: "#ff6259"
     readonly property int gap: 12
 }

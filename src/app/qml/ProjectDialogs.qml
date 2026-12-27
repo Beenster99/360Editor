@@ -93,15 +93,4 @@ Item {
             missing.open()
         }
     }
-
-    Shortcut { sequences: [StandardKey.Save]; onActivated: root.save() }
-    Shortcut { sequence: "Ctrl+Shift+S"; onActivated: root.saveAs() }
-    Shortcut { sequences: [StandardKey.Undo]; onActivated: project.undo() }
-    Shortcut { sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]; onActivated: project.redo() }
-    Shortcut { sequence: "K"; onActivated: project.addKeyframe() }
-    Shortcut { sequence: "Delete"; onActivated: project.removeKeyframe(project.currentKey) }
-    Shortcut { sequence: ","; onActivated: project.goToKeyframe(-1) }
-    Shortcut { sequence: "."; onActivated: project.goToKeyframe(1) }
-    Shortcut { sequence: "I"; onActivated: project.trimStartHere() }
-    Shortcut { sequence: "O"; onActivated: project.trimEndHere() }
 }
