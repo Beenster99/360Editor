@@ -5,6 +5,7 @@
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "highlights/Highlights.h"
+#include "light/LightCopies.h"
 #include "project/Project.h"
 #include "project/Recent.h"
 #include "project/Recovery.h"
@@ -33,6 +34,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    LightCopies light{&player, &project};
     Highlights highlights{&player, &project};
     TravelView travel{&player, &project};
 

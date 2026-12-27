@@ -79,6 +79,9 @@ Rectangle {
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         ScrollView {
+            // Every page starts at its top, also when the one before was scrolled down.
+            readonly property string page: root.titled ? "title" : root.musical ? "music" : root.tab.id
+            onPageChanged: contentItem.contentY = 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -115,6 +118,7 @@ Rectangle {
                     SpeedPanel { Layout.fillWidth: true }
                     FramingPanel { visible: !player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
                     ClipPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
+                    LightPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
                     JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
             }

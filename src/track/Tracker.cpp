@@ -183,7 +183,7 @@ void Tracker::onNews() {
     m_secondsLeft = spent > 3 ? spent * (1 - m_progress) / m_progress : -1;
     m_hidden = !s.seen;
     m_showing = true;
-    if (!m_player->usingProxy()) m_player->show(news->frames);
+    if (m_player->usingOriginal()) m_player->show(news->frames);
     m_project->showLive(s.body);
     m_showing = false;
     if (const auto* view = m_player->view())

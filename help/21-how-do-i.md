@@ -39,6 +39,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Export several videos overnight.** Use **Add to queue** for each, then **Start**. [More](06-export#the-queue)
 
+**Make 8K footage easier to edit.** Choose **Make light copies** in the **Playback** menu. The export still uses your originals. [More](03-playback#light-copies)
+
 ## Sound
 
 **Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.

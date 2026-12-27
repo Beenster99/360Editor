@@ -129,6 +129,8 @@ MenuBar {
         Action { text: qsTr("Forward one frame"); shortcut: "Right"; enabled: player.loaded; onTriggered: project.step(1) }
         Action { text: qsTr("Go to the start"); shortcut: "Home"; enabled: player.loaded; onTriggered: project.goTo(0) }
         Action { text: qsTr("Go to the end"); shortcut: "End"; enabled: player.loaded; onTriggered: project.goTo(project.length) }
+        Line {}
+        Action { text: light.making ? qsTr("Stop making light copies") : qsTr("Make light copies"); enabled: light.making || (light.large > light.ready && !light.deleting); onTriggered: light.making ? light.stop() : light.make() }
     }
     Drop {
         title: qsTr("Help")

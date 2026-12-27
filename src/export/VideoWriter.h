@@ -37,11 +37,15 @@ struct WriterOptions {
     bool sound = true;      // 16-bit stereo at ClipReader::kAudioRate goes in, AAC comes out, or the same samples for ProRes
     bool sphere = false;    // the pictures are 360 panoramas, and the file says so
     std::string encoder;    // an FFmpeg encoder to use instead of choosing one; for tests
+    // For a light copy: every picture brings its own time, keyframes come twice as often, and the sound stays as it is.
+    // The file is a .mov.
+    bool ownTimes = false;
 };
 
 class VideoWriter {
 public:
     // Returns nullptr and sets `error` to a sentence fit to show a person.
+    // Not for the window's thread: Windows' encoders undo the COM set-up that Qt needs there.
     static std::unique_ptr<VideoWriter> open(const std::filesystem::path& file, const WriterOptions& options,
                                              std::string& error);
     ~VideoWriter();
@@ -49,7 +53,8 @@ public:
     // What is doing the encoding, for display.
     const std::string& encoderName() const;
     // The next picture, in layoutFor(codec): BT.709 limited range, no gaps between rows.
-    bool writePicture(const uint8_t* pixels, std::string& error);
+    // `seconds` is when it shows, for ownTimes only.
+    bool writePicture(const uint8_t* pixels, std::string& error, double seconds = 0);
     // The next samples, interleaved.
     bool writeSound(const int16_t* samples, size_t frames, std::string& error);
     // Must succeed for the file to be playable.

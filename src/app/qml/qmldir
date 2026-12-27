@@ -15,6 +15,7 @@ TrackOverlay 1.0 TrackOverlay.qml
 EditorMenu 1.0 EditorMenu.qml
 Inspector 1.0 Inspector.qml
 ClipPanel 1.0 ClipPanel.qml
+LightPanel 1.0 LightPanel.qml
 ChangePopup 1.0 ChangePopup.qml
 Timeline 1.0 Timeline.qml
 Icon 1.0 Icon.qml
