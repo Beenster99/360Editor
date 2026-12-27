@@ -71,6 +71,7 @@ Session::Session() {
     });
     connect(&tracker, &Tracker::stateChanged, this, &Session::showLensAndEffects);
     exporter.setParts([this](const QString& shape) { return parts(shape); });
+    exporter.setHandoff([this](const ExportSettings& base, const QString& folder) { return handoff(base, folder); });
     exporter.setOverlays([this](const QString& shape) { return overlays(shape); });
     describe();
 }
@@ -91,7 +92,7 @@ void Session::describe() {
     const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
     const auto& sections = project.state().sections;
     const bool sphere = std::any_of(sections.begin(), sections.end(), [&](const Section& s) { return project.facts(s.clip).is360; });
-    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere});
+    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount()});
 }
 
 void Session::showLensAndEffects() {

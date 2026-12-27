@@ -60,6 +60,7 @@ ApplicationWindow {
                 onSaveWanted: files.save()
                 onSaveAsWanted: files.saveAs()
                 onExportWanted: exportDialog.open()
+                onHandoffWanted: exportDialog.openForEditor()
                 onQueueWanted: exportQueue.open()
                 onMusicWanted: files.addMusic()
                 onChangeWanted: timeline.editNearestCut()

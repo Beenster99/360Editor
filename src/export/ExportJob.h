@@ -79,4 +79,13 @@ using ExportProgress = std::function<void(int64_t done, int64_t total, const std
 ExportResult runExport(const ExportSettings& settings, QOffscreenSurface* surface, const std::atomic<bool>& cancel,
                        const ExportProgress& progress);
 
+// One video, or several and something made from them in a folder of their own.
+struct ExportTask {
+    std::vector<ExportSettings> steps;
+    std::filesystem::path folder;  // made for this, and taken away again if anything goes wrong; empty for a single video
+    // Called once every step has worked, with their results. Its result, and its error, are those of the whole.
+    std::function<ExportResult(const std::vector<ExportResult>&)> finish;
+};
+ExportResult runTask(const ExportTask& task, QOffscreenSurface* surface, const std::atomic<bool>& cancel, const ExportProgress& progress);
+
 }  // namespace e360

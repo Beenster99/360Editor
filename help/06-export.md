@@ -1,5 +1,5 @@
 # Exporting a video
-<!-- also: render save video output mp4 codec bitrate share youtube hevc 4k prores queue batch several vertical tall wide shorts reels vr headset spherical equirectangular panorama -->
+<!-- also: render save video output mp4 codec bitrate share youtube hevc 4k prores queue batch several vertical tall wide shorts reels vr headset spherical equirectangular panorama davinci resolve premiere pro xml timeline handoff hand over edit elsewhere -->
 
 Exporting turns the view you have chosen into an ordinary video that any editor can open. Your original clip is not changed.
 
@@ -45,6 +45,21 @@ Tick **360 video** to make a video in which the viewer looks around, in a headse
 - Steadying, colours, transitions, music and titles are kept. Titles and ordinary video hang in front of the viewer like a screen. The effects that work from the edges or blur the picture are left out.
 - Choose **8K** or **5.7K** with **H.265**. A viewer sees only a small part at a time, so a small size looks soft. **H.264** goes no further than 4K.
 - The file says that it is a 360 video, so players and websites should recognise it. YouTube needs some time after the upload before you can look around.
+
+## For another editor
+
+To finish a film in DaVinci Resolve or Premiere Pro, choose **For another editor** at the top of the export window, or **Export for another editor** in the **File** menu. It makes a folder with:
+
+- a video of each section, numbered in the order of the timeline, with your view, colours, effects, speed and volume in it
+- your titles as see-through pictures, and your music as sound files
+- a timeline, a file that ends in **timeline.xml**, that puts them all in their places
+
+**In DaVinci Resolve**, choose **File**, **Import**, **Timeline**, and then the timeline file. **In Premiere Pro**, choose **File**, **Import**. Keep the folder where it is afterwards, because the other editor reads the videos from it.
+
+- Each video has up to a second more at both ends than your edit uses, so that you can still move a cut. There is no more where the clip itself ends, beside a fade through black or white, or in a section that changes speed on the way.
+- A dissolve stays a dissolve that you can change. A wipe becomes a dissolve. Where a clip has too little left beyond the cut the dissolve gets shorter, and the queue tells you.
+- Titles can be moved and trimmed, but their words can't be changed there. Do that here first.
+- For the format, **ProRes 422 HQ** keeps the most and is quick to edit. If the other editor can't open the videos, try **H.264**.
 
 ## The queue
 

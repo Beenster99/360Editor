@@ -33,6 +33,8 @@ class Exporter : public QObject {
     // The shapes to make, one file for each: "16:9", "9:16", "1:1" and "360". Never empty.
     Q_PROPERTY(QStringList shapes READ shapes NOTIFY settingsChanged)
     Q_PROPERTY(bool canSphere READ canSphere NOTIFY settingsChanged)  // there is 360 footage to make a 360 video of
+    // Instead of a finished video: a folder for another editor, with a video of each section and a timeline.
+    Q_PROPERTY(bool handoff READ handoff WRITE setHandoff NOTIFY settingsChanged)
     Q_PROPERTY(double seconds READ seconds NOTIFY settingsChanged)
     Q_PROPERTY(double megabytes READ megabytes NOTIFY settingsChanged)  // an estimate, of all files together
     // False until every clip and its motion data have been read.
@@ -60,6 +62,7 @@ public:
         int lines = 2160;  // what the project asks for: the shorter side, and the frame rate or 0 for that of the footage
         double rate = 0;
         bool sphere = false;  // some of it is 360 footage
+        int sections = 1;
         bool operator==(const Subject&) const = default;
     };
     void setSubject(const Subject& s);
@@ -70,6 +73,8 @@ public:
     void setParts(std::function<std::vector<ExportPart>(const QString& shape)> parts) { m_parts = std::move(parts); }
     // May set a warning for the person to see at the end.
     void setMusic(std::function<SoundBed(std::string& warning)> music) { m_music = std::move(music); }
+    // Asked for everything when a folder for another editor joins the queue. The settings have no parts yet.
+    void setHandoff(std::function<ExportTask(const ExportSettings& base, const QString& folder)> handoff) { m_makeHandoff = std::move(handoff); }
     void setOverlays(std::function<OverlaysAt(const QString& shape)> overlays) { m_overlays = std::move(overlays); }
 
     QStringList sizes() const;
@@ -93,6 +98,8 @@ public:
     void setSound(bool v) { change(m_sound, v); }
     QStringList shapes() const { return m_shapes; }
     Q_INVOKABLE void setShape(const QString& shape, bool wanted);  // the last one stays
+    bool handoff() const { return m_handoff; }
+    void setHandoff(bool v);
     bool canSphere() const { return m_subject.sphere; }
     double seconds() const { return m_subject.seconds; }
     double megabytes() const;
@@ -100,7 +107,8 @@ public:
 
     // An unused name in the Videos folder.
     Q_INVOKABLE QUrl suggestedFile() const;
-    // What add() makes when asked for this file: the file itself, or one beside it for each shape. Each has: file, name, detail.
+    // What add() makes when asked for this file: the file itself, or one beside it for each shape.
+    // For another editor it is a folder, in the same place. Each has: file, name, detail.
     Q_INVOKABLE QVariantList filesFor(const QUrl& file) const;
     Q_INVOKABLE double freeMegabytes(const QUrl& file) const;  // -1 when unknown
 
@@ -137,9 +145,9 @@ private:
     enum class State { Waiting, Running, Done, Failed, Stopped };
     struct Job {
         int id = 0;
-        std::shared_ptr<const ExportSettings> settings;  // null once it is done
+        std::shared_ptr<const ExportTask> task;  // null once it is done
         QUrl file;
-        QString detail, problem;
+        QString name, detail, problem;
         State state = State::Waiting;
     };
     template <class T>
@@ -161,6 +169,8 @@ private:
     std::function<std::vector<ExportPart>(const QString&)> m_parts;
     std::function<OverlaysAt(const QString&)> m_overlays;
     std::function<SoundBed(std::string&)> m_music;
+    std::function<ExportTask(const ExportSettings&, const QString&)> m_makeHandoff;
+    bool m_handoff = false;
     int m_size = 0, m_rate = 0, m_quality = 1;
     VideoCodec m_codec = VideoCodec::H265;
     bool m_sound = true;

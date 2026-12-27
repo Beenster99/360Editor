@@ -36,6 +36,8 @@ public:
     // What an export in one of Exporter's shapes is made of.
     std::vector<ExportPart> parts(const QString& shape);
     OverlaysAt overlays(const QString& shape) const;
+    // The same for another editor: a new folder with parts and a timeline. `base` says how the videos are made.
+    ExportTask handoff(const ExportSettings& base, const QString& folder);
 
 private:
     void describe();  // the timeline to the exporter

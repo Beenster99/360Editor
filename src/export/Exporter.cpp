@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <span>
+#include <utility>
 
 namespace e360 {
 namespace {
@@ -56,7 +57,9 @@ void Exporter::matchProject() {
     };
     setSize(nearest(kShortSide, m_subject.lines));
     setRate(m_subject.rate > 0 ? 1 + nearest(std::span(kRates).subspan(1), m_subject.rate) : 0);
+    m_handoff = false;
     change(m_shapes, {m_subject.shape});
+    emit settingsChanged();
 }
 
 QList<int> Exporter::sizeLines() const { return {std::begin(kShortSide), std::end(kShortSide)}; }
@@ -80,6 +83,11 @@ void Exporter::setShape(const QString& shape, bool wanted) {
         if (s == shape ? wanted && (s != kSphere || m_subject.sphere) : m_shapes.contains(s)) shapes << s;
     if (shapes.isEmpty()) shapes << (shape == kSphere ? m_subject.shape : shape);
     change(m_shapes, shapes);
+}
+
+void Exporter::setHandoff(bool v) {
+    if (v) change(m_shapes, {m_subject.shape});
+    change(m_handoff, v);
 }
 
 QStringList Exporter::sizes() const {
@@ -130,8 +138,9 @@ int64_t Exporter::bitRate(const QString& shape) const {
 }
 
 double Exporter::megabytes() const {
+    // For another editor, each section has up to a second more at both ends.
     double sum = 0;
-    for (const QString& shape : m_shapes) sum += seconds() * (double(bitRate(shape)) + (!m_sound ? 0 : m_codec == VideoCodec::ProRes ? 1536e3 : 256e3)) / 8e6;
+    for (const QString& shape : m_shapes) sum += (seconds() + (m_handoff ? 2 * m_subject.sections : 0)) * (double(bitRate(shape)) + (!m_sound ? 0 : m_codec == VideoCodec::ProRes ? 1536e3 : 256e3)) / 8e6;
     return sum;
 }
 
@@ -151,6 +160,10 @@ QVariantList Exporter::filesFor(const QUrl& file) const {
     QVariantList out;
     const QFileInfo info(file.toLocalFile());
     const QString base = info.path() + '/' + info.completeBaseName();
+    if (m_handoff) {
+        const QString name = unused(info.path() + '/' + m_subject.name + tr(" for editing"), {}, [this](const QUrl& f) { return promised(f); });
+        return {QVariantMap{{"file", QUrl::fromLocalFile(name)}, {"name", QFileInfo(name).fileName()}, {"detail", detailOf(m_subject.shape)}, {"shape", m_subject.shape}}};
+    }
     for (const QString& shape : m_shapes) {
         // The person chose the name of a single file, and has been asked about writing over one that is there.
         QString name = info.filePath();
@@ -177,7 +190,7 @@ QVariantList Exporter::queue() const {
     QVariantList out;
     for (const Job& j : m_queue) {
         const QFileInfo f(j.file.toLocalFile());
-        out << QVariantMap{{"name", f.fileName()}, {"folder", QDir::toNativeSeparators(f.path())}, {"detail", j.detail},
+        out << QVariantMap{{"name", j.name}, {"folder", QDir::toNativeSeparators(f.path())}, {"detail", j.detail},
                            {"state", QString::fromLatin1(kStates[int(j.state)])}, {"problem", j.problem}, {"file", j.file}};
     }
     return out;
@@ -190,8 +203,10 @@ void Exporter::add(const QUrl& file) {
     for (const QVariant& one : filesFor(file)) {
         const QString shape = one.toMap()["shape"].toString();
         ExportSettings s;
-        if (m_parts) s.parts = m_parts(shape);
-        if (m_overlays) s.overlays = m_overlays(shape);
+        if (!m_handoff) {
+            if (m_parts) s.parts = m_parts(shape);
+            if (m_overlays) s.overlays = m_overlays(shape);
+        }
         if (m_music) s.music = m_music(s.warning);
         const QSize p = pixels(shape, m_size);
         s.output = toPath(one.toMap()["file"].toUrl());
@@ -205,7 +220,15 @@ void Exporter::add(const QUrl& file) {
         s.encoder = m_forcedEncoder;
         Job job;
         job.id = ++m_lastId;
-        job.settings = std::make_shared<const ExportSettings>(std::move(s));
+        job.name = one.toMap()["name"].toString();
+        ExportTask task;
+        if (m_handoff && m_makeHandoff) {
+            s.music = {};  // it goes along as files
+            const std::string warning = std::exchange(s.warning, {});
+            task = m_makeHandoff(s, one.toMap()["file"].toUrl().toLocalFile());
+            if (!task.steps.empty()) task.steps.front().warning = warning;
+        } else task.steps.push_back(std::move(s));
+        job.task = std::make_shared<const ExportTask>(std::move(task));
         job.file = one.toMap()["file"].toUrl();
         job.detail = one.toMap()["detail"].toString();
         m_queue.push_back(std::move(job));
@@ -239,7 +262,7 @@ void Exporter::next() {
     emit queueChanged();
     emit runningChanged();
     emit progressChanged();
-    m_thread = std::thread([this, s = job->settings] {
+    m_thread = std::thread([this, task = job->task] {
         QElapsedTimer sinceReport;
         const auto progress = [&](int64_t done, int64_t total, const std::string& encoder) {
             if (sinceReport.isValid() && sinceReport.elapsed() < 100 && done < total) return;
@@ -247,7 +270,7 @@ void Exporter::next() {
             QMetaObject::invokeMethod(this, [=, this, name = QString::fromStdString(encoder)] { onProgress(done, total, name); },
                                       Qt::QueuedConnection);
         };
-        const ExportResult r = runExport(*s, m_surface.get(), m_cancel, progress);
+        const ExportResult r = runTask(*task, m_surface.get(), m_cancel, progress);
         QMetaObject::invokeMethod(this, [this, r] { onFinished(r); }, Qt::QueuedConnection);
     });
 }
@@ -308,7 +331,8 @@ void Exporter::onFinished(const ExportResult& r) {
         job->problem = r.ok ? m_warning : m_error;
         if (r.ok) {
             job->file = m_result;
-            job->settings.reset();  // it may hold on to a lot
+            job->name = QFileInfo(m_result.toLocalFile()).fileName();
+            job->task.reset();  // it may hold on to a lot
         }
         if (m_forget && !r.ok) m_queue.erase(job);
     }

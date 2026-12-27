@@ -203,7 +203,11 @@ card until they are drawn (see `PictureTextures`); finished frames come back thr
 drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is BT.709:
 8 bits, or 10 as H.265 in an .mp4 or ProRes 422 HQ in a .mov. FFmpeg's `prores_ks` makes ProRes on the processor.
 
-The queue is a list of finished `ExportSettings`, so nothing in it depends on the project any more. It lives only as long as the program.
+The queue is a list of `ExportTask`s with finished `ExportSettings`, so nothing in it depends on the project any more. It lives only as long as the program.
+
+A task for another editor has a step for each section and then `finish`, all in a new folder that is removed if any of it fails.
+`Session::handoff` (`app/Handoff.cpp`) plans it; `writeTimeline` (`export/Handoff.h`) writes Final Cut Pro 7 XML, which Resolve and Premiere
+Pro import. A clip whose end lies under a transition has -1 there, and its in and out points reach to the far side of the transition.
 
 The shape of an export is one of `16:9`, `9:16`, `1:1` and `360`; `Session::parts(shape)` and `overlays(shape)` say what it is made of.
 A section's `Framing` for a shape is in its settings as `frame.<shape>.…`. `makeUniforms` puts it on top of the camera, so keyframes and
@@ -213,6 +217,7 @@ For `360` every camera gives `kWholeSphere`, and `view.frag` draws the scene as 
 
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
 Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`, and `--export-shape` with one of the shapes above.
+`--hand-over <folder>` instead of `--export` makes the folder for another editor inside that one.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
 
 ## Help

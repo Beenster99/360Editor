@@ -199,6 +199,7 @@ public:
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
     // How loud the file is, 0 to 1, in `count` steps between two of its moments.
     Q_INVOKABLE QVariantList musicPeaks(int index, double from, double to, int count) const;
+    std::vector<MusicPiece> musicPieces() const;  // what can be heard of it
     SoundBed soundBed() const;  // all of it, for playing and export; empty when there is none
     QStringList unreadableMusic() const;
     double volumeOf(const Section& s) const;

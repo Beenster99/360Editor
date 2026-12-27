@@ -6,6 +6,7 @@
 
 - Export queue: line up several videos, from one project or many, and go on editing while they are made
 - Export 16:9, 9:16 and 1:1 from one edit at once, and adjust the framing for one shape without changing the others
+- Export for another editor: a video of each section with spare frames, titles, music, and a timeline for DaVinci Resolve and Premiere Pro
 - Export a 360 video, up to 8K, for headsets and for websites such as YouTube
 - Motion blur for view moves: quick turns look as smooth as from a film camera. It is in the **View** tab, for each section
 - A much larger help, with pictures: a first video step by step, every button explained, short answers to "how do I…?", what to do when something goes wrong, all keys, and a list of words. Find a topic in the contents or by searching with everyday words, and go back to where you were

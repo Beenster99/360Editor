@@ -510,6 +510,14 @@ int main(int argc, char** argv) {
         fits("Add to queue");
         fits("Export video");
         click("360 video");
+        // For another editor there is one folder, in the project's own shape.
+        click("For another editor");
+        QTest::qWait(300);
+        check(exporter.handoff() && exporter.shapes() == QStringList(project.shape()) && !find("9:16 phone"), "no shapes to choose for another editor");
+        fits("Add to queue");
+        click("Finished video");
+        QTest::qWait(300);
+        click("9:16 phone");
         const int before_ = exporter.waiting();
         click("Add to queue");
         need("Export queue");

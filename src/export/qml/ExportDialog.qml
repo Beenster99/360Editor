@@ -9,9 +9,11 @@ Dialog {
     id: root
     signal helpWanted()
     signal queueWanted()
+    property bool forEditor: false  // how it opens
+    function openForEditor() { forEditor = true; open() }
     property url file
     // Worked out again whenever a choice or the queue changes.
-    readonly property var files: { exporter.shapes; exporter.size; exporter.rate; exporter.format; exporter.queue; return visible ? exporter.filesFor(file) : [] }
+    readonly property var files: { exporter.handoff; exporter.shapes; exporter.size; exporter.rate; exporter.format; exporter.queue; return visible ? exporter.filesFor(file) : [] }
     readonly property real room: visible ? exporter.freeMegabytes(file) : -1
 
     parent: Overlay.overlay
@@ -20,7 +22,7 @@ Dialog {
     modal: true
     padding: 20
     background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 6 }
-    onAboutToShow: { exporter.matchProject(); file = exporter.suggestedFile() }
+    onAboutToShow: { exporter.matchProject(); exporter.handoff = forEditor; forEditor = false; file = exporter.suggestedFile() }
 
     function sizeText(mb) { return mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : Math.max(1, Math.round(mb)) + " MB" }
     function lengthText(s) { return Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0") }
@@ -35,6 +37,12 @@ Dialog {
         defaultSuffix: exporter.suffix.slice(1)
         nameFilters: [exporter.suffix === ".mov" ? qsTr("QuickTime video (*.mov)") : qsTr("MP4 video (*.mp4)")]
         onAccepted: root.file = selectedFile
+    }
+
+    FolderDialog {
+        id: folderPicker
+        title: qsTr("Choose where to put the folder")
+        onAccepted: root.file = selectedFolder.toString().replace(/\/$/, "") + "/" + root.file.toString().split("/").pop()
     }
 
     component Name: Label { color: Theme.quiet; Layout.alignment: Qt.AlignTop; Layout.topMargin: 7 }
@@ -57,14 +65,27 @@ Dialog {
 
     contentItem: ColumnLayout {
         spacing: Theme.gap
-        Label { text: qsTr("Export video"); color: Theme.text; font { pixelSize: 18; bold: true } }
+        RowLayout {
+            spacing: 8
+            Label { text: qsTr("Export video"); color: Theme.text; font { pixelSize: 18; bold: true } Layout.fillWidth: true }
+            PushButton { text: qsTr("Finished video"); highlighted: !exporter.handoff; onClicked: exporter.handoff = false }
+            PushButton { text: qsTr("For another editor"); highlighted: exporter.handoff; onClicked: exporter.handoff = true }
+        }
+        Label {
+            visible: exporter.handoff
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.quiet
+            text: qsTr("Makes a folder with a video of each section, your titles and music, and a timeline that DaVinci Resolve and Premiere Pro can import.")
+        }
         GridLayout {
             Layout.fillWidth: true
             columns: 2
             columnSpacing: Theme.gap
             rowSpacing: 8
-            Name { text: qsTr("Shapes") }
+            Name { visible: !exporter.handoff; text: qsTr("Shapes") }
             GridLayout {
+                visible: !exporter.handoff
                 columns: 2
                 rowSpacing: 0
                 Layout.fillWidth: true
@@ -98,7 +119,7 @@ Dialog {
             Name { text: qsTr("Save to") }
             RowLayout {
                 Label { text: root.folderOf(root.file); color: Theme.text; elide: Text.ElideMiddle; Layout.fillWidth: true }
-                PushButton { text: qsTr("Change"); onClicked: { saver.selectedFile = root.file; saver.open() } }
+                PushButton { text: qsTr("Change"); onClicked: { if (exporter.handoff) folderPicker.open(); else { saver.selectedFile = root.file; saver.open() } } }
             }
         }
         // What will be made, by name.

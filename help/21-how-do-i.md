@@ -19,7 +19,7 @@ Short answers to common wishes, with a link to the page that says more.
 
 ## Putting it together
 
-**Mix 360 footage with my other 4K footage.** Import both into one project, and set its frame rate to that of the other camera. [More](12-timeline) To finish the film in another editor instead, [export](06-export) the 360 part with quality **Best, for more editing**.
+**Mix 360 footage with my other 4K footage.** Import both into one project, and set its frame rate to that of the other camera. [More](12-timeline) To finish the film in DaVinci Resolve or Premiere Pro instead, [export for another editor](06-export#for-another-editor).
 
 **Use two parts of one long clip.** Click the clip in the list, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
