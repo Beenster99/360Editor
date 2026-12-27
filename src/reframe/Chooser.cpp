@@ -28,7 +28,7 @@ std::vector<Choice> chooseShots(const std::vector<Subject>& subjects, int carrie
             const double t = start + k * kStep;
             if (t < s.start() - 0.01 || t > s.end() + 0.01) continue;
             while (at + 1 < s.points.size() && std::abs(s.points[at + 1].time - t) <= std::abs(s.points[at].time - t)) ++at;
-            worth.back()[size_t(k)] = weight * s.sure[at] * std::pow(std::min(1.0, s.points[at].size / 15), 0.6);
+            worth.back()[size_t(k)] = weight * s.sure[at] * std::pow(std::min(1.0, s.points[at].size / 15), 0.9);
         }
     }
     const int least = std::max(1, int(std::ceil(shortest / kStep)));
@@ -50,7 +50,7 @@ std::vector<Choice> chooseShots(const std::vector<Subject>& subjects, int carrie
         const bool gone = now != Choice::kAhead && worth[size_t(now)][size_t(std::min(k + 1, steps - 1))] <= 0;
         if (held < shortest && k > 0 && !gone) continue;
         // Everything grows stale: the longer it has been in the picture, the sooner something else takes over.
-        const double stay = now == Choice::kAhead ? ahead * std::max(0.5, std::exp(-held / 25)) : worth[size_t(now)][size_t(k)] * std::exp(-held / longest);
+        const double stay = now == Choice::kAhead ? ahead * std::max(0.65, std::exp(-held / 25)) : worth[size_t(now)][size_t(k)] * std::exp(-held / longest);
         int best = now;
         double most = gone || (now != Choice::kAhead && held >= longest) ? 0 : stay * (k == 0 ? 1 : 1.2);
         if (now != Choice::kAhead && ahead > most) best = Choice::kAhead, most = ahead;

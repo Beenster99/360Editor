@@ -100,8 +100,13 @@ void Lookout::add(double time, std::vector<Seen> seen) {
 
 std::vector<Subject> Lookout::subjects() const {
     std::vector<Subject> out;
-    for (const Subject& s : m_all)
-        if (s.end() - s.start() >= kLeastSeen) out.push_back(s);
+    for (const Subject& s : m_all) {
+        if (s.end() - s.start() < kLeastSeen) continue;
+        // Rocks and bushes now and then look a little like an animal.
+        double sure = 0;
+        for (double v : s.sure) sure += v / double(s.sure.size());
+        if (s.kind != Kind::Animal || sure > 0.6) out.push_back(s);
+    }
     return out;
 }
 
