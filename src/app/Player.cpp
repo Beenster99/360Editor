@@ -143,6 +143,7 @@ void Player::setCourse(const Part& part, const std::optional<Part>& before, cons
             s = stretch(toPath(p->clip), p->lensSwapped, p->from, p->to, Pace(p->from, p->to, p->speed));
             s->in = p->in;
             s->out = p->out;
+            s->clean = p->clean;
             if (mine && mine->samePart(*s)) s = mine;
             s->at = p->at;
             s->volume = p->volume;
@@ -158,6 +159,7 @@ void Player::setCourse(const Part& part, const std::optional<Part>& before, cons
     now.in = part.in;
     now.out = part.out;
     now.pace = Pace(part.from, part.to, part.speed);
+    now.clean = part.clean;
     now.at = m_now.at = part.at;
     now.volume = m_now.volume = part.volume;
     if (now.samePart(m_now) && !moved) return;
@@ -200,6 +202,7 @@ void Player::reopen(double at, bool anew) {
         fresh.out = s.out;
         fresh.at = s.at;
         fresh.volume = s.volume;
+        fresh.clean = s.clean;
         s = fresh;
     };
     again(m_now, m_path, m_lensSwapped);

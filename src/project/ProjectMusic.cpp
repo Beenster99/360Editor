@@ -124,12 +124,20 @@ double Project::volumeOf(const Section& s) const {
     return s.settings.value("muted", false).toBool() ? 0 : std::clamp(s.settings.value("volume", 1.0).toDouble(), 0.0, kLoudest);
 }
 
+SoundCleaning Project::cleaningOf(const Section& s) {
+    if (s.settings.value("muted", false).toBool()) return {};
+    const auto part = [&](const char* name) { const double v = s.settings.value(name).toDouble(); return v > 0 ? std::min(v, 1.0) : 0; };
+    return {part("clean.wind"), part("clean.others")};
+}
+
 void Project::soundEverywhere() {
-    const QVariant volume = setting("volume", 1.0), muted = setting("muted", false);
+    const QVariant volume = setting("volume", 1.0), muted = setting("muted", false), wind = setting("clean.wind", 0.0), others = setting("clean.others", 0.0);
     editAll({}, [&](ProjectState& s) {
         for (Section& x : s.sections) {
             x.settings["volume"] = volume;
             x.settings["muted"] = muted;
+            x.settings["clean.wind"] = wind;
+            x.settings["clean.others"] = others;
         }
     });
 }

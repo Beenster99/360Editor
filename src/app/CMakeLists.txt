@@ -2,7 +2,7 @@
 qt_add_library(e360_player STATIC Player.h Player.cpp DecodeThread.h DecodeThread.cpp AudioOut.h AudioOut.cpp
   PlayClock.h SpeedTest.h SpeedTest.cpp)
 target_include_directories(e360_player PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
-target_link_libraries(e360_player PUBLIC e360_media e360_render Qt6::Core Qt6::Multimedia)
+target_link_libraries(e360_player PUBLIC e360_media e360_clean e360_render Qt6::Core Qt6::Multimedia)
 
 # Everything behind the window, for the app and for the tests of the whole.
 qt_add_library(e360_session STATIC Session.h Session.cpp Handoff.cpp)

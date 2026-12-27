@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
 
     // Settings, one tab at a time.
     check(find("Barrel roll") && find("Look where I'm going") && find("Blur while the view moves"), "the View tab, which shows first, has the ready-made moves");
-    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Sound", "Mute"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
+    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Effects", "Take out picture noise"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
@@ -198,6 +198,7 @@ int main(int argc, char** argv) {
 
     // The transcript: choose words with the mouse, cut and correct them, and show them as captions.
     click("Sound");
+    reveal("Open the transcript");
     click("Open the transcript");
     check(find("Mute") == nullptr && find(session.transcript.files()->ready() ? "Write down what is said" : "Download the speech reader") != nullptr, "the transcript takes the place of the tabs and says how to begin");
     project.setSetting("words.said", "40 70 One\n80 110 two\n120 150 three\n160 190 four.\n");

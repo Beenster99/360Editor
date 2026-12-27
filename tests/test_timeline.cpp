@@ -477,6 +477,8 @@ int main(int argc, char** argv) {
         check(QTest::qWaitFor([&] { return !project.musicPieces().empty(); }, 10000) && song >= 0, "music");
         project.setMusic(song, {{"start", 0.5}, {"from", 1}, {"fadeIn", 0.2}, {"fadeOut", 0.3}, {"volume", 0.5}});
 
+        // A clip that is still opening takes no settings.
+        check(QTest::qWaitFor([&] { return player.settled(); }, 10000), "the first section is open");
         const double said = project.here().trimStart * 100;
         project.setSetting("words.said", QString("%1 %2 Hello\n").arg(int(said) + 10).arg(int(said) + 50));
         project.setCaptions({{"show", true}});
