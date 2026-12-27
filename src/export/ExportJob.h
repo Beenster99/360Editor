@@ -1,6 +1,7 @@
 // One export from start to finish: decode, draw through the camera, encode. Blocks, so run it on its own thread.
 #pragma once
 
+#include "color/Cube.h"
 #include "export/VideoWriter.h"
 #include "render/ViewUniforms.h"
 
@@ -21,6 +22,7 @@ struct ExportSettings {
     std::shared_ptr<const Stabilizer> stabilizer;  // may be null
     StabilizeSettings stabilize;
     JoinSettings join;
+    std::shared_ptr<const Cube> look;  // null for the clip's own colours
     double start = 0, end = 0;  // seconds of the clip; end 0 means to the end
     int width = 3840, height = 2160;
     double fps = 0;             // 0 keeps the clip's own

@@ -12,6 +12,7 @@ Rectangle {
         { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
         { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
         { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true },
+        { id: "color", name: qsTr("Colour"), help: "11-colour", only360: false },
         { id: "clip", name: qsTr("Clip"), help: "04-problems", only360: false }
     ]
     readonly property var shown: tabs.filter(t => player.is360 || !t.only360)
@@ -69,6 +70,7 @@ Rectangle {
                 }
                 Page { page: "track"; TrackPanel { Layout.fillWidth: true } }
                 Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
+                Page { page: "color"; ColorPanel { Layout.fillWidth: true } }
                 Page {
                     page: "clip"
                     ClipPanel { Layout.fillWidth: true }

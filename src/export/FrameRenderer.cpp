@@ -1,6 +1,7 @@
 #include "export/FrameRenderer.h"
 
 #include "render/JoinPass.h"
+#include "render/LookTexture.h"
 #include "render/PictureTextures.h"
 
 #include <QFile>
@@ -37,6 +38,9 @@ struct FrameRenderer::Impl {
     std::unique_ptr<PictureTextures> source[2];  // one for each lens
     Pass view, nv12;
     std::unique_ptr<JoinPass> join;
+    std::unique_ptr<LookTexture> look;
+    std::shared_ptr<const Cube> wantedLook;
+    bool panorama = false;
     std::shared_ptr<const Picture> loaded[2];  // held, so that a new picture can't turn up at the same address
     bool prepared = false;
     int64_t direct = 0;
@@ -62,7 +66,7 @@ struct FrameRenderer::Impl {
         return p.pipeline->create();
     }
 
-    bool bindView(bool panorama) {
+    bool bindView() {
         const auto fragment = QRhiShaderResourceBinding::FragmentStage;
         QRhiSampler* s = panorama ? wrap.get() : smooth.get();
         view.bindings->setBindings({
@@ -72,6 +76,7 @@ struct FrameRenderer::Impl {
             QRhiShaderResourceBinding::sampledTexture(3, fragment, source[0]->chroma(), s),
             QRhiShaderResourceBinding::sampledTexture(4, fragment, source[1]->luma(), s),
             QRhiShaderResourceBinding::sampledTexture(5, fragment, source[1]->chroma(), s),
+            look->binding(),
         });
         return view.bindings->create();
     }
@@ -97,11 +102,12 @@ struct FrameRenderer::Impl {
         if (!smooth->create() || !wrap->create() || !exact->create() || !clip->create()) return false;
         for (auto& t : source) t = std::make_unique<PictureTextures>(rhi.get());
         join = std::make_unique<JoinPass>(rhi.get());
+        look = std::make_unique<LookTexture>(rhi.get());
 
         // More than 8 bits in between, so 10-bit footage is rounded only once.
         const auto deep = QRhiTexture::RGBA16F;
         const auto rgb = rhi->isTextureFormatSupported(deep, QRhiTexture::RenderTarget) ? deep : QRhiTexture::RGBA8;
-        return makeTarget(view, rgb, size, sizeof(ViewUniforms)) && bindView(false) &&
+        return makeTarget(view, rgb, size, sizeof(ViewUniforms)) && bindView() &&
                makePipeline(view, ":/e360/view.frag.qsb") &&
                makeTarget(nv12, QRhiTexture::R8, {size.width(), size.height() * 3 / 2}, 16) && bindNv12() &&
                makePipeline(nv12, ":/e360/nv12.frag.qsb");
@@ -116,7 +122,9 @@ struct FrameRenderer::Impl {
             if (route == PictureTextures::Route::Direct) ++direct;
             loaded[p] = frames.picture[p];
         }
-        return !replaced || bindView(info.projection == Projection::Equirect);
+        const bool other = look->load(wantedLook, batch);
+        panorama = info.projection == Projection::Equirect;
+        return (!replaced && !other) || bindView();
     }
 
     void run(QRhiCommandBuffer* cb, Pass& p, QRhiResourceUpdateBatch* batch) {
@@ -132,6 +140,7 @@ struct FrameRenderer::Impl {
 
 FrameRenderer::FrameRenderer() : d(std::make_unique<Impl>()) {}
 FrameRenderer::~FrameRenderer() = default;
+void FrameRenderer::setLook(std::shared_ptr<const Cube> cube) { d->wantedLook = std::move(cube); }
 int64_t FrameRenderer::directPictures() const { return d->direct; }
 
 std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, QOffscreenSurface* surface,
@@ -186,7 +195,8 @@ bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const Cam
         }
         batch = rhi->nextResourceUpdateBatch();
     }
-    const auto u = makeUniforms(clip, *frames.picture[0], pose, d->size.width(), d->size.height(), bodyFromView, d->join->fix());
+    const auto u = makeUniforms(clip, *frames.picture[0], pose, d->size.width(), d->size.height(), bodyFromView, d->join->fix(),
+                                d->look->size());
     batch->updateDynamicBuffer(d->view.uniforms.get(), 0, sizeof u, &u);
     if (!d->prepared) {
         const QMatrix4x4 correction = rhi->clipSpaceCorrMatrix();

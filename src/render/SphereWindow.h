@@ -1,4 +1,4 @@
-// An ordinary flat picture cut out of the sphere, for the tracker to look at. It is drawn from both lenses, so a
+// An ordinary flat picture cut out of the sphere, for the tracker and colour matching to look at. It is drawn from both lenses, so a
 // subject crosses from one to the other without the tracker noticing.
 #pragma once
 

@@ -1,6 +1,7 @@
 // Uses the real window the way a person does: with the mouse on what is on screen, and the few usual keys.
 #include "app/Help.h"
 #include "app/Player.h"
+#include "color/Colors.h"
 #include "export/Exporter.h"
 #include "project/Project.h"
 #include "render/SphereView.h"
@@ -72,12 +73,14 @@ int main(int argc, char** argv) {
     Project project(&player);
     Exporter exporter(&player);
     Tracker tracker(&player, &project);
+    Colors colors(&player, &project);
     Help pages;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("player", &player);
     engine.rootContext()->setContextProperty("project", &project);
     engine.rootContext()->setContextProperty("exporter", &exporter);
     engine.rootContext()->setContextProperty("tracker", &tracker);
+    engine.rootContext()->setContextProperty("colors", &colors);
     engine.rootContext()->setContextProperty("help", &pages);
     engine.rootContext()->setContextProperty("appVersion", "test");
     engine.load(QUrl("qrc:/ui/Main.qml"));
@@ -94,7 +97,7 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
 
     // Settings, one tab at a time.
-    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Steady", "Remove shake"}, {"Clip", "Swap front and back lenses"}, {"View", "Tiny planet"}}) {
+    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }

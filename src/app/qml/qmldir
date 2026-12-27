@@ -6,6 +6,7 @@ ProjectDialogs 1.0 ProjectDialogs.qml
 ViewPresets 1.0 ViewPresets.qml
 StabilizePanel 1.0 StabilizePanel.qml
 JoinPanel 1.0 JoinPanel.qml
+ColorPanel 1.0 ColorPanel.qml
 TrackPanel 1.0 TrackPanel.qml
 TrackOverlay 1.0 TrackOverlay.qml
 EditorMenu 1.0 EditorMenu.qml

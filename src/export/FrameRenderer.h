@@ -2,6 +2,7 @@
 // Create it, use it and destroy it on one thread.
 #pragma once
 
+#include "color/Cube.h"
 #include "media/ClipReader.h"
 #include "render/ViewUniforms.h"
 
@@ -23,6 +24,8 @@ public:
     // Fills `nv12` with BT.709 limited range NV12, rows from the top with no gaps between them.
     bool draw(const ClipInfo& clip, const FrameSet& frames, const CameraPose& pose, const Rotation& bodyFromView,
               const JoinSettings& join, QByteArray& nv12, std::string& error);
+    // For every picture from here on. Null for the clip's own colours.
+    void setLook(std::shared_ptr<const Cube> cube);
     // How many pictures were drawn without leaving the graphics card.
     int64_t directPictures() const;
 

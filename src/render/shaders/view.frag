@@ -12,7 +12,7 @@ layout(std140, binding = 1) uniform View {
     vec4 lensK4Theta[2];      // k4, max theta, x offset and x scale inside the texture
     vec4 yuvR, yuvG, yuvB;    // rows of the YUV to RGB matrix, offset in w
     vec4 frame;               // tan(vertical fov / 2), picture aspect, projection blend, seam half width (rad)
-    vec4 flatMap;             // flat clips: x and y scale, quarter turns clockwise, unused
+    vec4 flatMap;             // flat clips: x and y scale, quarter turns clockwise; w: points a side of `look`, 0 for none
     ivec4 mode;               // x: 0 flat, 1 fisheye pair, 2 equirect, 3 the strip JoinFinder reads
                               // y: 1 when lens 1 has its own textures; z: 1 to use `join`; w: the lens that faces +y
     vec4 join[128];           // JoinFix::step
@@ -21,6 +21,7 @@ layout(binding = 2) uniform sampler2D luma0;
 layout(binding = 3) uniform sampler2D chroma0;
 layout(binding = 4) uniform sampler2D luma1;
 layout(binding = 5) uniform sampler2D chroma1;
+layout(binding = 6) uniform sampler3D look;  // a Cube
 
 const float PI = 3.14159265358979;
 
@@ -30,6 +31,9 @@ vec3 toRgb(vec3 yuv) {
 }
 vec3 fetch0(vec2 uv) { return toRgb(vec3(textureLod(luma0, uv, 0.0).r, textureLod(chroma0, uv, 0.0).rg)); }
 vec3 fetch1(vec2 uv) { return toRgb(vec3(textureLod(luma1, uv, 0.0).r, textureLod(chroma1, uv, 0.0).rg)); }
+
+// The first and last points sit in the middle of the texture's outer cells.
+vec3 looked(vec3 c) { return flatMap.w > 0.0 ? textureLod(look, (c * (flatMap.w - 1.0) + 0.5) / flatMap.w, 0.0).rgb : c; }
 
 float lensTheta(int i, vec3 body) {
     return acos(clamp((mat3(bodyToLens[i]) * body).z / length(body), -1.0, 1.0));
@@ -84,7 +88,7 @@ void main() {
         // Undo the clockwise turn the player applies.
         int q = int(flatMap.z + 0.5);
         if (q == 1) p = vec2(-p.y, p.x); else if (q == 2) p = -p; else if (q == 3) p = vec2(p.y, -p.x);
-        outColor = vec4(fetch0(vec2(p.x, -p.y) * 0.5 + 0.5), 1.0);
+        outColor = vec4(looked(fetch0(vec2(p.x, -p.y) * 0.5 + 0.5)), 1.0);
         return;
     }
     if (mode.x == 3) {
@@ -101,7 +105,7 @@ void main() {
     vec3 body = mat3(viewToBody) * viewRay();
     if (mode.x == 2) {
         vec2 uv = vec2(atan(body.x, body.y) / (2.0 * PI) + 0.5, acos(clamp(body.z, -1.0, 1.0)) / PI);
-        outColor = vec4(fetch0(uv) * shownPart, 1.0);
+        outColor = vec4(looked(fetch0(uv)) * shownPart, 1.0);
         return;
     }
     // Each lens is trusted more the closer the direction is to its own axis.
@@ -126,5 +130,5 @@ void main() {
     vec3 c = vec3(0.0);
     if (w1 < 1.0) c += (1.0 - w1) * evened(sampleLens(0, ray[0]), gain[0]);
     if (w1 > 0.0) c += w1 * evened(sampleLens(1, ray[1]), gain[1]);
-    outColor = vec4(c * shownPart, 1.0);
+    outColor = vec4(looked(clamp(c, 0.0, 1.0)) * shownPart, 1.0);
 }

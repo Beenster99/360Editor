@@ -8,7 +8,7 @@ qt_add_executable(360Editor WIN32 main.cpp Help.h Help.cpp)
 target_compile_definitions(360Editor PRIVATE E360_VERSION="${PROJECT_VERSION}")
 # Each release's program carries its version in its name.
 set_target_properties(360Editor PROPERTIES OUTPUT_NAME "360Editor-v${PROJECT_VERSION}")
-target_link_libraries(360Editor PRIVATE e360_player e360_project e360_render e360_track e360_export Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(360Editor PRIVATE e360_player e360_project e360_render e360_track e360_color e360_export Qt6::Quick Qt6::QuickControls2)
 
 e360_needs_tracker(360Editor)
 

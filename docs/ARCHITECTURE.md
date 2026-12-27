@@ -6,6 +6,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | --- | --- | --- |
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
+| `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project` |
@@ -80,6 +81,18 @@ brightness ratio. The answer is a `JoinFix`, which goes in `ViewUniforms`. `view
 corrections out away from the join. Export waits for each picture's own answer. The preview shows a playing picture with
 the answer of the one or two before it, and draws a paused one again when its answer arrives.
 `test_join` checks it on a made-up room (`make_test_osv.py --room`), where the errors fall by about nine tenths.
+
+## Colour
+
+Everything that changes colour ends up in one `Cube`, a table of 33 points a side (65 with a fine LUT), which `view.frag` reads
+as a 3D texture. So a new adjustment needs only a line in `Look.cpp`, and costs nothing while playing. The order is D-Log M,
+match, LUT, adjustments, filter. `Colors` keeps the choices as project settings named `color.…`, gives the table to
+`SphereView`, and `Exporter` takes it from there. With nothing changed there is no table and pixels pass untouched.
+
+Matching (`Match.h`) compares two sets of pictures by brightness curve, the colour of nearly grey things and overall
+colourfulness, and stores those few numbers, so a project doesn't need the other clip again.
+`src/color/dlogm.bin` comes from OpenOSV's D-Log M to Rec.709 LUT through `tools/make_log_table.py`. The camera's
+own colour mode (`SphereModel::filmedInLog`) decides whether it is used. No D-Log M clip from a 360 II has been tried.
 
 ## Export
 

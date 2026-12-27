@@ -219,6 +219,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
     }
     auto renderer = FrameRenderer::create(s.width, s.height, surface, result.error);
     if (!renderer) return;
+    renderer->setLook(s.look);
 
     WriterOptions options;
     options.codec = s.codec;

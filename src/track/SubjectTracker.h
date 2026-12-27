@@ -2,7 +2,7 @@
 // model to outline the subject in it, and turns the outline back into a direction. No Qt, no files.
 #pragma once
 
-#include "track/SphereWindow.h"
+#include "render/SphereWindow.h"
 #include "track/SubjectModel.h"
 
 #include <memory>
