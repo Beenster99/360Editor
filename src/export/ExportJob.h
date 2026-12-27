@@ -37,6 +37,7 @@ struct ExportResult {
     std::string encoder;  // what did the encoding
     std::filesystem::path output;  // the finished file; not the name asked for if that one was in use
     int64_t frames = 0;
+    int64_t directPictures = 0;  // source pictures that never left the graphics card, which is much quicker
 };
 
 using ExportProgress = std::function<void(int64_t done, int64_t total, const std::string& encoder)>;

@@ -210,6 +210,34 @@ int main(int argc, char** argv) {
         CHECK(r.ok && r.frames == 10, "%d frames, expected 10 %s%s", int(r.frames), error.c_str(), r.error.c_str());
     }
 
+#ifdef Q_OS_WIN
+    // ---- pictures that stay on the graphics card must export the same. Works with Windows' software Direct3D too ----
+    {
+        ExportSettings s;
+        s.clip = clip;
+        s.output = file(u"card.mp4");
+        s.reader.hardware = false;
+        s.reader.uploadSoftware = s.reader.eightBit = true;
+        s.camera = path;
+        s.width = 1280;
+        s.height = 720;
+        s.bitRate = 40'000'000;
+        s.codec = use;
+        s.encoder = encoder;
+        const ExportResult r = exportNow(s, quiet);
+        std::printf("on the card: %d of 180 pictures\n", int(r.directPictures));
+        CHECK(r.ok && r.frames == 90 && r.directPictures == 180, "%s", r.error.c_str());
+        std::string error;
+        auto back = ClipReader::open(s.output, {}, error);
+        CHECK(back, "%s", error.c_str());
+        for (int n = 0; back; ++n) {
+            auto f = back->next();
+            if (!f) break;
+            if (n % 20 == 0) checkPicture(*f->picture[0], path(f->time), f->time);
+        }
+    }
+#endif
+
     // ---- things that go wrong ----
     {
         ExportSettings s;
