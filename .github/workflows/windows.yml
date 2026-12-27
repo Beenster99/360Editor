@@ -26,7 +26,7 @@ jobs:
         id: kept
         with:
           path: tracker
-          key: tracker-${{ hashFiles('tools/get_tracker.py', 'tools/export_tracker.py', 'tools/tracker-requirements.txt') }}
+          key: tracker-${{ hashFiles('tools/get_tracker.py', 'tools/export_tracker.py', 'tools/export_between.py', 'tools/tracker-requirements.txt') }}
       - uses: actions/setup-python@v5
         if: steps.kept.outputs.cache-hit != 'true'
         with:
@@ -96,6 +96,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'room test clip failed' }
           python tools/make_test_osv.py "$env:RUNNER_TEMP\short.osv" --subject --size 640 --seconds 0.5 --fps 12
           if ($LASTEXITCODE) { throw 'short test clip failed' }
+          python tools/make_test_osv.py "$env:RUNNER_TEMP\ride.osv" --ride --size 640 --seconds 3 --fps 24
+          if ($LASTEXITCODE) { throw 'ride test clip failed' }
       - name: Package
         run: ./packaging/package.ps1 -Build build -Ffmpeg $env:FFMPEG_ROOT
       - name: Test
@@ -104,7 +106,7 @@ jobs:
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
           foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {
-            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv" "$env:RUNNER_TEMP\subject.osv" "$pwd\tracker" "$env:RUNNER_TEMP\room.osv"
+            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv" "$env:RUNNER_TEMP\subject.osv" "$pwd\tracker" "$env:RUNNER_TEMP\room.osv" "$env:RUNNER_TEMP\ride.osv"
             if ($LASTEXITCODE) { throw "$($t.Name) failed ($LASTEXITCODE)" }
           }
       # Runs the zip's own contents with nothing else on the PATH, to catch missing files.
