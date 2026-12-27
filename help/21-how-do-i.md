@@ -33,6 +33,10 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)
 
+**Cut out what I said wrong.** Open the [transcript](25-transcript), drag over the words and choose **Cut from the video**.
+
+**Show what I say as text.** Open the [transcript](25-transcript#captions), have it written down, then turn on **Show captions in the video**.
+
 **Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps. If it looks jerky, [have extra frames made](15-speed#make-slow-motion-smooth).
 
 **Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. For a wide version as well, tick both shapes when you [export](06-export#several-shapes-from-one-edit).
@@ -57,7 +61,11 @@ Short answers to common wishes, with a link to the page that says more.
 
 ## Sound
 
-**Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.
+**Cut on the beat of the music.** Click the music on the timeline, choose **Beat**, then **Find the beat** and **To the beat**. [More](26-beat)
+
+**Make a dark, grainy clip look better.** Open the **Effects** tab and move **Take out picture noise** to about 50%. [More](16-effects#take-out-picture-noise)
+
+**Get rid of wind noise.** Open the **Sound** tab and move **Take out wind** to 100%. If you can't hear the voice well enough, move **Keep only voices** up too. [More](14-sound#clean-up-wind-and-noise)
 
 **Make the music quieter while I speak.** One piece of music has one volume. Lower it with **Volume**, or shorten it, add the same file again for the next part, and give each its own volume. **Skip the first part of the music** makes the second one carry on where the first stopped.
 
@@ -81,6 +89,4 @@ Short answers to common wishes, with a link to the page that says more.
 
 - Two pictures at the same time, such as a small one in the corner
 - Playing backwards, or freezing one picture
-- Captions made from what you say
-- Taking wind or engine noise out of the sound
 - Exporting in HDR

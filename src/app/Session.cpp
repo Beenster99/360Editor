@@ -23,6 +23,8 @@ EffectSettings effectsOf(const QVariantMap& settings) {
         const double v = settings.value(QStringLiteral("effect.") + kEffectNames[i]).toDouble();
         s.amount[i] = v > 0 ? std::min(v, 1.0) : 0;  // also when a file says something that isn't a number
     }
+    const double noise = settings.value("clean.picture").toDouble();
+    s.noise = noise > 0 ? std::min(noise, 1.0) : 0;
     return s;
 }
 
@@ -95,6 +97,9 @@ Session::Session() {
         job.section.settings.remove("extraFrames");  // a still has no use for them
         return part(std::move(job), "16:9", pop);
     });
+    // The model comes with the tracker's files.
+    const QString models = qEnvironmentVariable("E360_TRACKER_DIR", QCoreApplication::applicationDirPath() + "/tracker");
+    setVoiceModel(std::filesystem::path((models + "/voice.onnx").toStdU16String()));
     describe();
 }
 
@@ -112,8 +117,10 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
     context->setContextProperty("highlights", &highlights);
+    context->setContextProperty("rhythm", &rhythm);
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
+    context->setContextProperty("transcript", &transcript);
     context->setContextProperty("light", &light);
 }
 
@@ -154,14 +161,25 @@ void Session::showLensAndEffects() {
 void Session::showTitles() {
     SphereView* view = player.view();
     if (!view) return;
-    const auto& titles = project.state().titles;
-    if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
+    if (!m_titles || m_titlesVersion != project.settingsVersion()) {
+        m_titlesVersion = project.settingsVersion();
+        if (auto all = lettering(project.aspect()); !m_titles || m_titles->titles() != all) m_titles = std::make_shared<TitleSet>(std::move(all));
+    }
+    const size_t captions = m_titles->titles().size() - project.state().titles.size();
+    const int solid = player.playing() || project.title() < 0 ? -1 : int(captions) + project.title();
     std::vector<Overlay> all;
     if (!project.previewing()) {
         all = gps.set()->at(project.now(), view->pixels());
-        for (Overlay& t : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title())) all.push_back(std::move(t));
+        for (Overlay& t : m_titles->at(project.now(), view->pixels(), solid)) all.push_back(std::move(t));
     }
     view->setOverlays(std::move(all));
+}
+
+std::vector<Title> Session::lettering(double aspect) const {
+    std::vector<Title> all = transcript.captionTitles(aspect);
+    const auto& titles = project.state().titles;
+    all.insert(all.end(), titles.begin(), titles.end());
+    return all;
 }
 
 void Session::showBlur() {
@@ -217,6 +235,7 @@ ExportPart Session::part(SectionJob job, const QString& shape, double pop) {
     if (job.section.settings.value("extraFrames").toBool()) p.extraFrames = extraFrames();
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
+    p.clean = Project::cleaningOf(job.section);
     p.start = job.section.trimStart;
     p.end = job.section.trimEnd;
     p.in = job.in;
@@ -253,7 +272,8 @@ std::shared_ptr<MotionFinder> Session::extraFrames() {
 }
 
 OverlaysAt Session::overlays(const QString& shape) const {
-    auto titles = project.state().titles;
+    // The captions break their lines to fit each shape.
+    auto titles = lettering(shape == kSphere ? 16.0 / 9 : shapeAspect(shape));
     if (titles.empty() && project.state().gps.files.empty()) return {};
     const auto both = [gauges = gps.set()->copy()](const TitleSet& words, double seconds, QSize picture) {
         auto all = gauges->at(seconds, picture);

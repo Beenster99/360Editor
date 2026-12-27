@@ -68,6 +68,7 @@ To finish a film in DaVinci Resolve or Premiere Pro, choose **For another editor
 - a video of each section, numbered in the order of the timeline, with your view, colours, effects, speed and volume in it
 - the GPS gauges, as part of those videos
 - your titles as see-through pictures, and your music as sound files
+- **captions.srt**, if you turned on [captions](25-transcript#captions). Import it in the other editor as subtitles
 - a timeline, a file that ends in **timeline.xml**, that puts them all in their places
 
 **In DaVinci Resolve**, choose **File**, **Import**, **Timeline**, and then the timeline file. **In Premiere Pro**, choose **File**, **Import**. Keep the folder where it is afterwards, because the other editor reads the videos from it.

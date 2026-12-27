@@ -1,5 +1,5 @@
 # Effects
-<!-- also: blur vignette grain glow sharpen filter -->
+<!-- also: blur vignette grain glow sharpen filter noise noisy grainy dark night denoise clean -->
 
 Open the **Effects** tab and click an effect. It goes on the section at the playhead, and you see it at once. Set how strong it is with its slider, and click it again to take it off.
 
@@ -17,6 +17,15 @@ You can use several together. Each section of the timeline has its own, the expo
 | **Pixelate** | Turns the picture into blocks. |
 
 **Remove all effects** takes them all off at once.
+
+## Take out picture noise
+
+Clips filmed in poor light are often grainy: the dark parts swarm with coloured dots. Under **Clean up**, in the **Effects** tab, move **Take out picture noise** up until they are gone. Try 50% first.
+
+- It compares each picture with the ones before, so things keep their detail. The first moment after a cut is a little softer than the rest.
+- Too much makes grass, gravel and cloth look smooth. Move it back down until they look right.
+- It is real work for the graphics card. If playback starts to stutter, turn it on last, just before you export.
+- It comes before the effects, so **Sharpen** and **Film grain** do as they should.
 
 ## Good to know
 

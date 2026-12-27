@@ -4,6 +4,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -42,6 +43,19 @@ static QQuickItem* need(const QString& words) {
     std::exit(1);
 }
 static QPoint middle(QQuickItem* item) { return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint(); }
+
+// Scrolls the settings down to something that a small window doesn't show at first.
+static void reveal(const QString& words) {
+    QQuickItem* item = need(words);
+    for (QQuickItem* i = item->parentItem(); i; i = i->parentItem())
+        if (i->inherits("QQuickFlickable")) {
+            const double most = std::max(0.0, i->property("contentHeight").toDouble() - i->height());
+            const double off = item->mapToItem(i, QPointF(0, item->height() / 2)).y() - i->height() / 2;
+            i->setProperty("contentY", std::clamp(i->property("contentY").toDouble() + off, 0.0, most));
+            QTest::qWait(60);
+            return;
+        }
+}
 
 static void click(const QString& words) {
     QQuickItem* item = nullptr;

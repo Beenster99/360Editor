@@ -5,6 +5,7 @@
 #include "light/LightTest.h"
 #include "speech/SpeechTest.h"
 #include "track/TrackTest.h"
+#include "words/SubtitleTest.h"
 
 #include <QCommandLineParser>
 #include <QFileInfo>
@@ -46,17 +47,19 @@ int main(int argc, char** argv) {
     const QCommandLineOption processor("track-on-processor", "Track without the graphics card.");
     const QCommandLineOption format("export-format", "The --export format: h265, h264, h265-10bit or prores.", "name", "h265");
     const QCommandLineOption speechTest("speech-test", "Find speech in the sound of the files, write where it is to <file> and quit.", "file");
+    const QCommandLineOption subtitles("subtitles", "Write down what is said in the clip as subtitles in <file> and quit.", "file");
     const QCommandLineOption lightTest("light-test", "Make a light copy of the clip, write how that went to <file> and quit. The copy is deleted.", "file");
     const QCommandLineOption shape("export-shape", "The --export shape, instead of the project's: 16:9, 9:16, 1:1 or 360.", "name");
     const QCommandLineOption handOver("hand-over", "Make a folder for another editor inside <folder>, with the --export-format, and quit.", "folder");
     const QCommandLineOption highlightTest("highlight-test", "Find the best moments of the clips, write where they are to <file> and quit.", "file");
-    args.addOptions({lightTest, handOver, shape, format, speechTest, highlightTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
+    args.addOptions({subtitles, lightTest, handOver, shape, format, speechTest, highlightTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
 
     if (args.isSet(speechTest)) return e360::runSpeechTest(args.positionalArguments(), args.value(speechTest));
 
+    if (args.isSet(subtitles)) return e360::runSubtitles(args.positionalArguments().value(0), args.value(subtitles));
     if (args.isSet(highlightTest)) return e360::runHighlightTest(args.positionalArguments(), args.value(highlightTest), args.isSet(processor));
 
     if (args.isSet(lightTest)) return e360::runLightTest(args.positionalArguments().value(0), args.value(lightTest));

@@ -16,7 +16,9 @@
 25-highlights
 15-speed
 13-titles
+25-transcript
 14-sound
+26-beat
 25-gps
 # Picture and colour
 11-colour

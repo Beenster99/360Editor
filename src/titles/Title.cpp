@@ -210,7 +210,11 @@ std::vector<Overlay> TitleSet::at(double seconds, QSize picture, int solid) cons
     m_drawn.resize(m_titles.size());
     for (size_t i = 0; i < m_titles.size(); ++i) {
         const double strength = titleStrength(m_titles[i], seconds);
-        if (strength <= 0) continue;
+        if (strength <= 0) {
+            // Captions come by the hundreds, so those that are over are not kept.
+            if (seconds < m_titles[i].start - 1 || seconds > m_titles[i].end() + 1) m_drawn[i] = {};
+            continue;
+        }
         if (!m_drawn[i].image) m_drawn[i] = drawTitle(m_titles[i], picture);
         if (!m_drawn[i].image) continue;
         out.push_back(m_drawn[i]);

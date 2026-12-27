@@ -1,7 +1,9 @@
 // Uses the real window the way a person does: with the mouse on what is on screen, and the few usual keys.
 #include "app/Help.h"
 #include "app/Session.h"
+#include "Band.h"
 #include "Hands.h"
+#include "Wav.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -80,7 +82,7 @@ int main(int argc, char** argv) {
             }
         }
         const auto first = [&](const QString& words) { return pages.search(words).value(0).toMap()["id"].toString(); };
-        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "13-titles"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
+        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "25-transcript"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
             check(first(words) == page, QString("a search for \"%1\" finds %2 first, not %3").arg(words, page, first(words)));
         check(pages.search("disk full")[0].toMap()["anchor"].toString() == "when-an-export-fails", "a search finds the place in the page");
         check(pages.search("qwertyuiop").isEmpty() && pages.search(" ").isEmpty(), "and nothing where there is nothing");
@@ -164,7 +166,7 @@ int main(int argc, char** argv) {
 
     // Settings, one tab at a time.
     check(find("Barrel roll") && find("Look where I'm going") && find("Blur while the view moves"), "the View tab, which shows first, has the ready-made moves");
-    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Sound", "Mute"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
+    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Effects", "Take out picture noise"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
@@ -194,6 +196,58 @@ int main(int argc, char** argv) {
     click("Remove all effects");
     check(!player.view()->effects().any() && !find("Strength"), "all can go at once");
     while (project.canUndo()) project.undo();
+    click("View");
+
+    // The transcript: choose words with the mouse, cut and correct them, and show them as captions.
+    click("Sound");
+    reveal("Open the transcript");
+    click("Open the transcript");
+    check(find("Mute") == nullptr && find(session.transcript.files()->ready() ? "Write down what is said" : "Download the speech reader") != nullptr, "the transcript takes the place of the tabs and says how to begin");
+    project.setSetting("words.said", "40 70 One\n80 110 two\n120 150 three\n160 190 four.\n");
+    QTest::qWait(100);
+    QQuickItem* text = need("What is said");
+    check(!need("Cut from the video")->isEnabled(), "nothing to cut before words are chosen");
+    const auto placeOf = [&](int at) {
+        QRectF r;
+        QMetaObject::invokeMethod(text, "positionToRectangle", Q_RETURN_ARG(QRectF, r), Q_ARG(int, at));
+        return text->mapToScene(r.center()).toPoint();
+    };
+    QTest::mouseClick(window, Qt::LeftButton, {}, placeOf(10));
+    check(QTest::qWaitFor([&] { return session.transcript.current() == 2; }, 3000), "a click on a word goes there");
+    drag(placeOf(4) + QPoint(1, 0), placeOf(13) - QPoint(1, 0));
+    check(find("2 words, 0.7 s") != nullptr, "dragging chooses words");
+    const double said = project.timelineLength();
+    click("Cut from the video");
+    check(QTest::qWaitFor([&] { return project.sectionCount() == 2 && !player.loading(); }, 5000) && std::abs(said - project.timelineLength() - 0.8) < 0.02, "the button cuts them");
+    check(session.transcript.text() == "One four.", session.transcript.text());
+    click("Undo");
+    check(QTest::qWaitFor([&] { return project.sectionCount() == 1 && !player.loading(); }, 5000), "undo");
+    QTest::mouseDClick(window, Qt::LeftButton, {}, placeOf(5));
+    QTest::qWait(60);
+    click("Correct…");
+    for (char c : std::string("too")) QTest::keyClick(window, c);
+    QTest::keyClick(window, Qt::Key_Return);
+    check(session.transcript.text() == "One too three four.", "corrects a word: " + session.transcript.text());
+    QTest::mouseDClick(window, Qt::LeftButton, {}, placeOf(5));
+    QTest::qWait(60);
+    QTest::keyClick(window, Qt::Key_Delete);
+    check(QTest::qWaitFor([&] { return session.transcript.text() == "One three four." && !player.loading(); }, 5000), "Delete cuts: " + session.transcript.text());
+    click("Captions");
+    click("Show captions in the video");
+    project.goTo(0.5);
+    check(QTest::qWaitFor([&] { return player.view()->overlays().size() == 1; }, 3000), "a caption shows in the picture");
+    click("Box");
+    check(project.captions()["back"].toInt() == 2, "in a box");
+    click("Transcript");
+    click("Back to the settings of the clip");
+    check(find("Mute") != nullptr, "back to the tabs");
+    click("Edit");
+    click("Transcript and captions");
+    check(QTest::qWaitFor([] { return find("What is said") != nullptr; }, 3000), "the menu opens it too");
+    click("Back to the settings of the clip");
+    while (project.canUndo()) project.undo();
+    check(QTest::qWaitFor([&] { return project.sectionCount() == 1 && !player.loading(); }, 5000), "all undone");
+    QTest::qWait(200);
     click("View");
 
     // Keyframes, from the button and from the menu.
@@ -531,6 +585,46 @@ int main(int argc, char** argv) {
         check(title()["text"].toString() == "A", "and typing replaces its words: " + title()["text"].toString());
         click("Edit");
         click("Remove this title");
+
+        // The beat of the music: found, and held on to by what is dragged.
+        {
+            const QString tune = folder.filePath("tune.wav");
+            writeWav(tune.toStdU16String(), 48000 * 16, [](int64_t i) { return int16_t(std::clamp(band(double(i) / 48000, 0.2, 0.5), -1.0, 1.0) * 28000); });
+            const ProjectState as = project.state();
+            project.addMusic({QUrl::fromLocalFile(tune)});
+            click("Beat");
+            click("Find the beat");
+            check(QTest::qWaitFor([&] { return session.rhythm.found(); }, 60000), "finds the beat: " + session.rhythm.problem());
+            QTest::qWait(100);
+            check(find("120 beats a minute, 4 in a bar") != nullptr, "says how fast it is");
+            project.setMusic(0, {{"beatRate", -1}});
+            check(QTest::qWaitFor([&] { return find("60 beats a minute, 2 in a bar") != nullptr; }, 3000), "half as many");
+            project.setMusic(0, {{"beatRate", 0}});
+            const auto cut = [&](int i) { return project.onTimelineOf(i, project.endOfSection(i)); };
+            const auto off = [&](double t) { return std::abs(session.rhythm.snap(t, 0.3) - t); };
+            const double first = cut(0);
+            click("To the beat");
+            check(off(cut(0)) < 1e-3, QString("the cut at %1 goes to a beat, and lies at %2").arg(first).arg(cut(0)));
+            click("Undo");
+            check(std::abs(cut(0) - first) < 1e-6, "one undo takes it back");
+            project.goTo(0.5);
+            check(shows(one), "in the first section");
+            QTest::qWait(300);
+            const double wide = need("Music 1")->width() / project.musics()[0].toMap()["seconds"].toDouble();
+            QQuickItem* handle = need("Drag to trim the end");
+            const double to = session.rhythm.snap(first - 0.6, 0.3);
+            drag(middle(handle), middle(handle) + QPoint(int((to - first) * wide) + 4, 0));
+            check(off(cut(0)) < 1e-3 && std::abs(cut(0) - to) < 1e-3, QString("the end that is dragged holds on to the beat at %1, not %2").arg(to).arg(cut(0)));
+            for (int i = 0; i < 9 && !(project.state().sections == as.sections); ++i) project.undo();  // a slow drag is more than one
+            click("Music 1");
+            click("120 beats a minute, 4 in a bar");
+            check(find("Find the beat") != nullptr && session.rhythm.snap(first, 1) == first, "and is put away");
+            click("Volume and fades");
+            check(find("Remove music") != nullptr, "back to its other settings");
+            project.removeMusic(0);
+            QTest::qWait(300);
+            check(project.state().sections == as.sections && project.state().music.empty(), "all as it was");
+        }
 
         // A ride from a GPS file: a button, the settings, and gauges to drag in the picture.
         click("Show speed, route and elevation from a GPS file");

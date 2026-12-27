@@ -12,7 +12,10 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
+| `src/clean` | `SoundCleaner`: takes wind, or everything but voices, out of a clip's sound (`WindFilter`, DPDFNet). No Qt | FFmpeg, ONNX Runtime |
+| `src/words` | `SpeechReader` (Parakeet: sound to timed words), `Words` (captions, cuts, .srt; plain maths), `ReaderFiles` (downloads the model), `Transcript` (what the person sees) | `speech`, `project`, Qt Network |
 | `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
+| `src/beat` | `BeatFinder` (beats and bars of a sound file), `BeatFit` (which cut and keyframe goes where), `Rhythm` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
@@ -96,6 +99,17 @@ Once the person lines a clip up, its setting `gps.start` holds when it began in 
 the export's `SoundMixer` for each piece it hands to the encoder. A section's volume is the settings `volume` and `muted`: `Player::moveSound` applies it
 late, so that a slider is heard at once, and `SectionSound` in the export.
 
+## Cleaning up sound
+
+The settings `clean.wind` and `clean.others` belong to a section. `SoundCleaner` works on the clip's own sound before anything else happens to it, for playing (`DecodeThread::hear`)
+and for the export (`SoundMixer::add`), on a thread of its own. What comes out is as long as what went in, but up to `kDelay` later, so whoever reads the
+clip has to read that much past the end.
+
+A model (DPDFNet 2, `voice.onnx`, from `tools/get_tracker.py`) splits the sound into voices and the rest. Only the rest is changed: `WindFilter` takes out
+the smear that is strongest at the bottom and leaves the narrow peaks of an engine. Then both are added up again, so voices are never filtered.
+Real wind recordings mixed with voices, equally loud: the voice stood 8 dB above the rest after taking out wind and 14 dB with only voices. On a 2.6 GHz server
+processor the model takes 0.4 of the sound's own time for each microphone. No recording from a helmet has been tried.
+
 ## Speed
 
 A section's `Speed` is one number for its start and one for its end. `Pace` turns the clip's own time into *watched time*, which is the same at the
@@ -164,6 +178,27 @@ direction in body axes, with a keyframe wherever the steadied view drifts more t
 `360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities. In mixes of recorded voices with wind and engine
 noise it found nearly every sentence down to noise 5 dB louder than the voice, and few at 10 dB. No recording from a helmet microphone has been tried.
 
+## Transcript and captions
+
+`readSpeech` finds speech with `findSpeechEach`, then gives each stretch to `SpeechReader`, from the microphone that hears it best. The model is
+NVIDIA's Parakeet TDT 0.6B v2 in 8 bits, on the processor. We chose it over Whisper: in wind and engine noise 5 dB louder than the voice it got 4 words
+in 100 wrong, Whisper small 15 and Whisper base 21. After a pause it sometimes leaves out a whole sentence, so stretches are kept apart, and speech that no
+word lies in is read again by itself.
+
+The words of a clip are the setting `words.said` of all its sections, in clip time. Text, captions and cuts are worked out from the sections as they
+are, so nothing needs updating after an edit. `Project::cutOut` takes a stretch of the timeline out. Captions become `Title`s only when drawn
+(`Transcript::captionTitles`), under the person's own titles; their look is `ProjectState::captions`.
+
+The model's 661 MB are not in the zip. `ReaderFiles` downloads them when the person asks, checks them, and keeps them in the program's data
+folder for all versions. This is the only thing in the program that uses the network. For the tests, or a computer without internet:
+
+```
+python tools/get_speech_reader.py speech-reader
+E360_WORDS_DIR=$PWD/speech-reader ctest --test-dir build -R words
+```
+
+`360Editor-v… clip.osv --subtitles out.srt` writes down what is said without opening a window.
+
 ## Suggesting camera moves
 
 `AutoReframe` reads the clip once, from the .LRF where there is one, and looks at two pictures of each second. `Lookout::look` cuts six level windows
@@ -188,6 +223,19 @@ move it goes back and looks every half second. `withoutFixtures` drops whatever 
 `pickMoments` is quick enough to run again for every change of taste. The result goes on the timeline as ordinary sections, through `Project::addParts`.
 
 `360Editor-v… clip.osv --highlight-test report.txt` writes down what it found and how long that took. It has only been tried on made-up clips.
+
+## The beat of the music
+
+`findBeats` runs the small model of Beat This! on the processor, 30 seconds of music at a time. The model is in `third_party/beat_this`, compiled into
+the program; `tools/export_beat.py` makes it again. `Spectrum` must give it exactly the picture of the sound that it was trained on. The result agrees
+with the original program within a hundredth of a second, and lies about 0.01 to 0.02 s after the true beat, as the original does.
+`readBeats` then fills in single beats that were missed and drops extra ones.
+
+A project saves only that the beat of a piece is wanted and how it is counted (`Music::beat`, `beatRate`, `beatShift`). `Rhythm` listens again after
+opening. `BeatFit` works in the time of someone who watches; `Rhythm` turns that into trims by each section's speed, through `Project::changeSections`.
+Trims are not rounded to frames, or the errors would add up along the timeline.
+
+`test_beat still.osv motion.osv song.mp3` prints the beats of any song.
 
 ## Ready-made moves and the direction of travel
 
@@ -242,6 +290,19 @@ and titles know nothing of effects. Without effects nothing extra is drawn.
 Give sizes as a part of the picture's shorter side, never in pixels, or an export looks different from the preview. Grain takes
 its pattern from the picture's time, so it is the same in both. A new effect needs a name in `Effects.h`, a few lines in
 `effects.frag` and an entry in `EffectsPanel.qml`.
+
+### Picture noise
+
+The setting `clean.picture` (0 to 1) makes `EffectPass` run `CleanPass` on the drawn view before the effects. It works on the view,
+not on the clip's own pictures: that is far fewer pixels, and it follows any way the view moves. Three steps, all shaders:
+
+1. `clean_find.frag` finds where each spot was in the picture before, from coarse to fine, in small copies of both.
+2. `clean_add.frag` fetches the cleaned past from there and adds the new picture to it, where the two agree. Alpha counts how many
+   pictures are in a pixel.
+3. `clean_smooth.frag` averages pixels with alike surroundings, the more so the fewer pictures a pixel holds.
+
+It keeps state, so the past is dropped at a cut, a jump or a change of size, and drawing the same picture twice counts once. Don't call
+a uniform `noise` or `step`: those are GLSL functions, get renamed for OpenGL, and then read as 0.
 
 ## Export
 

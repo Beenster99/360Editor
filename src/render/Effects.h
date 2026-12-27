@@ -13,8 +13,9 @@ constexpr std::array<const char*, kEffectCount> kEffectNames{"blur", "softEdges"
 
 struct EffectSettings {
     std::array<double, kEffectCount> amount{};  // 0 is off, 1 the most
+    double noise = 0;                           // how much picture noise to take out first, from 0 to 1
     double operator[](Effect e) const { return amount[size_t(e)]; }
-    bool any() const { return std::any_of(amount.begin(), amount.end(), [](double a) { return a > 0; }); }
+    bool any() const { return noise > 0 || std::any_of(amount.begin(), amount.end(), [](double a) { return a > 0; }); }
     bool operator==(const EffectSettings&) const = default;
 };
 
