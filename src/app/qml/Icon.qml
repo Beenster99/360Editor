@@ -35,6 +35,9 @@ Item {
         clip: "M4 5 H20 V19 H4 Z M8 5 V19 M16 5 V19 M4 9.7 H8 M4 14.3 H8 M16 9.7 H20 M16 14.3 H20",
         "export": "M12 15 V4 M8 8 L12 4 L16 8 M5 14 V20 H19 V14",
         save: "M5 4 H16 L20 8 V20 H4 V4 Z M8 4 V9 H15 V4 M8 20 V14 H16 V20",
+        add: "M12 5 V19 M5 12 H19",
+        split: "M12 4 V20 M8.5 8 L4.5 12 L8.5 16 M15.5 8 L19.5 12 L15.5 16",
+        remove: "M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7 M10.5 11 V16 M13.5 11 V16",
         tick: "M6 12.5 L10.5 17 L18 8",
         open: "M3 19 V5 H9 L11 8 H20 V19 Z"
     })

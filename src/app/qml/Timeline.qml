@@ -4,35 +4,69 @@ import QtQuick.Layouts
 import "."
 
 // The editing tools, and below them the ruler and one row for each part of the edit.
-// Everything on the rows is placed with xOf(seconds), so further rows and clips can join them.
+// Shows either the finished video, with a block for each section, or one clip on its own to choose a part of.
+// Everything on the rows is placed with xOf(seconds), so further rows can join them.
 Rectangle {
     id: root
     color: Theme.panel
     readonly property real frameTime: player.fps > 0 ? 1 / player.fps : 1 / 30
     readonly property int headings: 104
     readonly property int inset: 14  // room for the handles at both ends
-    property real zoom: 1
-    readonly property real maxZoom: Math.max(1, Math.min(60, player.duration / 2))
-    readonly property real scaleX: Math.max(1, view.width - 2 * inset) * zoom / Math.max(0.01, player.duration)
+    readonly property bool busy: player.loaded || project.mediaCount > 1
+
+    // The blocks on the video row. A clip on its own is one block: the part between its trim marks.
+    readonly property var blocks: project.previewing
+        ? [{ name: player.title, picture: "", start: project.trimStart, end: project.trimEnd, shift: 0, from: 0, to: player.duration, keys: project.keyTimes,
+             following: project.following, followStart: project.followStart, followEnd: project.followEnd, problem: "" }]
+        : project.sections
+    readonly property int blockCount: !busy ? 0 : project.previewing ? 1 : project.sectionCount
+    readonly property int current: project.previewing ? 0 : project.section
+
+    // Fitted to the window until the person zooms or trims. A trim must not change the scale under the mouse.
+    property bool fitted: true
+    property bool zoomed: false
+    property real chosen: 1
+    readonly property real fitScale: Math.max(1, view.width - 2 * inset) * (project.previewing ? 1 : 0.95) / Math.max(0.01, project.length)
+    readonly property real maxScale: Math.max(fitScale, view.width / 2)
+    readonly property real scaleX: fitted ? fitScale : chosen  // pixels a second
     function xOf(t) { return inset + t * scaleX }
-    function timeAt(x) { return Math.max(0, Math.min(player.duration, (x - inset) / scaleX)) }
+    function timeAt(x) { return Math.max(0, Math.min(project.length, (x - inset) / scaleX)) }
+    function scrollTo(x) { view.contentX = Math.max(0, Math.min(view.contentWidth - view.width, x)) }
+    function hold() { chosen = scaleX; fitted = false }
+    function fit() { fitted = true; zoomed = false; view.contentX = 0 }
     // Zooms about the playhead when it is in sight, otherwise about the middle.
-    function zoomTo(z) {
-        const seen = xOf(player.position) - view.contentX
+    function zoomBy(factor) {
+        const seen = xOf(project.now) - view.contentX
         const x = seen >= 0 && seen <= view.width ? seen : view.width / 2
-        const t = timeAt(view.contentX + x)
-        zoom = Math.max(1, Math.min(maxZoom, z))
-        view.contentX = Math.max(0, Math.min(view.contentWidth - view.width, xOf(t) - x))
+        const t = timeAt(view.contentX + x), scale = Math.min(maxScale, scaleX * factor)
+        if (scale <= fitScale) { fit(); return }
+        chosen = scale
+        fitted = false
+        zoomed = true
+        scrollTo(xOf(t) - x)
     }
     function follow() {
-        const x = xOf(player.position) - view.contentX
-        if (zoom > 1 && !scrub.pressed && (x < 0 || x > view.width - inset))
-            view.contentX = Math.max(0, Math.min(view.contentWidth - view.width, xOf(player.position) - (player.playing ? inset : view.width / 2)))
+        const x = xOf(project.now) - view.contentX
+        if (view.contentWidth > view.width && !scrub.pressed && !edges.held && (x < 0 || x > view.width - inset))
+            scrollTo(xOf(project.now) - (player.playing ? inset : view.width / 2))
     }
+    readonly property int count: project.sectionCount
+    onCountChanged: if (!zoomed) fit()
     Connections {
-        target: player
-        function onPositionChanged() { root.follow() }
-        function onClipChanged() { root.zoom = Math.min(root.zoom, root.maxZoom); if (root.zoom === 1) view.contentX = 0 }
+        target: project
+        function onPlaceChanged() { root.follow() }
+    }
+    readonly property bool previewing: project.previewing
+    onPreviewingChanged: fit()
+    readonly property string onlyClip: project.previewing ? player.title : ""
+    onOnlyClipChanged: fit()
+
+    // While the start of a section is dragged, the rest of the timeline stays still and only closes up afterwards.
+    QtObject {
+        id: edges
+        property bool held: false
+        property real lead: 0
+        function of(block) { return held && !project.previewing && block >= root.current ? lead : 0 }
     }
 
     component Divider: Rectangle { implicitWidth: 1; implicitHeight: 20; color: Theme.line; Layout.leftMargin: 6; Layout.rightMargin: 6 }
@@ -52,9 +86,10 @@ Rectangle {
         id: handle
         property bool atEnd
         property string label
-        signal dragged(real seconds)
-        x: root.xOf(atEnd ? project.trimEnd : project.trimStart) - (atEnd ? width : 0)
+        visible: root.current >= 0 && player.loaded
+        x: root.xOf(project.shift + (atEnd ? project.trimEnd : project.trimStart)) + edges.of(root.current) - (atEnd ? width : 0)
         width: 10; height: parent.height; radius: 3
+        z: 3
         color: grab.pressed || grab.containsMouse ? "white" : Theme.warning
         Accessible.name: label
         Rectangle { anchors.centerIn: parent; width: 2; height: 14; radius: 1; color: "#5a3d10" }
@@ -65,10 +100,28 @@ Rectangle {
             hoverEnabled: true
             preventStealing: true
             cursorShape: Qt.SizeHorCursor
-            property real offset
-            onPressed: mouse => { player.pause(); offset = mapToItem(sheet, mouse.x, 0).x - root.xOf(handle.atEnd ? project.trimEnd : project.trimStart) }
-            onPositionChanged: mouse => { if (pressed) { handle.dragged(root.timeAt(mapToItem(sheet, mouse.x, 0).x - offset)); handle.show(true) } }
-            onReleased: handle.show(false)
+            property real pressX
+            property real before
+            onPressed: mouse => {
+                player.pause()
+                root.hold()
+                pressX = mapToItem(sheet, mouse.x, 0).x
+                before = handle.atEnd ? project.trimEnd : project.trimStart
+                edges.lead = 0
+                edges.held = true
+            }
+            onPositionChanged: mouse => {
+                if (!pressed) return
+                const to = before + (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX
+                if (handle.atEnd) project.trimEnd = to
+                else {
+                    project.trimStart = to
+                    edges.lead = Math.max(-(project.sections[project.section]?.start ?? 0), project.trimStart - before)
+                }
+                handle.show(true)
+            }
+            onReleased: { edges.held = false; handle.show(false) }
+            onCanceled: edges.held = false
             ToolTip.text: handle.label
             ToolTip.visible: containsMouse && !pressed
             ToolTip.delay: 500
@@ -82,14 +135,17 @@ Rectangle {
             Layout.fillWidth: true
             Layout.leftMargin: 8; Layout.rightMargin: 12
             Layout.preferredHeight: 44
-            enabled: player.loaded
+            enabled: root.busy
             spacing: 2
             IconButton { symbol: "undo"; tip: qsTr("Undo"); enabled: project.canUndo; onClicked: project.undo() }
             IconButton { symbol: "redo"; tip: qsTr("Redo"); enabled: project.canRedo; onClicked: project.redo() }
             Divider {}
+            IconButton { visible: !project.previewing; symbol: "split"; text: root.width >= 1240 ? qsTr("Split") : ""; tip: qsTr("Cut this section in two at the playhead"); enabled: project.canSplit; onClicked: project.split() }
+            IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; tip: qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: project.removeSection(project.section) }
+            Divider { visible: !project.previewing }
             IconButton { symbol: "trimStart"; text: qsTr("Start here"); tip: qsTr("Cut everything before the playhead"); onClicked: project.trimStartHere() }
             IconButton { symbol: "trimEnd"; text: qsTr("End here"); tip: qsTr("Cut everything after the playhead"); onClicked: project.trimEndHere() }
-            IconButton { visible: project.trimmed; symbol: "clear"; text: qsTr("Clear trim"); tip: qsTr("Use the whole clip again"); onClicked: project.clearTrim() }
+            IconButton { visible: project.trimmed; symbol: "clear"; text: root.width >= 1000 ? qsTr("Clear trim") : ""; tip: qsTr("Use the whole clip again"); onClicked: { root.hold(); project.clearTrim(); if (!root.zoomed) root.fit() } }
             Divider { visible: player.is360 }
             IconButton {
                 visible: player.is360
@@ -101,7 +157,7 @@ Rectangle {
             }
             IconButton { visible: player.is360; enabled: project.keyCount > 0; symbol: "previous"; tip: qsTr("Previous keyframe"); onClicked: project.goToKeyframe(-1) }
             IconButton { visible: player.is360; enabled: project.keyCount > 0; symbol: "next"; tip: qsTr("Next keyframe"); onClicked: project.goToKeyframe(1) }
-            Label { visible: ease.visible; text: qsTr("Move to next"); color: Theme.quiet; font.pixelSize: 13; Layout.leftMargin: 8; Layout.rightMargin: 4 }
+            Label { visible: ease.visible && root.width >= 1180; text: qsTr("Move to next"); color: Theme.quiet; font.pixelSize: 13; Layout.leftMargin: 8; Layout.rightMargin: 4 }
             ComboBox {
                 id: ease
                 visible: player.is360 && project.moveKey >= 0
@@ -112,17 +168,19 @@ Rectangle {
                 Layout.preferredWidth: 150; Layout.preferredHeight: 32
             }
             Item { Layout.fillWidth: true }
-            IconButton { symbol: "zoomOut"; tip: qsTr("Show more of the timeline"); enabled: root.zoom > 1; onClicked: root.zoomTo(root.zoom / 1.5) }
+            IconButton { symbol: "zoomOut"; tip: qsTr("Show more of the timeline"); enabled: root.scaleX > root.fitScale; onClicked: root.zoomBy(1 / 1.5) }
             SlimSlider {
                 Accessible.name: qsTr("Timeline zoom")
-                visible: root.width >= 1080  // the buttons beside it do the same
-                enabled: root.maxZoom > 1
-                value: root.maxZoom > 1 ? Math.log(root.zoom) / Math.log(root.maxZoom) : 0
-                onMoved: { root.zoomTo(Math.pow(root.maxZoom, value)); value = Qt.binding(() => root.maxZoom > 1 ? Math.log(root.zoom) / Math.log(root.maxZoom) : 0) }
+                visible: root.width >= 1240  // the buttons beside it do the same
+                readonly property real range: Math.log(root.maxScale / root.fitScale)
+                enabled: range > 0.01
+                function place() { return range > 0.01 ? Math.max(0, Math.log(root.scaleX / root.fitScale) / range) : 0 }
+                value: place()
+                onMoved: { root.zoomBy(root.fitScale * Math.exp(value * range) / root.scaleX); value = Qt.binding(place) }
                 Layout.preferredWidth: 100
             }
-            IconButton { symbol: "zoomIn"; tip: qsTr("Show the timeline in more detail"); enabled: root.zoom < root.maxZoom; onClicked: root.zoomTo(root.zoom * 1.5) }
-            IconButton { symbol: "fit"; tip: qsTr("Fit the whole clip"); enabled: root.zoom > 1; onClicked: root.zoomTo(1) }
+            IconButton { symbol: "zoomIn"; tip: qsTr("Show the timeline in more detail"); enabled: root.scaleX < root.maxScale; onClicked: root.zoomBy(1.5) }
+            IconButton { symbol: "fit"; tip: project.previewing ? qsTr("Fit the whole clip") : qsTr("Fit the whole timeline"); enabled: !root.fitted; onClicked: root.fit() }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         Item {
@@ -137,29 +195,30 @@ Rectangle {
                 y: ruler.height
                 width: parent.width
                 spacing: 4
-                Row { heading: qsTr("Video"); symbol: "clip"; height: 56 }
-                Row { heading: qsTr("Camera"); symbol: "view"; height: 30; visible: player.is360 || !player.loaded }
-                Row { heading: qsTr("Tracking"); symbol: "track"; height: 22; visible: player.is360 && project.following }
+                Row { heading: project.previewing ? qsTr("Clip") : qsTr("Video"); symbol: "clip"; height: 56 }
+                Row { heading: qsTr("Camera"); symbol: "view"; height: 30 }
+                Row { id: trackingRow; heading: qsTr("Tracking"); symbol: "track"; height: 22; visible: root.blocks.some(b => b.following) }
+                Row { id: videoRow; heading: qsTr("Timeline"); symbol: "clip"; height: 30; visible: project.previewing }
             }
-            Label { visible: !player.loaded; x: root.headings + 16; y: ruler.height; height: 56; verticalAlignment: Text.AlignVCenter; text: qsTr("Your clip appears here when you open it"); color: Theme.quiet }
+            Label { visible: !root.busy; x: root.headings + 16; y: ruler.height; height: 56; verticalAlignment: Text.AlignVCenter; text: qsTr("Your clip appears here when you open it"); color: Theme.quiet }
 
             Flickable {
                 id: view
                 x: root.headings
                 width: parent.width - x; height: parent.height
-                visible: player.loaded
+                visible: root.busy
                 clip: true
                 interactive: false
-                contentWidth: width * root.zoom + 2 * root.inset * (1 - root.zoom)
+                contentWidth: Math.max(width, project.length * root.scaleX + 2 * root.inset + (project.previewing ? 0 : 60))
                 contentHeight: height
-                ScrollBar.horizontal: ScrollBar { policy: root.zoom > 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                ScrollBar.horizontal: ScrollBar { policy: view.contentWidth > view.width + 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
                 WheelHandler {
                     acceptedModifiers: Qt.ControlModifier
-                    onWheel: event => root.zoomTo(root.zoom * Math.pow(1.002, event.angleDelta.y))
+                    onWheel: event => root.zoomBy(Math.pow(1.002, event.angleDelta.y))
                 }
                 WheelHandler {
                     acceptedModifiers: Qt.NoModifier
-                    onWheel: event => view.contentX = Math.max(0, Math.min(view.contentWidth - view.width, view.contentX - event.angleDelta.y - event.angleDelta.x))
+                    onWheel: event => root.scrollTo(view.contentX - event.angleDelta.y - event.angleDelta.x)
                 }
                 Item {
                     id: sheet
@@ -180,7 +239,7 @@ Rectangle {
                             Item {
                                 required property int index
                                 readonly property real time: (ruler.first + index) * ruler.step
-                                visible: time <= player.duration
+                                visible: time <= project.length
                                 x: root.xOf(time); height: ruler.height
                                 Rectangle { y: 16; width: 1; height: 8; color: Theme.quiet }
                                 Label { x: 5; y: 5; visible: parent.x + 5 + width <= sheet.width; text: ruler.name(time); color: Theme.quiet; font { pixelSize: 11; features: { "tnum": 1 } } }
@@ -196,106 +255,226 @@ Rectangle {
                         id: scrub
                         anchors.fill: parent
                         property bool wasPlaying
-                        onPressed: mouse => { wasPlaying = player.playing; player.pause(); player.seek(root.timeAt(mouse.x), true) }
-                        onPositionChanged: mouse => player.seek(root.timeAt(mouse.x), true)
-                        onReleased: mouse => { player.seek(root.timeAt(mouse.x)); if (wasPlaying) player.play() }
+                        onPressed: mouse => { wasPlaying = player.playing; player.pause(); project.goTo(root.timeAt(mouse.x), true) }
+                        onPositionChanged: mouse => project.goTo(root.timeAt(mouse.x), true)
+                        onReleased: mouse => { project.goTo(root.timeAt(mouse.x)); if (wasPlaying) player.play() }
                     }
 
                     Item {
                         id: video
                         y: rows.y; width: parent.width; height: 56
-                        Rectangle { x: root.xOf(0); width: root.xOf(player.duration) - x; height: parent.height; radius: 4; color: Theme.raised; opacity: 0.6 }
-                        Rectangle {
-                            id: kept
-                            x: root.xOf(project.trimStart); width: Math.max(2, root.xOf(project.trimEnd) - x); height: parent.height
-                            radius: 4; color: Theme.clip; clip: true
-                            Label {
-                                x: Math.max(18, view.contentX - kept.x + 8); y: 8
-                                width: Math.max(0, kept.width - x - 14)
-                                text: player.title; color: Theme.text; font.pixelSize: 12; elide: Text.ElideMiddle
+                        // The parts of a clip that are left out.
+                        Rectangle { visible: project.previewing; x: root.xOf(0); width: root.xOf(player.duration) - x; height: parent.height; radius: 4; color: Theme.raised; opacity: 0.6 }
+                        Repeater {
+                            model: root.blockCount
+                            Rectangle {
+                                id: block
+                                required property int index
+                                readonly property var part: root.blocks[index] ?? ({ start: 0, end: 0 })
+                                readonly property bool current: root.current === index
+                                property string label: project.previewing ? "" : qsTr("Section %1").arg(index + 1)
+                                property bool moving: false
+                                property real moved: 0
+                                x: root.xOf(part.start) + edges.of(index) + (moving ? moved : 0)
+                                width: Math.max(2, (part.end - part.start) * root.scaleX - (project.previewing ? 0 : 1)); height: parent.height
+                                z: moving ? 2 : 0
+                                opacity: moving ? 0.8 : 1
+                                radius: 4; clip: true
+                                color: project.previewing ? Theme.looking : current ? Theme.clip : Qt.darker(Theme.clip, 1.35)
+                                Accessible.name: label + " " + (part.name ?? "")
+                                Image {
+                                    id: still
+                                    visible: source != "" && block.width > 130
+                                    x: 14; y: 6; width: 78; height: 44
+                                    source: block.part.picture ?? ""
+                                    fillMode: Image.PreserveAspectCrop
+                                }
+                                Label {
+                                    readonly property real edge: still.visible ? 102 : 18
+                                    x: Math.min(Math.max(edge, view.contentX - block.x + 8), Math.max(edge, block.width - 90)); y: 8
+                                    width: Math.max(0, block.width - x - 14)
+                                    text: block.part.name ?? ""; color: Theme.text; font.pixelSize: 12; elide: Text.ElideMiddle
+                                }
+                                Label {
+                                    x: still.visible ? 102 : 18; y: 28
+                                    visible: !project.previewing
+                                    width: Math.max(0, block.width - x - 14)
+                                    text: block.part.problem ? qsTr("Can't be opened") : qsTr("%1 s").arg((block.part.end - block.part.start).toFixed(1))
+                                    color: block.part.problem ? Theme.warning : Theme.quiet; font.pixelSize: 11; elide: Text.ElideRight
+                                }
+                                // Clicking goes there. Dragging changes the order, when there is an order to change.
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !project.previewing && root.blockCount > 1
+                                    preventStealing: true
+                                    cursorShape: block.moving ? Qt.ClosedHandCursor : Qt.ArrowCursor
+                                    property real pressX
+                                    onPressed: mouse => { pressX = mapToItem(sheet, mouse.x, 0).x; player.pause() }
+                                    onPositionChanged: mouse => {
+                                        const x = mapToItem(sheet, mouse.x, 0).x
+                                        if (Math.abs(x - pressX) > 6) block.moving = true
+                                        block.moved = x - pressX
+                                        if (block.moving) slot.aim(block.index, x)
+                                    }
+                                    onReleased: mouse => {
+                                        const to = slot.to
+                                        slot.to = -1
+                                        if (block.moving) { block.moving = false; project.moveSection(block.index, to) }
+                                        else project.goTo(root.timeAt(mapToItem(sheet, mouse.x, 0).x))
+                                    }
+                                    onCanceled: { block.moving = false; slot.to = -1 }
+                                }
                             }
                         }
-                        TrimHandle { label: qsTr("Drag to trim the start"); onDragged: s => project.trimStart = s }
-                        TrimHandle { atEnd: true; label: qsTr("Drag to trim the end"); onDragged: s => project.trimEnd = s }
+                        Rectangle {
+                            visible: root.blockCount > 1 && root.current >= 0
+                            readonly property var part: root.blocks[root.current] ?? ({ start: 0, end: 0 })
+                            x: root.xOf(part.start) + edges.of(root.current); width: (part.end - part.start) * root.scaleX - 1; height: parent.height
+                            radius: 4; color: "transparent"; border { width: 2; color: Theme.accent }
+                        }
+                        // Where a dragged section will land.
+                        Rectangle {
+                            id: slot
+                            property int from: -1
+                            property int to: -1
+                            function aim(index, x) {
+                                const t = (x - root.inset) / root.scaleX
+                                from = index
+                                to = root.blocks.filter((b, i) => i !== index && (b.start + b.end) / 2 < t).length
+                            }
+                            visible: to >= 0 && to !== from
+                            x: visible ? root.xOf(to > from ? root.blocks[to].end : root.blocks[to].start) - 2 : 0
+                            y: -4; width: 4; height: parent.height + 8; radius: 2; color: "white"; z: 4
+                        }
+                        TrimHandle { label: qsTr("Drag to trim the start") }
+                        TrimHandle { atEnd: true; label: qsTr("Drag to trim the end") }
                     }
 
                     Item {
                         id: camera
-                        visible: player.is360
                         y: video.y + video.height + 4; width: parent.width; height: 30
                         Label {
-                            visible: project.keyCount === 0
+                            visible: player.is360 && root.blocks.every(b => b.keys.length === 0)
                             x: view.contentX + 24; height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             text: qsTr("Add a keyframe to start moving the camera"); color: Theme.quiet; font.pixelSize: 12
                         }
-                        Rectangle {
-                            visible: project.keyCount > 1
-                            x: root.xOf(project.keyTimes[0] ?? 0); width: root.xOf(project.keyTimes[project.keyCount - 1] ?? 0) - x
-                            y: (parent.height - height) / 2; height: 2; color: Theme.quiet
-                        }
                         Repeater {
-                            model: player.is360 ? project.keyCount : 0
+                            model: root.blockCount
                             Item {
-                                id: key
+                                id: moves
                                 required property int index
-                                readonly property real time: project.keyTimes[index] ?? 0
-                                readonly property bool current: project.currentKey === index
-                                x: root.xOf(time) - width / 2
-                                width: 22; height: camera.height
-                                z: current ? 1 : 0
-                                Accessible.name: qsTr("Keyframe %1").arg(index + 1)
+                                readonly property var part: root.blocks[index] ?? ({ keys: [], shift: 0, from: 0, to: 0 })
+                                readonly property bool mine: root.current === index
+                                // On the timeline, only what falls inside the section.
+                                readonly property var seen: part.keys.filter(k => k >= part.from - 0.001 && k < part.to)
+                                x: edges.of(index); width: parent.width; height: parent.height
                                 Rectangle {
-                                    anchors.centerIn: parent
-                                    width: 13; height: 13; rotation: 45; radius: 2
-                                    color: key.current ? Theme.accent : keyGrab.containsMouse ? "white" : Theme.text
-                                    border { width: 2; color: Theme.window }
+                                    visible: moves.seen.length > 1
+                                    x: root.xOf(moves.part.shift + (moves.seen[0] ?? 0)); width: ((moves.seen[moves.seen.length - 1] ?? 0) - (moves.seen[0] ?? 0)) * root.scaleX
+                                    y: (parent.height - height) / 2; height: 2; color: Theme.quiet; opacity: moves.mine ? 1 : 0.5
                                 }
-                                MouseArea {
-                                    id: keyGrab
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    preventStealing: true
-                                    property real from: 0
-                                    property bool moving: false
-                                    onPressed: mouse => {
-                                        from = mapToItem(sheet, mouse.x, 0).x
-                                        moving = false
-                                        player.pause()
-                                        player.seek(key.time)
+                                Repeater {
+                                    model: moves.part.keys.length
+                                    Item {
+                                        id: key
+                                        required property int index
+                                        readonly property real time: moves.part.keys[index] ?? 0
+                                        readonly property bool current: moves.mine && project.currentKey === index
+                                        visible: time >= moves.part.from - 0.001 && time < moves.part.to
+                                        x: root.xOf(moves.part.shift + time) - width / 2
+                                        width: 22; height: camera.height
+                                        z: current ? 1 : 0
+                                        opacity: moves.mine ? 1 : 0.6
+                                        Accessible.name: qsTr("Keyframe %1").arg(index + 1)
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: 13; height: 13; rotation: 45; radius: 2
+                                            color: key.current ? Theme.accent : keyGrab.containsMouse ? "white" : Theme.text
+                                            border { width: 2; color: Theme.window }
+                                        }
+                                        MouseArea {
+                                            id: keyGrab
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            preventStealing: true
+                                            property real from: 0
+                                            property bool moving: false
+                                            function goHere() { moves.mine ? player.seek(key.time) : project.goTo(moves.part.shift + key.time) }
+                                            onPressed: mouse => {
+                                                from = mapToItem(sheet, mouse.x, 0).x
+                                                moving = false
+                                                player.pause()
+                                                goHere()
+                                            }
+                                            onPositionChanged: mouse => {
+                                                if (!pressed || !moves.mine) return
+                                                const x = mapToItem(sheet, mouse.x, 0).x
+                                                if (Math.abs(x - from) > 3) moving = true
+                                                if (moving) project.moveKeyframe(key.index, root.timeAt(x) - moves.part.shift)
+                                            }
+                                            onReleased: if (moving) goHere()
+                                            ToolTip.text: qsTr("Click to go here, drag to move it in time")
+                                            ToolTip.visible: containsMouse && !pressed
+                                            ToolTip.delay: 700
+                                        }
                                     }
-                                    onPositionChanged: mouse => {
-                                        if (!pressed) return
-                                        const x = mapToItem(sheet, mouse.x, 0).x
-                                        if (Math.abs(x - from) > 3) moving = true
-                                        if (moving) project.moveKeyframe(key.index, root.timeAt(x))
-                                    }
-                                    onReleased: if (moving) player.seek(key.time)
-                                    ToolTip.text: qsTr("Click to go here, drag to move it in time")
-                                    ToolTip.visible: containsMouse && !pressed
-                                    ToolTip.delay: 700
                                 }
                             }
                         }
                     }
 
-                    Rectangle {
-                        visible: project.following && player.is360
-                        x: root.xOf(project.followStart); width: Math.max(4, root.xOf(project.followEnd) - x)
-                        y: camera.y + camera.height + 4; height: 22; radius: 4
-                        color: Theme.follow
-                        clip: true
-                        Accessible.name: qsTr("The view follows the subject here")
-                        Label { x: 10; height: parent.height; verticalAlignment: Text.AlignVCenter; text: qsTr("Follows the subject"); color: "white"; font.pixelSize: 11 }
+                    Repeater {
+                        model: root.blockCount
+                        Rectangle {
+                            required property int index
+                            readonly property var part: root.blocks[index] ?? ({ following: false })
+                            readonly property real from: Math.max(part.from ?? 0, part.followStart ?? 0)
+                            readonly property real to: Math.min(part.to ?? 0, part.followEnd ?? 0)
+                            visible: part.following && to > from
+                            x: root.xOf((part.shift ?? 0) + from) + edges.of(index); width: Math.max(4, (to - from) * root.scaleX)
+                            y: camera.y + camera.height + 4; height: 22; radius: 4
+                            color: Theme.follow
+                            opacity: root.current === index ? 1 : 0.6
+                            clip: true
+                            Accessible.name: qsTr("The view follows the subject here")
+                            Label { x: 10; height: parent.height; verticalAlignment: Text.AlignVCenter; text: qsTr("Follows the subject"); color: "white"; font.pixelSize: 11 }
+                        }
                     }
 
                     Item {
                         id: playhead
-                        x: root.xOf(player.position); height: parent.height
+                        x: root.xOf(project.now) + edges.of(root.current); height: parent.height
                         z: 2
                         Rectangle { x: -1; y: 8; width: 2; height: parent.height; color: Theme.playhead }
                         Rectangle { x: -6; y: 2; width: 12; height: 12; radius: 3; color: Theme.playhead }
                         Rectangle { x: -4; y: 9; width: 8; height: 8; rotation: 45; color: Theme.playhead }
+                    }
+                }
+            }
+
+            // While a clip is looked at on its own: the video so far, always whole. A click goes back to it.
+            Item {
+                id: soFar
+                visible: project.previewing
+                x: root.headings + root.inset; y: rows.y + videoRow.y; width: view.width - 2 * root.inset; height: 30
+                Label {
+                    visible: project.sectionCount === 0
+                    x: 10; height: parent.height; verticalAlignment: Text.AlignVCenter
+                    text: qsTr("Nothing on the timeline yet. Choose Add to timeline above the picture."); color: Theme.quiet; font.pixelSize: 12
+                }
+                Repeater {
+                    model: project.previewing ? project.sectionCount : 0
+                    Rectangle {
+                        required property int index
+                        readonly property var part: project.sections[index] ?? ({ start: 0, end: 0 })
+                        readonly property real scaleX: soFar.width / Math.max(0.01, project.timelineLength)
+                        property string label: qsTr("Go to section %1").arg(index + 1)
+                        x: part.start * scaleX; width: Math.max(2, (part.end - part.start) * scaleX - 2); y: 3; height: 24; radius: 3
+                        color: over.containsMouse ? Qt.lighter(Theme.clip, 1.3) : Theme.clip
+                        clip: true
+                        Label { x: 8; width: parent.width - 12; height: parent.height; verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle; text: parent.part.name ?? ""; color: Theme.text; font.pixelSize: 11 }
+                        MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: project.backToTimeline(parent.index); ToolTip.text: parent.label; ToolTip.visible: containsMouse; ToolTip.delay: 500 }
                     }
                 }
             }
