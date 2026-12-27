@@ -73,6 +73,15 @@ Session::Session() {
             warning = tr("Missing from the export, because it could not be read: %1.").arg(bad.join(", ")).toStdString();
         return project.soundBed();
     });
+    // Light copies are made when nothing else wants the graphics card.
+    const auto share = [this] { light.setBusy(player.playing() || exporter.running() || photos.running() || tracker.running() || reframe.running() || travel.running() || highlights.running()); };
+    connect(&player, &Player::playingChanged, this, share);
+    connect(&exporter, &Exporter::runningChanged, this, share);
+    connect(&photos, &PhotoExporter::runningChanged, this, share);
+    connect(&tracker, &Tracker::stateChanged, this, share);
+    connect(&reframe, &AutoReframe::changed, this, share);
+    connect(&travel, &TravelView::changed, this, share);
+    connect(&highlights, &Highlights::changed, this, share);
     connect(&tracker, &Tracker::stateChanged, this, &Session::showLensAndEffects);
     exporter.setParts([this](const QString& shape) { return parts(shape); });
     exporter.setHandoff([this](const ExportSettings& base, const QString& folder) { return handoff(base, folder); });
@@ -94,6 +103,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("highlights", &highlights);
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
+    context->setContextProperty("light", &light);
 }
 
 void Session::describe() {
@@ -169,7 +179,7 @@ void Session::showMix() {
 
 ExportPart Session::part(SectionJob job, const QString& shape) {
     ExportPart p;
-    p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // never the small preview file
+    p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // always the original, whatever the preview plays
     p.reader.sphere.swapLenses = job.section.lensSwapped;
     p.camera = std::move(job.camera);
     p.sweep = std::move(job.sweep);

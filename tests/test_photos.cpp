@@ -190,6 +190,8 @@ static void batch(const QTemporaryDir& dir, const QString& clip) {
     project.importClips({url("b.jpg"), url("tagged.jpg"), url("flat.png"), QUrl::fromLocalFile(clip)});
     check(project.mediaCount() == 5 && project.photoCount() == 4, "more come in, with a clip among them");
     check(QTest::qWaitFor([&] { return photos.ready() && photos.count() == 4 && project.media()[4].toMap()["length"].toDouble() > 0; }, 20000), "all are looked at");
+    session.light.setLarge(1);
+    check(session.light.large() == 1, "a light copy is for the clip, never for a photo");
     const auto entry = project.media()[1].toMap();
     check(entry["photo"].toBool() && entry["is360"].toBool() && !entry["picture"].toString().isEmpty() && !project.media()[4].toMap()["photo"].toBool(), "with a small picture each");
     check(photos.current() == "a.jpg", "knows which one is on screen");

@@ -39,6 +39,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Export several videos overnight.** Use **Add to queue** for each, then **Start**. [More](06-export#the-queue)
 
+**Make 8K footage easier to edit.** Choose **Make light copies** in the **Playback** menu. The export still uses your originals. [More](03-playback#light-copies)
+
 ## Photos
 
 **Turn a folder of 360 photos into ordinary ones.** Open them all, choose a view for each and choose **Export photos**. [More](25-photos)

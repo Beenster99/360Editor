@@ -15,6 +15,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
+| `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
@@ -254,6 +255,19 @@ For `360` every camera gives `kWholeSphere`, and `view.frag` draws the scene as 
 Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`, and `--export-shape` with one of the shapes above.
 `--hand-over <folder>` instead of `--export` makes the folder for another editor inside that one.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
+
+## Light copies
+
+A light copy is a .mov with every picture of a clip at half the width and height, lenses side by side, in the clip's own colours, bit depth and times,
+with a keyframe every half second and uncompressed sound. `makeLightCopy` shrinks pictures on the graphics card (`shrink.frag`), without converting them. `ClipReader`
+opens one with `ReaderOptions::lightOf` naming the clip: calibration, length and colour tags come from there, so to everyone else it is that clip with smaller
+pictures (`ClipInfo::light`). `ClipInfo` is remembered for each clip, which makes a copy quick to open.
+
+`LightCopies` keeps them in a folder of the program, never beside the clips. The name holds a hash of the clip's name, size and date, so a moved clip keeps its copy and a changed
+one loses it. `Player` asks for a copy through `setLightCopies` whenever it decides what to read (`Player::stretch`), and falls back to the clip when a copy can't be read.
+`Session` holds the work back while something plays, tracks or exports. Export takes `Section::clip` and never hears of copies. Nothing about them is in the project file.
+
+`360Editor-v… clip.osv --light-test report.txt` makes one, measures it against the clip and deletes it.
 
 ## Photos
 

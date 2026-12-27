@@ -29,6 +29,7 @@ add_subdirectory(src/highlights)
 add_subdirectory(src/slow)
 add_subdirectory(src/app)
 add_subdirectory(src/export)
+add_subdirectory(src/light)
 
 if(E360_BUILD_TESTS)
   enable_testing()

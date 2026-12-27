@@ -17,6 +17,7 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
+#include <functional>
 #include <map>
 #include <memory>
 
@@ -37,6 +38,7 @@ class Player : public QObject {
     Q_PROPERTY(double fps READ fps NOTIFY clipChanged)
     Q_PROPERTY(bool hasProxy READ hasProxy NOTIFY clipChanged)
     Q_PROPERTY(bool usingProxy READ usingProxy WRITE setUsingProxy NOTIFY clipChanged)
+    Q_PROPERTY(bool usingLight READ usingLight NOTIFY clipChanged)  // playing from a light copy
     Q_PROPERTY(bool lensSwapped READ lensSwapped WRITE setLensSwapped NOTIFY clipChanged)
     // "reading", "ready", or "none" when the clip has no motion data.
     Q_PROPERTY(QString motion READ motion NOTIFY stabilizeChanged)
@@ -65,7 +67,9 @@ public:
     double duration() const { return m_clip ? m_clip->duration : 0; }
     double fps() const { return m_clip ? m_clip->fps : 0; }
     bool hasProxy() const { return m_proxy.has_value(); }
-    bool usingProxy() const { return m_usingProxy; }
+    bool usingProxy() const { return m_now.file != m_now.clip && !m_now.light; }
+    bool usingLight() const { return m_now.light; }
+    bool usingOriginal() const { return m_now.file == m_now.clip; }
     void setUsingProxy(bool on);
     bool lensSwapped() const { return m_lensSwapped; }
     void setLensSwapped(bool on);
@@ -96,6 +100,9 @@ public:
     // Which part of the clip on screen to play, and its neighbours. When playing gets to its end, `crossed` is sent and
     // the next part becomes the clip of this player.
     void setCourse(const Part& now, const std::optional<Part>& before, const std::optional<Part>& next);
+    // Says which light copy to play a clip from, or nothing. When its answers change, call filesChanged().
+    void setLightCopies(std::function<std::filesystem::path(const std::filesystem::path&)> find) { m_findLight = std::move(find); }
+    void filesChanged();  // lets go of files that are no longer wanted; waits for a pause
     // What plays along with the timeline, such as music. May be empty.
     void setMusic(SoundBed music) { m_music = std::move(music); }
     // The picture of the part before or after, while one turns into the other. Null otherwise.
@@ -168,7 +175,7 @@ private:
     Stretch stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to, const Pace& pace = {});
     void cross(const DecodeThread::Frame& f);
     void stabilize();
-    void reopen(double at);
+    void reopen(double at, bool anew = false);
     void onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QString& error);
     void tick();
     void present(const FrameSet& f, std::shared_ptr<const Shown> beside = {});
@@ -192,6 +199,7 @@ private:
     std::shared_ptr<const ClipInfo> m_clip;
     std::filesystem::path m_path;
     std::optional<std::filesystem::path> m_proxy;
+    std::function<std::filesystem::path(const std::filesystem::path&)> m_findLight;
     Stretch m_now;
     std::optional<Stretch> m_before, m_next;
     std::shared_ptr<const Shown> m_beside;
@@ -204,7 +212,8 @@ private:
     double m_position = 0, m_volume = 1, m_reopenAt = 0;
     int m_job = 0, m_stretches = 0;
     bool m_loading = false, m_playing = false, m_playWhenOpen = false, m_clockRunning = false, m_waitingFrame = false;
-    bool m_usingProxy = false, m_preferProxy = false, m_lensSwapped = false;
+    bool m_preferProxy = false, m_lensSwapped = false;
+    bool m_filesChanged = false;  // while playing
 };
 
 }  // namespace e360

@@ -5,6 +5,7 @@
 **New**
 
 - Photos: open many 360 photos at once, choose a view, colours and effects for each or the same for all, and export them together as JPEG or PNG, up to 8K. Or save the whole 360 photos with their new colours. A photo can go on the timeline too, with a camera move across it
+- Light copies: smaller copies of large clips, made in the background, that play and scrub smoothly. Exports always use your originals. Find them in the Clip tab
 - Export queue: line up several videos, from one project or many, and go on editing while they are made
 - Export 16:9, 9:16 and 1:1 from one edit at once, and adjust the framing for one shape without changing the others
 - Export for another editor: a video of each section with spare frames, titles, music, and a timeline for DaVinci Resolve and Premiere Pro
@@ -23,6 +24,7 @@
 
 **Fixed**
 
+- Opening a 360 clip no longer closes the app when its name or folder has letters from another script, such as Japanese or Greek
 - A title that you type or change shows in the picture at once. Before, a new one was an empty box until you moved on, because it fades in
 
 ## Version 0.5.0

@@ -22,7 +22,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | **File** | Projects, importing and [exporting](06-export) |
 | **Edit** | Every editing command by name |
 | **View** | The [ready-made views](02-look-around#ready-made-views) |
-| **Playback** | Playing and moving frame by frame |
+| **Playback** | Playing, moving frame by frame, and making [light copies](03-playback#light-copies) |
 | **Help** | This help |
 | The project's name | Opens the [project settings](08-projects) |
 | The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
@@ -73,7 +73,7 @@ They belong to the section under the playhead, or to the clip you are looking at
 | **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |
 | **Effects** | [Blur, glow, grain and others](16-effects) |
 | **Sound** | [How loud the clip is](14-sound) |
-| **Clip** | [Speed](15-speed), [extra frames for slow motion](15-speed#make-slow-motion-smooth), the [small preview file](03-playback), technical details and the [lens join](10-join) |
+| **Clip** | [Speed](15-speed), [extra frames for slow motion](15-speed#make-slow-motion-smooth), [light copies](03-playback#light-copies) for smooth playing, technical details and the [lens join](10-join) |
 
 When you click a title or a piece of music, its own settings take the place of the tabs. The cross at the top brings the tabs back.
 

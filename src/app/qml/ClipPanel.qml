@@ -8,7 +8,7 @@ ColumnLayout {
     Label { text: player.title; color: Theme.text; font.bold: true; elide: Text.ElideMiddle; Layout.fillWidth: true }
     Label { text: player.summary; color: Theme.quiet; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.bottomMargin: 8 }
     Tick {
-        visible: player.hasProxy
+        visible: player.hasProxy && !player.usingLight
         text: qsTr("Play the small preview file (.LRF)")
         checked: player.usingProxy
         onToggled: player.usingProxy = checked
