@@ -186,7 +186,7 @@ int main(int argc, char** argv) {
         }
         t += 0.35;
     }
-    project.setSetting("words.said", QString::fromStdString(said));
+    project.editSettings({}, [&](const Section& s, QVariantMap& settings) { settings["words.said"] = s.clip == project.here().clip ? QString::fromStdString(said) : QString(); });
     project.setCaptions({{"show", true}});
     project.removeTitle(0);
     click("Sound");
