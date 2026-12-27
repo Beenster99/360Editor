@@ -26,7 +26,7 @@ This makes 360 footage cut together with footage from another camera.
 2. Choose **Choose a clip to match** and pick a clip, or a picture, from the other camera. One filmed in the same place and light works best.
 3. Use **Strength** if the change is too much, then fine-tune with the sliders.
 
-It compares brightness, contrast, white balance and how strong colours are. The two need not show the same thing. The other clip is only read, never changed. If it was filmed in a log profile or HDR, convert it first.
+It compares brightness, contrast, white balance and how strong colours are. The two need not show the same thing. The other clip is only read, never changed. HDR is recognised. If this clip was filmed in a log profile, choose that under **Filmed in** first. The clip you match to must say so itself: log footage from most cameras doesn't, so convert that before you match to it, or add it to the project and use **Even out all clips**.
 
 ## Even out all clips
 
@@ -48,6 +48,22 @@ A LUT is a look saved in a .cube file. Many are sold or given away for other edi
 
 LUTs that convert a camera's log footage expect that kind of footage. On ordinary clips they give harsh colours.
 
-## D-Log M
+## HDR and log footage
 
-**Filmed in D-Log M** turns DJI's flat log colours into normal ones. For .osv clips it is set for you. Turn it on yourself for a D-Log M clip from another DJI camera. Don't add a D-Log M LUT as well: that would convert the clip twice.
+**Filmed in** says how the camera recorded its colours, and turns them into normal ones, so that all clips start out alike. It counts for the whole clip, wherever you use it.
+
+HDR clips (HLG and HDR10) are recognised, and so are .osv clips filmed in D-Log M. Most other log footage doesn't say what it is. If a clip looks grey and flat, choose the profile you filmed in:
+
+| Camera | Profiles |
+| --- | --- |
+| DJI | D-Log M, D-Log |
+| iPhone | Apple Log |
+| Canon | Canon Log 3 with Cinema Gamut |
+| Fujifilm | F-Log2 |
+| Nikon | N-Log |
+| Panasonic | V-Log |
+| Sony | S-Log3 with S-Gamut3.Cine |
+
+Choose this before you match clips: changing it removes the clip's match. Don't add a LUT that converts the same log footage as well, because that would convert the clip twice. For a profile that isn't in the list, such as GoPro's, leave **Normal colour** and use the maker's LUT.
+
+Exports are always in normal colour, not HDR. Very bright parts of an HDR clip are toned down to fit.

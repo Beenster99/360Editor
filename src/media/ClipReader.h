@@ -62,6 +62,7 @@ struct ClipInfo {
     int rotation = 0;                   // clockwise degrees to apply when showing a flat clip
     double fps = 0.0;
     double duration = 0.0;
+    Filmed filmed;
     std::string videoCodec;
     std::string decoder;                // "Direct3D 11" or "Software"
     bool hasAudio = false;

@@ -5,6 +5,8 @@
 //   lens : +x image right, +y image down, +z out of the glass.
 #pragma once
 
+#include "media/ColorProfile.h"
+
 #include <array>
 #include <filesystem>
 #include <optional>
@@ -39,7 +41,7 @@ struct SphereModel {
     // lens[i] describes picture i: the track with id trackId[i], or the left/right half.
     std::array<Lens, 2> lens{};
     std::array<int, 2> trackId{};
-    bool filmedInLog = false;          // the camera says the colours are D-Log M
+    ColorProfile profile = ColorProfile::Normal;  // as the camera says
     bool lensOrderAssumed = false;     // true when no clip has confirmed the order for this camera
     std::vector<std::string> notes;    // how the numbers were arrived at, for the diagnostics panel
 };

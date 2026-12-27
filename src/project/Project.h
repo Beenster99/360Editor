@@ -25,7 +25,7 @@ struct SectionJob {
     Section section;
     CameraFunction camera;
     std::shared_ptr<const Stabilizer> stabilizer;  // may be null
-    bool filmedInLog = false;
+    Filmed filmed;
     Joint in, out;
 };
 
