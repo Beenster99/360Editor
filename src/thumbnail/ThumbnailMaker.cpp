@@ -91,7 +91,12 @@ std::pair<int, double> ThumbnailMaker::place(double seconds) const {
     return {i, std::clamp(pace.clip(s.trimStart + seconds - m_project->startOfSection(i)), s.trimStart, std::max(s.trimStart, end))};
 }
 
-CameraPose ThumbnailMaker::videoView(int section, double clipTime) const { return section < 0 ? CameraPose{} : tidyPose(m_project->job(section).camera(clipTime)); }
+CameraPose ThumbnailMaker::videoView(int section, double clipTime) const {
+    if (section < 0) return {};
+    const SectionJob job = m_project->job(section);
+    const CameraPose pose = job.camera(clipTime);
+    return tidyPose(m_framing && m_project->facts(job.section.clip).is360 ? framed(pose, m_framing(job.section.settings)) : pose);
+}
 
 double ThumbnailMaker::time() const {
     const int i = sectionOf(now());

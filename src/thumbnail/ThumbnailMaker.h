@@ -45,6 +45,8 @@ public:
     ~ThumbnailMaker() override;
     // Gives a section with its looks, with its colours stronger by `pop`.
     void setPart(std::function<ExportPart(int section, double pop)> part) { m_part = std::move(part); }
+    // How a section's settings frame the video in a thumbnail's shape.
+    void setFraming(std::function<Framing(const QVariantMap& settings)> framing) { m_framing = std::move(framing); }
 
     bool active() const { return m_active; }
     void setActive(bool on);
@@ -119,6 +121,7 @@ private:
 
     Project* m_project;
     std::function<ExportPart(int, double)> m_part;
+    std::function<Framing(const QVariantMap&)> m_framing;
     Thumbnail m_draft;  // what is shown until the person changes something
     bool m_active = false;
     int m_chosen = -1, m_version = 0;

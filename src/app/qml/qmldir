@@ -8,12 +8,14 @@ StabilizePanel 1.0 StabilizePanel.qml
 JoinPanel 1.0 JoinPanel.qml
 ColorPanel 1.0 ColorPanel.qml
 EvenColorsDialog 1.0 EvenColorsDialog.qml
+HighlightsDialog 1.0 HighlightsDialog.qml
 EffectsPanel 1.0 EffectsPanel.qml
 TrackPanel 1.0 TrackPanel.qml
 TrackOverlay 1.0 TrackOverlay.qml
 EditorMenu 1.0 EditorMenu.qml
 Inspector 1.0 Inspector.qml
 ClipPanel 1.0 ClipPanel.qml
+LightPanel 1.0 LightPanel.qml
 ChangePopup 1.0 ChangePopup.qml
 Timeline 1.0 Timeline.qml
 Icon 1.0 Icon.qml
@@ -25,8 +27,11 @@ MediaPanel 1.0 MediaPanel.qml
 PreviewBar 1.0 PreviewBar.qml
 TitlePanel 1.0 TitlePanel.qml
 TitleOverlay 1.0 TitleOverlay.qml
+GpsPanel 1.0 GpsPanel.qml
+GaugeOverlay 1.0 GaugeOverlay.qml
 SoundPanel 1.0 SoundPanel.qml
 MusicPanel 1.0 MusicPanel.qml
+FramingPanel 1.0 FramingPanel.qml
 ReadyMovesPanel 1.0 ReadyMovesPanel.qml
 MotionBlurPanel 1.0 MotionBlurPanel.qml
 SpeedPanel 1.0 SpeedPanel.qml

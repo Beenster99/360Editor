@@ -56,6 +56,8 @@ QImage StillPainter::draw(Still& still, std::string& error) {
     if (still.part.stabilizer) layer.bodyFromView = still.part.stabilizer->bodyFromView(frame.time, still.part.stabilize);
     layer.join = still.part.join;
     layer.look = still.part.look;
+    // For 360 footage the pose has it already.
+    if (s->info->projection == Projection::Flat) layer.framing = still.part.framing;
     layer.effects = still.part.effects;
     std::vector<Overlay> words;
     for (const Title& t : still.words)

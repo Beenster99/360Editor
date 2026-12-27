@@ -33,9 +33,9 @@ public:
         m_routes = view->routes();
         m_mix = view->mix();
         m_overlays = view->overlays();
-        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look(), view->effects(), view->sweep());
+        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look(), view->effects(), view->framing(), view->sweep());
         const Beside& b = view->beside();
-        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look, b.effects, b.sweep);
+        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look, b.effects, b.framing, b.sweep);
         if (!m_two) m_other = {};
     }
 
@@ -69,9 +69,10 @@ public:
 
 private:
     static bool fill(Layer& layer, const std::shared_ptr<const Shown>& shown, const CameraPose& pose, const Rotation& bodyFromView,
-                     const JoinSettings& join, const std::shared_ptr<const Cube>& look, const EffectSettings& effects, const std::optional<Sweep>& sweep) {
+                     const JoinSettings& join, const std::shared_ptr<const Cube>& look, const EffectSettings& effects, const Framing& framing,
+                     const std::optional<Sweep>& sweep) {
         if (!shown || !shown->frames.picture[0]) return false;
-        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look, effects, sweep};
+        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look, effects, framing, sweep};
         return true;
     }
 
@@ -113,15 +114,18 @@ void SphereView::setWide(double v) { auto p = m_pose; p.wide = v; setPose(p); }
 
 void SphereView::drag(double dx, double dy) {
     if (height() <= 0) return;
-    setPose(dragPose(m_pose, dx / height(), dy / height()));
+    // The picture follows the pointer as it is framed, which may be closer than the camera's own view.
+    const double part = halfHeight(framedPose()) / halfHeight(m_pose) / height();
+    setPose(dragPose(m_pose, dx * part, dy * part));
 }
 
 std::optional<std::array<double, 3>> SphereView::directionAt(double x, double y) const {
     if (width() <= 0 || height() <= 0) return {};
-    const auto ray = viewRay(m_pose, width() / height(), 2 * x / width() - 1, 1 - 2 * y / height());
+    const CameraPose pose = framedPose();
+    const auto ray = viewRay(pose, width() / height(), 2 * x / width() - 1, 1 - 2 * y / height());
     if (!ray) return {};
     std::array<double, 3> d = *ray;
-    for (const Rotation& m : {Rotation(poseMatrix(m_pose)), m_bodyFromView}) {
+    for (const Rotation& m : {Rotation(poseMatrix(pose)), m_bodyFromView}) {
         const auto v = d;
         for (size_t i = 0; i < 3; ++i) d[i] = m[i * 3] * v[0] + m[i * 3 + 1] * v[1] + m[i * 3 + 2] * v[2];
     }
@@ -151,6 +155,12 @@ void SphereView::setLook(std::shared_ptr<const Cube> cube) {
 void SphereView::setEffects(const EffectSettings& s) {
     if (s == m_effects) return;
     m_effects = s;
+    update();
+}
+
+void SphereView::setFraming(const Framing& f) {
+    if (f == m_framing) return;
+    m_framing = f;  // not a move of the camera, so poseChanged stays quiet
     update();
 }
 

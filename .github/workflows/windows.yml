@@ -101,6 +101,8 @@ jobs:
       - name: Package
         run: ./packaging/package.ps1 -Build build -Ffmpeg $env:FFMPEG_ROOT
       - name: Test
+        env:
+          QT_FORCE_STDERR_LOGGING: 1  # otherwise Qt's last words before a crash go to the debugger only
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
           foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {

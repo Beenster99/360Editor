@@ -109,6 +109,18 @@ int main(int argc, char** argv) {
     CHECK(!maker.turned() && maker.now().pose == tidyPose(project.camera()(maker.now().time)), "and back to the video's own");
     drawn("goes back");
 
+    // The framing for 16:9 is part of what the video shows, and the one for phones is not.
+    project.setSetting("frame.16:9.pan", 40);
+    project.setSetting("frame.9:16.pan", -70);
+    maker.resetView();
+    const CameraPose framed_ = framed(project.camera()(maker.now().time), {.pan = 40});
+    CHECK(maker.now().pose == tidyPose(framed_), "follows the framing for 16:9");
+    CHECK(apart(drawn("draws the framing"), first) > 5, "and shows it");
+    project.setSetting("frame.16:9.pan", 0);
+    project.setSetting("frame.9:16.pan", 0);
+    maker.resetView();
+    drawn("without it again");
+
     // Words, effects and stronger colours each show.
     const QImage plain = maker.picture();
     maker.addWords();

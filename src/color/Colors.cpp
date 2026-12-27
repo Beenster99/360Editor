@@ -232,8 +232,8 @@ void Colors::matchTo(const QUrl& url) {
     m_matching = true;
     m_matchProblem.clear();
     emit matchChanged();
-    const Rotation camera = compose(view->bodyFromView(), poseMatrix(view->pose()));
-    m_pool.start([this, job = ++m_job, shown = view->shown(), camera, fov = view->pose().fov, file = url.toLocalFile(), filmed = m_look.filmed] {
+    const Rotation camera = compose(view->bodyFromView(), poseMatrix(view->framedPose()));
+    m_pool.start([this, job = ++m_job, shown = view->shown(), camera, fov = view->framedPose().fov, file = url.toLocalFile(), filmed = m_look.filmed] {
         std::vector<uint8_t> mine, other;
         QString error;
         Filmed otherFilmed;

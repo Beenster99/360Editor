@@ -14,10 +14,14 @@ MenuBar {
     signal saveAsWanted()
     signal exportWanted()
     signal thumbnailWanted()
+    signal photosWanted()
+    signal queueWanted()
+    signal handoffWanted()
     signal musicWanted()
     signal changeWanted()
     signal moveWanted()
     signal evenColorsWanted()
+    signal highlightsWanted()
     signal helpWanted(string page)
     signal quitWanted()
 
@@ -79,6 +83,9 @@ MenuBar {
         Line {}
         Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
         Action { text: qsTr("Make a thumbnail…"); enabled: project.sectionCount > 0 && exporter.ready; onTriggered: filing.afterwards = () => root.thumbnailWanted() }
+        Action { text: qsTr("Export photos…"); enabled: project.photoCount > 0; onTriggered: filing.afterwards = () => root.photosWanted() }
+        Action { text: qsTr("Export for another editor…"); enabled: project.sectionCount > 0; onTriggered: filing.afterwards = () => root.handoffWanted() }
+        Action { text: qsTr("Export queue…"); onTriggered: filing.afterwards = () => root.queueWanted() }
         Line {}
         Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
     }
@@ -95,11 +102,15 @@ MenuBar {
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
         Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => project.addTitle() }
         Action { text: qsTr("Add music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
+        Action { text: qsTr("Speed and route from GPS"); enabled: project.section >= 0; onTriggered: gps.open = true }
         Action { text: qsTr("Remove this title"); enabled: project.title >= 0 && !project.previewing; onTriggered: project.removeTitle(project.title) }
         Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
         Line {}
         Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.changeWanted() }
+        Action { text: qsTr("Use this view for all photos"); enabled: project.previewing && player.photo && player.is360 && project.photoCount > 1; onTriggered: project.photosLikeThis(true, false) }
+        Action { text: qsTr("Use these colours and effects for all photos"); enabled: project.previewing && player.photo && project.photoCount > 1; onTriggered: project.photosLikeThis(false, true) }
         Action { text: qsTr("Even out colour across clips…"); enabled: colors.clipCount > 1; onTriggered: editing.afterwards = () => root.evenColorsWanted() }
+        Action { text: qsTr("Find highlights…"); enabled: highlights.ready || highlights.running; onTriggered: editing.afterwards = () => root.highlightsWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
         Line {}
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
@@ -125,6 +136,8 @@ MenuBar {
         Action { text: qsTr("Forward one frame"); shortcut: "Right"; enabled: player.loaded; onTriggered: project.step(1) }
         Action { text: qsTr("Go to the start"); shortcut: "Home"; enabled: player.loaded; onTriggered: project.goTo(0) }
         Action { text: qsTr("Go to the end"); shortcut: "End"; enabled: player.loaded; onTriggered: project.goTo(project.length) }
+        Line {}
+        Action { text: light.making ? qsTr("Stop making light copies") : qsTr("Make light copies"); enabled: light.making || (light.large > light.ready && !light.deleting); onTriggered: light.making ? light.stop() : light.make() }
     }
     Drop {
         title: qsTr("Help")
