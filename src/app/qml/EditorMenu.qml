@@ -38,6 +38,9 @@ MenuBar {
         background: Rectangle { color: entry.highlighted ? Theme.line : "transparent"; radius: 4 }
     }
     component Drop: Menu {
+        // For what takes the keyboard: a closing menu gives that back to whoever had it before.
+        property var afterwards: null
+        onClosed: { const next = afterwards; afterwards = null; if (next) next() }
         implicitWidth: 268
         padding: 4
         delegate: Entry {}
@@ -57,6 +60,7 @@ MenuBar {
         Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
     }
     Drop {
+        id: editing
         title: qsTr("Edit")
         Action { text: qsTr("Undo"); shortcut: "Ctrl+Z"; enabled: project.canUndo; onTriggered: project.undo() }
         Action { text: qsTr("Redo"); shortcut: "Ctrl+Y"; enabled: project.canRedo; onTriggered: project.redo() }
@@ -66,12 +70,12 @@ MenuBar {
         Action { text: qsTr("Change this move…"); enabled: player.is360 && project.moveKey >= 0; onTriggered: root.moveWanted() }
         Line {}
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
-        Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: project.addTitle() }
+        Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => project.addTitle() }
         Action { text: qsTr("Add music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
         Action { text: qsTr("Remove this title"); enabled: project.title >= 0 && !project.previewing; onTriggered: project.removeTitle(project.title) }
         Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
         Line {}
-        Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: root.changeWanted() }
+        Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.changeWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
         Line {}
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
