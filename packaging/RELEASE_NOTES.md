@@ -1,6 +1,8 @@
 # Release notes
 
-## Next version
+## Version 0.5.0
+
+Edit a whole video in one place: several clips on a timeline, with transitions, titles, music, effects and subject tracking. This version also holds everything planned for versions 0.3 and 0.4.
 
 **New**
 
@@ -28,6 +30,12 @@
 
 - The join between the lenses is much harder to see: close objects line up, and brightness is evened out. Both can be turned off for a clip
 - Exports keep the video on the graphics card until each frame is drawn, to make 8K clips export faster
+
+**Known limits**
+
+- Something very close to the camera, like the hand holding it, can still show a join
+- Projects with several clips, or with a curve you drew, can't be opened in version 0.2.0
+- The Osmo 360 II's 6K modes have not been checked
 
 ## Version 0.2.0
 
