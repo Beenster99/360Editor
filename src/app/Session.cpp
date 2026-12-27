@@ -1,7 +1,10 @@
 #include "app/Session.h"
 
+#include "thumbnail/PictureItem.h"
+
 #include <QFileInfo>
 #include <QQmlContext>
+#include <algorithm>
 
 namespace e360 {
 namespace {
@@ -48,10 +51,13 @@ Session::Session() {
         if (project.state().titles.empty()) return {};
         return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
     });
+    thumbnail.setPart([this](int section, double pop) { return part(project.job(section), pop); });
     describe();
 }
 
 void Session::give(QQmlContext* context) {
+    qmlRegisterType<PictureItem>("E360", 1, 0, "PictureItem");
+    context->setContextProperty("thumbnail", &thumbnail);
     context->setContextProperty("player", &player);
     context->setContextProperty("project", &project);
     context->setContextProperty("exporter", &exporter);
@@ -103,7 +109,7 @@ void Session::showMix() {
     view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects});
 }
 
-ExportPart Session::part(SectionJob job) {
+ExportPart Session::part(SectionJob job, double pop) {
     ExportPart p;
     p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // never the small preview file
     p.reader.sphere.swapLenses = job.section.lensSwapped;
@@ -111,7 +117,10 @@ ExportPart Session::part(SectionJob job) {
     p.stabilizer = std::move(job.stabilizer);
     p.stabilize = job.section.stabilize;
     p.join = joinOf(job.section.settings);
-    p.look = bakeLook(colors.lookOf(job.section.settings, job.filmed));
+    LookSettings look = colors.lookOf(job.section.settings, job.filmed);
+    look.contrast = std::clamp(look.contrast + 0.4 * pop, -1.0, 1.0);
+    look.saturation = std::clamp(look.saturation + 0.5 * pop, -1.0, 1.0);
+    p.look = bakeLook(look);
     p.effects = effectsOf(job.section.settings);
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);

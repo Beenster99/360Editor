@@ -124,3 +124,10 @@ target_link_libraries(test_reframe PRIVATE e360_reframe Qt6::Test)
 e360_needs_tracker(test_reframe)
 add_test(NAME reframe COMMAND test_reframe "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(reframe PROPERTIES FIXTURES_REQUIRED clip)
+
+# The thumbnail: its picture, words, styles and file. Needs a display.
+qt_add_executable(test_thumbnail test_thumbnail.cpp)
+target_link_libraries(test_thumbnail PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_thumbnail)
+add_test(NAME thumbnail COMMAND test_thumbnail "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(thumbnail PROPERTIES FIXTURES_REQUIRED "clip;motion")

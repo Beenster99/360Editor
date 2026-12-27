@@ -31,6 +31,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. The shape is the same for the whole video. To keep a wide version too, first use **Save project as…** in the **File** menu.
 
+**Make a picture for YouTube, or save a photo from my video.** Choose **Thumbnail** at the top of the window. [More](25-thumbnail)
+
 ## Sound
 
 **Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.

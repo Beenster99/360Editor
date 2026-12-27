@@ -23,6 +23,7 @@
 # Saving and exporting
 08-projects
 06-export
+25-thumbnail
 # Looking things up
 04-problems
 22-keys

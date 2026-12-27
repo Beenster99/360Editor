@@ -9,6 +9,7 @@
 #include "project/Recovery.h"
 #include "reframe/AutoReframe.h"
 #include "speech/VoiceSwitch.h"
+#include "thumbnail/ThumbnailMaker.h"
 #include "track/Tracker.h"
 
 class QQmlContext;
@@ -28,6 +29,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    ThumbnailMaker thumbnail{&project};
 
     void give(QQmlContext* context);  // under the names the window knows
 
@@ -37,7 +39,7 @@ private:
     void showTitles();
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();
-    ExportPart part(SectionJob job);
+    ExportPart part(SectionJob job, double pop = 0);  // `pop` makes its colours stronger
 
     std::shared_ptr<const TitleSet> m_titles;
     // The neighbour as it was when last needed.

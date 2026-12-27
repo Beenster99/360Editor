@@ -153,7 +153,7 @@ Music readMusic(const QJsonObject& o, const QDir& folder) {
     return m;
 }
 
-constexpr const char* kBackNames[kTitleBackCount] = {"none", "shadow", "box"};
+constexpr const char* kBackNames[kTitleBackCount] = {"none", "shadow", "box", "outline"};
 
 QJsonObject writeTitle(const Title& t) {
     return {{"start", t.start}, {"seconds", t.seconds}, {"fade", t.fade}, {"text", t.text}, {"font", t.font}, {"size", t.size},
@@ -177,6 +177,27 @@ Title readTitle(const QJsonObject& o) {
         if (o["back"].toString() == QLatin1String(kBackNames[b])) t.back = TitleBack(b);
     t.x = std::clamp(o["x"].toDouble(0.5), 0.0, 1.0);
     t.y = std::clamp(o["y"].toDouble(0.5), 0.0, 1.0);
+    return t;
+}
+
+QJsonObject writeThumbnail(const Thumbnail& t, const QDir& folder) {
+    QJsonArray words;
+    for (const Title& w : t.words) words.append(writeTitle(w));
+    QJsonObject effects;
+    for (size_t i = 0; i < t.effects.amount.size(); ++i)
+        if (t.effects.amount[i] > 0) effects[QLatin1String(kEffectNames[i])] = t.effects.amount[i];
+    return {{"clip", writeFile(t.clip, folder)}, {"time", t.time}, {"view", writePose(t.pose)}, {"words", words}, {"effects", effects}, {"pop", t.pop}};
+}
+
+Thumbnail readThumbnail(const QJsonObject& o, const QDir& folder) {
+    Thumbnail t;
+    t.clip = readFile(o["clip"].toObject(), folder);
+    t.time = std::max(0.0, o["time"].toDouble());
+    t.pose = readPose(o["view"].toObject());
+    for (const auto& w : o["words"].toArray()) t.words.push_back(readTitle(w.toObject()));
+    const QJsonObject effects = o["effects"].toObject();
+    for (size_t i = 0; i < t.effects.amount.size(); ++i) t.effects.amount[i] = std::clamp(effects[QLatin1String(kEffectNames[i])].toDouble(), 0.0, 1.0);
+    t.pop = std::clamp(o["pop"].toDouble(), 0.0, 1.0);
     return t;
 }
 
@@ -236,6 +257,8 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     root["lines"] = s.output.lines;
     root["fps"] = s.output.fps;
     if (s.place.time >= 0) root["place"] = QJsonObject{{"media", s.place.media}, {"index", s.place.index}, {"time", s.place.time}};
+    // So does this one, and an older version that saves the project drops it.
+    if (s.thumbnail) root["thumbnail"] = writeThumbnail(*s.thumbnail, folder);
     // Written to one side and then swapped in, so a failed save never damages the last good one.
     QSaveFile out(file);
     const QByteArray json = QJsonDocument(root).toJson(format > 1 ? QJsonDocument::Compact : QJsonDocument::Indented);
@@ -267,6 +290,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     if (const Output o{s.output.shape, root["lines"].toInt(s.output.lines), root["fps"].toDouble()}; usable(o)) s.output = o;
     if (const QJsonObject p = root["place"].toObject(); !p.isEmpty())
         s.place = {p["media"].toBool(), std::max(0, p["index"].toInt()), p["time"].toDouble(-1)};
+    if (root["thumbnail"].isObject()) s.thumbnail = readThumbnail(root["thumbnail"].toObject(), folder);
     if (format < 3) {
         s.sections.push_back(readSection(root, folder));
         s.media.push_back(untouched(s.sections[0].clip));
@@ -308,6 +332,10 @@ void moveClip(ProjectState& s, const QString& from, const QString& to) {
             else if (!QFileInfo::exists(x.clip))
                 if (const QFileInfo beside(folder, QFileInfo(x.clip).fileName()); beside.isFile()) x.clip = beside.absoluteFilePath();
         }
+    if (s.thumbnail) {
+        if (s.thumbnail->clip == from) s.thumbnail->clip = to;
+        else if (const QFileInfo beside(folder, QFileInfo(s.thumbnail->clip).fileName()); !QFileInfo::exists(s.thumbnail->clip) && beside.isFile()) s.thumbnail->clip = beside.absoluteFilePath();
+    }
     // Two entries may have turned out to be the same file.
     for (size_t i = 0; i < s.media.size(); ++i)
         for (size_t j = s.media.size(); --j > i;)

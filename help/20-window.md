@@ -5,7 +5,7 @@
 
 | Number | What it is |
 | --- | --- |
-| 1 | The menus, the name of your project, and **Open**, **Save** and **Export** |
+| 1 | The menus, the name of your project, and **Open**, **Save**, **Thumbnail** and **Export** |
 | 2 | Your clips |
 | 3 | The picture |
 | 4 | The buttons that play it |
@@ -27,6 +27,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | The project's name | Opens the [project settings](08-projects) |
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
+| **Thumbnail** | Makes the [picture people see](25-thumbnail) before they play your video |
 | **Export** | Makes the finished video |
 
 ## The clips

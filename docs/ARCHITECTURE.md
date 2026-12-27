@@ -13,6 +13,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees) | `speech`, `track`'s window, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
+| `src/thumbnail` | `StillPainter` (one moment of a clip as an image), `FrameScore` (which moments look good), `ThumbnailMaker` (what the person sees) | `project`, `export` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
@@ -199,6 +200,14 @@ drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AM
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
 Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
+
+## Thumbnail
+
+`ProjectState::thumbnail` is one moment of a clip with a view, words (`Title`) and effects of its own; nothing in it touches the video. It names the clip
+and the clip's time, so it stays with its picture when sections move. `ThumbnailMaker` draws it on its own thread with
+`FrameRenderer::drawStill`, which reads the picture back in full colour before it is turned into an encoder's layout. The window shows
+exactly what is saved, only smaller. Suggestions come from the .LRF where there is one: up to 48 moments, scored by detail, colour,
+contrast and light, each compared with the others of the same video. Styles are kept in the program's settings, not in the project.
 
 ## Help
 

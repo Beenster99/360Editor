@@ -67,4 +67,4 @@ More: [titles](13-titles), [music and sound](14-sound)
 
 You now have an ordinary 4K video that plays anywhere and that other editors can open.
 
-More: [exporting](06-export)
+More: [exporting](06-export), [a thumbnail for YouTube](25-thumbnail)
