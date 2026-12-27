@@ -41,6 +41,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. For a wide version as well, tick both shapes when you [export](06-export#several-shapes-from-one-edit).
 
+**Export for YouTube.** Choose **For YouTube** at the top of the export window. [More](06-export#for-youtube)
+
 **Make a video that people can look around in.** Tick **360 video** when you export. [More](06-export#360-video)
 
 **Export several videos overnight.** Use **Add to queue** for each, then **Start**. [More](06-export#the-queue)

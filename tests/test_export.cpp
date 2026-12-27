@@ -772,6 +772,33 @@ int main(int argc, char** argv) {
             if (auto f = back->next()) checkPicture(*f->picture[0], path(1), 1);
         exporter.setCodec(VideoCodec::ProRes);
         CHECK(exporter.suggestedFile().path().endsWith(".mov") && !exporter.hasQuality(), "ProRes goes in a .mov");
+
+        // For YouTube: its own settings over the chosen ones, and a file with the index first.
+        exporter.setSound(false);
+        exporter.setSize(2);
+        exporter.setYoutube(true);
+        CHECK(exporter.codec() == VideoCodec::H264 && exporter.sound() && exporter.size() == 0 && exporter.megabits() == 45 && exporter.suffix() == ".mp4", "for YouTube: %f", exporter.megabits());
+        exporter.setSubject({0.2, 60, "16:9", "dialog", true});
+        CHECK(exporter.megabits() == 68, "more for 60 pictures a second: %f", exporter.megabits());
+        exporter.setSize(2);
+        const auto upload = file(u"youtube.mp4");
+        ended = false;
+        exporter.run(QUrl::fromLocalFile(QString::fromStdU16String(upload.u16string())));
+        CHECK(QTest::qWaitFor([&] { return ended; }, 120000) && ok, "%s", qPrintable(exporter.error()));
+        {
+            std::ifstream in(upload, std::ios::binary);
+            const std::string bytes((std::istreambuf_iterator<char>(in)), {});
+            CHECK(bytes.find("moov") < bytes.find("mdat"), "the index comes first");
+            auto made = ClipReader::open(upload, {}, error);
+            CHECK(made && made->info().height == 1080 && made->next(), "and it plays");
+        }
+        exporter.setYoutube(false);
+        CHECK(exporter.codec() == VideoCodec::ProRes && !exporter.sound() && exporter.size() == 2 && !exporter.youtube(), "and the person's own come back");
+        exporter.setYoutube(true);
+        exporter.setHandoff(true);
+        CHECK(exporter.handoff() && !exporter.youtube(), "one or the other");
+        exporter.setHandoff(false);
+        exporter.setSound(true);
         exporter.setSubject({0.2, 30, "9:16", "dialog", true});
         CHECK(exporter.sizes().first() == QStringLiteral("4K (2160 × 3840)"), "%s", qPrintable(exporter.sizes().first()));
         // The project's settings are where an export starts, until the person chooses others.

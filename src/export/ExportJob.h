@@ -63,6 +63,7 @@ struct ExportSettings {
     int64_t bitRate = 60'000'000;
     bool sound = true;
     bool sphere = false;        // a 360 video: every camera gives kWholeSphere, and the picture is twice as wide as high
+    bool web = false;           // see WriterOptions
     std::string encoder;        // see WriterOptions
 };
 

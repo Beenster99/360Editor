@@ -318,6 +318,8 @@ A task for another editor has a step for each section and then `finish`, all in 
 `Session::handoff` (`app/Handoff.cpp`) plans it; `writeTimeline` (`export/Handoff.h`) writes Final Cut Pro 7 XML, which Resolve and Premiere
 Pro import. A clip whose end lies under a transition has -1 there, and its in and out points reach to the far side of the transition.
 
+`Exporter::youtube` puts the settings YouTube asks for over the person's own, which come back when it is off. `WriterOptions::web` is what it needs of the file.
+
 The shape of an export is one of `16:9`, `9:16`, `1:1` and `360`; `Session::parts(shape)` and `overlays(shape)` say what it is made of.
 A section's `Framing` for a shape is in its settings as `frame.<shape>.…`. `makeUniforms` puts it on top of the camera, so keyframes and
 tracking know nothing of it. Use `SphereView::framedPose` for what is on screen and `pose` for the camera of the edit.

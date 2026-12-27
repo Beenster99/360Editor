@@ -24,6 +24,19 @@ The video goes to your Videos folder unless you choose **Change**. It is made wh
 
 Exports always use the full-quality clip, even while you are playing a [light copy](03-playback#light-copies) or the small preview file.
 
+## For YouTube
+
+Choose **For YouTube** at the top of the export window. It picks what YouTube asks for: a wide video in H.264, with enough quality that YouTube has something good to work from, and sound at a high quality. You only choose the size and the frame rate. The app remembers it for your next video.
+
+![The export window, set for YouTube](pictures/youtube.jpg)
+
+- Keep **4K**, even if few people watch in 4K. YouTube gives larger videos better quality, and that shows on a phone too.
+- Leave the frame rate at **Same as the footage** unless you mix clips with different rates.
+- At the end the file is written once more, so the last moment takes a little longer.
+- Make the [thumbnail](25-thumbnail) as well before you upload.
+
+For a video that people can look around in, use **Finished video** and tick [360 video](06-export#360-video).
+
 ## 10-bit H.265 and ProRes
 
 Your camera records finer steps of colour than ordinary video keeps. Two formats keep them, which helps when you will change the colours again in another editor, and stops bands showing in clear skies.

@@ -744,6 +744,20 @@ int main(int argc, char** argv) {
         fits("Add to queue");
         fits("Export video");
         click("360 video");
+        // For YouTube nearly everything is chosen, and the next time too.
+        click("For YouTube");
+        QTest::qWait(300);
+        check(exporter.youtube() && exporter.shapes() == QStringList("16:9") && !find("Format") && !find("9:16 phone") && find("Size"), "only size and rate to choose for YouTube");
+        fits("Add to queue");
+        click("Cancel");
+        QTest::qWait(300);
+        click("Export");
+        QTest::qWait(300);
+        check(exporter.youtube(), "remembered");
+        click("Finished video");
+        QTest::qWait(300);
+        check(!exporter.youtube() && find("Format"), "and off again");
+        click("9:16 phone");
         // For another editor there is one folder, in the project's own shape.
         click("For another editor");
         QTest::qWait(300);
