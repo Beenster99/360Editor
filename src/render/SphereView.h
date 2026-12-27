@@ -43,6 +43,9 @@ public:
     Q_INVOKABLE void resetView();
 
     void show(std::shared_ptr<const Shown> shown);
+    // The stabiliser's answer for the picture being shown.
+    void setBodyFromView(const Rotation& r);
+    const Rotation& bodyFromView() const { return m_bodyFromView; }
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
     const CameraPose& pose() const { return m_pose; }
 
@@ -55,6 +58,7 @@ protected:
 private:
     void changed();
     CameraPose m_pose;
+    Rotation m_bodyFromView = kNoRotation;
     std::shared_ptr<const Shown> m_shown;
 };
 

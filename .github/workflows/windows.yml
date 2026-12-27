@@ -57,13 +57,15 @@ jobs:
           python -m pip install -q numpy
           python tools/make_test_osv.py "$env:RUNNER_TEMP\synthetic.osv"
           if ($LASTEXITCODE) { throw 'test clip failed' }
+          python tools/make_test_osv.py "$env:RUNNER_TEMP\motion.osv" --motion --size 480 --seconds 2
+          if ($LASTEXITCODE) { throw 'motion test clip failed' }
       - name: Package
         run: ./packaging/package.ps1 -Build build -Ffmpeg $env:FFMPEG_ROOT
       - name: Test
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
           foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {
-            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv"
+            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv"
             if ($LASTEXITCODE) { throw "$($t.Name) failed ($LASTEXITCODE)" }
           }
       # Runs the zip's own contents with nothing else on the PATH, to catch missing files.

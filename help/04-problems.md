@@ -4,7 +4,7 @@
 
 **There is a visible join between the lenses.** Things close to the camera don't line up perfectly yet. A cleaner join is planned for version 0.4.
 
-**The horizon tilts with the camera.** Levelling and stabilisation come in version 0.2.
+**The horizon tilts with the camera.** Turn on **Keep the horizon level**. If it is already on and the picture leans or swings the wrong way, turn off everything under **Stabilise** and report it: the Osmo 360 II's motion data has not been checked on a real clip yet.
 
 **An .osv file won't open.** The message says why. Files copied only part of the way are the usual cause, so try copying the clip from the camera again.
 
