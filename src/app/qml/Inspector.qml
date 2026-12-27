@@ -14,6 +14,7 @@ Rectangle {
         { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
         { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true },
         { id: "color", name: qsTr("Colour"), help: "11-colour", only360: false },
+        { id: "effects", name: qsTr("Effects"), help: "16-effects", only360: false },
         { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false },
         { id: "clip", name: qsTr("Clip"), help: "04-problems", only360: false }
     ]
@@ -98,6 +99,7 @@ Rectangle {
                 Page { page: "track"; TrackPanel { Layout.fillWidth: true } }
                 Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
                 Page { page: "color"; ColorPanel { Layout.fillWidth: true } }
+                Page { page: "effects"; EffectsPanel { Layout.fillWidth: true } }
                 Page {
                     page: "clip"
                     SpeedPanel { Layout.fillWidth: true }
