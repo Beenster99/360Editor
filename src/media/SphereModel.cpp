@@ -113,8 +113,12 @@ std::optional<SphereModel> readDjiSphereModel(const std::filesystem::path& path,
 
     const double dfl = meta.value().clip().digitalFocalLength;
     const double fxMean = 0.5 * (double(cal.slave.fx) + double(cal.master.fx));
+    // The Osmo 360 II's small preview file shows the whole lens picture, where the Osmo 360's is cropped.
+    // Compared with the full-size file of the same clip.
+    std::optional<double> scale;
+    if (model.camera == CameraModel::Osmo360II && model.sideBySide) scale = double(model.lensWidth) / cal.slave.width;
     auto scaling = geom::StreamScaling::derive(model.lensWidth, model.lensHeight, int(cal.slave.width),
-                                               int(cal.slave.height), dfl, fxMean, std::nullopt, &warnings);
+                                               int(cal.slave.height), dfl, fxMean, scale, &warnings);
     if (!scaling.ok()) {
         error = scaling.error().toString();
         return std::nullopt;

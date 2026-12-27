@@ -1,7 +1,7 @@
 # 360Editor
 
-A Windows 11 app for turning DJI 360 footage (.osv) into ordinary 4K video. Version 0.1 opens and plays clips.
-Editing and export arrive in 0.2.
+A Windows 11 app for turning DJI 360 footage (.osv) into ordinary 4K video.
+Look around a clip, add keyframes, steady it and export.
 
 Download the zip from [Releases](https://github.com/Beenster99/360Editor/releases), extract it and run the
 `360Editor-v….exe` inside. Press F1 for help.

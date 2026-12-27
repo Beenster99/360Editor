@@ -3,12 +3,14 @@
 
 #include "app/AudioOut.h"
 #include "media/ClipReader.h"
+#include "media/Stabilizer.h"
 #include "render/SphereView.h"
 
 #include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <memory>
@@ -25,13 +27,19 @@ class Player : public QObject {
     Q_PROPERTY(bool is360 READ is360 NOTIFY clipChanged)
     Q_PROPERTY(QString title READ title NOTIFY clipChanged)
     Q_PROPERTY(QString summary READ summary NOTIFY clipChanged)
-    Q_PROPERTY(QStringList details READ details NOTIFY clipChanged)
+    Q_PROPERTY(QStringList details READ details NOTIFY detailsChanged)
     Q_PROPERTY(QString error READ error NOTIFY clipChanged)
     Q_PROPERTY(double duration READ duration NOTIFY clipChanged)
     Q_PROPERTY(double fps READ fps NOTIFY clipChanged)
     Q_PROPERTY(bool hasProxy READ hasProxy NOTIFY clipChanged)
     Q_PROPERTY(bool usingProxy READ usingProxy WRITE setUsingProxy NOTIFY clipChanged)
     Q_PROPERTY(bool lensSwapped READ lensSwapped WRITE setLensSwapped NOTIFY clipChanged)
+    // "reading", "ready", or "none" when the clip has no motion data.
+    Q_PROPERTY(QString motion READ motion NOTIFY stabilizeChanged)
+    Q_PROPERTY(bool steady READ steady WRITE setSteady NOTIFY stabilizeChanged)
+    Q_PROPERTY(bool level READ level WRITE setLevel NOTIFY stabilizeChanged)
+    Q_PROPERTY(bool lockDirection READ lockDirection WRITE setLockDirection NOTIFY stabilizeChanged)
+    Q_PROPERTY(double smoothness READ smoothness WRITE setSmoothness NOTIFY stabilizeChanged)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
@@ -70,15 +78,39 @@ public:
     Q_INVOKABLE void step(int frames);
 
     std::shared_ptr<const ClipInfo> clip() const { return m_clip; }
+    const std::filesystem::path& file() const { return m_path; }  // the original, also while the preview file plays
+
+    QString motion() const { return m_readingMotion ? "reading" : m_stabilizer ? "ready" : "none"; }
+    bool steady() const { return m_stabilize.steady; }
+    bool level() const { return m_stabilize.level; }
+    bool lockDirection() const { return m_stabilize.lockDirection; }
+    double smoothness() const { return m_stabilize.smoothness; }
+    void setSteady(bool on) { change(&StabilizeSettings::steady, on); }
+    void setLevel(bool on) { change(&StabilizeSettings::level, on); }
+    void setLockDirection(bool on) { change(&StabilizeSettings::lockDirection, on); }
+    void setSmoothness(double v) { change(&StabilizeSettings::smoothness, qBound(0.0, v, 1.0)); }
+    // For export and project files: safe to copy and use on another thread. Null without motion data.
+    std::shared_ptr<const Stabilizer> stabilizer() const { return m_stabilizer; }
+    const StabilizeSettings& stabilizeSettings() const { return m_stabilize; }
+    void setStabilizeSettings(const StabilizeSettings& s);
 
 signals:
     void viewChanged();
     void clipChanged();
+    void detailsChanged();
     void positionChanged();
     void playingChanged();
     void volumeChanged();
+    void stabilizeChanged();
 
 private:
+    template <class T> void change(T StabilizeSettings::*field, T value) {
+        StabilizeSettings s = m_stabilize;
+        s.*field = value;
+        setStabilizeSettings(s);
+    }
+    void readMotion();
+    void stabilize();
     void reopen(double at);
     void onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QString& error);
     void tick();
@@ -95,11 +127,17 @@ private:
     std::shared_ptr<const ClipInfo> m_clip;
     std::filesystem::path m_path;
     std::optional<std::filesystem::path> m_proxy;
+    std::shared_ptr<const Stabilizer> m_stabilizer;
+    StabilizeSettings m_stabilize;
+    QString m_motionNote;  // why there is no stabiliser
+    QThreadPool m_motionPool;
+    std::filesystem::path m_motionPath;  // the clip m_stabilizer belongs to, or is being read for
     QString m_error;
     double m_position = 0, m_clockBase = 0, m_volume = 1, m_reopenAt = 0;
     double m_soundEnd = -1;  // when the sound queued so far runs out, -1 before the first
     int m_job = 0;
     bool m_loading = false, m_playing = false, m_clockRunning = false, m_waitingFrame = false;
+    bool m_readingMotion = false;
     bool m_usingProxy = false, m_lensSwapped = false;
 };
 

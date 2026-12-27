@@ -22,9 +22,10 @@ class SphereView : public QQuickRhiItem {
     Q_PROPERTY(double roll READ roll WRITE setRoll NOTIFY poseChanged)
     Q_PROPERTY(double fov READ fov WRITE setFov NOTIFY poseChanged)
     Q_PROPERTY(double wide READ wide WRITE setWide NOTIFY poseChanged)
+    Q_PROPERTY(double maxFov READ maxFov NOTIFY poseChanged)
 
 public:
-    static constexpr double kMinFov = 20, kMaxFov = 150;
+    static constexpr double kMinFov = 20;
 
     explicit SphereView(QQuickItem* parent = nullptr);
     double yaw() const { return m_pose.yaw; }
@@ -32,6 +33,7 @@ public:
     double roll() const { return m_pose.roll; }
     double fov() const { return m_pose.fov; }
     double wide() const { return m_pose.wide; }
+    double maxFov() const { return e360::maxFov(m_pose.wide); }
     void setYaw(double v);
     void setPitch(double v);
     void setRoll(double v);
@@ -43,8 +45,12 @@ public:
     Q_INVOKABLE void resetView();
 
     void show(std::shared_ptr<const Shown> shown);
+    // The stabiliser's answer for the picture being shown.
+    void setBodyFromView(const Rotation& r);
+    const Rotation& bodyFromView() const { return m_bodyFromView; }
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
     const CameraPose& pose() const { return m_pose; }
+    void setPose(CameraPose pose);  // everything at once, put within limits
 
 signals:
     void poseChanged();
@@ -55,6 +61,7 @@ protected:
 private:
     void changed();
     CameraPose m_pose;
+    Rotation m_bodyFromView = kNoRotation;
     std::shared_ptr<const Shown> m_shown;
 };
 

@@ -1,5 +1,17 @@
 # Release notes
 
+## Next version
+
+**New**
+
+- Export to 4K, 1440p or 1080p video in H.265 or H.264, with sound, using the graphics card
+- Keyframes for pan, tilt, roll and field of view, with five ways to travel between them
+- Ready-made views: linear, ultra wide, tiny planet and crystal ball
+- 16:9, 9:16 and 1:1 picture shapes
+- Trim the start and end of a clip
+- Save your work as a project, with undo and redo
+- Stabilisation: remove shake, keep the horizon level, or keep facing one way. Checked with a real clip from an Osmo 360 II
+
 ## Version 0.1.0
 
 The first version. It opens and plays your footage. It does not edit or export yet.

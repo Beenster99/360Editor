@@ -1,0 +1,48 @@
+// One export from start to finish: decode, draw through the camera, encode. Blocks, so run it on its own thread.
+#pragma once
+
+#include "export/VideoWriter.h"
+#include "render/ViewUniforms.h"
+
+#include <atomic>
+#include <functional>
+
+class QOffscreenSurface;
+
+namespace e360 {
+
+// Where the camera points at a moment of the clip (seconds). Called on the export thread.
+using CameraPath = std::function<CameraPose(double)>;
+
+struct ExportSettings {
+    std::filesystem::path clip, output;
+    ReaderOptions reader;
+    CameraPath camera;
+    std::shared_ptr<const Stabilizer> stabilizer;  // may be null
+    StabilizeSettings stabilize;
+    double start = 0, end = 0;  // seconds of the clip; end 0 means to the end
+    int width = 3840, height = 2160;
+    double fps = 0;             // 0 keeps the clip's own
+    VideoCodec codec = VideoCodec::H265;
+    int64_t bitRate = 60'000'000;
+    bool sound = true;
+    std::string encoder;        // see WriterOptions
+};
+
+struct ExportResult {
+    bool ok = false;
+    bool cancelled = false;
+    std::string error;    // fit to show a person
+    std::string warning;  // the file is usable, but the person should know this
+    std::string encoder;  // what did the encoding
+    std::filesystem::path output;  // the finished file; not the name asked for if that one was in use
+    int64_t frames = 0;
+};
+
+using ExportProgress = std::function<void(int64_t done, int64_t total, const std::string& encoder)>;
+
+// Writes to a temporary name beside `output` and renames at the end, so a file with the final name is always complete.
+ExportResult runExport(const ExportSettings& settings, QOffscreenSurface* surface, const std::atomic<bool>& cancel,
+                       const ExportProgress& progress);
+
+}  // namespace e360

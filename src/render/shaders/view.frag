@@ -45,11 +45,21 @@ vec3 sampleLens(int i, vec3 body) {
     return i == 1 && mode.y == 1 ? fetch1(uv) : fetch0(uv);
 }
 
+float shownPart = 1.0;  // 0 outside the ball when frame.z is above 1
+
 vec3 viewRay() {
     vec2 p = vec2(ndc.x * frame.y, ndc.y) * frame.x;
     // Rectilinear keeps lines straight; stereographic copes with very wide views. frame.z mixes them.
     vec3 straight = normalize(vec3(p.x, 1.0, p.y));
     if (frame.z <= 0.0) return straight;
+    if (frame.z > 1.0) {
+        // The eye has backed out of the sphere, by frame.z - 1 radii, and looks through it at the far side.
+        float eye = frame.z;
+        vec3 ray = normalize(vec3(p.x, eye + 1.0, p.y));
+        float along = eye * ray.y, inside = along * along - (eye * eye - 1.0);
+        shownPart = clamp(inside / max(fwidth(inside), 1e-6), 0.0, 1.0);
+        return (along + sqrt(max(inside, 0.0))) * ray - vec3(0.0, eye, 0.0);
+    }
     float r = length(p);
     float theta = mix(atan(r), 2.0 * atan(r * 0.5), frame.z);
     vec2 dir = r > 1e-7 ? p / r : vec2(0.0);
@@ -69,7 +79,7 @@ void main() {
     vec3 body = mat3(viewToBody) * viewRay();
     if (mode.x == 2) {
         vec2 uv = vec2(atan(body.x, body.y) / (2.0 * PI) + 0.5, acos(clamp(body.z, -1.0, 1.0)) / PI);
-        outColor = vec4(fetch0(uv), 1.0);
+        outColor = vec4(fetch0(uv) * shownPart, 1.0);
         return;
     }
     // Each lens is trusted more the closer the direction is to its own axis.
@@ -78,5 +88,5 @@ void main() {
     vec3 c = vec3(0.0);
     if (w1 < 1.0) c += (1.0 - w1) * sampleLens(0, body);
     if (w1 > 0.0) c += w1 * sampleLens(1, body);
-    outColor = vec4(c, 1.0);
+    outColor = vec4(c * shownPart, 1.0);
 }

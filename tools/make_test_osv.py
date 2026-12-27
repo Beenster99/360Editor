@@ -5,6 +5,9 @@ Two fisheye HEVC tracks, a tone, and a DJI metadata track carrying a lens calibr
 the Osmo 360 II writes it (schema OQ102, Avata 360 field numbers, front lens first, lens directions
 measured from the front lens).
 
+With --motion the camera turns, tips and shakes in front of a scene that stands still, and the
+metadata carries its attitude the way OpenOSV documents it. A stabilised view must then stand still.
+
 The scene is a sphere whose colour depends only on direction (see `scene`), so a test can render any
 view and know what it must look like. It proves our maths agrees with itself; it cannot prove that
 the format notes are right. Only a real clip can do that.
@@ -21,8 +24,32 @@ MAX_THETA = math.radians(97.59)
 CENTRES = {"front": (1922.0, 1917.0), "rear": (1915.0, 1924.0)}
 
 
+IMU_RATE = 1000
+LINE_NS, READOUT = 4219, 4219e-9 * SENSOR  # the picture's middle row is taken half a readout after its stamp
+
+
+def attitude(t):
+    """Body to world rotation of the --motion camera, t seconds into the clip. World: z up."""
+    yaw = 0.7 * t + 0.05 * math.sin(2 * math.pi * 4 * t)
+    pitch = 0.35 + 0.05 * math.sin(2 * math.pi * 5 * t)
+    roll = 0.3 * math.sin(2 * math.pi * 0.5 * t) + 0.04 * math.cos(2 * math.pi * 6 * t)
+    c, s = math.cos, math.sin
+    rz = np.array([[c(yaw), -s(yaw), 0], [s(yaw), c(yaw), 0], [0, 0, 1]])
+    rx = np.array([[1, 0, 0], [0, c(pitch), -s(pitch)], [0, s(pitch), c(pitch)]])
+    ry = np.array([[c(roll), 0, s(roll)], [0, 1, 0], [-s(roll), 0, c(roll)]])
+    return rz @ rx @ ry
+
+
+def stored_quaternion(r):
+    """The four floats the camera writes: world to body in the sensor's own axes (OpenOSV GEOMETRY.md)."""
+    w = math.sqrt(max(0.0, 1 + np.trace(r))) / 2
+    assert w > 0.1, "the test motion must stay clear of half turns"
+    x, y, z = (r[2, 1] - r[1, 2]) / (4 * w), (r[0, 2] - r[2, 0]) / (4 * w), (r[1, 0] - r[0, 1]) / (4 * w)
+    return z, -x, y, w
+
+
 def scene(d):
-    """RGB in 0..1 for unit directions (..., 3) in body axes: x right, y forward, z up."""
+    """RGB in 0..1 for unit directions (..., 3): x right, y forward, z up. World axes with --motion, else body."""
     base = 0.5 + 0.35 * d
     lon = np.degrees(np.arctan2(d[..., 0], d[..., 1]))
     lat = np.degrees(np.arcsin(np.clip(d[..., 2], -1, 1)))
@@ -30,7 +57,8 @@ def scene(d):
     return np.where(grid[..., None], 1.0, base)
 
 
-def fisheye(size, lens):
+def fisheye(size, lens, times=None):
+    """Yields the picture for each time, or one still picture without times."""
     scale = 1.0 if size == SENSOR else size / 3776.0  # same rule as the reader
     cx, cy = (size / 2 + (c - SENSOR / 2) * scale for c in CENTRES[lens])
     y, x = np.mgrid[0:size, 0:size].astype(np.float64) + 0.5
@@ -43,9 +71,11 @@ def fisheye(size, lens):
     lx, ly, lz = x * s, y * s, np.cos(theta)
     front = np.stack([lx, lz, -ly], -1)
     d = front if lens == "front" else front * [-1, -1, 1]
-    img = scene(d)
-    img[theta > MAX_THETA + 0.01] = 0
-    return (img * 255 + 0.5).astype(np.uint8)
+    outside = theta > MAX_THETA + 0.01
+    for turn in [np.eye(3)] if times is None else (attitude(t) for t in times):
+        img = scene(d @ turn.T)
+        img[outside] = 0
+        yield (img * 255 + 0.5).astype(np.uint8)
 
 
 # ---- protobuf ----
@@ -67,13 +97,24 @@ def dewarp(lens):
     return b + f32(15, K[4]) + f32(24, 8.0)
 
 
-def metadata(frames, fps):
+def metadata(frames, fps, motion):
     header = b"".join(msg(n, s.encode()) for n, s in
                       [(1, "dvtm_OQ102.proto"), (2, "02.01.20"), (5, "SYNTHETIC"), (10, "Synthetic Osmo 360 II")])
-    clip = msg(1, header) + msg(8, u64(1, 1000))
+    clip = msg(1, header) + msg(8, u64(1, IMU_RATE))
+    if motion: clip += msg(11, u64(1, LINE_NS)) + msg(12, u64(1, SENSOR) + u64(2, SENSOR))
     stream = msg(5, msg(3, dewarp("rear")) + msg(4, dewarp("front")))
     for i in range(frames):
-        frame = msg(3, msg(1, u64(1, 2 * i + 1) + u64(2, 1_000_000 + int(i * 1e6 / fps))))
+        stamp = 1_000_000 + int(i * 1e6 / fps)
+        body = msg(1, u64(1, 2 * i + 1) + u64(2, stamp))
+        if motion:
+            # The readings up to the next frame, the first one 2 ms before this frame's stamp.
+            first = stamp - 2000
+            batch = u64(1, first) + b"".join(
+                msg(3, b"".join(f32(n + 1, v) for n, v in enumerate(
+                    stored_quaternion(attitude((first - 1_000_000) / 1e6 + s / IMU_RATE)))))
+                for s in range(math.ceil(IMU_RATE / fps)))
+            body += msg(3, msg(2, msg(1, batch)))
+        frame = msg(3, body)
         yield (msg(1, clip) + msg(2, stream) if i == 0 else b"") + frame
 
 
@@ -84,7 +125,7 @@ def box(kind, *parts):
 def full(kind, flags, *parts): return box(kind, struct.pack(">I", flags), *parts)
 
 
-def add_metadata(path, frames, fps):
+def add_metadata(path, frames, fps, motion):
     data = open(path, "rb").read()
     pos, boxes = 0, []
     while pos < len(data):
@@ -94,7 +135,7 @@ def add_metadata(path, frames, fps):
     kind, at, size = boxes[-1]
     assert kind == b"moov", "expected the index last"
     moov = data[at + 8:at + size]
-    samples = list(metadata(frames, fps))
+    samples = list(metadata(frames, fps, motion))
     first = at + 8
     offsets = np.cumsum([first] + [len(s) for s in samples[:-1]]).tolist()
     delta = round(90000 / fps); total = delta * frames
@@ -121,14 +162,17 @@ def main():
     ap.add_argument("--size", type=int, default=960, help="pixels per side of one lens picture")
     ap.add_argument("--seconds", type=float, default=3)
     ap.add_argument("--fps", type=float, default=30)
+    ap.add_argument("--motion", action="store_true", help="a moving camera, with its motion data")
     a = ap.parse_args()
     frames = round(a.seconds * a.fps)
+    times = [i / a.fps + READOUT / 2 for i in range(frames)] if a.motion else None
     with tempfile.TemporaryDirectory() as tmp:
         inputs = []
         for lens in ("front", "rear"):
             raw = os.path.join(tmp, lens + ".rgb")
-            fisheye(a.size, lens).tofile(raw)
-            inputs += ["-stream_loop", "-1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{a.size}x{a.size}",
+            with open(raw, "wb") as f:
+                for img in fisheye(a.size, lens, times): img.tofile(f)
+            inputs += [*([] if a.motion else ["-stream_loop", "-1"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{a.size}x{a.size}",
                        "-framerate", str(a.fps), "-i", raw]
         subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-f", "lavfi", "-i",
                         "sine=frequency=440:sample_rate=48000", "-map", "0:v", "-map", "1:v", "-map", "2:a",
@@ -137,7 +181,7 @@ def main():
                         "-c:v", "libx265", "-preset", "ultrafast", "-crf", "12",
                         "-x265-params", f"log-level=error:keyint={int(a.fps)}:bframes=0:colorprim=bt709:transfer=bt709:colormatrix=bt709",
                         "-tag:v", "hvc1", "-c:a", "aac", "-ac", "2", "-f", "mp4", a.out], check=True)
-    add_metadata(a.out, frames, a.fps)
+    add_metadata(a.out, frames, a.fps, a.motion)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,243 @@
+// Exports the synthetic clip and reads the result back: right size, length, colours, camera moves and sound.
+#include "app/Player.h"
+#include "export/Exporter.h"
+
+#include <QGuiApplication>
+#include <QOffscreenSurface>
+#include <QTemporaryDir>
+#include <QTest>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <thread>
+
+using namespace e360;
+
+static int failures = 0;
+#define CHECK(cond, ...)                                              \
+    do {                                                              \
+        if (!(cond)) {                                                \
+            ++failures;                                               \
+            std::printf("FAIL %s:%d %s  ", __FILE__, __LINE__, #cond); \
+            std::printf(__VA_ARGS__);                                 \
+            std::printf("\n");                                        \
+        }                                                             \
+    } while (0)
+
+// The scene's Y, Cb, Cr codes in a direction (tools/make_test_osv.py), or false close to a grid line.
+static bool expected(const double (&d)[3], double (&yuv)[3], double margin) {
+    const double lon = std::atan2(d[0], d[1]) * 180 / M_PI, lat = std::asin(std::clamp(d[2], -1.0, 1.0)) * 180 / M_PI;
+    const auto near30 = [](double v) { return std::abs(std::remainder(v, 30.0)); };
+    if (near30(lat) < margin || near30(lon) * std::cos(lat * M_PI / 180) < margin) return false;
+    const double r = 0.5 + 0.35 * d[0], g = 0.5 + 0.35 * d[1], b = 0.5 + 0.35 * d[2];
+    const double y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    yuv[0] = 16 + 219 * y;
+    yuv[1] = 128 + 224 * (b - y) / 1.8556;
+    yuv[2] = 128 + 224 * (r - y) / 1.5748;
+    return true;
+}
+
+static void checkPicture(const Picture& p, const CameraPose& pose, double time, double margin = 3) {
+    const auto m = poseMatrix(pose);
+    const double half = std::tan(pose.fov * M_PI / 360) * 9 / 16;
+    const int w = p.width(), h = p.height();
+    int compared = 0;
+    double worst = 0;
+    for (int py = 6; py < h - 6; py += 14)
+        for (int px = 6; px < w - 6; px += 14) {
+            const double x = (2.0 * (px + 1) / w - 1) * half * w / h, z = (1 - 2.0 * (py + 1) / h) * half;
+            const double n = std::sqrt(x * x + 1 + z * z), c[3] = {x / n, 1 / n, z / n};
+            double d[3], want[3];
+            for (size_t i = 0; i < 3; ++i) d[i] = m[i * 3] * c[0] + m[i * 3 + 1] * c[1] + m[i * 3 + 2] * c[2];
+            if (!expected(d, want, margin)) continue;
+            const uint8_t* uv = p.plane(1) + ptrdiff_t(py / 2) * p.stride(1) + px / 2 * 2;
+            const double got[3] = {double(p.plane(0)[ptrdiff_t(py) * p.stride(0) + px]), double(uv[0]), double(uv[1])};
+            for (int i = 0; i < 3; ++i) worst = std::max(worst, std::abs(got[i] - want[i]));
+            ++compared;
+        }
+    std::printf("  %.3f s: %d points, worst difference %.1f of 255\n", time, compared, worst);
+    CHECK(compared > 300 && worst <= 9, "picture at %f does not match the scene", time);
+}
+
+static double loudness(const std::vector<int16_t>& s) {
+    double sum = 0;
+    for (int16_t v : s) sum += double(v) * v;
+    return s.empty() ? 0 : std::sqrt(sum / double(s.size()));
+}
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    if (argc < 3) return 2;
+    const std::filesystem::path clip = argv[1];
+    QTemporaryDir dir;
+    // A name with letters outside the local alphabet must work too.
+    const auto file = [&](const char16_t* name) { return std::filesystem::path(dir.path().toStdU16String()) / name; };
+    std::unique_ptr<QOffscreenSurface> surface;
+#ifndef Q_OS_WIN
+    surface = std::make_unique<QOffscreenSurface>();
+    surface->create();
+#endif
+    std::atomic<bool> cancel = false;
+    const auto quiet = [](int64_t, int64_t, const std::string&) {};
+
+    // Exports use whichever real encoder this machine has. A build machine may have none; MPEG-4 is in every FFmpeg,
+    // and good enough to check the rest.
+    std::string encoder = "mpeg4";
+    VideoCodec use = VideoCodec::H264;
+    for (VideoCodec codec : {VideoCodec::H265, VideoCodec::H264}) {
+        WriterOptions o;
+        o.codec = codec;
+        std::string error;
+        auto w = VideoWriter::open(file(u"probe.mp4"), o, error);
+        std::printf("4K %s: %s\n", codec == VideoCodec::H264 ? "H.264" : "H.265", w ? w->encoderName().c_str() : error.c_str());
+        if (w) {
+            encoder.clear();
+            use = codec;
+        }
+        if (!w) CHECK(!error.empty(), "a missing encoder must explain itself");
+    }
+    // As in the app, where every export has a thread of its own.
+    const auto exportNow = [&](const ExportSettings& s, const ExportProgress& progress) {
+        ExportResult r;
+        std::thread([&] { r = runExport(s, surface.get(), cancel, progress); }).join();
+        return r;
+    };
+
+    // ---- a moving camera, a trimmed range, every shape ----
+    const CameraPath path = [](double t) { return CameraPose{t * 60 - 60, t * 10, t * 5, 80, 0}; };
+    struct { const char16_t* name; int w, h; double fps, start, end; int frames; } runs[] = {
+        {u"wide é 日本.mp4", 1280, 720, 0, 0, 0, 90},
+        {u"tall.mp4", 720, 1280, 0, 0.5, 1.5, 30},
+        {u"square60.mp4", 720, 720, 60, 1, 2, 60},
+        {u"film.mp4", 1280, 720, 24000 / 1001.0, 0, 2, 48}};
+    for (const auto& run : runs) {
+        ExportSettings s;
+        s.clip = clip;
+        s.output = file(run.name);
+        s.camera = path;
+        s.width = run.w;
+        s.height = run.h;
+        s.fps = run.fps;
+        s.start = run.start;
+        s.end = run.end;
+        s.bitRate = 40'000'000;
+        s.codec = use;
+        s.encoder = encoder;
+        std::printf("%dx%d\n", run.w, run.h);
+        const ExportResult r = exportNow(s, quiet);
+        CHECK(r.ok && r.warning.empty(), "%s%s", r.error.c_str(), r.warning.c_str());
+        if (!r.ok) continue;
+        std::printf("  by %s\n", r.encoder.c_str());
+        std::string error;
+        auto back = ClipReader::open(s.output, {}, error);
+        CHECK(back, "%s", error.c_str());
+        if (!back) continue;
+        const double fps = run.fps > 0 ? run.fps : 30, length = run.frames / fps;
+        CHECK(back->info().width == run.w && back->info().height == run.h, "size");
+        CHECK(std::abs(back->info().fps - fps) < 0.01, "%f fps", back->info().fps);
+        CHECK(back->info().hasAudio, "no sound");
+        std::vector<int16_t> sound;
+        double at = 0, soundStart = -1;
+        int n = 0;
+        while (auto f = back->next()) {
+            CHECK(std::abs(f->time - n / fps) < 0.002, "frame %d is at %f", n, f->time);
+            const double t = run.start + n / fps;
+            if (n % 20 == 0) checkPicture(*f->picture[0], path(t), t);
+            auto more = back->takeAudio(at);
+            if (soundStart < 0 && !more.empty()) soundStart = at;
+            sound.insert(sound.end(), more.begin(), more.end());
+            ++n;
+        }
+        auto rest = back->takeAudio(at);
+        sound.insert(sound.end(), rest.begin(), rest.end());
+        CHECK(n == run.frames, "%d frames, expected %d", n, run.frames);
+        CHECK(std::abs(soundStart) < 0.03, "sound starts at %f", soundStart);
+        CHECK(std::abs(double(sound.size()) / 2 / ClipReader::kAudioRate - length) < 0.05, "%zu samples of sound", sound.size() / 2);
+        CHECK(loudness(sound) > 500, "the sound is silent (%f)", loudness(sound));
+    }
+
+    // ---- stabilised: the motion clip's camera turns and shakes, and the locked view must not ----
+    {
+        ExportSettings s;
+        s.clip = argv[2];
+        s.output = file(u"steady.mp4");
+        s.width = 1280;
+        s.height = 720;
+        s.bitRate = 40'000'000;
+        s.codec = use;
+        s.encoder = encoder;
+        std::string error;
+        s.stabilizer = Stabilizer::load(s.clip, CameraModel::Osmo360II, error);
+        s.stabilize = {false, true, true};
+        CHECK(s.stabilizer, "%s", error.c_str());
+        std::printf("stabilised\n");
+        const ExportResult r = exportNow(s, quiet);
+        CHECK(r.ok, "%s", r.error.c_str());
+        auto back = ClipReader::open(s.output, {}, error);
+        CHECK(back, "%s", error.c_str());
+        for (int n = 0; back; ++n) {
+            auto f = back->next();
+            if (!f) break;
+            if (n % 15 == 0) checkPicture(*f->picture[0], {}, f->time, 5);  // its small pictures blur the lines more
+        }
+    }
+
+    // ---- things that go wrong ----
+    {
+        ExportSettings s;
+        s.clip = clip;
+        s.width = 640;
+        s.height = 360;
+        s.codec = use;
+        s.encoder = encoder;
+        s.output = clip;
+        const auto before = std::filesystem::file_size(clip);
+        ExportResult r = exportNow(s, quiet);
+        CHECK(!r.ok && !r.error.empty() && std::filesystem::file_size(clip) == before, "must refuse to write over the original");
+
+        s.output = file(u"missing-folder") / "x.mp4";
+        r = exportNow(s, quiet);
+        CHECK(!r.ok && !r.error.empty(), "a folder that is not there must explain itself");
+
+        // An export that is stopped leaves an older file alone and no scraps behind.
+        s.output = file(u"stopped.mp4");
+        std::ofstream(s.output) << "old";
+        r = exportNow(s, [&](int64_t done, int64_t, const std::string&) { if (done == 5) cancel = true; });
+        cancel = false;
+        CHECK(!r.ok && r.cancelled && r.error.empty(), "stopping");
+        CHECK(std::filesystem::file_size(s.output) == 3, "the old file changed");
+        CHECK(!std::filesystem::exists(file(u"stopped.mp4.part")), "an unfinished file was left behind");
+    }
+
+    // ---- through the object the dialog uses, in 4K ----
+    {
+        Player player;
+        Exporter exporter(&player);
+        exporter.setH265(use == VideoCodec::H265);
+        exporter.setEncoder(encoder);
+        player.open(QUrl::fromLocalFile(argv[1]));
+        CHECK(QTest::qWaitFor([&] { return exporter.ready(); }, 20000), "clip opens");
+        exporter.setCamera(path);
+        exporter.setStart(1);
+        exporter.setEnd(1.2);
+        CHECK(exporter.sizes().first() == QStringLiteral("4K (3840 × 2160)"), "%s", qPrintable(exporter.sizes().first()));
+        CHECK(std::abs(exporter.seconds() - 0.2) < 1e-9 && exporter.megabytes() > 0.5, "estimate %f MB", exporter.megabytes());
+        const auto out = file(u"dialog.mp4");
+        bool ok = false, ended = false;
+        QObject::connect(&exporter, &Exporter::finished, [&](bool success) { ok = success; ended = true; });
+        exporter.run(QUrl::fromLocalFile(QString::fromStdU16String(out.u16string())));
+        CHECK(exporter.running(), "starts");
+        CHECK(QTest::qWaitFor([&] { return ended; }, 120000) && ok, "%s", qPrintable(exporter.error()));
+        CHECK(exporter.progress() == 1 && !exporter.running() && !exporter.result().isEmpty(), "ends");
+        std::string error;
+        auto back = ClipReader::open(out, {}, error);
+        CHECK(back && back->info().width == 3840 && back->info().height == 2160, "4K");
+        if (back)
+            if (auto f = back->next()) checkPicture(*f->picture[0], path(1), 1);
+        exporter.setShape("9:16");
+        CHECK(exporter.sizes().first() == QStringLiteral("4K (2160 × 3840)"), "%s", qPrintable(exporter.sizes().first()));
+    }
+    std::printf("%s\n", failures ? "FAILED" : "OK");
+    return failures != 0;
+}

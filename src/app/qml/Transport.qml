@@ -35,7 +35,7 @@ Rectangle {
         RowLayout {
             spacing: 8
             Button { text: "◀|"; Accessible.name: qsTr("Back one frame"); ToolTip.text: qsTr("Back one frame (Left arrow)"); ToolTip.visible: hovered; onClicked: player.step(-1); Layout.preferredWidth: 44 }
-            Button { text: player.playing ? qsTr("Pause") : qsTr("Play"); ToolTip.text: qsTr("Space"); ToolTip.visible: hovered; onClicked: player.toggle(); Layout.preferredWidth: 84 }
+            Button { text: player.playing ? qsTr("Pause") : qsTr("Play"); ToolTip.text: qsTr("Space"); ToolTip.visible: hovered; onClicked: project.togglePlay(); Layout.preferredWidth: 84 }
             Button { text: "|▶"; Accessible.name: qsTr("Forward one frame"); ToolTip.text: qsTr("Forward one frame (Right arrow)"); ToolTip.visible: hovered; onClicked: player.step(1); Layout.preferredWidth: 44 }
             Label { text: root.clockText(player.position) + " / " + root.clockText(player.duration); color: Theme.text; font.features: { "tnum": 1 } }
             Item { Layout.fillWidth: true }
