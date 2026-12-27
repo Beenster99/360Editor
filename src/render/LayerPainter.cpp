@@ -48,6 +48,7 @@ bool LayerPainter::bind() {
 
 void LayerPainter::forget() {
     m_clip.reset();
+    m_effects.forget();
     for (auto& p : m_loaded) p.reset();
 }
 
@@ -87,7 +88,7 @@ void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* 
 }
 
 bool LayerPainter::applyEffects(const Layer& layer, QSize size, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
-    m_changed = layer.effects.any() && m_effects.prepare(layer.effects, size, layer.frames.time, batch);
+    m_changed = layer.effects.any() && m_effects.prepare(layer, size, batch);
     if (m_changed && !m_first) m_first = pipeline(m_rhi, m_bindings.get(), ":/e360/view.frag.qsb", m_effects.target(), 1);
     if (m_changed && !m_first) m_changed = false;
     if (!m_changed) {

@@ -17,6 +17,8 @@ EffectSettings effectsOf(const QVariantMap& settings) {
         const double v = settings.value(QStringLiteral("effect.") + kEffectNames[i]).toDouble();
         s.amount[i] = v > 0 ? std::min(v, 1.0) : 0;  // also when a file says something that isn't a number
     }
+    const double noise = settings.value("clean.picture").toDouble();
+    s.noise = noise > 0 ? std::min(noise, 1.0) : 0;
     return s;
 }
 

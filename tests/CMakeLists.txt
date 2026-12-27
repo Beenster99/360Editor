@@ -131,3 +131,8 @@ target_compile_definitions(test_clean PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT
 target_link_libraries(test_clean PRIVATE e360_project e360_export Qt6::Test)
 e360_needs_tracker(test_clean)
 add_test(NAME clean COMMAND test_clean "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
+
+# Taking out picture noise, for views that rest and move.
+qt_add_executable(test_noise test_noise.cpp)
+target_link_libraries(test_noise PRIVATE e360_export)
+add_test(NAME noise COMMAND test_noise)

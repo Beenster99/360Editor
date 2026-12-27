@@ -33,3 +33,4 @@ CurveEditor 1.0 CurveEditor.qml
 MovePopup 1.0 MovePopup.qml
 ProjectSettings 1.0 ProjectSettings.qml
 Welcome 1.0 Welcome.qml
+CleanPanel 1.0 CleanPanel.qml
