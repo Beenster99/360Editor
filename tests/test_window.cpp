@@ -377,7 +377,48 @@ int main(int argc, char** argv) {
         QTest::keyClick(window, Qt::Key_Escape);
         QTest::qWait(300);
         for (int i = 0; i < 2; ++i) project.undo();
-        click("View");
+
+        // Highlights of all clips, from the menu and from below the list of clips.
+        if (!folded) click("Fold the clips away");  // the button there has the same words
+        click("Edit");
+        click("Find highlights…");
+        check(find("New scenery") && find("Look through all 2 clips"), "the menu opens it");
+        click("Close");
+        QTest::qWait(300);
+        click("Show the clips");
+        QTest::qWait(300);
+        click("Find highlights…");
+        check(QRectF(0, 0, window->width(), window->height()).contains(box(need("Find the best moments"))), "it fits in the window");
+        if (argc > 4) {
+            session.highlights.setModelFolder(std::filesystem::path(QString::fromLocal8Bit(argv[4]).toStdU16String()));
+            session.highlights.useProcessor(true);
+            click("Find the best moments");
+            check(QTest::qWaitFor([&] { return !session.highlights.running(); }, 60000) && session.highlights.count() > 0, "finds something: " + session.highlights.message());
+            const int all = session.highlights.count(), had = project.sectionCount();
+            click("Highlight 1");
+            check(session.highlights.chosen() == all - 1, "a click leaves one out");
+            click("Highlight 1");
+            click("Watch this moment in its clip");
+            check(QTest::qWaitFor([&] { return project.previewing() && !player.loading(); }, 5000) && project.trimEnd() - project.trimStart() > 0.5, "shows it in its clip");
+            QTest::qWait(300);
+            check(find("Highlights") != nullptr, "with a row for the highlights");
+            click("Find highlights…");
+            click("Put them on the timeline");
+            check(QTest::qWaitFor([&] { return !player.loading(); }, 5000) && !project.previewing() && project.sectionCount() == had + all, "they go on the timeline");
+            project.undo();  // the sections
+            QTest::qWaitFor([&] { return !player.loading(); }, 5000);
+            project.undo();  // the marks
+            QTest::qWaitFor([&] { return !player.loading(); }, 5000);
+            check(project.sectionCount() == had, "and come off again");
+            if (project.previewing()) project.backToTimeline(0);
+            else project.goTo(0);
+            check(shows(one), "back at the start");
+        } else {
+            click("Close");
+        }
+        QTest::qWait(300);
+        if (folded) click("Fold the clips away");
+        QTest::qWait(300);
 
         click("Section 2");
         check(shows(other) && project.sectionIndex() == 1, "a click on a section goes there");

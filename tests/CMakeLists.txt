@@ -86,7 +86,7 @@ qt_add_executable(test_window test_window.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.
 target_link_libraries(test_window PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 e360_needs_tracker(test_window)
 e360_add_window(test_window)
-add_test(NAME window COMMAND test_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+add_test(NAME window COMMAND test_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(window PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
 # Takes the pictures for the help. Built and run by hand: see docs/ARCHITECTURE.md.
@@ -152,6 +152,13 @@ add_test(NAME noise COMMAND test_noise)
 qt_add_executable(test_shadow test_shadow.cpp)
 target_link_libraries(test_shadow PRIVATE e360_export)
 add_test(NAME shadow COMMAND test_shadow)
+
+# The best moments of long clips, with the real models. Needs a display.
+qt_add_executable(test_highlights test_highlights.cpp)
+target_link_libraries(test_highlights PRIVATE e360_highlights Qt6::Test)
+e360_needs_tracker(test_highlights)
+add_test(NAME highlights COMMAND test_highlights "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
+set_tests_properties(highlights PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
 # Frames made for slow motion, with the real model from tools/get_tracker.py: against real ones, and in an export.
 qt_add_executable(test_slow test_slow.cpp)

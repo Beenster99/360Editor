@@ -1,6 +1,7 @@
 #include "app/Help.h"
 #include "app/Session.h"
 #include "app/SpeedTest.h"
+#include "highlights/HighlightTest.h"
 #include "speech/SpeechTest.h"
 #include "track/TrackTest.h"
 
@@ -44,12 +45,15 @@ int main(int argc, char** argv) {
     const QCommandLineOption processor("track-on-processor", "Track without the graphics card.");
     const QCommandLineOption format("export-format", "The --export format: h265, h264, h265-10bit or prores.", "name", "h265");
     const QCommandLineOption speechTest("speech-test", "Find speech in the sound of the files, write where it is to <file> and quit.", "file");
-    args.addOptions({format, speechTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
+    const QCommandLineOption highlightTest("highlight-test", "Find the best moments of the clips, write where they are to <file> and quit.", "file");
+    args.addOptions({format, speechTest, highlightTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
 
     if (args.isSet(speechTest)) return e360::runSpeechTest(args.positionalArguments(), args.value(speechTest));
+
+    if (args.isSet(highlightTest)) return e360::runHighlightTest(args.positionalArguments(), args.value(highlightTest), args.isSet(processor));
 
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
     e360::Session session;
@@ -59,6 +63,8 @@ int main(int argc, char** argv) {
     e360::Tracker& tracker = session.tracker;
     tracker.useProcessor(args.isSet(processor));
     session.reframe.useProcessor(args.isSet(processor));
+    session.highlights.useProcessor(args.isSet(processor));
+    session.highlights.keepIn(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/seen");
     e360::Help pages;
     QQmlApplicationEngine engine;
     session.give(engine.rootContext());
