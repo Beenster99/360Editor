@@ -41,8 +41,10 @@ private:
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();
     ExportPart part(SectionJob job);
+    std::shared_ptr<MotionFinder> extraFrames();
 
     std::shared_ptr<const TitleSet> m_titles;
+    std::weak_ptr<MotionFinder> m_extraFrames;  // goes, with the memory it takes, when no export needs it
     // The neighbour as it was when last needed.
     struct {
         ExportPart part;

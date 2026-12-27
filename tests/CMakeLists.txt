@@ -135,3 +135,10 @@ target_link_libraries(test_reframe PRIVATE e360_reframe Qt6::Test)
 e360_needs_tracker(test_reframe)
 add_test(NAME reframe COMMAND test_reframe "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(reframe PROPERTIES FIXTURES_REQUIRED clip)
+
+# Frames made for slow motion, with the real model from tools/get_tracker.py: against real ones, and in an export.
+qt_add_executable(test_slow test_slow.cpp)
+target_link_libraries(test_slow PRIVATE e360_slow e360_export Qt6::GuiPrivate Qt6::Test)
+e360_needs_tracker(test_slow)
+add_test(NAME slow COMMAND test_slow "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "-" "${E360_TRACKER_DIR}" "-" "${E360_RIDE_CLIP}")
+set_tests_properties(slow PROPERTIES FIXTURES_REQUIRED ride)

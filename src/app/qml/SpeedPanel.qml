@@ -78,4 +78,19 @@ ColumnLayout {
             checked = Qt.binding(() => root.ramp || root.changing)
         }
     }
+    Tick {
+        visible: root.usable
+        text: qsTr("Make extra frames for slow motion")
+        checked: { project.settingsVersion; return project.setting("extraFrames", false) === true }
+        onToggled: {
+            if (checked) project.setSetting("extraFrames", true)
+            else project.clearSettings("extraFrames")
+            checked = Qt.binding(() => { project.settingsVersion; return project.setting("extraFrames", false) === true })
+        }
+    }
+    Label {
+        visible: root.usable
+        text: qsTr("Fills in the pictures that slow motion lacks, so it looks smooth. You see them in the exported video, not here.")
+        color: Theme.quiet; wrapMode: Text.Wrap; Layout.fillWidth: true
+    }
 }

@@ -12,6 +12,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
+| `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -87,6 +88,16 @@ A section's `Speed` is one number for its start and one for its end. `Pace` turn
 start of the section, and back. Positions, trims, keyframes and tracking stay in clip time; lengths on the timeline, transitions, titles and music are in
 watched time. `Project::onTimeline` and `inClip` convert for the window. The decoder gives every frame its watched time (`Frame::watched`) and leaves out
 those that would show for less than 1/75 s. `SoundPacer` stretches the sound to match, for playing and export.
+
+## Frames for slow motion
+
+With the setting `extraFrames`, the export makes frames where it needs more than the clip has. `PartReader` then takes the last frame before the moment
+and hands the next one along as `Layer::between`. `BetweenPass` draws both through the camera of that moment, each with its own stabilisation, so that
+neither view moves nor shake are left to guess. Small copies (about 1024 x 576) go to a `MotionFinder`, which answers with how far each pixel moved and
+which frame to take it from; `between.frag` bends the full-size pictures by that. Effects come after it. A moment on a real frame shows that frame.
+
+The only `MotionFinder` is `ExtraFrames`: RIFE 4.26 through DirectML, or the processor if that fails. `tools/export_between.py` writes the network out
+without its last step, the bending, which is ours. The preview never does this. `test_slow` leaves out real frames and compares.
 
 ## Osmo 360 II
 

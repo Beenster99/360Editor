@@ -29,7 +29,7 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)
 
-**Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps.
+**Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps. If it looks jerky, [have extra frames made](15-speed#make-slow-motion-smooth).
 
 **Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. The shape is the same for the whole video. To keep a wide version too, first use **Save project as…** in the **File** menu.
 
