@@ -7,6 +7,7 @@
 #include <QStorageInfo>
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace e360 {
 namespace {
@@ -30,6 +31,24 @@ Exporter::~Exporter() {
     m_cancel = true;
     if (m_thread.joinable()) m_thread.join();
 }
+
+void Exporter::setSubject(const Subject& s) {
+    const bool asked = s.lines != m_subject.lines || s.rate != m_subject.rate;
+    change(m_subject, s);
+    if (asked) matchProject();
+}
+
+void Exporter::matchProject() {
+    // The nearest there is, should a project ask for something else.
+    const auto nearest = [](const auto& list, double wanted) {
+        return int(std::min_element(std::begin(list), std::end(list), [&](double a, double b) { return std::abs(a - wanted) < std::abs(b - wanted); }) - std::begin(list));
+    };
+    setSize(nearest(kShortSide, m_subject.lines));
+    setRate(m_subject.rate > 0 ? 1 + nearest(std::span(kRates).subspan(1), m_subject.rate) : 0);
+}
+
+QList<int> Exporter::sizeLines() const { return {std::begin(kShortSide), std::end(kShortSide)}; }
+QList<double> Exporter::rateValues() const { return {std::begin(kRates), std::end(kRates)}; }
 
 QSize Exporter::pixels(int size) const {
     const int s = kShortSide[std::clamp(size, 0, int(std::size(kShortSide)) - 1)];

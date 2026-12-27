@@ -4,6 +4,7 @@
 
 **New**
 
+- Projects: start one with New project, choose its picture shape, frame size and frame rate, and find it again under Open recent. It opens where you left off
 - Several clips in one project: import .osv files and ordinary video together, choose the parts you want and put them on one timeline
 - Speed for each section, from 0.1 to 16 times, also speeding up or slowing down on the way. The sound keeps its pitch
 - Music under the video, with volume and fades, and a volume for each section

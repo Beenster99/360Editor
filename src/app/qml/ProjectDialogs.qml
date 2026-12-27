@@ -9,13 +9,21 @@ Item {
     property var afterSaving: null
 
     function open() { picker.open() }
-    function openFiles(files) { ifSafe(() => project.openAll(files)) }
+    // Clips opened into an empty project are its first clips, so nothing is lost.
+    function openFiles(files) {
+        const list = Array.from(files)
+        if (project.begun && project.mediaCount === 0 && !list.some(isProject)) project.openAll(list)
+        else ifSafe(() => project.openAll(list))
+    }
+    function newProject() { ifSafe(() => settingsDialog.openNew()) }
+    function settings() { settingsDialog.openCurrent() }
+    function isProject(file) { return file.toString().toLowerCase().endsWith(".360project") }
     function importClips() { importer.open() }
     function addMusic() { music.open() }
     // Clips join the project that is open. A project replaces it.
     function drop(files) {
         const list = Array.from(files)
-        if (list.some(f => f.toString().toLowerCase().endsWith(".360project"))) openFiles(list)
+        if (list.some(isProject)) openFiles(list)
         else project.importClips(list)
     }
     // Runs `action` at once, or after asking about work that would be lost.
@@ -43,6 +51,7 @@ Item {
     readonly property string clipFilter: qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)")
     readonly property string projectFilter: qsTr("360Editor project (*.360project)")
 
+    ProjectSettings { id: settingsDialog }
     FileDialog {
         id: picker
         title: qsTr("Open clips or a project")

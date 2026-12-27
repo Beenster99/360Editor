@@ -5,6 +5,7 @@
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "project/Project.h"
+#include "project/Recent.h"
 #include "track/Tracker.h"
 
 class QQmlContext;
@@ -18,6 +19,7 @@ public:
     Player player;
     Project project{&player};
     Exporter exporter;
+    Recent recent;
     Colors colors{&player, &project};
     Tracker tracker{&player, &project};
 
