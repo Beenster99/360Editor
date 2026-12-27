@@ -100,7 +100,8 @@ Rectangle {
                 Page { page: "color"; ColorPanel { Layout.fillWidth: true } }
                 Page {
                     page: "clip"
-                    ClipPanel { Layout.fillWidth: true }
+                    SpeedPanel { Layout.fillWidth: true }
+                    ClipPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
                     JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
             }

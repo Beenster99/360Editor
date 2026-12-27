@@ -1,6 +1,7 @@
 // Everything a project remembers, and how it is written to a .360project file (JSON).
 #pragma once
 
+#include "media/Pace.h"
 #include "project/CameraTrack.h"
 #include "project/Follow.h"
 #include "project/Music.h"
@@ -28,6 +29,7 @@ struct Section {
     bool lensSwapped = false;
     double trimStart = 0;
     double trimEnd = -1;  // the first moment left out, or -1 for the end of the clip
+    Speed speed;          // only counts on the timeline
     CameraTrack track;
     std::optional<Follow> follow;  // the subject the view follows, if any
     StabilizeSettings stabilize;

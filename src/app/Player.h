@@ -81,6 +81,7 @@ public:
         Joint in, out;   // how it takes over from the part before, and the next one from it
         double at = -1;      // where on the timeline it starts, or -1 when it isn't on one
         double volume = 1;
+        Speed speed;             // needs a real time in `to` when it isn't 1
     };
 
     // Starts afresh with this clip: forgets the view and everything known about other clips.
@@ -161,7 +162,7 @@ private:
         bool read = false;
     };
     const Motion* motionOf(const std::filesystem::path& clip) const;
-    Stretch stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to);
+    Stretch stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to, const Pace& pace = {});
     void cross(const DecodeThread::Frame& f);
     void stabilize();
     void reopen(double at);

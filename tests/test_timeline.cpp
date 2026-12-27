@@ -75,7 +75,9 @@ int main(int argc, char** argv) {
     project.addToTimeline(0);
     check(project.sectionCount() == 3 && project.previewing(), "three sections");
     // 0: still 0.5 to 1.533, 1: moving, all 2 s, 2: still 2 to 2.433
-    const double first = 31 / 30.0, second = first + project.media()[1].toMap()["length"].toDouble(), end = second + 13 / 30.0;
+    double end;
+    const double first = 31 / 30.0, second = first + project.media()[1].toMap()["length"].toDouble();
+    end = second + 13 / 30.0;
     near(project.timelineLength(), end, 0.01, "length of the timeline");
     check(QTest::qWaitFor([&] { return session.exporter.ready(); }, 10000), "ready to export once the motion has been read");
     near(session.exporter.seconds(), end, 0.01, "export knows the length");
@@ -277,6 +279,48 @@ int main(int argc, char** argv) {
     plays(second - 0.5, 0.7, 0.5, "music moved, cut and softer");
     project.setMusic(0, {{"seconds", 60}});
     near(piece()["seconds"].toDouble(), 4, 0.01, "no longer than the file");
+
+    // ---- faster and slower ----
+    project.setMusic(0, {{"start", 0}, {"from", 0}, {"volume", 1}});
+    project.goTo(first + 0.1);
+    settled(moving, 0.1);
+    project.setSpeed(2, 2);
+    near(project.timelineLength(), end - 1, 0.01, "twice as fast takes half as long");
+    near(project.now(), first + 0.05, 0.02, "the playhead stays with its picture");
+    project.goTo(first + 0.5);
+    settled(moving, 1);
+    const double usual = end;
+    const auto across = [&](double length, const QString& what) {
+        end = project.timelineLength();
+        near(end, length, 0.01, what + ": length");
+        project.setEntrance(2, int(Blend::Dissolve), 0.3);
+        plays(0.6, 0, 1, what + ", with music");
+        near(project.now(), end - 1 / 30.0, 0.05, what + ": stops at the end");
+        project.setEntrance(2, 0, 0.3);
+    };
+    across(usual - 1, "twice as fast");
+    project.goTo(first + 0.1);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    project.setSpeed(0.5, 3);
+    across(first + 4 / 3.5 + usual - second, "half to three times");
+    // Cutting it in two changes nothing about how it plays.
+    project.goTo(first + 0.6);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    const double place = player.position();
+    project.split();
+    near(project.timelineLength(), end, 1e-6, "a cut leaves the speed as it was");
+    near(project.sections()[1].toMap()["speedAtEnd"].toDouble(), project.sections()[2].toMap()["speed"].toDouble(), 1e-9, "goes on at the same speed");
+    near(player.position(), place, 1e-6, "in the same place");
+    project.undo();
+    project.goTo(first + 0.1);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    const double before = player.position();
+    project.step(1);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    near(player.position(), before + 1 / 30.0, 0.005, "a step is one picture, however slow it plays");
+    project.setSpeed(1, 1);
+    end = usual;
+    near(project.timelineLength(), end, 0.01, "back to normal");
     std::vector<int32_t> bed(2);
     project.setMusic(0, {{"start", 0}, {"from", 0}, {"volume", 1}, {"seconds", 2}, {"fadeIn", 1}, {"fadeOut", 1}});
     project.soundBed()(24000, bed.data(), 1);

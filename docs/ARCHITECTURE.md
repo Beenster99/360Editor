@@ -23,7 +23,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
   player does. Then they are shared Direct3D textures (`GpuPool`) and `PictureTextures` loads them for `view.frag`.
   `Picture::plane()` works either way, but is slow for a picture on the card.
 - **Sound leads.** `PlayClock` follows what the speakers are playing. Each sample has a fixed place in the clip (`SoundQueue`).
-- **Time** is seconds from the start of the clip, as `double`, also in every section. Only names that say so (`Project::now`, `goTo`, `length`, `shift`) count along the timeline. A frame is found by its time, never by counting.
+- **Time** is seconds from the start of the clip, as `double`, also in every section. Only names that say so (`Project::now`, `goTo`, `length`) count along the timeline. A frame is found by its time, never by counting.
 - **One renderer.** Export must draw with `view.frag` and `makeUniforms`, so it matches the preview.
 - **Original files are read only.** Never write beside them without asking.
 - **Edits live in `Project`.** Change them only through it, so that they undo and save. Export asks for `Project::jobs()`, copies of every section safe on any thread, and `shape`.
@@ -68,6 +68,13 @@ move; it finds them again by `Section::id`, which is not saved.
 `Project::soundBed()` gives a function that adds all music to a stretch of the timeline; `Player` calls it for the next 0.4 s while playing, and
 the export's `SoundMixer` for each piece it hands to the encoder. A section's volume is the settings `volume` and `muted`: `Player::moveSound` applies it
 late, so that a slider is heard at once, and `SectionSound` in the export.
+
+## Speed
+
+A section's `Speed` is one number for its start and one for its end. `Pace` turns the clip's own time into *watched time*, which is the same at the
+start of the section, and back. Positions, trims, keyframes and tracking stay in clip time; lengths on the timeline, transitions, titles and music are in
+watched time. `Project::onTimeline` and `inClip` convert for the window. The decoder gives every frame its watched time (`Frame::watched`) and leaves out
+those that would show for less than 1/75 s. `SoundPacer` stretches the sound to match, for playing and export.
 
 ## Osmo 360 II
 

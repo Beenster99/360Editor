@@ -240,7 +240,7 @@ double Project::lastFrameOf(const Section& s) const {
 
 double Project::now() const {
     if (previewing() || m_state.sections.empty()) return m_player->position();
-    return startOf(m_place.index) + std::clamp(m_player->position() - here().trimStart, 0.0, lengthOf(here()));
+    return startOf(m_place.index) + std::clamp(paceOf(here()).watched(m_player->position()) - here().trimStart, 0.0, lengthOf(here()));
 }
 
 double Project::length() const { return previewing() || m_state.sections.empty() ? m_player->duration() : timelineLength(); }
@@ -278,9 +278,22 @@ Joint Project::joint(int i) const {
 
 Player::Part Project::part(int i) const {
     const Section& s = m_state.sections[size_t(i)];
-    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, joint(i), joint(i + 1), startOf(i), volumeOf(s)};
-    if (p.out.half > 0) p.to = endOf(s);
+    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, joint(i), joint(i + 1), startOf(i), volumeOf(s), s.speed};
+    if (p.out.half > 0 || !s.speed.plain()) p.to = endOf(s);
     return p;
+}
+
+double Project::onTimeline(double t) const {
+    return previewing() || m_state.sections.empty() ? t : startOf(m_place.index) + paceOf(here()).watched(t) - here().trimStart;
+}
+
+double Project::inClip(double t) const {
+    return previewing() || m_state.sections.empty() ? t : paceOf(here()).clip(t - startOf(m_place.index) + here().trimStart);
+}
+
+void Project::setSpeed(double start, double end) {
+    if (previewing() || m_state.sections.empty()) return;
+    edit("speed", [&](Section& s) { s.speed = {std::clamp(start, kSlowest, kFastest), std::clamp(end, kSlowest, kFastest)}; });
 }
 
 // Tells the player what to play and what lies on either side.
@@ -298,8 +311,8 @@ Mix Project::mixNow(int& neighbour) const {
     const int i = sectionIndex();
     if (i < 0 || !ready()) return {};
     const Joint in = joint(i), out = joint(i + 1);
-    const double at = m_player->position();
-    const Mix mix = mixAt(in, out, at - here().trimStart, endOf(here()) - at);
+    const double since = paceOf(here()).watched(m_player->position()) - here().trimStart;
+    const Mix mix = mixAt(in, out, since, lengthOf(here()) - since);
     if (mix.other > 0) neighbour = mix.ownOnTop ? i - 1 : i + 1;
     return mix;
 }
@@ -359,7 +372,7 @@ void Project::goToTimeline(double seconds, bool scrubbing) {
         start = next;
     }
     const Section& s = m_state.sections[size_t(i)];
-    goThere({false, i}, std::clamp(s.trimStart + seconds - start, s.trimStart, lastFrameOf(s)), scrubbing);
+    goThere({false, i}, std::clamp(paceOf(s).clip(s.trimStart + seconds - start), s.trimStart, lastFrameOf(s)), scrubbing);
 }
 
 void Project::goTo(double seconds, bool scrubbing) {
@@ -369,10 +382,12 @@ void Project::goTo(double seconds, bool scrubbing) {
 
 void Project::step(int frames) {
     m_player->pause();
-    double to = now() + frames * frame();
+    // A frame of the clip, however long it shows.
+    const double there = previewing() ? now() : onTimeline(m_player->position() + frames * frame());
+    double to = there;
     // The times of frames are rounded, so one that lands just short of the next section means that section.
     if (!previewing())
-        if (const double next = startOf(m_place.index + 1); std::abs(to - next) < 0.3 * frame()) to = next;
+        if (const double next = startOf(m_place.index + 1); std::abs(to - next) < 0.3 * frame() / std::max(1.0, here().speed.end)) to = next;
     goTo(std::max(0.0, to));
 }
 
@@ -396,13 +411,15 @@ QVariantList Project::sections() const {
         const Section& s = m_state.sections[size_t(i)];
         const ClipFacts& f = m_library.facts(s.clip);
         QVariantList keys;
-        for (const Keyframe& k : s.track.keys) keys << k.time;
+        const Pace pace = paceOf(s);
+        const auto place = [&](double clipTime) { return start + pace.watched(clipTime) - s.trimStart; };
+        for (const Keyframe& k : s.track.keys) keys << place(k.time);
         const double end = start + lengthOf(s);
         out << QVariantMap{{"name", QFileInfo(s.clip).fileName()}, {"picture", f.picture}, {"start", start}, {"end", end},
-                           {"shift", start - s.trimStart}, {"keys", keys}, {"from", s.trimStart}, {"to", endOf(s)},
+                           {"keys", keys}, {"speed", s.speed.start}, {"speedAtEnd", s.speed.end},
                            {"following", s.follow.has_value()},
-                           {"followStart", s.follow ? s.follow->path->points.front().time : 0.0},
-                           {"followEnd", s.follow ? s.follow->path->end : 0.0}, {"problem", f.error},
+                           {"followStart", s.follow ? place(s.follow->path->points.front().time) : 0.0},
+                           {"followEnd", s.follow ? place(s.follow->path->end) : 0.0}, {"problem", f.error},
                            {"entrance", int(s.entrance)}, {"entranceSeconds", s.entranceSeconds}, {"half", joint(i).half}};
         start = end;
     }
@@ -510,8 +527,11 @@ void Project::split() {
         const auto i = size_t(m_place.index);
         // Both halves keep every keyframe, so the camera moves just as before.
         const Section whole = s.sections[i];
+        const double middle = paceOf(whole).speedAt(at);  // a speed that changes goes on as it did
+        s.sections[i].speed.end = middle;
         s.sections[i].trimEnd = at;
         Section& rest = *s.sections.insert(s.sections.begin() + ptrdiff_t(i) + 1, whole);
+        rest.speed.start = middle;
         rest.trimStart = at;
         rest.id = SectionId::fresh();
         rest.entrance = Blend::None;

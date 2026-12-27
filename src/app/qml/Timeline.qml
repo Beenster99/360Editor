@@ -19,7 +19,7 @@ Rectangle {
 
     // The blocks on the video row. A clip on its own is one block: the part between its trim marks.
     readonly property var blocks: project.previewing
-        ? [{ name: player.title, picture: "", start: project.trimStart, end: project.trimEnd, shift: 0, from: 0, to: player.duration, keys: project.keyTimes,
+        ? [{ name: player.title, picture: "", start: project.trimStart, end: project.trimEnd, keys: project.keyTimes,
              following: project.following, followStart: project.followStart, followEnd: project.followEnd, problem: "" }]
         : project.sections
     readonly property int blockCount: !busy ? 0 : project.previewing ? 1 : project.sectionCount
@@ -52,6 +52,10 @@ Rectangle {
         const x = xOf(project.now) - view.contentX
         if (view.contentWidth > view.width && !scrub.pressed && !edges.held && (x < 0 || x > view.width - inset))
             scrollTo(xOf(project.now) - (player.playing ? inset : view.width / 2))
+    }
+    function speedWords(part) {
+        const a = part.speed ?? 1, b = part.speedAtEnd ?? 1, name = v => Number(v.toFixed(2)) + "×"
+        return a === 1 && b === 1 ? "" : " · " + (a === b ? name(a) : qsTr("%1 to %2").arg(name(a)).arg(name(b)))
     }
     readonly property int count: project.sectionCount
     onCountChanged: if (!zoomed) fit()
@@ -105,7 +109,7 @@ Rectangle {
         property bool atEnd
         property string label
         visible: root.current >= 0 && player.loaded
-        x: root.xOf(project.shift + (atEnd ? project.trimEnd : project.trimStart)) + edges.of(root.current) - (atEnd ? width : 0)
+        x: root.xOf(root.current < 0 ? 0 : root.previewing ? (atEnd ? project.trimEnd : project.trimStart) : atEnd ? root.blocks[root.current]?.end ?? 0 : root.blocks[root.current]?.start ?? 0) + edges.of(root.current) - (atEnd ? width : 0)
         width: 10; height: parent.height; radius: 3
         z: 3
         color: grab.pressed || grab.containsMouse ? "white" : Theme.warning
@@ -130,11 +134,12 @@ Rectangle {
             }
             onPositionChanged: mouse => {
                 if (!pressed) return
-                const to = before + (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX
+                // A second on the timeline is more of the clip when it plays faster.
+                const to = before + (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX * (project.speed + project.speedAtEnd) / 2
                 if (handle.atEnd) project.trimEnd = to
                 else {
                     project.trimStart = to
-                    edges.lead = Math.max(-(project.sections[project.section]?.start ?? 0), project.trimStart - before)
+                    edges.lead = Math.max(-(project.sections[project.section]?.start ?? 0), (project.trimStart - before) * 2 / (project.speed + project.speedAtEnd))
                 }
                 handle.show(true)
             }
@@ -404,7 +409,7 @@ Rectangle {
                                     x: still.visible ? 102 : 18; y: 28
                                     visible: !project.previewing
                                     width: Math.max(0, block.width - x - 14)
-                                    text: block.part.problem ? qsTr("Can't be opened") : qsTr("%1 s").arg((block.part.end - block.part.start).toFixed(1))
+                                    text: block.part.problem ? qsTr("Can't be opened") : qsTr("%1 s").arg((block.part.end - block.part.start).toFixed(1)) + root.speedWords(block.part)
                                     color: block.part.problem ? Theme.warning : Theme.quiet; font.pixelSize: 11; elide: Text.ElideRight
                                 }
                                 // Clicking goes there. Dragging changes the order, when there is an order to change.
@@ -513,14 +518,16 @@ Rectangle {
                             Item {
                                 id: moves
                                 required property int index
-                                readonly property var part: root.blocks[index] ?? ({ keys: [], shift: 0, from: 0, to: 0 })
+                                readonly property var part: root.blocks[index] ?? ({ keys: [], start: 0, end: 0 })
                                 readonly property bool mine: root.current === index
-                                // On the timeline, only what falls inside the section.
-                                readonly property var seen: part.keys.filter(k => k >= part.from - 0.001 && k < part.to)
+                                // On the timeline, only what falls inside the section. A clip on its own shows them all.
+                                readonly property real from: root.previewing ? 0 : part.start - 0.001
+                                readonly property real to: root.previewing ? player.duration : part.end
+                                readonly property var seen: part.keys.filter(k => k >= from && k < to)
                                 x: edges.of(index); width: parent.width; height: parent.height
                                 Rectangle {
                                     visible: moves.seen.length > 1
-                                    x: root.xOf(moves.part.shift + (moves.seen[0] ?? 0)); width: ((moves.seen[moves.seen.length - 1] ?? 0) - (moves.seen[0] ?? 0)) * root.scaleX
+                                    x: root.xOf(moves.seen[0] ?? 0); width: ((moves.seen[moves.seen.length - 1] ?? 0) - (moves.seen[0] ?? 0)) * root.scaleX
                                     y: (parent.height - height) / 2; height: 2; color: Theme.quiet; opacity: moves.mine ? 1 : 0.5
                                 }
                                 Repeater {
@@ -530,8 +537,8 @@ Rectangle {
                                         required property int index
                                         readonly property real time: moves.part.keys[index] ?? 0
                                         readonly property bool current: moves.mine && project.currentKey === index
-                                        visible: time >= moves.part.from - 0.001 && time < moves.part.to
-                                        x: root.xOf(moves.part.shift + time) - width / 2
+                                        visible: time >= moves.from && time < moves.to
+                                        x: root.xOf(time) - width / 2
                                         width: 22; height: camera.height
                                         z: current ? 1 : 0
                                         opacity: moves.mine ? 1 : 0.6
@@ -549,7 +556,7 @@ Rectangle {
                                             preventStealing: true
                                             property real from: 0
                                             property bool moving: false
-                                            function goHere() { moves.mine ? player.seek(key.time) : project.goTo(moves.part.shift + key.time) }
+                                            function goHere() { moves.mine ? player.seek(project.keyTimes[key.index] ?? 0) : project.goTo(key.time) }
                                             onPressed: mouse => {
                                                 from = mapToItem(sheet, mouse.x, 0).x
                                                 moving = false
@@ -560,7 +567,7 @@ Rectangle {
                                                 if (!pressed || !moves.mine) return
                                                 const x = mapToItem(sheet, mouse.x, 0).x
                                                 if (Math.abs(x - from) > 3) moving = true
-                                                if (moving) project.moveKeyframe(key.index, root.timeAt(x) - moves.part.shift)
+                                                if (moving) project.moveKeyframe(key.index, project.inClip(root.timeAt(x)))
                                             }
                                             onReleased: if (moving) goHere()
                                             ToolTip.text: qsTr("Click to go here, drag to move it in time")
@@ -578,10 +585,10 @@ Rectangle {
                         Rectangle {
                             required property int index
                             readonly property var part: root.blocks[index] ?? ({ following: false })
-                            readonly property real from: Math.max(part.from ?? 0, part.followStart ?? 0)
-                            readonly property real to: Math.min(part.to ?? 0, part.followEnd ?? 0)
+                            readonly property real from: Math.max(root.previewing ? 0 : part.start ?? 0, part.followStart ?? 0)
+                            readonly property real to: Math.min(root.previewing ? player.duration : part.end ?? 0, part.followEnd ?? 0)
                             visible: part.following && to > from
-                            x: root.xOf((part.shift ?? 0) + from) + edges.of(index); width: Math.max(4, (to - from) * root.scaleX)
+                            x: root.xOf(from) + edges.of(index); width: Math.max(4, (to - from) * root.scaleX)
                             y: camera.y + camera.height + 4; height: 22; radius: 4
                             color: Theme.follow
                             opacity: root.current === index ? 1 : 0.6

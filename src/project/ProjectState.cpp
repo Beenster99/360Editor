@@ -94,6 +94,7 @@ QJsonObject writeSection(const Section& s, const QDir& folder) {
         {"stabilise", QJsonObject{{"steady", s.stabilize.steady}, {"level", s.stabilize.level},
                                   {"lockDirection", s.stabilize.lockDirection}, {"smoothness", s.stabilize.smoothness}}},
         {"settings", QJsonObject::fromVariantMap(s.settings)}};
+    if (!s.speed.plain()) o["speed"] = QJsonObject{{"start", s.speed.start}, {"end", s.speed.end}};
     if (s.follow) o["follow"] = writeFollow(*s.follow);
     if (s.entrance != Blend::None) o["entrance"] = QJsonObject{{"kind", kBlendNames[int(s.entrance)]}, {"seconds", s.entranceSeconds}};
     return o;
@@ -106,6 +107,7 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
     s.trimStart = std::max(0.0, o["trim"]["start"].toDouble());
     s.trimEnd = o["trim"]["end"].toDouble(-1);
     if (s.trimEnd <= s.trimStart) s.trimEnd = -1;
+    s.speed = {std::clamp(o["speed"]["start"].toDouble(1), kSlowest, kFastest), std::clamp(o["speed"]["end"].toDouble(1), kSlowest, kFastest)};
     const QJsonObject camera = o["camera"].toObject();
     s.track.still = readPose(camera["still"].toObject());
     for (const auto& v : camera["keyframes"].toArray()) {
@@ -194,7 +196,7 @@ double shapeAspect(const QString& shape) {
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty();
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.sections[0].speed.plain();
     QJsonObject root;
     int format = kFormat;
     if (single) {

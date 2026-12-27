@@ -114,7 +114,7 @@ void Project::carryTitles(const ProjectState& before) {
             const auto now = std::find_if(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) { return s.id.value == was.id.value; });
             // Where a section was taken out, its titles stay where they are.
             if (now != m_state.sections.end())
-                t.start = startOf(int(now - m_state.sections.begin())) + std::max(0.0, was.trimStart + t.start - start - now->trimStart);
+                t.start = startOf(int(now - m_state.sections.begin())) + std::max(0.0, paceOf(*now).watched(paceOf(was).clip(was.trimStart + t.start - start)) - now->trimStart);
             break;
         }
         t.start = std::clamp(t.start, 0.0, std::max(0.0, timelineLength() - kShortestTitle));

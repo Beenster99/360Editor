@@ -3,6 +3,7 @@ add_library(e360_media STATIC
   SphereModel.h SphereModel.cpp
   ClipReader.h ClipReader.cpp
   SoundFile.h SoundFile.cpp
+  Pace.h SoundPacer.h SoundPacer.cpp
   GpuPool.h GpuPool.cpp
   Stabilizer.h Stabilizer.cpp)
 target_include_directories(e360_media PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")

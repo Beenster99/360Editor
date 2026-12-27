@@ -102,6 +102,7 @@ MenuBar {
         Action { text: qsTr("Getting started"); onTriggered: root.helpWanted("01-start") }
         Action { text: qsTr("Putting clips together"); onTriggered: root.helpWanted("12-timeline") }
         Action { text: qsTr("Titles"); onTriggered: root.helpWanted("13-titles") }
+        Action { text: qsTr("Speed"); onTriggered: root.helpWanted("15-speed") }
         Action { text: qsTr("Music and sound"); onTriggered: root.helpWanted("14-sound") }
         Action { text: qsTr("When something looks wrong"); onTriggered: root.helpWanted("04-problems") }
         Line {}

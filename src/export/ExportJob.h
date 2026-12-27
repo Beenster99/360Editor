@@ -3,6 +3,7 @@
 
 #include "color/Cube.h"
 #include "export/VideoWriter.h"
+#include "media/Pace.h"
 #include "media/SoundFile.h"
 #include "render/Blend.h"
 #include "render/Overlay.h"
@@ -34,6 +35,7 @@ struct ExportPart {
     double start = 0, end = 0;  // seconds of the clip; end 0 means to the end, and `out` needs a real one
     Joint in, out;              // how it takes over from the part before, and the next one from it
     double volume = 1;
+    Speed speed;                // the changes above are in the time of the export, not of the clip
 };
 
 struct ExportSettings {

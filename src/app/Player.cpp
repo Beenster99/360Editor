@@ -95,8 +95,8 @@ void Player::show(const QString& clip, bool lensSwapped, double at, bool scrubbi
     reopen(at);
 }
 
-Stretch Player::stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to) {
-    Stretch s{++m_stretches, clip, clip, lensSwapped, from, to};
+Stretch Player::stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to, const Pace& pace) {
+    Stretch s{++m_stretches, clip, clip, lensSwapped, from, to, {}, {}, pace};
     if (m_preferProxy)
         if (const auto proxy = findProxy(clip)) s.file = *proxy;
     return s;
@@ -108,7 +108,7 @@ void Player::setCourse(const Part& part, const std::optional<Part>& before, cons
     const auto keep = [&](const std::optional<Part>& p, std::optional<Stretch>& mine) {
         std::optional<Stretch> s;
         if (p) {
-            s = stretch(toPath(p->clip), p->lensSwapped, p->from, p->to);
+            s = stretch(toPath(p->clip), p->lensSwapped, p->from, p->to, Pace(p->from, p->to, p->speed));
             s->in = p->in;
             s->out = p->out;
             if (mine && mine->samePart(*s)) s = mine;
@@ -125,11 +125,13 @@ void Player::setCourse(const Part& part, const std::optional<Part>& before, cons
     now.to = part.to;
     now.in = part.in;
     now.out = part.out;
+    now.pace = Pace(part.from, part.to, part.speed);
     now.at = m_now.at = part.at;
     now.volume = m_now.volume = part.volume;
     if (now.samePart(m_now) && !moved) return;
     const auto beside = [&](const Stretch& s) {
-        return (s.in.half > 0 && m_position < s.from + s.in.half) || (s.out.half > 0 && m_position > s.to - s.out.half);
+        const double at = s.pace.watched(m_position);
+        return (s.in.half > 0 && at < s.from + s.in.half) || (s.out.half > 0 && at > s.pace.watched(s.to) - s.out.half);
     };
     const bool mixed = beside(now) || beside(m_now);
     m_now = now;
@@ -148,7 +150,7 @@ void Player::reopen(double at) {
     m_position = m_reopenAt = at;
     // The same parts again, but from other files.
     const auto again = [this](Stretch& s, const std::filesystem::path& clip, bool swapped) {
-        Stretch fresh = stretch(clip, swapped, s.from, s.to);
+        Stretch fresh = stretch(clip, swapped, s.from, s.to, s.pace);
         fresh.in = s.in;
         fresh.out = s.out;
         fresh.at = s.at;
@@ -400,7 +402,7 @@ void Player::tick() {
         if (!waiting && !ended) return;
         const double wanted = m_position;
         int unused = 0;
-        if (auto f = m_thread->take(wanted + 0.6 / m_clip->fps, unused)) {
+        if (auto f = m_thread->take(m_now.pace.watched(wanted + 0.6 / m_clip->fps), unused)) {
             cross(*f);
             present(f->set, besideOf(*f));
         }
@@ -419,7 +421,7 @@ void Player::tick() {
         // Let a few frames build up so playback starts smoothly.
         auto [waiting, ended] = m_thread->state();
         if (waiting < DecodeThread::kAhead - 1 && !ended) return;
-        startClock(m_position + m_shift);
+        startClock(m_now.pace.watched(m_position) + m_shift);
     }
     if (m_health.sound && !m_clock.follow(m_audio.heard(), wall())) m_audio.skipTo(clock());
 

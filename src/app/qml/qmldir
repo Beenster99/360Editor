@@ -25,3 +25,4 @@ TitlePanel 1.0 TitlePanel.qml
 TitleOverlay 1.0 TitleOverlay.qml
 SoundPanel 1.0 SoundPanel.qml
 MusicPanel 1.0 MusicPanel.qml
+SpeedPanel 1.0 SpeedPanel.qml

@@ -271,6 +271,7 @@ static void testFile() {
         many.sections = {tracked, many.media[1], s};
         many.sections[1].entrance = Blend::Wipe;
         many.sections[1].entranceSeconds = 0.6;
+        many.sections[1].speed = {0.5, 4};
         many.sections[2].entrance = Blend::Dissolve;
         many.fadeOut = 1.5;
         Title words;

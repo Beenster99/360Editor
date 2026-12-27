@@ -3,6 +3,7 @@
 
 #include "app/SectionSound.h"
 #include "media/ClipReader.h"
+#include "media/SoundPacer.h"
 
 #include <QString>
 #include <QThread>
@@ -22,12 +23,13 @@ struct Stretch {
     bool lensSwapped = false;
     double from = 0;
     double to = -1;  // the first moment left out, or -1 for the end of the clip. A real time when `out` is used.
-    Joint in, out;   // how it takes over from the stretch before, and the next one from it
+    Joint in, out;   // how it takes over from the stretch before, and the next one from it. In watched time, see Pace.
+    Pace pace;
     // Not the reader's business: what the player does with it.
     double at = -1;      // where on the timeline it starts, or -1 when it isn't on one
     double volume = 1;
     bool samePart(const Stretch& o) const {
-        return file == o.file && lensSwapped == o.lensSwapped && from == o.from && to == o.to && in == o.in && out == o.out;
+        return file == o.file && lensSwapped == o.lensSwapped && from == o.from && to == o.to && in == o.in && out == o.out && pace == o.pace;
     }
 };
 
@@ -44,16 +46,17 @@ public:
     // Eight 8K frame pairs take about 350 MB.
     static constexpr size_t kAhead = 8;
 
-    // Playing time runs on from one stretch into the next. It is clip time plus `shift`, which a seek puts back to 0.
+    // Playing time runs on from one stretch into the next. It is watched time plus `shift`, which a seek puts back to 0.
     struct Frame {
         FrameSet set;
         double shift = 0;
+        double watched = 0;  // see Pace
         int stretch = 0;
         std::shared_ptr<const ClipInfo> clip;
         // The picture of the stretch before or after, while one turns into the other.
         std::optional<FrameSet> beside;
         std::shared_ptr<const ClipInfo> besideClip;
-        double due() const { return set.time + shift; }
+        double due() const { return watched + shift; }
     };
     struct Sound {
         double due;
@@ -103,6 +106,7 @@ private:
         double soundTo = 0;   // how far into the clip the sound has been read
         double skipTo = -1;   // frames before this have been shown already
         bool over = false;
+        std::optional<SoundPacer> pacer;  // when it doesn't play at its own speed
 
         std::optional<FrameSet> next();
         // The frame shown at `t`, or the nearest there is. Only goes forward.
@@ -127,6 +131,7 @@ private:
     std::vector<Source> m_idle;  // open, but not in use
     std::future<Feed> m_coming;
     int m_comingId = 0, m_lines = 0;
+    double m_lastDue = -1e9;  // of the newest frame that was handed over
 
     Opened m_opened;
     std::mutex m_mutex;  // guards everything below

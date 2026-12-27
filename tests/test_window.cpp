@@ -247,6 +247,19 @@ int main(int argc, char** argv) {
         check(shows(other), "back at the end");
         QTest::qWait(300);
 
+        // How fast a section plays.
+        project.goTo(0.5);
+        check(shows(one), "at the start");
+        QTest::qWait(300);
+        click("Clip");
+        const double normal = project.timelineLength();
+        click("2×");
+        check(project.speed() == 2 && project.timelineLength() < normal - 0.5, "a button makes it twice as fast");
+        click("Speed up or slow down on the way");
+        check(find("At the end") != nullptr, "a second slider for the speed at the end");
+        click("1×");
+        check(project.speed() == 1 && std::abs(project.timelineLength() - normal) < 1e-6 && !find("At the end"), "back to normal");
+
         // A title: add it, type, drag it in the picture and along the timeline.
         project.goTo(0.5);
         check(shows(one), "at the start");

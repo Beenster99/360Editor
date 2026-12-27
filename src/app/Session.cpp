@@ -78,7 +78,9 @@ void Session::showMix() {
     }
     const ExportPart& p = m_beside.part;
     // Its own moment: the two meet at the cut.
-    const double t = neighbour < project.sectionIndex() ? p.end + player.position() - project.trimStart() : p.start + player.position() - project.trimEnd();
+    const Pace pace(p.start, p.end, p.speed), own = project.pace();
+    const double now = own.watched(player.position());
+    const double t = pace.clip(neighbour < project.sectionIndex() ? pace.watched(p.end) + now - project.trimStart() : p.start + now - own.watched(project.trimEnd()));
     const FrameSet& frames = player.beside()->frames;
     view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look});
 }
@@ -92,6 +94,7 @@ ExportPart Session::part(SectionJob job) {
     p.stabilize = job.section.stabilize;
     p.join = joinOf(job.section.settings);
     p.look = bakeLook(colors.lookOf(job.section.settings, job.filmedInLog));
+    p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
     p.start = job.section.trimStart;
     p.end = job.section.trimEnd;

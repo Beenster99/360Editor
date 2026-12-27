@@ -36,12 +36,14 @@ class Project : public QObject {
     // The timeline, or the clip being looked at: how far along the playhead is, and how long the whole is. Seconds.
     Q_PROPERTY(double now READ now NOTIFY placeChanged)
     Q_PROPERTY(double length READ length NOTIFY changed)
-    // Add this to a clip time of the section the playhead is in to get its place on the timeline.
-    Q_PROPERTY(double shift READ shift NOTIFY changed)
+    // How fast the section at the playhead plays at its start and its end.
+    Q_PROPERTY(double speed READ speed NOTIFY changed)
+    Q_PROPERTY(double speedAtEnd READ speedAtEnd NOTIFY changed)
     // Each has: clip, name, picture, length, fps, is360, high (picture lines), used (on the timeline), current, problem.
     Q_PROPERTY(QVariantList media READ media NOTIFY changed)
-    // Each has: name, picture, start and end (on the timeline), shift, keys (clip times), from and to (clip times),
-    // following, followStart, followEnd, problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
+    // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
+    // left where they would be), speed, speedAtEnd,
+    // following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY changed)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
@@ -117,7 +119,13 @@ public:
 
     double now() const;
     double length() const;
-    double shift() const { return previewing() ? 0 : startOf(m_place.index) - here().trimStart; }
+    // Between a time of the clip at the playhead and its place on the timeline.
+    Q_INVOKABLE double onTimeline(double clipTime) const;
+    Q_INVOKABLE double inClip(double seconds) const;
+    double speed() const { return previewing() ? 1 : here().speed.start; }
+    double speedAtEnd() const { return previewing() ? 1 : here().speed.end; }
+    Q_INVOKABLE void setSpeed(double start, double end);
+    Pace pace() const { return previewing() ? Pace() : paceOf(here()); }
     QVariantList media() const;
     QVariantList sections() const;
     int mediaCount() const { return int(m_state.media.size()); }
@@ -249,7 +257,9 @@ private:
     Section& at(ProjectState& s) const { return const_cast<Section&>(at(std::as_const(s))); }
     double clipLength(const Section& s) const;  // 0 until it is known
     double endOf(const Section& s) const;       // clip time, a real one
-    double lengthOf(const Section& s) const { return std::max(0.0, endOf(s) - s.trimStart); }
+    Pace paceOf(const Section& s) const { return s.speed.plain() ? Pace() : Pace(s.trimStart, endOf(s), s.speed); }
+    // On the timeline.
+    double lengthOf(const Section& s) const { return std::max(0.0, paceOf(s).watched(endOf(s)) - s.trimStart); }
     double startOf(int section) const;
     double musicLength(const Music& m) const;
     double lastFrameOf(const Section& s) const;  // the time of the last frame shown
