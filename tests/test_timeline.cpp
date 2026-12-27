@@ -593,7 +593,7 @@ int main(int argc, char** argv) {
         ProjectState holed = saved;
         for (auto* list : {&holed.media, &holed.sections})
             for (Section& s : *list)
-                if (s.clip == still) s.clip = away;
+                if (QFileInfo(s.clip) == QFileInfo(still)) s.clip = away;  // the test may have been given it in another way of writing
         check(saveProject(file, holed, trouble), "written");
         QString asked;
         QObject::connect(&project, &Project::clipMissing, [&](const QString& path) { asked = path; });
