@@ -24,9 +24,15 @@ SubjectPath pathOf(const Aim& aim, double from, double to) {
         const double t = from + (to - from) * i / steps;
         auto d = aim.body;
         if (aim.path && !aim.path->points.empty()) {
+            // On the way from one sighting to the next.
             const auto& p = aim.path->points;
-            while (near + 1 < p.size() && std::abs(p[near + 1].time - t) <= std::abs(p[near].time - t)) ++near;
-            d = p[near].direction;
+            while (near + 2 < p.size() && p[near + 1].time <= t) ++near;
+            const auto& a = p[near];
+            const auto& b = p[std::min(near + 1, p.size() - 1)];
+            const double f = b.time > a.time ? std::clamp((t - a.time) / (b.time - a.time), 0.0, 1.0) : 0;
+            double n = 0;
+            for (size_t c = 0; c < 3; ++c) d[c] = a.direction[c] + f * (b.direction[c] - a.direction[c]), n += d[c] * d[c];
+            for (double& v : d) v /= std::sqrt(std::max(n, 1e-9));
         }
         out.points.push_back({t, d});
     }

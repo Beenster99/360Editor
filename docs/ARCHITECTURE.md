@@ -11,6 +11,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
+| `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees) | `speech`, `track`'s window, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -137,6 +138,18 @@ direction in body axes, with a keyframe wherever the steadied view drifts more t
 
 `360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities. In mixes of recorded voices with wind and engine
 noise it found nearly every sentence down to noise 5 dB louder than the voice, and few at 10 dB. No recording from a helmet microphone has been tried.
+
+## Suggesting camera moves
+
+`AutoReframe` reads the clip once, from the .LRF where there is one, and looks at two pictures of each second. `Lookout::look` cuts six level windows
+out of the sphere, `ThingFinder` finds people, two-wheelers, vehicles and animals in them, and `Lookout::add` joins what it finds from look to look into
+`Subject`s, in body axes. What was seen stays in memory until another clip is looked through; it is not saved. `carrier` recognises the person who
+carries the camera: large, there most of the time and always in the same place, or where the speech panel was told they are.
+
+`chooseShots` picks what to show, plain maths that is quick enough to run again for every change of taste. Where the speaker was set, `planShots` goes first
+and only the silences are filled. `directShots` writes the keyframes for both.
+
+The model, `dfine-s.onnx`, comes with the tracker's files from `tools/get_tracker.py`. It uses the graphics card on Windows and falls back to the processor.
 
 ## Lens join
 

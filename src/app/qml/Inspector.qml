@@ -101,6 +101,7 @@ Rectangle {
                     page: "track"
                     TrackPanel { Layout.fillWidth: true }
                     VoicePanel { Layout.fillWidth: true; Layout.topMargin: 12 }
+                    ReframePanel { Layout.fillWidth: true; Layout.topMargin: 12 }
                 }
                 Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
                 Page { page: "color"; ColorPanel { onEvenWanted: root.evenColorsWanted(); Layout.fillWidth: true } }
