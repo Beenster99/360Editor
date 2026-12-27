@@ -36,8 +36,9 @@ private:
     ShadowFinder m_finder;
     ShadowFinder::Shadow m_shadow;
     bool m_found = false, m_loaded = false;
-    std::weak_ptr<const Picture> m_picture;  // the one last looked at
+    std::weak_ptr<const Picture> m_picture;  // the last one offered
     ShadowBox m_box;                         // and where
+    double m_time = 0;                       // of the last one looked at
 };
 
 }  // namespace e360

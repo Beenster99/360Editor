@@ -175,7 +175,7 @@ int main(int argc, char** argv) {
         const Stabilizer* motion;
         double left;   // of the shadow's difference, at most
     };
-    for (const Ride& r : {Ride{"standing", 0, nullptr, 0.2}, Ride{"riding", 12, nullptr, 0.2}, Ride{"turning", 12, turning.get(), 0.2}}) {
+    for (const Ride& r : {Ride{"standing", 0, nullptr, 0.12}, Ride{"riding", 12, nullptr, 0.12}, Ride{"turning", 12, turning.get(), 0.12}}) {
         const std::vector<ShadowMark> marks{{0, *box}};
         double with = 0, without = 0;
         int pictures = 0;

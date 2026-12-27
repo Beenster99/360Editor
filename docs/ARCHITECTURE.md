@@ -11,8 +11,9 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
-| `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees) | `speech`, `track`'s window, ONNX Runtime |
 | `src/clean` | `SoundCleaner`: takes wind, or everything but voices, out of a clip's sound (`WindFilter`, DPDFNet). No Qt | FFmpeg, ONNX Runtime |
+| `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
+| `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -100,6 +101,16 @@ start of the section, and back. Positions, trims, keyframes and tracking stay in
 watched time. `Project::onTimeline` and `inClip` convert for the window. The decoder gives every frame its watched time (`Frame::watched`) and leaves out
 those that would show for less than 1/75 s. `SoundPacer` stretches the sound to match, for playing and export.
 
+## Frames for slow motion
+
+With the setting `extraFrames`, the export makes frames where it needs more than the clip has. `PartReader` then takes the last frame before the moment
+and hands the next one along as `Layer::between`. `BetweenPass` draws both through the camera of that moment, each with its own stabilisation, so that
+neither view moves nor shake are left to guess. Small copies (about 1024 x 576) go to a `MotionFinder`, which answers with how far each pixel moved and
+which frame to take it from; `between.frag` bends the full-size pictures by that. Effects come after it. A moment on a real frame shows that frame.
+
+The only `MotionFinder` is `ExtraFrames`: RIFE 4.26 through DirectML, or the processor if that fails. `tools/export_between.py` writes the network out
+without its last step, the bending, which is ours. The preview never does this. `test_slow` leaves out real frames and compares.
+
 ## Osmo 360 II
 
 The owner's camera is an Osmo 360 II. Checked on two real 8K clips (24 and 60 fps): schema name `dvtm_OQ102.proto`, Avata 360
@@ -163,6 +174,16 @@ and only the silences are filled. `directShots` writes the keyframes for both.
 
 The model, `dfine-s.onnx`, comes with the tracker's files from `tools/get_tracker.py`. It uses the graphics card on Windows and falls back to the processor.
 
+## Ready-made moves and the direction of travel
+
+`withMove` (`src/project/ReadyMove.h`) adds a barrel roll and the like as keyframes. The view takes the short way between two keyframes, so once round
+needs three steps.
+
+`Travel` finds where the camera is going without a model. It cuts eight windows out of two pictures 0.1 s apart, both turned by the motion data so that they stand
+still in the world, traces corners from one to the other, and tries which direction explains the most of it. Twice a second is enough. `Travel::path` makes a
+calm `SubjectPath` out of the answers, so following, framing and keyframes work as for a tracked subject. `make_test_osv.py --ride` films a made-up road; the
+answers there are within a degree. No real ride has been tried.
+
 ## Lens join
 
 The lenses are a few centimetres apart, so close things sit at different angles in each. `JoinPass` draws the ring that both see
@@ -219,6 +240,19 @@ not on the clip's own pictures: that is far fewer pixels, and it follows any way
 
 It keeps state, so the past is dropped at a cut, a jump or a change of size, and drawing the same picture twice counts once. Don't call
 a uniform `noise` or `step`: those are GLSL functions, get renamed for OpenGL, and then read as 0.
+
+### Shadows
+
+A shadow keeps its direction in the world, as the sun does. So a mark (`shadow.marks` in a section's settings: time, angles and size of
+a box) is kept in the world that `Stabilizer` knows, or in the body's axes for a clip without motion data. `ShadowMarker` makes marks
+from a box dragged in the preview; `shadowAt` gives the box for one picture.
+
+`ShadowPass` works as `JoinPass` does, and both use `Glimpse` to draw a small picture and read it back: here of the box and what is
+round it. `ShadowFinder` parts dark from light, keeps the patches that belong to the box, and works out what share of the light is
+missing from the ground just inside the edge against that just outside. It looks at the mean of the last moments, in which moving
+ground blurs and the shadow does not. When the dark runs out of the box on more than one side, or is hardly darker, it changes nothing.
+`view.frag` then gives the light back before the look is applied (`lit`). While playing, a picture is drawn with what was found in the
+one before; an export waits for each picture's own.
 
 ## Export
 

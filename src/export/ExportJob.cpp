@@ -264,10 +264,25 @@ struct PartReader {
         mixer.add(line, item);
     }
     // Moves on to the frame nearest to t, but never to one at `limit` or later. Just under half a frame, so doubling the rate
-    // repeats every frame evenly.
-    void show(double t, double limit, SoundMixer& mixer, const std::atomic<bool>& cancel) {
-        while (!cancel && (!now || (next && next->time <= t + 0.4 / info->fps && next->time < limit - 0.25 / info->fps))) advance(mixer);
+    // repeats every frame evenly. Where frames are made in between, it is the last one before t instead.
+    void show(double t, double frame, double limit, SoundMixer& mixer, const std::atomic<bool>& cancel) {
+        const double early = (lacksFrames(t, frame) ? 0.02 : 0.4) / info->fps;
+        while (!cancel && (!now || (next && next->time <= t + early && next->time < limit - 0.25 / info->fps))) advance(mixer);
     }
+    // Whether the export needs more pictures here than the clip has, and is to make them.
+    bool lacksFrames(double t, double frame) const {
+        if (!part.extraFrames) return false;
+        return pace.speedAt(t) * frame < 0.9 / info->fps;
+    }
+    std::optional<InBetween> between(double t, double frame) const {
+        if (!next || !lacksFrames(t, frame)) return {};
+        const double gap = next->time - now->time, on = gap > 0 ? (t - now->time) / gap : 0;
+        // A real frame is better, and a hole in the clip is not to be filled with guesses.
+        if (on < 0.02 || on >= 1 || gap > 0.25) return {};
+        return InBetween{*next, body(next->time), on, part.extraFrames, shadow(next->time)};
+    }
+    Rotation body(double time) const { return part.stabilizer ? part.stabilizer->bodyFromView(time, part.stabilize) : kNoRotation; }
+    ShadowSettings shadow(double time) const { return shadowAt(part.shadows, part.shadowStrength, part.stabilizer.get(), time); }
     // `frame` is how long one frame of the export lasts.
     Layer layer(double t, double frame) const {
         std::optional<Sweep> sweep;
@@ -277,8 +292,7 @@ struct PartReader {
         }
         // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
         return {info, *now, part.camera ? part.camera(t) : CameraPose{},
-                part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation, part.join, part.look, part.effects,
-                shadowAt(part.shadows, part.shadowStrength, part.stabilizer.get(), now->time), sweep};
+                body(now->time), part.join, part.look, part.effects, shadow(now->time), sweep, between(t, frame)};
     }
 
 private:
@@ -406,7 +420,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
         for (; n < total; ++n) {
             const double w = start + offset + double(n) / fps, t = own->pace.clip(w);  // t is the clip's
             // Never a frame from beyond the end: between two parts it would flash by.
-            own->show(t, clipEnd, *mixer, cancel);
+            own->show(t, 1 / fps, clipEnd, *mixer, cancel);
             const Mix mix = mixAt(part.in, part.out, w - start, end - w);
             PartReader* neighbour = nullptr;
             double at = t;  // of the neighbour's clip
@@ -423,7 +437,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
                 neighbour = head.get();
                 at = head->pace.clip(head->start + w - end);
             }
-            if (neighbour) neighbour->show(at, std::numeric_limits<double>::infinity(), *mixer, cancel);
+            if (neighbour) neighbour->show(at, 1 / fps, std::numeric_limits<double>::infinity(), *mixer, cancel);
             if (cancel) {
                 result.cancelled = true;
                 return;
@@ -469,7 +483,13 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
         return;
     }
     result.warning = s.warning;
-    if (!shortClip.empty()) result.warning += (s.warning.empty() ? "" : " ") + shortClip + ", so the export is " + clockText(unread) + " shorter than expected.";
+    std::vector<std::string> notes;  // the same for every section, as a rule
+    for (const ExportPart& p : s.parts)
+        if (const std::string note = p.extraFrames ? p.extraFrames->note() : ""; !note.empty() && std::find(notes.begin(), notes.end(), note) == notes.end()) {
+            result.warning += (result.warning.empty() ? "" : " ") + note;
+            notes.push_back(note);
+        }
+    if (!shortClip.empty()) result.warning += (result.warning.empty() ? "" : " ") + shortClip + ", so the export is " + clockText(unread) + " shorter than expected.";
     result.directPictures = renderer->directPictures();
     result.ok = encoder->finish(result.error);
     if (result.ok) progress(result.frames, result.frames, result.encoder);

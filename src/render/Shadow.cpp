@@ -36,27 +36,31 @@ std::optional<Rotation> looking(Vector forward, Vector right) {
 // The mean over a square of 2 * r + 1 cells, of what there is of it inside the picture.
 std::vector<float> mean(const std::vector<float>& in, int r) {
     std::vector<float> across(kCells), out(kCells);
-    for (int y = 0; y < N; ++y) {
+    float part[N];  // one over how many cells there are
+    for (int i = 0; i < N; ++i) part[i] = 1.0f / float(std::min(i + r, N - 1) - std::max(i - r, 0) + 1);
+    // Whole rows at a time, which the compiler can do several cells at once.
+    float sum[N] = {};
+    const auto add = [&](int y, float sign) {
         const float* row = &in[size_t(y) * N];
-        double sum = 0;
-        int count = 0;
-        for (int x = 0; x < r; ++x) sum += row[x], ++count;
-        for (int x = 0; x < N; ++x) {
-            if (x + r < N) sum += row[x + r], ++count;
-            if (x - r > 0) sum -= row[x - r - 1], --count;
-            across[size_t(y) * N + size_t(x)] = float(sum / count);
-        }
-    }
-    std::vector<double> sums(N, 0.0);
-    int count = 0;
-    const auto row = [&](int y, double sign) {
-        for (int x = 0; x < N; ++x) sums[size_t(x)] += sign * double(across[size_t(y) * N + size_t(x)]);
+        for (int x = 0; x < N; ++x) sum[x] += sign * row[x];
     };
-    for (int y = 0; y < r; ++y) row(y, 1), ++count;
+    for (int y = 0; y < r; ++y) add(y, 1);
     for (int y = 0; y < N; ++y) {
-        if (y + r < N) row(y + r, 1), ++count;
-        if (y - r > 0) row(y - r - 1, -1), --count;
-        for (int x = 0; x < N; ++x) out[size_t(y) * N + size_t(x)] = float(sums[size_t(x)] / count);
+        if (y + r < N) add(y + r, 1);
+        if (y - r > 0) add(y - r - 1, -1);
+        float* to = &across[size_t(y) * N];
+        for (int x = 0; x < N; ++x) to[x] = sum[x] * part[y];
+    }
+    for (int y = 0; y < N; ++y) {
+        const float* from = &across[size_t(y) * N];
+        float* to = &out[size_t(y) * N];
+        float run = 0;
+        for (int x = 0; x < r; ++x) run += from[x];
+        for (int x = 0; x < N; ++x) {
+            if (x + r < N) run += from[x + r];
+            if (x - r > 0) run -= from[x - r - 1];
+            to[x] = run * part[x];
+        }
     }
     return out;
 }
@@ -229,18 +233,31 @@ const ShadowFinder::Shadow& ShadowFinder::update(const uint8_t* picture, bool ro
     }
 
     // Dark patches that lie mostly in the box, with the bright spots in them.
-    const std::vector<float> calm = mean(mean(m_mean, 2), 2);
+    const std::vector<float> calm = mean(mean(m_mean, 1), 1);
     const float limit = parting(calm);
     std::vector<uint8_t> dark(kCells);
     for (size_t i = 0; i < kCells; ++i) dark[i] = calm[i] < limit;
     constexpr double kBoxCells = double(kCells) / (kReach * kReach);
     std::vector<Patch> found = patches(dark);
     int largest = 0;
-    for (const Patch& p : found) largest = std::max(largest, p.inBox);
+    double darkest = 0;  // the middle brightness of the largest one
+    for (const Patch& p : found) {
+        if (p.inBox <= largest) continue;
+        largest = p.inBox;
+        std::vector<float> all;
+        for (const int c : p.cells) all.push_back(calm[size_t(c)]);
+        darkest = middle(all);
+    }
     std::vector<uint8_t> shadow(kCells, 0);
     int covered = 0;
     for (const Patch& p : found) {
-        if (p.inBox < 0.15 * largest || p.inBox < 0.01 * kBoxCells || p.inBox < 0.4 * double(p.cells.size())) continue;
+        if (p.inBox < 0.003 * kBoxCells || p.inBox < 0.4 * double(p.cells.size())) continue;
+        // A head or a stick can come loose from the rest, but is as dark. Stains and stones mostly are not.
+        if (p.inBox < 0.5 * largest) {
+            double sum = 0;
+            for (const int c : p.cells) sum += double(calm[size_t(c)]);
+            if (sum / double(p.cells.size()) > (double(limit) + darkest) / 2) continue;
+        }
         for (const int c : p.cells) shadow[size_t(c)] = 1;
         covered += p.inBox;
     }

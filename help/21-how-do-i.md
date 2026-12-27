@@ -13,7 +13,9 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Hold the view still while the camera turns.** Turn on **Keep facing one way** in the **Steady** tab. [More](05-stabilise)
 
-**Start as a tiny planet and fly down.** At the start choose **Tiny planet**, then **Add keyframe**. Two or three seconds later choose **Linear**.
+**Keep the view on the road when I turn my head.** Choose **Look where I'm going** in the **View** tab. [More](07-keyframes#look-where-i-m-going)
+
+**Start as a tiny planet and fly down.** Choose **Open as planet** in the **View** tab. [More](07-keyframes#ready-made-moves)
 
 **Show the lean of the bike in a bend.** Turn off **Keep the horizon level** for that section.
 
@@ -27,13 +29,15 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)
 
-**Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps.
+**Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps. If it looks jerky, [have extra frames made](15-speed#make-slow-motion-smooth).
 
 **Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. The shape is the same for the whole video. To keep a wide version too, first use **Save project as…** in the **File** menu.
 
 ## Sound
 
 **Make a dark, grainy clip look better.** Open the **Effects** tab and move **Take out picture noise** to about 50%. [More](16-effects#take-out-picture-noise)
+
+**Remove my own shadow.** Turn the view to it, open the **Effects** tab, click **Take out a shadow** and drag a box round it. [More](16-effects#take-out-a-shadow)
 
 **Get rid of wind noise.** Open the **Sound** tab and move **Take out wind** to 100%. If you can't hear the voice well enough, move **Keep only voices** up too. [More](14-sound#clean-up-wind-and-noise)
 

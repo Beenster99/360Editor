@@ -1,5 +1,7 @@
 #include "app/Session.h"
 
+#include "slow/ExtraFrames.h"
+
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QQmlContext>
@@ -72,6 +74,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("tracker", &tracker);
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
+    context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
     context->setContextProperty("shadow", &shadow);
 }
@@ -141,6 +144,7 @@ ExportPart Session::part(SectionJob job) {
     p.effects = effectsOf(job.section.settings);
     p.shadows = shadowMarksOf(job.section.settings);
     p.shadowStrength = shadowStrengthOf(job.section.settings);
+    if (job.section.settings.value("extraFrames").toBool()) p.extraFrames = extraFrames();
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
     p.clean = Project::cleaningOf(job.section);
@@ -149,6 +153,12 @@ ExportPart Session::part(SectionJob job) {
     p.in = job.in;
     p.out = job.out;
     return p;
+}
+
+std::shared_ptr<MotionFinder> Session::extraFrames() {
+    auto finder = m_extraFrames.lock();
+    if (!finder) m_extraFrames = finder = std::make_shared<ExtraFrames>(std::filesystem::path((QCoreApplication::applicationDirPath() + "/tracker").toStdU16String()));
+    return finder;
 }
 
 std::vector<ExportPart> Session::parts() {

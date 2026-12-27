@@ -30,6 +30,12 @@ bool ShadowPass::draw(QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* updates, c
     if (same && m_box == settings.box) return false;
     if (same) forget();  // somebody marked another shadow
     if (m_glimpse.waiting()) return false;
+    // Thirty looks a second are enough.
+    if (m_found && frames.time > m_time && frames.time - m_time < 0.025) {
+        m_picture = frames.picture[0];
+        m_box = settings.box;
+        return false;
+    }
     if (!m_glimpse.draw(cb, updates, from, makeBoxUniforms(clip, *frames.picture[0], settings.box, join),
                         [this, time = frames.time](const uint8_t* pixels, bool rowsDown) {
                             m_shadow = m_finder.update(pixels, rowsDown, time);
@@ -40,6 +46,7 @@ bool ShadowPass::draw(QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* updates, c
         return false;
     m_picture = frames.picture[0];
     m_box = settings.box;
+    m_time = frames.time;
     return true;
 }
 

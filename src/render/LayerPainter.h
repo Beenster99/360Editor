@@ -2,6 +2,7 @@
 // two, for the moments when two sections show at once.
 #pragma once
 
+#include "render/BetweenPass.h"
 #include "render/EffectPass.h"
 #include "render/JoinPass.h"
 #include "render/Layer.h"
@@ -29,6 +30,10 @@ public:
     bool load(const Layer& layer, QRhiResourceUpdateBatch* batch);
     // Compares the lenses where they meet, and looks at the shadow that is to go. When true, `batch` is used up. See JoinPass.
     bool compare(const Layer& layer, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch);
+    // For a layer in between two frames: draws both, to be mixed by finishBetween once the frame has ended. When true,
+    // `batch` is used up. If the second one is false, the layer's own frame is drawn as it is.
+    bool startBetween(const Layer& layer, QSize size, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch);
+    bool finishBetween(const Layer& layer, QRhiResourceUpdateBatch* batch);
     void aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch);
 
     // Puts the effects on, if there are any. When true, `batch` is used up.
@@ -59,6 +64,10 @@ private:
     EffectPass m_effects;
     std::unique_ptr<QRhiGraphicsPipeline> m_first;  // draws the picture that gets the effects
     bool m_changed = false;  // it has them now
+    std::unique_ptr<LayerPainter> m_after;  // the next frame, for the ones in between
+    std::unique_ptr<BetweenPass> m_between;
+    std::unique_ptr<QRhiGraphicsPipeline> m_end, m_mixed;  // draw one of the two frames, and the one made out of them
+    bool m_made = false;  // it is there now
     std::unique_ptr<QRhiBuffer> m_correction, m_view;
     std::unique_ptr<QRhiSampler> m_smooth, m_wrap;
     std::unique_ptr<QRhiShaderResourceBindings> m_bindings;
