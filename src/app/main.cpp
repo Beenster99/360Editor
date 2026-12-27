@@ -1,5 +1,6 @@
 #include "app/Help.h"
 #include "app/Player.h"
+#include "app/SpeedTest.h"
 #include "export/Exporter.h"
 #include "project/Project.h"
 #include "render/SphereView.h"
@@ -33,9 +34,10 @@ int main(int argc, char** argv) {
     const QCommandLineOption after("after", "Seconds to wait before the screenshot.", "seconds", "2");
     const QCommandLineOption play("play", "Start playing straight away.");
     const QCommandLineOption help("show-help", "Open the help window.");
+    const QCommandLineOption speed("speed-test", "Play the clip for 15 seconds, write how it went to <file> and quit.", "file");
     const QCommandLineOption exportTo("export", "Export the clip or project to <file> with the standard settings and quit.", "file");
     const QCommandLineOption h264("export-h264", "Use H.264 for --export instead of H.265.");
-    args.addOptions({h264, shot, after, play, help, exportTo});
+    args.addOptions({h264, shot, after, play, help, exportTo, speed});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
@@ -68,7 +70,9 @@ int main(int argc, char** argv) {
     engine.load(QUrl("qrc:/ui/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
 
-    if (!args.positionalArguments().isEmpty()) {
+    if (args.isSet(speed) && !args.positionalArguments().isEmpty()) {
+        e360::runSpeedTest(player, args.positionalArguments().first(), args.value(speed), 15);
+    } else if (!args.positionalArguments().isEmpty()) {
         project.open(QUrl::fromLocalFile(args.positionalArguments().first()));
         if (args.isSet(play))
             QObject::connect(&player, &e360::Player::clipChanged, &player, [&] { if (player.loaded() && !player.loading()) player.play(); });

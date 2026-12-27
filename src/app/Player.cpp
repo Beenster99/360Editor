@@ -15,8 +15,8 @@ namespace e360 {
 // answers only the newest seek, so dragging the timeline never builds up a backlog.
 class DecodeThread : public QThread {
 public:
-    // Five 8K frame pairs already take about 220 MB.
-    static constexpr size_t kAhead = 5;
+    // Eight 8K frame pairs take about 350 MB.
+    static constexpr size_t kAhead = 8;
 
     struct Sound {
         double time;
@@ -49,11 +49,12 @@ public:
         m_wake.notify_all();
     }
 
-    // The newest frame due at `now`, dropping any older ones.
-    std::optional<FrameSet> take(double now) {
+    // The newest frame due at `now`, dropping any older ones and counting them in `skipped`.
+    std::optional<FrameSet> take(double now, int& skipped) {
         std::lock_guard lock(m_mutex);
         std::optional<FrameSet> out;
         while (!m_frames.empty() && m_frames.front().time <= now) {
+            if (out) ++skipped;
             out = std::move(m_frames.front());
             m_frames.pop_front();
         }
@@ -135,6 +136,8 @@ Player::Player(QObject* parent) : QObject(parent) {
     connect(this, &Player::clipChanged, this, &Player::detailsChanged);
     m_timer.setTimerType(Qt::PreciseTimer);
     m_timer.setInterval(4);
+    m_elapsed.start();
+    connect(this, &Player::playingChanged, this, &Player::detailsChanged);
     connect(&m_timer, &QTimer::timeout, this, &Player::tick);
 }
 
@@ -170,6 +173,11 @@ QStringList Player::details() const {
     if (!m_clip) return out;
     out << tr("Video format: %1").arg(QString::fromStdString(m_clip->videoCodec));
     out << tr("Decoder: %1").arg(QString::fromStdString(m_clip->decoder));
+    if (m_view) {
+        const PictureRoutes& r = *m_view->routes();
+        if (r.direct + r.memory > 0)
+            out << (r.direct > r.memory ? tr("Pictures stay on the graphics card") : tr("Pictures are copied through memory"));
+    }
     for (const auto& w : m_clip->warnings) out << QString::fromStdString(w);
     if (m_clip->sphere)
         for (const auto& n : m_clip->sphere->notes) out << QString::fromStdString(n);
@@ -197,11 +205,13 @@ void Player::open(const QUrl& file) {
 void Player::reopen(double at) {
     pause();
     stopClock();
+    m_audio.clear();
     m_loading = true;
     m_error.clear();
     m_reopenAt = at;
     ReaderOptions options;
     options.sphere.swapLenses = m_lensSwapped;
+    options.keepOnCard = true;
     m_thread->open(++m_job, m_usingProxy ? *m_proxy : m_path, options);
     emit clipChanged();
 }
@@ -213,6 +223,8 @@ void Player::onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QStri
     m_error = error;
     if (!m_clip && m_view) m_view->show(nullptr);
     m_position = 0;
+    m_health = {};
+    if (m_view) m_view->routes()->direct = m_view->routes()->memory = 0;
     emit clipChanged();
     emit positionChanged();
     if (m_clip) {
@@ -290,11 +302,6 @@ void Player::pause() {
     if (!m_playing) return;
     m_playing = false;
     stopClock();
-    // Sound was read ahead of the picture; going back to where we are puts the two together again.
-    if (m_clip) {
-        m_thread->seek(m_position, true);
-        m_waitingFrame = true;
-    }
     emit playingChanged();
 }
 
@@ -302,6 +309,7 @@ void Player::seek(double seconds, bool scrubbing) {
     if (!m_clip) return;
     seconds = std::clamp(seconds, 0.0, m_clip->duration);
     stopClock();
+    m_audio.clear();
     m_thread->seek(seconds, !scrubbing);
     m_waitingFrame = true;
     m_timer.start();
@@ -315,20 +323,19 @@ void Player::step(int frames) {
     seek(m_position + frames / m_clip->fps);
 }
 
-double Player::clock() const { return m_clockBase + double(m_elapsed.nsecsElapsed()) / 1e9; }
-
 void Player::startClock(double from) {
-    m_clockBase = from;
-    m_elapsed.start();
+    m_health.sound = m_clip->hasAudio && m_audio.start(from);
+    m_clock.start(from, wall(), m_health.sound);
     m_clockRunning = true;
-    if (m_clip->hasAudio) m_audio.start();
 }
 
 void Player::stopClock() {
     m_clockRunning = false;
     m_audio.stop();
-    m_audio.clear();
-    m_soundEnd = -1;
+}
+
+void Player::moveSound() {
+    for (auto& s : m_thread->takeSound()) m_audio.append(s.time, std::move(s.samples));
 }
 
 void Player::present(const FrameSet& f) {
@@ -345,7 +352,8 @@ void Player::tick() {
         auto [waiting, ended] = m_thread->state();
         if (!waiting && !ended) return;
         const double wanted = m_position;
-        if (auto f = m_thread->take(wanted + 0.6 / m_clip->fps)) present(*f);
+        int unused = 0;
+        if (auto f = m_thread->take(wanted + 0.6 / m_clip->fps, unused)) present(*f);
         m_waitingFrame = false;
         if (!m_playing) {
             m_timer.stop();
@@ -356,31 +364,27 @@ void Player::tick() {
         m_timer.stop();
         return;
     }
+    moveSound();
     if (!m_clockRunning) {
         // Let a few frames build up so playback starts smoothly.
         auto [waiting, ended] = m_thread->state();
         if (waiting < DecodeThread::kAhead - 1 && !ended) return;
         startClock(m_position);
     }
-    for (auto& s : m_thread->takeSound()) {
-        if (m_soundEnd < 0) {
-            // Line the first samples up with the picture: cut what is early, pad what is late.
-            const auto gap = int64_t(std::llround((s.time - m_clockBase) * ClipReader::kAudioRate)) * 2;
-            if (gap < 0) s.samples.erase(s.samples.begin(), s.samples.begin() + std::min<int64_t>(-gap, int64_t(s.samples.size())));
-            else s.samples.insert(s.samples.begin(), size_t(gap), 0);
-            if (s.samples.empty()) continue;
-            m_soundEnd = 0;
-        }
-        m_audio.append(std::move(s.samples));
-    }
+    if (m_health.sound && !m_clock.follow(m_audio.heard(), wall())) m_audio.skipTo(clock());
 
     const double now = clock();
-    auto frame = m_thread->take(now);
+    auto frame = m_thread->take(now, m_health.skipped);
     if (frame) {
         present(*frame);
+        ++m_health.shown;
         // Decoding can't keep up: refill the queue and restart the clock from here, or sound would run away.
         if (now - frame->time > 0.25) {
+            ++m_health.stalls;
             stopClock();
+        } else if (m_health.sound && m_clock.hasSound()) {
+            const double off = std::abs(m_audio.heard() - frame->time);
+            m_health.soundOffset = std::max(m_health.soundOffset, off);
         }
         return;
     }
