@@ -29,6 +29,7 @@ class Player : public QObject {
     Q_PROPERTY(bool loading READ loading NOTIFY clipChanged)
     Q_PROPERTY(bool loaded READ loaded NOTIFY clipChanged)
     Q_PROPERTY(bool is360 READ is360 NOTIFY clipChanged)
+    Q_PROPERTY(bool photo READ photo NOTIFY clipChanged)
     Q_PROPERTY(QString title READ title NOTIFY clipChanged)
     Q_PROPERTY(QString summary READ summary NOTIFY clipChanged)
     Q_PROPERTY(QStringList details READ details NOTIFY detailsChanged)
@@ -58,6 +59,7 @@ public:
     bool loading() const { return m_loading; }
     bool loaded() const { return m_clip != nullptr; }
     bool is360() const { return m_clip && m_clip->projection != Projection::Flat; }
+    bool photo() const { return m_clip && m_clip->photo; }
     QString title() const;
     QString summary() const;
     QStringList details() const;

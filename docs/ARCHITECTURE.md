@@ -14,7 +14,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
-| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
+| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
 | `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -269,6 +269,18 @@ one loses it. `Player` asks for a copy through `setLightCopies` whenever it deci
 
 `360Editor-v… clip.osv --light-test report.txt` makes one, measures it against the clip and deletes it.
 
+## Photos
+
+A photo is a clip that shows the same `Picture` for a minute (`PhotoFile`, inside `ClipReader`), so the player, the timeline, colours, effects and video
+export need to know nothing about it. `isPhotoFile` tells one by its name, `ClipInfo::photo` and `player.photo` once it is open. FFmpeg reads the pixels; Exif and
+the 360 mark are read and written by hand in `PhotoFile`.
+
+A batch is the photos in `ProjectState::media`, each with its own view and settings; `Project::photosLikeThis` copies them to the others. `PhotoExporter` takes copies
+and `runPhotos` works alone. A view goes through `FrameRenderer` at twice the size where there is room, because a photo has far more pixels than a view of it, and
+is then made smaller. A whole 360 photo only gets its colours, on the processor, and is copied untouched when it has none.
+
+The Osmo 360 II saves stitched JPEGs of 15520 x 7760, by its specifications; none has been tried. How its RAW photos look on the card is not known.
+
 ## Help
 
 A page is a Markdown file in `help/`; `contents.txt` gives the order and the groups. The first line is the title, and a line
@@ -281,8 +293,10 @@ is in the contents and every link and picture is there. Put the words on buttons
 ```
 python tools/make_test_osv.py ride.osv --photo road.jpg --size 1920 --seconds 40
 cmake --build build --target help_pictures
-build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv]  # the last for the highlights
+build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv] [one.jpg two.jpg three.jpg]
 ```
+
+The last ones are a ride for the page about highlights and 360 photos for the page about them. Either may be left out.
 
 `road.jpg` is any 360 photo that may be published, twice as wide as it is high. The repository is public: never use someone's own footage.
 To look at one page: `360Editor-v… --show-help 06-export --screenshot out.png`.

@@ -7,6 +7,8 @@ Exporting turns the view you have chosen into an ordinary video that any editor 
 2. Choose **Export**, at the top right.
 3. Check the settings, then choose **Export**. Size and frame rate start as they are in your [project settings](08-projects).
 
+To save photos, see [Photos, one or many](25-photos#saving-them).
+
 The video goes to your Videos folder unless you choose **Change**. It is made while you [go on editing](06-export#the-queue).
 
 ![The export window](pictures/export.jpg)

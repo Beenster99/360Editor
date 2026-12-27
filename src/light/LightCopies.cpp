@@ -1,5 +1,7 @@
 #include "light/LightCopies.h"
 
+#include "media/PhotoFile.h"
+
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -92,7 +94,7 @@ void LightCopies::look() {
     double toMake = 0;
     for (const Section& m : m_project->state().media) {
         const ClipFacts& f = m_project->facts(m.clip);
-        if (!f.usable() || f.pixels < m_least) continue;
+        if (!f.usable() || f.pixels < m_least || isPhotoFile(std::filesystem::path(m.clip.toStdU16String()))) continue;
         ++large;
         QString found = m_known.value(m.clip);  // looked for once, as this runs after every small change
         if (found.isEmpty() && !m_missing.contains(m.clip)) found = findCopy(m.clip);

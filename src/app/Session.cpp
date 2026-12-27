@@ -1,5 +1,6 @@
 #include "app/Session.h"
 
+#include "media/PhotoFile.h"
 #include "slow/ExtraFrames.h"
 
 #include <QCoreApplication>
@@ -73,9 +74,10 @@ Session::Session() {
         return project.soundBed();
     });
     // Light copies are made when nothing else wants the graphics card.
-    const auto share = [this] { light.setBusy(player.playing() || exporter.running() || tracker.running() || reframe.running() || travel.running() || highlights.running()); };
+    const auto share = [this] { light.setBusy(player.playing() || exporter.running() || photos.running() || tracker.running() || reframe.running() || travel.running() || highlights.running()); };
     connect(&player, &Player::playingChanged, this, share);
     connect(&exporter, &Exporter::runningChanged, this, share);
+    connect(&photos, &PhotoExporter::runningChanged, this, share);
     connect(&tracker, &Tracker::stateChanged, this, share);
     connect(&reframe, &AutoReframe::changed, this, share);
     connect(&travel, &TravelView::changed, this, share);
@@ -84,6 +86,7 @@ Session::Session() {
     exporter.setParts([this](const QString& shape) { return parts(shape); });
     exporter.setHandoff([this](const ExportSettings& base, const QString& folder) { return handoff(base, folder); });
     exporter.setOverlays([this](const QString& shape) { return overlays(shape); });
+    photos.setPhotos([this](bool onlyCurrent, bool onlySpheres) { return photoParts(onlyCurrent, onlySpheres); });
     describe();
 }
 
@@ -91,6 +94,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("player", &player);
     context->setContextProperty("project", &project);
     context->setContextProperty("exporter", &exporter);
+    context->setContextProperty("photos", &photos);
     context->setContextProperty("recent", &recent);
     context->setContextProperty("recovery", &recovery);
     context->setContextProperty("tracker", &tracker);
@@ -107,6 +111,22 @@ void Session::describe() {
     const auto& sections = project.state().sections;
     const bool sphere = std::any_of(sections.begin(), sections.end(), [&](const Section& s) { return project.facts(s.clip).is360; });
     exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount()});
+    PhotoExporter::Subject p;
+    p.aspect = project.aspect();
+    for (const Section& m : project.state().media) {
+        const std::filesystem::path file(m.clip.toStdU16String());
+        if (!isPhotoFile(file)) continue;
+        const ClipFacts& facts = project.facts(m.clip);
+        p.ready = p.ready && facts.known;
+        const bool round = facts.is360 || !facts.error.isEmpty();  // one that can't be read is tried, so that the person hears why
+        ++p.all;
+        p.spheres += round;
+        if (project.previewing() && m.clip == project.here().clip) {
+            p.current = QFileInfo(m.clip).fileName();
+            p.currentSphere = round;
+        }
+    }
+    photos.setSubject(p);
 }
 
 void Session::showLensAndEffects() {
@@ -183,6 +203,28 @@ ExportPart Session::part(SectionJob job, const QString& shape) {
     p.in = job.in;
     p.out = job.out;
     return p;
+}
+
+std::vector<PhotoPart> Session::photoParts(bool onlyCurrent, bool onlySpheres) {
+    player.pause();
+    std::vector<PhotoPart> out;
+    // Photos of one batch mostly share their colours, and a table takes a moment to make.
+    std::optional<LookSettings> last;
+    std::shared_ptr<const Cube> cube;
+    for (const Section& m : project.state().media) {
+        PhotoPart p;
+        p.file = std::filesystem::path(m.clip.toStdU16String());
+        const ClipFacts& facts = project.facts(m.clip);
+        if (!isPhotoFile(p.file) || (onlySpheres && !facts.is360 && facts.error.isEmpty()) || (onlyCurrent && m.clip != project.here().clip)) continue;
+        const LookSettings look = colors.lookOf(m.settings, facts.filmed);
+        if (!last || !(*last == look)) cube = bakeLook(look);
+        last = look;
+        p.look = cube;
+        p.pose = m.track.at(m.trimStart);
+        p.effects = effectsOf(m.settings);
+        out.push_back(std::move(p));
+    }
+    return out;
 }
 
 std::shared_ptr<MotionFinder> Session::extraFrames() {

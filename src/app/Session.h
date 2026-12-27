@@ -4,6 +4,7 @@
 #include "app/Player.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
+#include "export/PhotoExporter.h"
 #include "highlights/Highlights.h"
 #include "light/LightCopies.h"
 #include "project/Project.h"
@@ -28,6 +29,7 @@ public:
     Player player;
     Project project{&player};
     Exporter exporter;
+    PhotoExporter photos;
     Recent recent;
     Recovery recovery{&project};  // idle until started
     Colors colors{&player, &project};
@@ -51,6 +53,7 @@ private:
     void showTitles();
     void showBlur();
     void showMix();  // the neighbouring section's picture, while one turns into the other
+    std::vector<PhotoPart> photoParts(bool onlyCurrent, bool onlySpheres);
     ExportPart part(SectionJob job, const QString& shape);
     std::shared_ptr<MotionFinder> extraFrames();
 

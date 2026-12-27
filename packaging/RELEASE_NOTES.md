@@ -4,6 +4,7 @@
 
 **New**
 
+- Photos: open many 360 photos at once, choose a view, colours and effects for each or the same for all, and export them together as JPEG or PNG, up to 8K. Or save the whole 360 photos with their new colours. A photo can go on the timeline too, with a camera move across it
 - Light copies: smaller copies of large clips, made in the background, that play and scrub smoothly. Exports always use your originals. Find them in the Clip tab
 - Export queue: line up several videos, from one project or many, and go on editing while they are made
 - Export 16:9, 9:16 and 1:1 from one edit at once, and adjust the framing for one shape without changing the others

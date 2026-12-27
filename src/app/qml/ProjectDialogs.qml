@@ -51,6 +51,8 @@ Item {
     }
 
     readonly property string clipFilter: qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)")
+    readonly property string photoFilter: qsTr("Photos (*.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
+    readonly property string bothFilter: qsTr("Clips and photos (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
     readonly property string projectFilter: qsTr("360Editor project (*.360project)")
 
     ProjectSettings { id: settingsDialog; onHelpWanted: root.helpWanted() }
@@ -58,14 +60,14 @@ Item {
         id: picker
         title: qsTr("Open clips or a project")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [qsTr("Clips and projects (*.360project *.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)"), root.projectFilter, root.clipFilter, qsTr("All files (*)")]
+        nameFilters: [qsTr("Clips, photos and projects (*.360project *.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)"), root.projectFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
         onAccepted: root.openFiles(selectedFiles)
     }
     FileDialog {
         id: importer
         title: qsTr("Import clips")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [root.clipFilter, qsTr("All files (*)")]
+        nameFilters: [root.bothFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
         onAccepted: project.importClips(selectedFiles)
     }
     FileDialog {
@@ -87,7 +89,7 @@ Item {
     FileDialog {
         id: finder
         title: qsTr("Find the clip")
-        nameFilters: [root.clipFilter, qsTr("All files (*)")]
+        nameFilters: [root.bothFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
         onAccepted: project.locateClip(selectedFile)
     }
 

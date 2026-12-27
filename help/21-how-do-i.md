@@ -41,6 +41,14 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make 8K footage easier to edit.** Choose **Make light copies** in the **Playback** menu. The export still uses your originals. [More](03-playback#light-copies)
 
+## Photos
+
+**Turn a folder of 360 photos into ordinary ones.** Open them all, choose a view for each and choose **Export photos**. [More](25-photos)
+
+**Give all my photos the same look.** Set up one, then choose **Same for all**. [More](25-photos#the-same-for-all-photos)
+
+**Show a photo in my video.** Import it and choose the plus on it. [More](25-photos#a-photo-in-your-video)
+
 ## Sound
 
 **Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.

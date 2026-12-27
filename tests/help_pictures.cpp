@@ -34,7 +34,7 @@ static QRectF box(const QString& words) {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv]"), 2;
+    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv] [360 photos]"), 2;
     before = qInstallMessageHandler(listen);
     out = QDir(argv[4]);
     app.setOrganizationName("360Editor-test");
@@ -183,10 +183,27 @@ int main(int argc, char** argv) {
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::qWait(300);
 
+    // A batch of photos, the first as a tiny planet.
+    QList<QUrl> files;
+    QString eventful;
+    for (int i = 5; i < argc; ++i) {
+        const QString path = QFileInfo(argv[i]).absoluteFilePath();
+        if (path.endsWith(".osv", Qt::CaseInsensitive)) eventful = path;
+        else files << QUrl::fromLocalFile(path);
+    }
+    if (!files.isEmpty()) {
+        project.openAll(files);
+        QTest::qWaitFor([&] { return session.photos.ready(); }, 60000);
+        settle();
+        click("View");
+        click("Tiny planet");
+        save(grab({0, 0, double(window->width()), box("Go to the start").bottom() + 10}), "photos");
+    }
+
     // A ride where something happens, looked through for real. Set E360_TRACKER_DIR.
-    if (argc > 5) {
+    if (!eventful.isEmpty()) {
         project.create("16:9", 2160, 0);
-        project.open(QUrl::fromLocalFile(argv[5]));
+        project.open(QUrl::fromLocalFile(eventful));
         settle();
         QTest::qWaitFor([&] { return session.highlights.ready(); }, 20000);
         session.highlights.set("each", 5);

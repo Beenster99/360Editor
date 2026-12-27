@@ -1,5 +1,7 @@
 #include "media/ClipReader.h"
 
+#include "media/PhotoFile.h"
+
 #ifdef _WIN32
 #include <d3d11.h>  // has C++ operators, so it must not first be included inside extern "C"
 #endif
@@ -140,6 +142,9 @@ struct ClipReader::Impl {
     double soundRead = -1e9, videoRead = -1e9;  // how far into the clip has been read
     bool waitForSound = true;
     bool fileEnded = false;
+
+    std::shared_ptr<const Picture> photo;  // instead of all of the above
+    int64_t photoFrame = 0;                // the one that comes next
 
     double seconds(const AVStream* s, int64_t ts) const {
         return ts == AV_NOPTS_VALUE ? 0.0 : double(ts) * av_q2d(s->time_base) - startTime;
@@ -347,6 +352,24 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
     std::unique_ptr<ClipReader> reader(new ClipReader);
     Impl& d = *reader->d;
     d.info.path = path;
+    if (isPhotoFile(path)) {
+        auto photo = loadPhoto(path, error);
+        if (!photo) return nullptr;
+        ClipInfo& c = d.info;
+        c.photo = true;
+        c.projection = photo->is360 ? Projection::Equirect : Projection::Flat;
+        c.width = photo->width;
+        c.height = photo->height;
+        c.rotation = photo->rotation;
+        c.fps = kPhotoFps;
+        c.duration = kPhotoLength;
+        c.filmed.fullRange = true;
+        c.videoCodec = photo->codec;
+        c.decoder = "Software";
+        if (photo->is360 && !photo->says360) c.warnings.push_back("Shown as a 360 photo because it is exactly twice as wide as it is high.");
+        d.photo = std::move(photo->picture);
+        return reader;
+    }
 
     AVFormatContext* raw = nullptr;
     if (const int r = avformat_open_input(&raw, utf8(path).c_str(), nullptr, nullptr); r < 0) {
@@ -514,6 +537,12 @@ std::unique_ptr<ClipReader> ClipReader::openLight(const std::filesystem::path& p
 }
 
 std::optional<FrameSet> ClipReader::next() {
+    if (d->photo) {
+        const double time = double(d->photoFrame) / d->info.fps;
+        if (time > d->info.duration - 0.5 / d->info.fps) return std::nullopt;
+        ++d->photoFrame;
+        return FrameSet{time, {d->photo, nullptr}};
+    }
     auto& v = d->video;
     const double tolerance = 0.5 / d->info.fps;
     for (;;) {
@@ -551,6 +580,10 @@ bool ClipReader::seek(double seconds, bool exact) {
     // Never aim past the last frame, or an exact seek would find nothing to show.
     const double last = std::max(0.0, d->info.duration - 1.0 / d->info.fps);
     seconds = std::clamp(seconds, 0.0, last);
+    if (d->photo) {
+        d->photoFrame = std::llround(seconds * d->info.fps);
+        return true;
+    }
     AVStream* s = d->video[0].stream;
     const auto ts = int64_t(std::floor((seconds + d->startTime) / av_q2d(s->time_base) + 0.5));
     if (av_seek_frame(d->format.get(), s->index, ts, AVSEEK_FLAG_BACKWARD) < 0) return false;

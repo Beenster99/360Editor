@@ -14,7 +14,7 @@ ColumnLayout {
         onToggled: player.usingProxy = checked
     }
     Tick {
-        visible: player.is360
+        visible: player.is360 && !player.photo
         text: qsTr("Swap front and back lenses")
         checked: player.lensSwapped
         onToggled: player.lensSwapped = checked

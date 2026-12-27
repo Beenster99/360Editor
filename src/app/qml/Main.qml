@@ -21,11 +21,12 @@ ApplicationWindow {
         toolTipBase: Theme.raised; toolTipText: Theme.text
     }
 
-    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? "12-timeline" : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
+    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? (player.photo ? "25-photos" : "12-timeline") : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
 
     ProjectDialogs { id: files; onHelpWanted: helpWindow.open("08-projects") }
     property bool leaving: false
     onClosing: close => {
+        if (photos.running) { close.accepted = false; return }  // its window shows how far it is, and has Stop
         if (exporter.running || exporter.waiting > 0) { close.accepted = false; exportQueue.askToLeave(); return }
         if (leaving || !project.dirty) return
         close.accepted = false
@@ -33,6 +34,7 @@ ApplicationWindow {
     }
     HelpWindow { id: helpWindow; palette: window.palette }
     EvenColorsDialog { id: evenDialog; onHelpWanted: helpWindow.open("11-colour") }
+    PhotoDialog { id: photoDialog; onHelpWanted: helpWindow.open("25-photos") }
     HighlightsDialog { id: highlightsDialog; onHelpWanted: helpWindow.open("25-highlights") }
     ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export"); onQueueWanted: exportQueue.open() }
     ExportQueue { id: exportQueue; onHelpWanted: helpWindow.open("06-export#the-queue"); onQuitWanted: window.close() }
@@ -61,6 +63,7 @@ ApplicationWindow {
                 onSaveWanted: files.save()
                 onSaveAsWanted: files.saveAs()
                 onExportWanted: exportDialog.open()
+                onPhotosWanted: photoDialog.open()
                 onHandoffWanted: exportDialog.openForEditor()
                 onQueueWanted: exportQueue.open()
                 onMusicWanted: files.addMusic()
@@ -92,7 +95,7 @@ ApplicationWindow {
                 }
                 IconButton { symbol: "open"; text: qsTr("Open"); tip: qsTr("Open clips or a project"); onClicked: files.open() }
                 IconButton { symbol: "save"; text: qsTr("Save"); tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }
-                IconButton { symbol: "export"; text: qsTr("Export"); tip: qsTr("Make the finished video"); strong: true; enabled: project.sectionCount > 0; onClicked: exportDialog.open() }
+                IconButton { symbol: "export"; text: qsTr("Export"); tip: project.sectionCount > 0 ? qsTr("Make the finished video") : qsTr("Save your photos"); strong: true; enabled: project.sectionCount > 0 || project.photoCount > 0; onClicked: project.sectionCount > 0 ? exportDialog.open() : photoDialog.open() }
             }
         }
         SplitView {
@@ -112,7 +115,7 @@ ApplicationWindow {
                     spacing: 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    PreviewBar { visible: project.previewing; Layout.fillWidth: true }
+                    PreviewBar { visible: project.previewing; onPhotosWanted: photoDialog.open(); Layout.fillWidth: true }
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true

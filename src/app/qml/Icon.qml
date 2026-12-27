@@ -38,6 +38,7 @@ Item {
         "export": "M12 15 V4 M8 8 L12 4 L16 8 M5 14 V20 H19 V14",
         queue: "M4 6 H20 M4 12 H20 M4 18 H11 M15 15 L20 18 L15 21 Z",
         save: "M5 4 H16 L20 8 V20 H4 V4 Z M8 4 V9 H15 V4 M8 20 V14 H16 V20",
+        same: "M4 4 H15 V15 H4 Z M19 9 V20 H8",
         add: "M12 5 V19 M5 12 H19",
         cut: "M12 4 V20 M4 7 H8.5 V17 H4 M20 7 H15.5 V17 H20",
         dissolve: "M4 6 H15 V18 H4 Z M9 6 V18 M9 6 H20 V18 H9",
