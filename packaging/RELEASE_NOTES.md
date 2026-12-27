@@ -4,6 +4,15 @@
 
 **New**
 
+- Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
+- HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
+
+## Version 0.5.0
+
+Edit a whole video in one place: several clips on a timeline, with transitions, titles, music, effects and subject tracking. This version also holds everything planned for versions 0.3 and 0.4.
+
+**New**
+
 - Projects: start one with New project, choose its picture shape, frame size and frame rate, and find it again under Open recent. It opens where you left off
 - Unsaved work is kept in a separate copy while you edit. After a crash or a power cut, 360Editor offers it when you start again
 - Several clips in one project: import .osv files and ordinary video together, choose the parts you want and put them on one timeline
@@ -19,17 +28,21 @@
 - Every command has a button or a menu entry. The single-letter keys are gone, so a stray key press can't change your edit
 - Colour: filters, exposure, contrast, highlights, shadows, temperature, tint and saturation, in a tab of their own
 - Match a 360 clip to footage from another camera, so that the two cut together
-- Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
 - Export 10-bit H.265, or ProRes 422 HQ for editing
 - Effects for each section: blur, soft edges, sharpen, glow, vignette, film grain, colour fringe and pixelate, in a tab of their own
-- Use LUTs (.cube files)
-- HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
+- Use LUTs (.cube files), and convert D-Log M footage to normal colour
 - Track a subject: click a person or an object and the view follows it, also from one lens to the other. If it is lost, pick it again and tracking carries on from there. Turn the result into keyframes to edit it by hand. It runs on your own computer; nothing is sent anywhere
 
 **Improved**
 
 - The join between the lenses is much harder to see: close objects line up, and brightness is evened out. Both can be turned off for a clip
 - Exports keep the video on the graphics card until each frame is drawn, to make 8K clips export faster
+
+**Known limits**
+
+- Something very close to the camera, like the hand holding it, can still show a join
+- Projects with several clips, or with a curve you drew, can't be opened in version 0.2.0
+- The Osmo 360 II's 6K modes have not been checked
 
 ## Version 0.2.0
 
