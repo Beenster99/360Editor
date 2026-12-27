@@ -25,6 +25,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | **Playback** | Playing and moving frame by frame |
 | **Help** | This help |
 | The project's name | Opens the [project settings](08-projects) |
+| The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
 | **Export** | Makes the finished video. With only photos in the project, it saves [those](25-photos#saving-them) |
@@ -34,6 +35,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | Button | What it does |
 | --- | --- |
 | **Import** | Adds clips to choose from |
+| **Find highlights** | Below the list. [Picks the best moments](25-highlights) of your clips |
 | The arrow | Folds the list away, and shows it again |
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |
@@ -65,7 +67,7 @@ They belong to the section under the playhead, or to the clip you are looking at
 
 | Tab | What is there |
 | --- | --- |
-| **View** | [Where the camera looks](02-look-around), ready-made views, [ready-made moves](07-keyframes#ready-made-moves) and [motion blur](07-keyframes#motion-blur) |
+| **View** | [Where the camera looks](02-look-around), ready-made views, [framing for one shape](06-export#several-shapes-from-one-edit), [ready-made moves](07-keyframes#ready-made-moves) and [motion blur](07-keyframes#motion-blur) |
 | **Track** | [Following a subject](09-track), [turning to you when you speak](17-speech) and [suggested moves](18-suggest) |
 | **Steady** | [Shake and horizon](05-stabilise) |
 | **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |

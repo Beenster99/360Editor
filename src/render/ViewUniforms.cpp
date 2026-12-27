@@ -68,6 +68,27 @@ double halfHeight(const CameraPose& pose) {
     return r * 9.0 / 16.0;
 }
 
+CameraPose framed(const CameraPose& pose, const Framing& f) {
+    if (f == Framing{} || pose.wide < 0) return pose;
+    const auto m = multiply(poseMatrix(pose), poseMatrix({f.pan, f.tilt}));
+    CameraPose out = pose;
+    // Straight up or down, any pan will do; the roll makes up for it.
+    if (std::hypot(m[1], m[4]) > 1e-9) out.yaw = std::atan2(m[1], m[4]) / kDeg;
+    out.pitch = std::asin(std::clamp(m[7], -1.0, 1.0)) / kDeg;
+    const auto level = poseMatrix({out.yaw, out.pitch});
+    double cosine = 0, sine = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        cosine += m[i * 3] * level[i * 3];
+        sine -= m[i * 3] * level[i * 3 + 2];
+    }
+    out.roll = std::atan2(sine, cosine) / kDeg;
+    if (f.zoom != 1) {
+        const double r = halfHeight(pose) * 16 / 9 / std::max(0.01, f.zoom), w = std::min(1.0, pose.wide);
+        out.fov = std::clamp(2 * ((1 - w) * std::atan(r) + w * 2 * std::atan(r / 2)) / kDeg, 1.0, maxFov(w));
+    }
+    return out;
+}
+
 std::optional<std::array<double, 3>> viewRay(const CameraPose& pose, double aspect, double x, double y) {
     const double half = halfHeight(pose), px = x * aspect * half, py = y * half, wide = pose.wide;
     if (wide > 1) {
@@ -98,14 +119,16 @@ std::array<double, 9> poseMatrix(const CameraPose& p) {
     return m;
 }
 
-ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
-                          int outHeight, const Rotation& bodyFromView, const JoinFix* join, int lookSize) {
+ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& camera, int outWidth,
+                          int outHeight, const Rotation& bodyFromView, const JoinFix* join, int lookSize, const Framing& framing) {
     ViewUniforms u{};
+    const CameraPose pose = clip.projection == Projection::Flat ? camera : framed(camera, framing);
     putYuv(u.yuv, picture);
     put(u.viewToBody, multiply(bodyFromView, poseMatrix(pose)));
-    const double aspect = double(outWidth) / std::max(1, outHeight);
+    const bool screen = pose.wide < 0 && clip.projection == Projection::Flat;  // see kWholeSphere
+    const double aspect = screen ? 16.0 / 9 : double(outWidth) / std::max(1, outHeight);
     // The angle is defined across a 16:9 frame, so changing the window shape keeps the zoom.
-    u.frame[0] = float(halfHeight(pose));
+    u.frame[0] = float(halfHeight(screen ? CameraPose{0, 0, 0, kScreenFov, 0} : pose));
     u.frame[1] = float(aspect);
     u.frame[2] = float(pose.wide);
     u.frame[3] = float(2.0 * kDeg);
@@ -115,8 +138,14 @@ ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const Ca
         u.mode[0] = 0;
         double shown = double(picture.width()) * clip.pixelAspect / picture.height();
         if (clip.rotation % 180) shown = 1 / shown;
-        u.flatMap[0] = float(aspect > shown ? aspect / shown : 1.0);
-        u.flatMap[1] = float(aspect > shown ? 1.0 : shown / aspect);
+        // How much of the clip the picture spans: more than 1 leaves bars, less cuts something off.
+        double span[2] = {aspect > shown ? aspect / shown : 1.0, aspect > shown ? 1.0 : shown / aspect};
+        const double closer = std::max(0.01, framing.zoom) * (framing.fill ? std::max(span[0], span[1]) : 1.0), move[2] = {framing.x, framing.y};
+        for (int i = 0; i < 2; ++i) {
+            span[i] /= closer;
+            u.flatMap[i] = float(span[i]);
+            u.lensFocalCentre[0][2 + i] = float(std::max(0.0, 1 - span[i]) * std::clamp(move[i], -1.0, 1.0));
+        }
         u.flatMap[2] = float(clip.rotation / 90);
         return u;
     }
@@ -148,7 +177,8 @@ ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const Ca
     return u;
 }
 
-void addSweep(ViewUniforms& u, const Sweep& sweep, int outWidth, int outHeight, const Rotation& bodyFromView) {
+void addSweep(ViewUniforms& u, const Sweep& camera, int outWidth, int outHeight, const Rotation& bodyFromView, const Framing& framing) {
+    const Sweep sweep{framed(camera.open, framing), framed(camera.close, framing)};
     if (u.mode[0] == 0 || sweep.open == sweep.close || outWidth < 1 || outHeight < 1) return;
     const Rotation open = multiply(bodyFromView, poseMatrix(sweep.open)), close = multiply(bodyFromView, poseMatrix(sweep.close));
     const auto turned = [](const Rotation& m, const std::array<double, 3>& v) {

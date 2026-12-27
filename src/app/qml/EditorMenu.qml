@@ -14,10 +14,13 @@ MenuBar {
     signal saveAsWanted()
     signal exportWanted()
     signal photosWanted()
+    signal queueWanted()
+    signal handoffWanted()
     signal musicWanted()
     signal changeWanted()
     signal moveWanted()
     signal evenColorsWanted()
+    signal highlightsWanted()
     signal helpWanted(string page)
     signal quitWanted()
 
@@ -79,6 +82,8 @@ MenuBar {
         Line {}
         Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
         Action { text: qsTr("Export photos…"); enabled: project.photoCount > 0; onTriggered: filing.afterwards = () => root.photosWanted() }
+        Action { text: qsTr("Export for another editor…"); enabled: project.sectionCount > 0; onTriggered: filing.afterwards = () => root.handoffWanted() }
+        Action { text: qsTr("Export queue…"); onTriggered: filing.afterwards = () => root.queueWanted() }
         Line {}
         Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
     }
@@ -102,6 +107,7 @@ MenuBar {
         Action { text: qsTr("Use this view for all photos"); enabled: project.previewing && player.photo && player.is360 && project.photoCount > 1; onTriggered: project.photosLikeThis(true, false) }
         Action { text: qsTr("Use these colours and effects for all photos"); enabled: project.previewing && player.photo && project.photoCount > 1; onTriggered: project.photosLikeThis(false, true) }
         Action { text: qsTr("Even out colour across clips…"); enabled: colors.clipCount > 1; onTriggered: editing.afterwards = () => root.evenColorsWanted() }
+        Action { text: qsTr("Find highlights…"); enabled: highlights.ready || highlights.running; onTriggered: editing.afterwards = () => root.highlightsWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
         Line {}
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }

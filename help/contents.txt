@@ -13,6 +13,7 @@
 # Putting the video together
 03-playback
 12-timeline
+25-highlights
 15-speed
 13-titles
 14-sound

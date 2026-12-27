@@ -121,8 +121,8 @@ bool LayerPainter::finishBetween(const Layer& layer, QRhiResourceUpdateBatch* ba
 
 void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch) {
     auto u = makeUniforms(*layer.clip, *layer.frames.picture[0], layer.pose, size.width(), size.height(), layer.bodyFromView,
-                                m_join.fix(), m_look.size());
-    if (layer.sweep) addSweep(u, *layer.sweep, size.width(), size.height(), layer.bodyFromView);
+                                m_join.fix(), m_look.size(), layer.framing);
+    if (layer.sweep) addSweep(u, *layer.sweep, size.width(), size.height(), layer.bodyFromView, layer.framing);
     batch->updateDynamicBuffer(m_view.get(), 0, sizeof u, &u);
     const QMatrix4x4 correction = m_rhi->clipSpaceCorrMatrix();
     batch->updateDynamicBuffer(m_correction.get(), 0, 64, correction.constData());

@@ -1,6 +1,7 @@
 #include "app/Help.h"
 #include "app/Session.h"
 #include "app/SpeedTest.h"
+#include "highlights/HighlightTest.h"
 #include "speech/SpeechTest.h"
 #include "track/TrackTest.h"
 
@@ -44,12 +45,17 @@ int main(int argc, char** argv) {
     const QCommandLineOption processor("track-on-processor", "Track without the graphics card.");
     const QCommandLineOption format("export-format", "The --export format: h265, h264, h265-10bit or prores.", "name", "h265");
     const QCommandLineOption speechTest("speech-test", "Find speech in the sound of the files, write where it is to <file> and quit.", "file");
-    args.addOptions({format, speechTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
+    const QCommandLineOption shape("export-shape", "The --export shape, instead of the project's: 16:9, 9:16, 1:1 or 360.", "name");
+    const QCommandLineOption handOver("hand-over", "Make a folder for another editor inside <folder>, with the --export-format, and quit.", "folder");
+    const QCommandLineOption highlightTest("highlight-test", "Find the best moments of the clips, write where they are to <file> and quit.", "file");
+    args.addOptions({handOver, shape, format, speechTest, highlightTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
 
     if (args.isSet(speechTest)) return e360::runSpeechTest(args.positionalArguments(), args.value(speechTest));
+
+    if (args.isSet(highlightTest)) return e360::runHighlightTest(args.positionalArguments(), args.value(highlightTest), args.isSet(processor));
 
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
     e360::Session session;
@@ -59,6 +65,8 @@ int main(int argc, char** argv) {
     e360::Tracker& tracker = session.tracker;
     tracker.useProcessor(args.isSet(processor));
     session.reframe.useProcessor(args.isSet(processor));
+    session.highlights.useProcessor(args.isSet(processor));
+    session.highlights.keepIn(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/seen");
     e360::Help pages;
     QQmlApplicationEngine engine;
     session.give(engine.rootContext());
@@ -68,7 +76,7 @@ int main(int argc, char** argv) {
                      Qt::QueuedConnection);
     engine.load(QUrl("qrc:/ui/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
-    if (!args.isSet(shot) && !args.isSet(speed) && !args.isSet(exportTo) && !args.isSet(trackTest))
+    if (!args.isSet(shot) && !args.isSet(speed) && !args.isSet(exportTo) && !args.isSet(handOver) && !args.isSet(trackTest))
         session.recovery.start(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/unsaved");
 
     const bool testsProject = args.positionalArguments().value(0).endsWith(".360project", Qt::CaseInsensitive);
@@ -91,7 +99,7 @@ int main(int argc, char** argv) {
         const QStringList where = args.value(at).split(',');
         e360::runTrackTest(player, tracker, where.value(0).toDouble(), where.value(1).toDouble(), args.value(trackTest));
     }
-    if (args.isSet(exportTo)) {
+    if (args.isSet(exportTo) || args.isSet(handOver)) {
         const auto begin = [&, started = false]() mutable {
             if (!player.loading() && !player.error().isEmpty()) return QCoreApplication::exit(1);
             if (started || !exporter.ready()) return;
@@ -99,7 +107,14 @@ int main(int argc, char** argv) {
             const auto chosen = QStringList{"h265", "h264", "h265-10bit", "prores"}.indexOf(args.isSet(h264) ? "h264" : args.value(format));
             if (chosen < 0) return QCoreApplication::exit(1);
             exporter.setFormat(int(chosen));
-            exporter.run(QUrl::fromLocalFile(QFileInfo(args.value(exportTo)).absoluteFilePath()));
+            if (args.isSet(shape)) {
+                exporter.setShape(args.value(shape), true);
+                for (const QString& other : exporter.shapes())
+                    if (other != args.value(shape)) exporter.setShape(other, false);
+                if (exporter.shapes() != QStringList{args.value(shape)}) return QCoreApplication::exit(1);
+            }
+            exporter.setHandoff(args.isSet(handOver));
+            exporter.run(QUrl::fromLocalFile(QFileInfo(args.isSet(handOver) ? args.value(handOver) + "/x" : args.value(exportTo)).absoluteFilePath()));
         };
         QObject::connect(&exporter, &e360::Exporter::settingsChanged, &app, begin, Qt::QueuedConnection);
         QObject::connect(&exporter, &e360::Exporter::finished, &app, [](bool ok) { QCoreApplication::exit(ok ? 0 : 1); },

@@ -5,6 +5,10 @@
 **New**
 
 - Photos: open many 360 photos at once, choose a view, colours and effects for each or the same for all, and export them together as JPEG or PNG, up to 8K. Or save the whole 360 photos with their new colours. A photo can go on the timeline too, with a camera move across it
+- Export queue: line up several videos, from one project or many, and go on editing while they are made
+- Export 16:9, 9:16 and 1:1 from one edit at once, and adjust the framing for one shape without changing the others
+- Export for another editor: a video of each section with spare frames, titles, music, and a timeline for DaVinci Resolve and Premiere Pro
+- Export a 360 video, up to 8K, for headsets and for websites such as YouTube
 - Smooth slow motion: **Make extra frames for slow motion**, below the speed, fills in the pictures that were not filmed. It runs on your own computer while you export
 - Ready-made camera moves: barrel roll, full turn, and opening or ending as a tiny planet. They become ordinary keyframes
 - Look where I'm going: keeps the view on the way ahead, wherever the camera points. It works from the picture, without GPS
@@ -13,6 +17,7 @@
 - **Help with this**, below the settings, opens the page about what you are doing
 - Suggest camera moves: the app looks all the way round your clip for riders, people and animals, and turns the view to them in between looking ahead. The result is ordinary keyframes. It runs on your own computer
 - Turn to me when I speak: finds your voice in the clip, also in wind and engine noise, turns the view to you and sweeps back to the road, or to other views you choose, when you stop. The result is ordinary keyframes
+- Find highlights: the app looks and listens through your clips for bends, riders, people, animals, speech, sudden sounds and new scenery, and picks the best moments. Keep the ones you like and put them on the timeline in one go. It runs on your own computer
 - Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
 - HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
 

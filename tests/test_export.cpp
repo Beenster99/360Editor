@@ -601,6 +601,119 @@ int main(int argc, char** argv) {
     }
 #endif
 
+    // ---- the same edit in another shape, with a framing of its own ----
+    {
+        std::printf("framing\n");
+        for (const CameraPose& pose : {CameraPose{30, 20, 10, 80, 0}, CameraPose{-170, -60, 0, 120, 0.5}, CameraPose{0, 90, 40, 100, 1}, CameraPose{10, 5, 0, 200, 1.7}}) {
+            const Framing f{25, -15, 1.5};
+            const CameraPose moved = framed(pose, f);
+            // The middle of the new picture is what was that far from the middle of the old one.
+            const auto was = poseMatrix(pose), now = poseMatrix(moved);
+            const double p = f.pan * M_PI / 180, t = f.tilt * M_PI / 180, v[3] = {std::sin(p) * std::cos(t), std::cos(p) * std::cos(t), std::sin(t)};
+            for (size_t i = 0; i < 3; ++i)
+                CHECK(std::abs(was[i * 3] * v[0] + was[i * 3 + 1] * v[1] + was[i * 3 + 2] * v[2] - now[i * 3 + 1]) < 1e-9, "points elsewhere");
+            CHECK(std::abs(halfHeight(moved) - halfHeight(pose) / 1.5) < 1e-6, "zoom: %f of %f", halfHeight(moved), halfHeight(pose));
+            CHECK(framed(pose, {}) == pose, "no framing changes nothing");
+        }
+        ExportSettings s;
+        s.parts.resize(1);
+        s.parts[0].clip = clip;
+        s.parts[0].end = 0.2;
+        s.parts[0].camera = [](double) { return CameraPose{10, 5, 0, 80, 0}; };
+        s.parts[0].framing = {30, 10, 1.25};
+        s.output = file(u"framed.mp4");
+        s.width = 720;
+        s.height = 1280;
+        s.bitRate = 40'000'000;
+        s.codec = use;
+        s.encoder = encoder;
+        std::string error;
+        CHECK(exportNow(s, quiet).ok, "exports");
+        if (auto in = ClipReader::open(s.output, {}, error))
+            if (const auto f = in->next()) checkPicture(*f->picture[0], framed({10, 5, 0, 80, 0}, s.parts[0].framing), 0);
+
+        // An ordinary clip, dark on the left and bright on the right.
+        const auto halves = file(u"halves.mp4");
+        std::thread([&] {
+            WriterOptions o;
+            o.width = 640, o.height = 360, o.codec = use, o.encoder = encoder, o.sound = false;
+            auto w = VideoWriter::open(halves, o, error);
+            std::vector<uint8_t> px(640 * 360 * 3 / 2, 128);
+            for (size_t i = 0; i < 640 * 360; ++i) px[i] = i % 640 < 320 ? 80 : 200;
+            for (int i = 0; w && i < 10; ++i) w->writePicture(px.data(), error);
+            CHECK(w && w->finish(error), "%s", error.c_str());
+        }).join();
+        const auto luma = [](const Picture& p, double x, double y) {
+            const uint8_t* row = p.plane(0) + ptrdiff_t(p.height() * y) * p.stride(0);
+            return p.tenBit() ? double(reinterpret_cast<const uint16_t*>(row)[int(p.width() * x)] >> 8) : double(row[int(p.width() * x)]);
+        };
+        s.parts[0] = {};
+        s.parts[0].clip = halves;
+        const auto see = [&](const Framing& f, const std::vector<std::array<double, 3>>& points) {
+            s.parts[0].framing = f;
+            CHECK(exportNow(s, quiet).ok, "exports");
+            auto in = ClipReader::open(s.output, {}, error);
+            const auto got = in ? in->next() : std::nullopt;
+            for (const auto& [x, y, want] : points) CHECK(got && std::abs(luma(*got->picture[0], x, y) - want) < 6, "at %f, %f: %f, not %f", x, y, got ? luma(*got->picture[0], x, y) : -1, want);
+        };
+        see({}, {{0.2, 0.5, 80}, {0.8, 0.5, 200}, {0.5, 0.1, 16}});
+        see({0, 0, 1, true}, {{0.2, 0.02, 80}, {0.8, 0.98, 200}});
+        see({0, 0, 1, true, -1}, {{0.02, 0.02, 80}, {0.98, 0.98, 80}});
+        see({0, 0, 1, true, 1}, {{0.02, 0.02, 200}, {0.98, 0.98, 200}});
+
+        // ---- a 360 video, with footage of both kinds and a title ----
+        std::printf("360 video\n");
+        s.sphere = true;
+        s.width = 1920;
+        s.height = 960;
+        s.sound = true;
+        s.parts.resize(2);
+        const CameraPose around{40, 0, 0, 90, kWholeSphere};
+        s.parts[0] = {};
+        s.parts[0].clip = clip;
+        s.parts[0].end = 0.2;
+        s.parts[1] = {};
+        s.parts[1].clip = halves;
+        s.parts[1].end = 0.2;
+        s.parts[0].camera = s.parts[1].camera = [=](double) { return around; };
+        for (VideoCodec codec : {use, VideoCodec::ProRes}) {
+            s.codec = codec;
+            s.encoder = codec == VideoCodec::ProRes ? "" : encoder;
+            s.output = file(codec == VideoCodec::ProRes ? u"round.mov" : u"round.mp4");
+            const ExportResult r = exportNow(s, quiet);
+            CHECK(r.ok && r.frames == 12, "%d frames %s", int(r.frames), r.error.c_str());
+            auto in = ClipReader::open(s.output, {}, error);
+            CHECK(in && in->info().projection == Projection::Equirect && in->info().warnings.empty(), "says that it is a 360 video");
+            std::ifstream raw(s.output, std::ios::binary);
+            const std::string bytes((std::istreambuf_iterator<char>(raw)), {});
+            CHECK(bytes.find("<GSpherical:ProjectionType>equirectangular<") != std::string::npos, "and in the older way too");
+            for (int n = 0; in; ++n) {
+                const auto f = in->next();
+                if (!f) break;
+                const Picture& p = *f->picture[0];
+                if (n == 0) {
+                    int compared = 0;
+                    double worst = 0;
+                    for (int y = 10; y < 950; y += 14)
+                        for (int x = 2; x < 1920; x += 14) {
+                            const double lon = ((x + 0.5) / 1920 * 360 - 180 + around.yaw) * M_PI / 180, lat = (90 - (y + 0.5) / 960 * 180) * M_PI / 180;
+                            double want[3];
+                            if (!expected({std::sin(lon) * std::cos(lat), std::cos(lon) * std::cos(lat), std::sin(lat)}, want, 3)) continue;
+                            worst = std::max(worst, std::abs(luma(p, (x + 0.5) / 1920, (y + 0.5) / 960) - want[0]));
+                            ++compared;
+                        }
+                    std::printf("  %d points, worst difference %.1f of 255\n", compared, worst);
+                    CHECK(compared > 2000 && worst <= 9, "every direction is where it should be");
+                }
+                if (n == 8) {
+                    // The screen is 100 by 67.6 degrees, in the middle.
+                    CHECK(std::abs(luma(p, 0.45, 0.5) - 80) < 5 && std::abs(luma(p, 0.55, 0.5) - 200) < 5, "ordinary footage hangs in front");
+                    CHECK(std::abs(luma(p, 0.5 - 47.0 / 360, 0.5) - 80) < 5 && luma(p, 0.5 - 53.0 / 360, 0.5) < 20 && luma(p, 0.02, 0.5) < 20 && luma(p, 0.55, 0.25) < 20, "with nothing around it");
+                }
+            }
+        }
+    }
+
     // ---- things that go wrong ----
     {
         ExportSettings s;
@@ -635,7 +748,7 @@ int main(int argc, char** argv) {
         exporter.setCodec(use);
         exporter.setEncoder(encoder);
         exporter.setSubject({0.2, 30, "16:9", "dialog", true});
-        exporter.setParts([&] {
+        exporter.setParts([&](const QString&) {
             ExportPart part;
             part.clip = clip;
             part.camera = path;
@@ -671,6 +784,73 @@ int main(int argc, char** argv) {
         CHECK(exporter.size() == 2, "and goes back to the project's");
         exporter.setSubject({0.3, 30, "16:9", "dialog", true, 2160, 0});
         CHECK(exporter.size() == 0 && exporter.rate() == 0, "the footage's own rate");
+
+        // ---- the queue ----
+        std::printf("queue\n");
+        Exporter many;
+        const auto ends = [&](int count) {
+            int seen = 0;
+            const auto link = QObject::connect(&many, &Exporter::finished, [&] { ++seen; });
+            const bool all = QTest::qWaitFor([&] { return seen >= count && !many.running(); }, 120000);
+            QObject::disconnect(link);
+            return all;
+        };
+        const auto state = [&](int i) { return many.queue().value(i).toMap()["state"].toString(); };
+        const auto url = [&](const char16_t* name) { return QUrl::fromLocalFile(QString::fromStdU16String(file(name).u16string())); };
+        many.setCodec(use);
+        many.setEncoder(encoder);
+        QStringList asked;
+        std::filesystem::path source = clip;
+        many.setParts([&](const QString& shape) {
+            asked << shape;
+            ExportPart part;
+            part.clip = source;
+            part.end = 0.2;
+            return std::vector{part};
+        });
+        many.setSubject({0.2, 30, "16:9", "many", true, 1080, 0});
+        const double one = many.megabytes();
+        many.setShape("360", true);
+        CHECK(many.shapes() == QStringList{"16:9"}, "no 360 video without 360 footage");
+        many.setSubject({0.2, 30, "16:9", "many", true, 1080, 0, true});
+        many.setShape("9:16", true);
+        many.setShape("360", true);
+        CHECK(many.shapes() == QStringList({"16:9", "9:16", "360"}) && many.megabytes() > one * 2.5, "three shapes");
+        many.setShape("360", false);
+        many.add(url(u"trip.mp4"));
+        CHECK(asked == QStringList({"16:9", "9:16"}) && many.waiting() == 2 && !many.running(), "waits until it is started");
+        many.setShape("9:16", false);
+        source = file(u"gone.mp4");
+        many.add(url(u"bad.mp4"));
+        source = clip;
+        many.add(url(u"trip.mp4"));
+        many.add(url(u"trip.mp4"));
+        CHECK(many.queue()[4].toMap()["name"] == "trip 2.mp4", "two exports never share a file: %s", qPrintable(many.queue()[4].toMap()["name"].toString()));
+        many.remove(4);
+        many.start();
+        CHECK(many.running() && state(0) == "running" && state(1) == "waiting", "starts with the first");
+        CHECK(ends(4) && many.waiting() == 0, "makes all of them");
+        CHECK(state(0) == "done" && state(1) == "done" && state(2) == "failed" && state(3) == "done", "one that fails doesn't hold up the rest: %s %s %s %s",
+              qPrintable(state(0)), qPrintable(state(1)), qPrintable(state(2)), qPrintable(state(3)));
+        CHECK(!many.queue()[2].toMap()["problem"].toString().isEmpty(), "and says why");
+        for (const auto& [name, w, h] : {std::tuple{u"trip 16x9.mp4", 1920, 1080}, {u"trip 9x16.mp4", 1080, 1920}, {u"trip.mp4", 1920, 1080}}) {
+            auto made = ClipReader::open(file(name), {}, error);
+            CHECK(made && made->info().width == w && made->info().height == h, "%d by %d", w, h);
+        }
+        many.clearFinished();
+        CHECK(many.queue().isEmpty(), "the list can be cleared");
+        // Stopping keeps the rest for later; removing the one that runs goes on with the next.
+        for (const char16_t* name : {u"a.mp4", u"b.mp4", u"c.mp4"}) many.add(url(name));
+        many.start();
+        many.cancel();
+        CHECK(ends(1) && state(0) == "stopped" && many.waiting() == 2 && !std::filesystem::exists(file(u"a.mp4")), "stops, and holds the queue");
+        many.again(0);
+        many.start();
+        many.remove(0);
+        CHECK(ends(3) && many.queue().size() == 2 && state(0) == "done" && state(1) == "done", "takes one out and goes on");
+        many.add(url(u"d.mp4"));
+        many.giveUp();
+        CHECK(many.waiting() == 0, "gives up");
     }
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;

@@ -21,9 +21,11 @@ Short answers to common wishes, with a link to the page that says more.
 
 ## Putting it together
 
-**Mix 360 footage with my other 4K footage.** Import both into one project, and set its frame rate to that of the other camera. [More](12-timeline) To finish the film in another editor instead, [export](06-export) the 360 part with quality **Best, for more editing**.
+**Mix 360 footage with my other 4K footage.** Import both into one project, and set its frame rate to that of the other camera. [More](12-timeline) To finish the film in DaVinci Resolve or Premiere Pro instead, [export for another editor](06-export#for-another-editor).
 
 **Use two parts of one long clip.** Click the clip in the list, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
+
+**Get the best parts out of an hour of riding.** Import the clips and choose **Find highlights** below the list. [More](25-highlights)
 
 **Cut out the middle of a section.** Choose **Split** where the bad part begins and again where it ends. Click the piece between and choose **Remove**.
 
@@ -31,7 +33,11 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps. If it looks jerky, [have extra frames made](15-speed#make-slow-motion-smooth).
 
-**Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. The shape is the same for the whole video. To keep a wide version too, first use **Save project as…** in the **File** menu.
+**Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. For a wide version as well, tick both shapes when you [export](06-export#several-shapes-from-one-edit).
+
+**Make a video that people can look around in.** Tick **360 video** when you export. [More](06-export#360-video)
+
+**Export several videos overnight.** Use **Add to queue** for each, then **Start**. [More](06-export#the-queue)
 
 ## Photos
 
@@ -69,4 +75,4 @@ Short answers to common wishes, with a link to the page that says more.
 - Playing backwards, or freezing one picture
 - Captions made from what you say
 - Taking wind or engine noise out of the sound
-- Exporting in HDR, or as a 360 video
+- Exporting in HDR
