@@ -175,6 +175,7 @@ static void timeline(const QString& still, const QString& moving) {
     };
     near(rhythm.snap(1.03, 0.1), 1.0, 0.035, "holds on to a beat");
     near(rhythm.snap(1.2, 0.05), 1.2, 0, "but not from afar");
+    near(rhythm.snap(1.03, 0.1, 0), 1.03, 0, "nor to its own beat");
     project.setMusic(0, {{"start", 0.1}});
     near(rhythm.snap(1.13, 0.1), 1.1, 0.035, "beats move with the music");
     project.setMusic(0, {{"start", 0}, {"from", 0.4}});

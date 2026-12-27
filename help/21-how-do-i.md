@@ -35,6 +35,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 ## Sound
 
+**Cut on the beat of the music.** Click the music on the timeline, choose **Beat**, then **Find the beat** and **To the beat**. [More](26-beat)
+
 **Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.
 
 **Make the music quieter while I speak.** One piece of music has one volume. Lower it with **Volume**, or shorten it, add the same file again for the next part, and give each its own volume. **Skip the first part of the music** makes the second one carry on where the first stopped.

@@ -80,10 +80,11 @@ std::vector<double> Rhythm::times(int i, bool bars) const {
     return bars ? b.bars() : b.times;
 }
 
-double Rhythm::snap(double time, double within) const {
+double Rhythm::snap(double time, double within, int except) const {
     double best = time, off = within;
-    for (const QVariant& piece : m_beats) {
-        const QVariantList times = piece.toMap()["times"].toList();
+    for (int i = 0; i < int(m_beats.size()); ++i) {
+        if (i == except) continue;
+        const QVariantList times = m_beats[i].toMap()["times"].toList();
         auto it = std::lower_bound(times.begin(), times.end(), time, [](const QVariant& a, double b) { return a.toDouble() < b; });
         if (it != times.begin()) --it;
         for (int k = 0; k < 2 && it != times.end(); ++k, ++it)

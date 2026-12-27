@@ -17,6 +17,7 @@
 15-speed
 13-titles
 14-sound
+26-beat
 # Picture and colour
 11-colour
 16-effects

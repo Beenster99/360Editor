@@ -168,13 +168,13 @@ Rectangle {
     }
 
     // The beat of the music closest to this time, when something is dragged close to it.
-    function toBeat(t) { return previewing ? t : rhythm.snap(t, 7 / scaleX) }
+    function toBeat(t, except = -1) { return previewing ? t : rhythm.snap(t, 7 / scaleX, except) }
     // Holds on to the playhead, the cuts and both ends when something is dragged close to them.
-    function snap(t) {
+    function snap(t, except) {
         let best = t, off = 7 / scaleX
         for (const at of [project.now, project.timelineLength].concat(project.sections.map(s => s.start)))
             if (Math.abs(at - t) < off) { best = at; off = Math.abs(at - t) }
-        return best === t ? toBeat(t) : best
+        return best === t ? toBeat(t, except) : best
     }
     // Something that lies on the timeline by itself: drag it to move it, or its ends to change how long it is.
     component Strip: Rectangle {
@@ -192,6 +192,7 @@ Rectangle {
         Accessible.name: label + " " + words
         border { width: chosen ? 2 : 0; color: Theme.accent }
         default property alias under: below.data
+        property int itself: -1      // which music it is, if any
         property bool titled: false  // the words along the top, with room below them
         Item { id: below; anchors.fill: parent }
         Label {
@@ -227,12 +228,12 @@ Rectangle {
                 if (Math.abs(by * root.scaleX) > 3) moving = true
                 if (!moving) return
                 if (part < 0) {
-                    const to = Math.max(0, Math.min(from + length - 0.2, root.snap(from + by)))
+                    const to = Math.max(0, Math.min(from + length - 0.2, root.snap(from + by, strip.itself)))
                     strip.changed(to, from + length - to)
                 } else if (part > 0) {
-                    strip.changed(from, Math.max(0.2, root.snap(from + length + by) - from))
+                    strip.changed(from, Math.max(0.2, root.snap(from + length + by, strip.itself) - from))
                 } else {
-                    const begin = root.snap(from + by), end = root.snap(from + by + length) - length
+                    const begin = root.snap(from + by, strip.itself), end = root.snap(from + by + length, strip.itself) - length
                     strip.changed(Math.max(0, Math.abs(begin - from - by) > 0 ? begin : end), length)
                 }
             }
@@ -708,6 +709,7 @@ Rectangle {
                             label: qsTr("Music %1").arg(index + 1)
                             color: piece.problem ? Theme.raised : Theme.music
                             titled: true
+                            itself: index
                             chosen: project.music === index
                             onPicked: project.music = index
                             onChanged: (start, seconds) => {

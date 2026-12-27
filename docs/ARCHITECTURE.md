@@ -13,6 +13,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees) | `speech`, `track`'s window, ONNX Runtime |
 | `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
+| `src/beat` | `BeatFinder` (beats and bars of a sound file), `BeatFit` (which cut and keyframe goes where), `Rhythm` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -164,6 +165,19 @@ move it goes back and looks every half second. `withoutFixtures` drops whatever 
 `pickMoments` is quick enough to run again for every change of taste. The result goes on the timeline as ordinary sections, through `Project::addParts`.
 
 `360Editor-v… clip.osv --highlight-test report.txt` writes down what it found and how long that took. It has only been tried on made-up clips.
+
+## The beat of the music
+
+`findBeats` runs the small model of Beat This! on the processor, 30 seconds of music at a time. The model is in `third_party/beat_this`, compiled into
+the program; `tools/export_beat.py` makes it again. `Spectrum` must give it exactly the picture of the sound that it was trained on. The result agrees
+with the original program within a hundredth of a second, and lies about 0.01 to 0.02 s after the true beat, as the original does.
+`readBeats` then fills in single beats that were missed and drops extra ones.
+
+A project saves only that the beat of a piece is wanted and how it is counted (`Music::beat`, `beatRate`, `beatShift`). `Rhythm` listens again after
+opening. `BeatFit` works in the time of someone who watches; `Rhythm` turns that into trims by each section's speed, through `Project::changeSections`.
+Trims are not rounded to frames, or the errors would add up along the timeline.
+
+`test_beat still.osv motion.osv song.mp3` prints the beats of any song.
 
 ## Lens join
 

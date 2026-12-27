@@ -42,7 +42,8 @@ public:
     QVariantList beats() const { return m_beats; }
 
     // The beat, or the start of a bar, closest to this time of the timeline, when it is no further than `within`; otherwise `time`.
-    Q_INVOKABLE double snap(double time, double within) const;
+    // Music that is dragged itself must not hold on to its own beat: give its number as `except`.
+    Q_INVOKABLE double snap(double time, double within, int except = -1) const;
     // Each is one change to undo, for the music whose settings show.
     Q_INVOKABLE void moveCuts(bool toBars);
     Q_INVOKABLE void evenSections(int count, bool ofBars);  // every section lasts so many beats or bars
