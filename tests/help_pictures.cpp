@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
     click("Export");
     QTest::qWait(500);
     const QRectF name = box("Export video");
-    save(grab({name.left() - 40, name.top() - 40, 520, 440}), "export");
+    save(grab({name.left() - 40, name.top() - 40, 540, 590}), "export");
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::qWait(300);
 

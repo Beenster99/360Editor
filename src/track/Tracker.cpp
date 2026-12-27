@@ -187,7 +187,7 @@ void Tracker::onNews() {
     m_project->showLive(s.body);
     m_showing = false;
     if (const auto* view = m_player->view())
-        m_subjectHeight = std::tan(std::min(s.size, 150.0) * M_PI / 360) / halfHeight(view->pose());
+        m_subjectHeight = std::tan(std::min(s.size, 150.0) * M_PI / 360) / halfHeight(view->framedPose());
     emit progressChanged();
 }
 

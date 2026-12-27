@@ -7,6 +7,7 @@
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QXmlStreamReader>
 #include <cmath>
 #include <cstdio>
 
@@ -397,6 +398,49 @@ int main(int argc, char** argv) {
     settled(leftIn, left);
     check(project.state() == saved && !project.dirty() && project.sectionIndex() == 1, "opens as saved, in the same place");
 
+    // ---- the same edit in other shapes ----
+    {
+        const ProjectState before = project.state();
+        Player& p = player;
+        project.goTo(0);
+        check(QTest::qWaitFor([&] { return project.sectionIndex() == 0 && p.settled(); }, 10000), "at the first section");
+        QTest::qWait(100);
+        const CameraPose pose = view->pose();
+        const auto middle = [&] { return view->directionAt(view->width() / 2, view->height() / 2).value(); };
+        const auto was = middle();
+        project.setShape("9:16");
+        project.setSetting("frame.9:16.pan", 40);
+        project.setSetting("frame.9:16.zoom", 2);
+        const auto now = middle();
+        near(std::acos(was[0] * now[0] + was[1] * now[1] + was[2] * now[2]) * 180 / M_PI, 40, 0.01, "the view of this shape turns");
+        check(view->pose() == pose, "but the camera of the edit doesn't");
+        project.settingsEverywhere("frame.9:16.");
+        check(framingOf(project.state().sections[1].settings, "9:16") == Framing{40, 0, 2}, "every section gets it");
+        project.setShape("16:9");
+        check(middle() == was, "the other shape is as it was");
+        // A title near the edge, that is wider in a tall picture.
+        project.addTitle();
+        project.setTitle(0, {{"text", "A long title"}, {"x", 0.85}, {"y", 0.5}});
+        Title t = project.state().titles[0];
+        const QRectF wide = titleBox(t, 16.0 / 9), tall = titleBox(t, 9.0 / 16);
+        check(wide.right() <= 1 && tall.right() > 1, QString("the test needs one that runs over: %1 %2").arg(wide.right()).arg(tall.right()));
+        const auto boxIn = [&](const QString& shape, QSize size) {
+            const auto all = session.overlays(shape)(t.start + t.seconds / 2, size);
+            check(all.size() == 1, "one title");
+            return all.empty() ? QRectF() : all[0].place;
+        };
+        check(std::abs(boxIn("16:9", {1920, 1080}).right() - wide.right()) < 0.002, "the project's own shape has it where it was put");
+        check(boxIn("9:16", {1080, 1920}).right() <= 1.002 && boxIn("9:16", {1080, 1920}).left() >= -0.002, "it stays inside a tall picture");
+        const QRectF round = boxIn("360", {3840, 1920});
+        check(round.left() > 0.5 && round.right() < 0.5 + kScreenFov / 720 + 0.002, "in a 360 video it hangs in front of the viewer");
+        const auto parts = session.parts("360");
+        check(parts.size() == project.state().sections.size() && parts[0].camera(1).wide == kWholeSphere && parts[0].camera(0) == parts[0].camera(1) && parts[0].framing == Framing{},
+              "a 360 video faces one way");
+        near(std::remainder(parts[0].camera(0).yaw - project.jobs()[0].camera(project.state().sections[0].trimStart).yaw, 360), 0, 1e-9, "the way the view begins");
+        while (project.canUndo() && project.state() != before) project.undo();
+        check(project.state() == before, "undone");
+    }
+
     // ---- the whole as one video ----
     check(QTest::qWaitFor([&] { return session.exporter.ready(); }, 10000), "ready to export");
     std::string encoder = "mpeg4", error;
@@ -410,6 +454,116 @@ int main(int argc, char** argv) {
     const auto back = ClipReader::open(std::filesystem::path(dir.filePath("out.mp4").toStdU16String()), {}, error);
     check(back != nullptr, QString::fromStdString(error));
     if (back) near(back->info().duration, end, 0.05, "the video is as long as the timeline");
+
+    // ---- the parts for another editor ----
+    {
+        const ProjectState before = project.state();
+        // The second section uses the middle of its clip, so there is more on both sides.
+        const double at = project.sections()[1].toMap()["start"].toDouble();
+        project.goTo(at + 0.5);
+        check(QTest::qWaitFor([&] { return project.sectionIndex() == 1 && player.settled(); }, 10000), "goes there");
+        project.trimStartHere();
+        project.goTo(at + 1);
+        QTest::qWaitFor([&] { return player.settled(); }, 10000);
+        project.trimEndHere();
+        project.setEntrance(1, int(Blend::Dissolve), 0.4);
+        project.setEntrance(2, int(Blend::Dissolve), 0.4);
+        project.goTo(0.2);
+        project.addTitle();
+        project.setTitle(0, {{"text", "Up we go"}});
+        writeWav(dir.filePath("hum & strum.wav").toStdU16String(), 48000 * 4, [](int64_t i) { return int16_t(3000 * std::sin(double(i) / 20)); });
+        project.addMusic({QUrl::fromLocalFile(dir.filePath("hum & strum.wav"))});
+        const int song = int(project.state().music.size()) - 1;
+        check(QTest::qWaitFor([&] { return !project.musicPieces().empty(); }, 10000) && song >= 0, "music");
+        project.setMusic(song, {{"start", 0.5}, {"from", 1}, {"fadeIn", 0.2}, {"fadeOut", 0.3}, {"volume", 0.5}});
+
+        Exporter& exporter = session.exporter;
+        check(QTest::qWaitFor([&] { return exporter.ready(); }, 10000), "ready");
+        exporter.setHandoff(true);
+        const QString place = dir.filePath("other");
+        check(QDir().mkpath(place), "a place for it");
+        ended = false;
+        exporter.run(QUrl::fromLocalFile(place + "/x"));
+        check(QTest::qWaitFor([&] { return ended; }, 90000) && ok, "makes the parts: " + exporter.error());
+        const QString xml = exporter.queue().last().toMap()["file"].toUrl().toLocalFile();
+        const QDir folder = QFileInfo(xml).dir();
+        check(xml.endsWith(" timeline.xml") && folder.entryList({"*.mp4"}).size() == 3 && folder.entryList({"title*.png"}).size() == 1 && folder.entryList({"music*.wav"}).size() == 1,
+              "a folder with everything: " + folder.entryList(QDir::Files).join(", "));
+
+        // What the timeline says: for each track its clips, with the numbers an editor goes by.
+        struct Item { QString kind, id, name, address; int start = 0, end = 0, in = 0, out = 0, frames = 0; };
+        std::vector<std::vector<Item>> tracks;
+        QFile f(xml);
+        check(f.open(QIODevice::ReadOnly), "opens");
+        QXmlStreamReader r(&f);
+        QStringList path;
+        while (!r.atEnd()) {
+            r.readNext();
+            if (r.isEndElement()) path.removeLast();
+            if (!r.isStartElement()) continue;
+            const QString name = r.name().toString(), parent = path.isEmpty() ? QString() : path.last();
+            path << name;
+            if (name == "track") tracks.emplace_back();
+            if (name == "clipitem" || name == "transitionitem") tracks.back().push_back({name, r.attributes().value("id").toString()});
+            if (tracks.empty() || tracks.back().empty()) continue;
+            Item& i = tracks.back().back();
+            const auto text = [&] { path.removeLast(); return r.readElementText(); };
+            if (parent == i.kind && name == "name") i.name = text();
+            else if (parent == i.kind && name == "start") i.start = text().toInt();
+            else if (parent == i.kind && name == "end") i.end = text().toInt();
+            else if (parent == i.kind && name == "in") i.in = text().toInt();
+            else if (parent == i.kind && name == "out") i.out = text().toInt();
+            else if (parent == i.kind && name == "duration") i.frames = text().toInt();
+            else if (name == "pathurl") i.address = text();
+        }
+        check(!r.hasError(), "the timeline is proper XML: " + r.errorString());
+        check(tracks.size() == 6, QString("pictures, titles, two sides of the clips' sound and two of the music: %1").arg(tracks.size()));
+        const auto& cuts = tracks[0];
+        check(cuts.size() == 5 && cuts[1].kind == "transitionitem" && cuts[3].kind == "transitionitem", "three clips with a dissolve between each");
+        if (cuts.size() == 5) {
+            // 31, 15 or 16, and 13 frames long; the dissolves are 12 long, around the cuts.
+            check(cuts[0].start == 0 && cuts[0].end == -1 && cuts[2].start == -1 && cuts[2].end == -1 && cuts[4].start == -1, "ends under a dissolve are left open");
+            near(cuts[1].start, 31 - 6, 1, "the first dissolve starts");
+            near(cuts[1].end, 31 + 6, 1, "and ends");
+            check(cuts[0].out - cuts[0].in == cuts[1].end && cuts[2].out - cuts[2].in == cuts[3].end - cuts[1].start && cuts[4].out - cuts[4].in == cuts[4].end - cuts[3].start,
+                  "each clip is as long as the place it fills");
+            near(cuts[4].end, project.timelineLength() * 30, 1, "the whole length");
+            for (int i : {0, 2, 4}) {
+                const auto clip = ClipReader::open(std::filesystem::path(folder.filePath(cuts[size_t(i)].name).toStdU16String()), {}, error);
+                check(clip != nullptr, cuts[size_t(i)].name + ": " + QString::fromStdString(error));
+                if (clip) near(clip->info().duration * 30, cuts[size_t(i)].frames, 1.6, "frames in the file");
+                check(cuts[size_t(i)].in >= 0 && cuts[size_t(i)].out <= cuts[size_t(i)].frames, "nothing is used that isn't there");
+                check(cuts[size_t(i)].address.startsWith("file://localhost/") && !cuts[size_t(i)].address.contains(' '), "an address: " + cuts[size_t(i)].address);
+            }
+        }
+        const Title& t = project.state().titles[0];
+        const QImage words = QImage(folder.filePath("title 01.png"));
+        check(words.width() > 0 && words.hasAlphaChannel() && qAlpha(words.pixel(0, 0)) == 0, "a see-through title");
+        const auto dark = [&] { int n = 0; for (int y = 0; y < words.height(); ++y) for (int x = 0; x < words.width(); ++x) n += qAlpha(words.pixel(x, y)) > 200; return n; };
+        check(dark() > 100, "with words in it");
+        const auto& over = tracks[1];
+        check(over.size() == 3 && over[1].kind == "clipitem", "the title fades in and out");
+        if (over.size() == 3) {
+            near(over[0].start, t.start * 30, 1, "the title starts");
+            near(over[2].end, std::min(t.end(), project.timelineLength()) * 30, 1, "the title ends");
+        }
+        const auto& tune = tracks[4];
+        check(tune.size() == 1 && tune[0].start == 15 && tune[0].in == 30 && tune[0].frames == 120, "the music lies where it did");
+        if (!tune.empty()) near(tune[0].end, project.timelineLength() * 30, 1, "to the end");
+
+        // Stopped half way, nothing is left behind.
+        const QStringList there = QDir(place).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+        ended = false;
+        exporter.run(QUrl::fromLocalFile(place + "/x"));
+        check(QTest::qWaitFor([&] { return QDir(place).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size() == 2; }, 10000), "a second one gets its own folder");
+        exporter.cancel();
+        check(QTest::qWaitFor([&] { return ended; }, 30000) && !ok, "stops");
+        check(QDir(place).entryList(QDir::Dirs | QDir::NoDotAndDotDot) == there, "and takes its folder away");
+        exporter.setHandoff(false);
+        // Going back is refused while a clip opens.
+        check(QTest::qWaitFor([&] { if (project.state() != before) project.undo(); return project.state() == before; }, 10000), "undone");
+        if (const QByteArray keep = qgetenv("E360_KEEP"); !keep.isEmpty()) QDir().rename(folder.path(), QString::fromLocal8Bit(keep));
+    }
 
     // ---- things that go wrong ----
     QFile text(dir.filePath("not a clip.mp4"));

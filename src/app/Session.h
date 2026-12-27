@@ -17,6 +17,9 @@ class QQmlContext;
 
 namespace e360 {
 
+// How a section is framed in a picture shape: its settings named "frame.<shape>.…".
+Framing framingOf(const QVariantMap& settings, const QString& shape);
+
 class Session : public QObject {
 public:
     Session();
@@ -34,6 +37,11 @@ public:
     TravelView travel{&player, &project};
 
     void give(QQmlContext* context);  // under the names the window knows
+    // What an export in one of Exporter's shapes is made of.
+    std::vector<ExportPart> parts(const QString& shape);
+    OverlaysAt overlays(const QString& shape) const;
+    // The same for another editor: a new folder with parts and a timeline. `base` says how the videos are made.
+    ExportTask handoff(const ExportSettings& base, const QString& folder);
 
 private:
     void describe();  // the timeline to the exporter
@@ -41,8 +49,7 @@ private:
     void showTitles();
     void showBlur();
     void showMix();  // the neighbouring section's picture, while one turns into the other
-    std::vector<ExportPart> parts();
-    ExportPart part(SectionJob job);
+    ExportPart part(SectionJob job, const QString& shape);
     std::shared_ptr<MotionFinder> extraFrames();
 
     std::shared_ptr<const TitleSet> m_titles;

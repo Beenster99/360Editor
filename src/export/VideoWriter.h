@@ -35,6 +35,7 @@ struct WriterOptions {
     Rate fps;
     int64_t bitRate = 60'000'000;
     bool sound = true;      // 16-bit stereo at ClipReader::kAudioRate goes in, AAC comes out, or the same samples for ProRes
+    bool sphere = false;    // the pictures are 360 panoramas, and the file says so
     std::string encoder;    // an FFmpeg encoder to use instead of choosing one; for tests
 };
 

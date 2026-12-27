@@ -232,14 +232,27 @@ its pattern from the picture's time, so it is the same in both. A new effect nee
 
 ## Export
 
-`Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn
+`Exporter` copies everything an export needs when it joins the queue, then `runExport` works alone: decode, draw with `view.frag`, turn
 the picture into the encoder's own layout on the graphics card (`yuv.frag`, `PixelLayout`), encode. It has its own `ClipReader` and graphics device. Pictures stay on the
 card until they are drawn (see `PictureTextures`); finished frames come back through system memory to the encoder. Decoding,
 drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is BT.709:
 8 bits, or 10 as H.265 in an .mp4 or ProRes 422 HQ in a .mov. FFmpeg's `prores_ks` makes ProRes on the processor.
 
+The queue is a list of `ExportTask`s with finished `ExportSettings`, so nothing in it depends on the project any more. It lives only as long as the program.
+
+A task for another editor has a step for each section and then `finish`, all in a new folder that is removed if any of it fails.
+`Session::handoff` (`app/Handoff.cpp`) plans it; `writeTimeline` (`export/Handoff.h`) writes Final Cut Pro 7 XML, which Resolve and Premiere
+Pro import. A clip whose end lies under a transition has -1 there, and its in and out points reach to the far side of the transition.
+
+The shape of an export is one of `16:9`, `9:16`, `1:1` and `360`; `Session::parts(shape)` and `overlays(shape)` say what it is made of.
+A section's `Framing` for a shape is in its settings as `frame.<shape>.…`. `makeUniforms` puts it on top of the camera, so keyframes and
+tracking know nothing of it. Use `SphereView::framedPose` for what is on screen and `pose` for the camera of the edit.
+For `360` every camera gives `kWholeSphere`, and `view.frag` draws the scene as a 2:1 panorama. FFmpeg marks the .mp4 as spherical, and
+`SphereTag` adds the older mark that most players and websites read.
+
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
-Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`.
+Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`, and `--export-shape` with one of the shapes above.
+`--hand-over <folder>` instead of `--export` makes the folder for another editor inside that one.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
 
 ## Help

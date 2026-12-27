@@ -4,6 +4,10 @@
 
 **New**
 
+- Export queue: line up several videos, from one project or many, and go on editing while they are made
+- Export 16:9, 9:16 and 1:1 from one edit at once, and adjust the framing for one shape without changing the others
+- Export for another editor: a video of each section with spare frames, titles, music, and a timeline for DaVinci Resolve and Premiere Pro
+- Export a 360 video, up to 8K, for headsets and for websites such as YouTube
 - Smooth slow motion: **Make extra frames for slow motion**, below the speed, fills in the pictures that were not filmed. It runs on your own computer while you export
 - Ready-made camera moves: barrel roll, full turn, and opening or ending as a tiny planet. They become ordinary keyframes
 - Look where I'm going: keeps the view on the way ahead, wherever the camera points. It works from the picture, without GPS
