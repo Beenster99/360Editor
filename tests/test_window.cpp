@@ -12,6 +12,7 @@
 #include <QTest>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 using namespace e360;
 
@@ -41,6 +42,13 @@ static QQuickItem* find(QQuickItem* in, const QString& words) {
     return nullptr;
 }
 static QQuickItem* find(const QString& words) { return find(window->contentItem()->parentItem() ? window->contentItem()->parentItem() : window->contentItem(), words); }
+// Stops here rather than crash later, when something the next steps need is missing.
+static QQuickItem* need(const QString& words) {
+    QQuickItem* item = nullptr;
+    if (QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 3000)) return item;
+    std::printf("FAIL \"%s\" is on screen, in a window of %d x %d\nFAILED\n", qPrintable(words), window->width(), window->height());
+    std::exit(1);
+}
 static QPoint middle(QQuickItem* item) { return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint(); }
 
 static void click(const QString& words) {
@@ -60,6 +68,7 @@ static void drag(QPoint from, QPoint to) {
 }
 
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // a crash must not swallow what was found before it
     QGuiApplication app(argc, argv);
     if (argc < 2) return 2;
     before = qInstallMessageHandler(listen);
@@ -175,13 +184,16 @@ int main(int argc, char** argv) {
         const auto ready = [&] { return QTest::qWaitFor([&] { return project.mediaCount() == 2 && project.media()[1].toMap()["length"].toDouble() > 0 && !player.loading(); }, 10000); };
         check(ready(), "imports a clip");
         QTest::qWait(300);
+        // On a small screen the window can't be that wide, and the clips begin folded away.
+        const bool folded = !find("Import");
+        if (folded) click("Show the clips");
         click(other);
         const auto shows = [&](const QString& name) { return QTest::qWaitFor([&] { return player.title() == name && !player.loading(); }, 5000) && (QTest::qWait(150), true); };
         check(shows(other) && project.previewing(), "a click on a clip shows it");
         check(!find("Cut this section in two at the playhead"), "no cutting while looking at a clip");
         // Mark a part with the handle, then add it with the button above the picture.
-        QQuickItem* mark = find("Drag to trim the end");
-        const double wide = mark->mapToScene({mark->width(), 0}).x() - find("Drag to trim the start")->mapToScene({0, 0}).x();
+        QQuickItem* mark = need("Drag to trim the end");
+        const double wide = mark->mapToScene({mark->width(), 0}).x() - need("Drag to trim the start")->mapToScene({0, 0}).x();
         const int before = middle(mark).x();
         drag(middle(mark), middle(mark) - QPoint(int(wide / 2), 0));
         check(std::abs(middle(mark).x() - (before - int(wide / 2))) < 4, "the end mark stays under the mouse");
@@ -197,7 +209,7 @@ int main(int argc, char** argv) {
         click("Section 2");
         check(shows(other) && project.sectionIndex() == 1, "a click on a section goes there");
         // A section's start can be dragged both ways, and the rest closes up afterwards.
-        QQuickItem* start = find("Drag to trim the start");
+        QQuickItem* start = need("Drag to trim the start");
         const int at = middle(start).x();
         const double whole = project.timelineLength();
         drag(middle(start), middle(start) + QPoint(40, 0));
@@ -206,14 +218,14 @@ int main(int argc, char** argv) {
         project.undo();
         QTest::qWait(1100);
 
-        QQuickItem* second = find("Section 2");
-        drag(middle(second), middle(find("Section 1")) - QPoint(120, 0));
+        QQuickItem* second = need("Section 2");
+        drag(middle(second), middle(need("Section 1")) - QPoint(120, 0));
         check(project.sections()[0].toMap()["name"].toString() == other, "dragging a section changes the order");
         check(project.sectionIndex() == 0, "the playhead goes with it");
         click("Undo");
         check(project.sections()[0].toMap()["name"].toString() == one, "undo puts it back");
         QTest::qWait(300);
-        const QPoint mid = middle(find("Section 1"));
+        const QPoint mid = middle(need("Section 1"));
         QTest::mouseClick(window, Qt::LeftButton, {}, mid);
         check(shows(one), "goes to the first section");
         QTest::qWait(300);
@@ -223,10 +235,12 @@ int main(int argc, char** argv) {
         click("Take this section off the timeline");
         check(project.sectionCount() == 2, "removes");
         QTest::qWait(300);
+        if (folded) click("Show the clips");
         click("Fold the clips away");
         check(!find("Import"), "the clips fold away");
         click("Show the clips");
         check(find("Import") != nullptr, "and come back");
+        if (folded) click("Fold the clips away");
         window->resize(window->minimumSize());
         QTest::qWait(300);
         for (const char* words : {"Export", "Show the clips", "Take this section off the timeline", "Fit the whole timeline", "Picture shape"}) {
