@@ -14,8 +14,11 @@ MenuBar {
     signal saveAsWanted()
     signal exportWanted()
     signal thumbnailWanted()
+    signal publishWanted()
+    signal chapterWanted()
     signal photosWanted()
     signal queueWanted()
+    signal uploadsWanted()
     signal handoffWanted()
     signal musicWanted()
     signal transcriptWanted()
@@ -84,9 +87,11 @@ MenuBar {
         Line {}
         Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
         Action { text: qsTr("Make a thumbnail…"); enabled: project.sectionCount > 0 && exporter.ready; onTriggered: filing.afterwards = () => root.thumbnailWanted() }
+        Action { text: qsTr("Publish to YouTube…"); enabled: project.sectionCount > 0; onTriggered: filing.afterwards = () => root.publishWanted() }
         Action { text: qsTr("Export photos…"); enabled: project.photoCount > 0; onTriggered: filing.afterwards = () => root.photosWanted() }
         Action { text: qsTr("Export for another editor…"); enabled: project.sectionCount > 0; onTriggered: filing.afterwards = () => root.handoffWanted() }
         Action { text: qsTr("Export queue…"); onTriggered: filing.afterwards = () => root.queueWanted() }
+        Action { text: qsTr("Uploads to YouTube…"); onTriggered: filing.afterwards = () => root.uploadsWanted() }
         Line {}
         Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
     }
@@ -102,6 +107,7 @@ MenuBar {
         Line {}
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
         Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => project.addTitle() }
+        Action { text: qsTr("Add a chapter"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.chapterWanted() }
         Action { text: qsTr("Add music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
         Action { text: qsTr("Transcript and captions"); enabled: player.loaded; onTriggered: root.transcriptWanted() }
         Action { text: qsTr("Speed and route from GPS"); enabled: project.section >= 0; onTriggered: gps.open = true }

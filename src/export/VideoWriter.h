@@ -36,6 +36,9 @@ struct WriterOptions {
     int64_t bitRate = 60'000'000;
     bool sound = true;      // 16-bit stereo at ClipReader::kAudioRate goes in, AAC comes out, or the same samples for ProRes
     bool sphere = false;    // the pictures are 360 panoramas, and the file says so
+    // The way YouTube asks for: a keyframe every half second, better sound, and the index at the start of the file, so
+    // that it can be worked on while it is still arriving. Not together with `sphere`.
+    bool web = false;
     std::string encoder;    // an FFmpeg encoder to use instead of choosing one; for tests
     // For a light copy: every picture brings its own time, keyframes come twice as often, and the sound stays as it is.
     // The file is a .mov.

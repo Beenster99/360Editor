@@ -387,6 +387,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             options.bitRate = s.bitRate;
             options.sound = wantSound = s.sound && (lasting || info.hasAudio);
             options.sphere = s.sphere;
+            options.web = s.web;
             options.encoder = s.encoder;
             writer = VideoWriter::open(file, options, result.error);
             if (!writer) return;

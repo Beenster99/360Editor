@@ -10,6 +10,10 @@
 - Transcript: the app writes down what is said in your clips, in English. Click a word to go there, choose words and cut them from the video, and correct what it misheard. It runs on your own computer, after a one-time download of 661 MB
 - Captions made from the transcript. They follow every edit, in the look you choose, and can be saved as an .srt subtitle file for YouTube
 - Make a thumbnail for YouTube: choose a moment, or one that the app suggests, turn the 360 view to its best angle, add bold words and stronger colours, and save it at 3840 × 2160. Keep your looks as a style for the next video
+- Publish to YouTube: write the title, description, tags and chapters, start from your own templates, and see what YouTube would refuse before you upload. You get a folder with the video, thumbnail, captions and details
+- Upload to YouTube from the app: private, unlisted, public or on a day you choose, with the thumbnail, captions and playlist. An upload that breaks off carries on where it was, even after you turn the computer off. You need a free key of your own from Google; the help shows how to make it
+- Chapters: name the parts of your video on the timeline. They go into the YouTube description by themselves
+- Export for YouTube with one click: the size, format and quality that YouTube asks for. The app remembers it for your next video
 - Titles can have a black outline
 - Photos: open many 360 photos at once, choose a view, colours and effects for each or the same for all, and export them together as JPEG or PNG, up to 8K. Or save the whole 360 photos with their new colours. A photo can go on the timeline too, with a camera move across it
 - Light copies: smaller copies of large clips, made in the background, that play and scrub smoothly. Exports always use your originals. Find them in the Clip tab

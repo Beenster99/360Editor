@@ -95,6 +95,19 @@ Rectangle {
     }
     MovePopup { id: move; y: -height + 40; onAboutToShow: player.pause() }
 
+    // The chapters, as flags along the top.
+    function addChapter() { editChapter(project.addChapter()) }
+    function editChapter(index) {
+        const at = project.chapters[index]
+        if (!at) return
+        if (project.previewing) project.backToTimeline()
+        project.goTo(at.start)
+        chapter.index = index
+        chapter.x = Math.max(4, Math.min(root.width - chapter.width - 4, headings + xOf(at.start) - view.contentX))
+        chapter.open()
+    }
+    ChapterPopup { id: chapter; y: -height + 40; onAboutToShow: player.pause() }
+
     // While the start of a section is dragged, the rest of the timeline stays still and only closes up afterwards.
     QtObject {
         id: edges
@@ -262,6 +275,7 @@ Rectangle {
             IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1240 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
             IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1320 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
             IconButton { visible: !project.previewing; symbol: "gps"; text: root.width >= 1320 ? qsTr("GPS") : ""; tip: qsTr("Show speed, route and elevation from a GPS file"); enabled: project.section >= 0; onClicked: gps.open = true }
+            IconButton { visible: !project.previewing && root.width >= 1350; symbol: "chapter"; text: root.width >= 1480 ? qsTr("Chapter") : ""; tip: qsTr("Begin a chapter at the playhead"); enabled: project.section >= 0; onClicked: root.addChapter() }
             Divider { visible: !project.previewing }
             IconButton { symbol: "trimStart"; text: root.width >= 980 ? qsTr("Start here") : ""; tip: qsTr("Cut everything before the playhead"); onClicked: project.trimStartHere() }
             IconButton { symbol: "trimEnd"; text: root.width >= 980 ? qsTr("End here") : ""; tip: qsTr("Cut everything after the playhead"); onClicked: project.trimEndHere() }
@@ -319,6 +333,7 @@ Rectangle {
                 width: parent.width
                 spacing: 4
                 Row { id: highlightRow; heading: qsTr("Highlights"); symbol: "highlight"; height: 22; visible: root.best.length > 0 }
+                Row { id: chaptersRow; heading: qsTr("Chapters"); symbol: "chapter"; height: 22; visible: !project.previewing && project.chapters.length > 0 }
                 Row { id: titlesRow; heading: qsTr("Titles"); symbol: "title"; height: 26 * project.titleLanes; visible: !project.previewing && project.titles.length > 0 }
                 Row { id: clipRow; heading: project.previewing ? qsTr("Clip") : qsTr("Video"); symbol: "clip"; height: 56 }
                 Row { heading: qsTr("Camera"); symbol: "view"; height: 30 }
@@ -679,6 +694,49 @@ Rectangle {
                                 radius: 4
                                 color: speech.part.off ? "transparent" : speech.hovered ? Qt.lighter(Theme.speech, 1.2) : Theme.speech
                                 border { width: speech.part.off ? 1 : 0; color: Theme.speech }
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: chaptersRow.visible ? project.chapters.length : 0
+                        Rectangle {
+                            id: flag
+                            required property int index
+                            readonly property var part: project.chapters[index] ?? ({ start: 0, seconds: 1, name: "" })
+                            property string label: qsTr("Chapter %1").arg(index + 1)
+                            x: root.xOf(part.start); y: rows.y + chaptersRow.y + 1
+                            width: Math.max(6, part.seconds * root.scaleX - 2); height: 20; radius: 3
+                            color: chapterArea.containsMouse || (chapter.visible && chapter.index === index) ? Theme.line : Theme.raised
+                            clip: true
+                            Accessible.name: label + " " + part.name
+                            Rectangle { width: 3; height: parent.height; color: Theme.accent }
+                            Label {
+                                x: 10; width: parent.width - 14; height: parent.height
+                                verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
+                                text: flag.part.name || qsTr("No name yet"); color: flag.part.name ? Theme.text : Theme.warning; font.pixelSize: 11
+                            }
+                            // Drag it to move where the chapter begins, or click it to change it.
+                            MouseArea {
+                                id: chapterArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                preventStealing: true
+                                property real pressX
+                                property real from
+                                property bool moving: false
+                                cursorShape: moving ? Qt.SizeHorCursor : Qt.PointingHandCursor
+                                onPressed: mouse => { player.pause(); root.hold(); pressX = mapToItem(sheet, mouse.x, 0).x; from = flag.part.start; moving = false }
+                                onPositionChanged: mouse => {
+                                    if (!pressed) return
+                                    const by = (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX
+                                    if (Math.abs(by * root.scaleX) > 3) moving = true
+                                    if (moving) project.setChapter(flag.index, { start: root.snap(from + by) })
+                                }
+                                onReleased: { if (!moving) root.editChapter(flag.index); moving = false }
+                                onCanceled: moving = false
+                                ToolTip.text: flag.part.name || flag.label
+                                ToolTip.visible: containsMouse && !pressed
+                                ToolTip.delay: 700
                             }
                         }
                     }

@@ -28,6 +28,8 @@
 08-projects
 06-export
 25-thumbnail
+26-publish
+27-upload
 25-photos
 # Looking things up
 04-problems

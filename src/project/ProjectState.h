@@ -6,6 +6,7 @@
 #include "project/CameraTrack.h"
 #include "project/Follow.h"
 #include "project/Music.h"
+#include "project/Publish.h"
 #include "project/Thumbnail.h"
 #include "render/Blend.h"
 #include "titles/Title.h"
@@ -81,6 +82,8 @@ struct ProjectState {
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
     CaptionStyle captions;
+    std::vector<Chapter> chapters;  // in order
+    Publish publish;
     std::optional<Thumbnail> thumbnail;
     Gps gps;                        // recorded rides, and the gauges that show them
     Bookmark place;
