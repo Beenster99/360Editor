@@ -21,7 +21,7 @@ ApplicationWindow {
         toolTipBase: Theme.raised; toolTipText: Theme.text
     }
 
-    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? (player.photo ? "25-photos" : "12-timeline") : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.riding ? "25-gps" : inspector.reading ? "25-transcript" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
+    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? (player.photo ? "25-photos" : "12-timeline") : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.riding ? "25-gps" : inspector.reading ? "25-transcript" : inspector.aided ? "27-ai" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
 
     ProjectDialogs { id: files; onHelpWanted: helpWindow.open("08-projects") }
     property bool leaving: false
@@ -40,6 +40,7 @@ ApplicationWindow {
         onHelpWanted: helpWindow.open("26-publish")
         onThumbnailWanted: { thumbnail.active = false; thumbnailDialog.open() }
         onTranscriptWanted: inspector.openTranscript()
+        onAiWanted: inspector.openAi("write")
         onChapterWanted: index => timeline.editChapter(index)
         onQueueWanted: exportQueue.open()
     }
@@ -80,6 +81,7 @@ ApplicationWindow {
                 onQueueWanted: exportQueue.open()
                 onMusicWanted: files.addMusic()
                 onTranscriptWanted: inspector.openTranscript()
+                onAiWanted: page => inspector.openAi(page)
                 onChangeWanted: timeline.editNearestCut()
                 onEvenColorsWanted: evenDialog.open()
                 onHighlightsWanted: highlightsDialog.open()
@@ -89,8 +91,9 @@ ApplicationWindow {
             }
             IconButton {
                 anchors.centerIn: parent
-                width: Math.min(implicitWidth, parent.width - 2 * Math.max(menu.width, actions.width) - 40)
-                visible: window.named !== ""
+                readonly property real room: parent.width - 2 * Math.max(menu.width, actions.width) - 40
+                width: Math.min(implicitWidth, room)
+                visible: window.named !== "" && room > 60
                 text: window.named + (project.dirty ? qsTr(" (not saved)") : "")
                 tip: qsTr("Project settings")
                 onClicked: files.settings()
@@ -170,7 +173,7 @@ ApplicationWindow {
                     }
                     Transport { Layout.fillWidth: true }
                 }
-                Inspector { id: inspector; onSubtitlesWanted: files.saveSubtitles(); onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
+                Inspector { id: inspector; onPublishWanted: publishDialog.open(); onSubtitlesWanted: files.saveSubtitles(); onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
             }
             Timeline { id: timeline; onMusicWanted: files.addMusic(); SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
         }

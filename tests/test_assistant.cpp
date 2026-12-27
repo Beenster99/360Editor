@@ -254,8 +254,8 @@ int main(int argc, char** argv) {
     check(claude.asked.size() == 2 && int(picturesOf(claude.asked[0]).size()) == unseen && picturesOf(claude.asked[1]).empty() && textsOf(claude.asked[1]).contains("red tractor"), "one question with pictures, one with words");
     check(until([&] { return !search.found()[0].toMap()["picture"].toString().isEmpty(); }), "with a picture of it");
     {
-        const QImage small = QImage::fromData(QByteArray::fromBase64(search.found()[0].toMap()["picture"].toString().section(',', 1).toLatin1()));
-        check(small.size() == QSize(320, 180), "of the right size");
+        const QImage shown = QImage::fromData(QByteArray::fromBase64(search.found()[0].toMap()["picture"].toString().section(',', 1).toLatin1()));
+        check(shown.size() == QSize(320, 180), "of the right size");
     }
     check(search.pictures() == 0, "the clips are known now");
     search.find("tractor");

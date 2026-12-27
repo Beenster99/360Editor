@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
             }
         }
         const auto first = [&](const QString& words) { return pages.search(words).value(0).toMap()["id"].toString(); };
-        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "25-transcript"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"hashtags", "26-publish"}, {"tutorial", "19-first-video"}})
+        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "25-transcript"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"hashtags", "26-publish"}, {"narration", "27-ai"}, {"tutorial", "19-first-video"}})
             check(first(words) == page, QString("a search for \"%1\" finds %2 first, not %3").arg(words, page, first(words)));
         check(pages.search("disk full")[0].toMap()["anchor"].toString() == "when-an-export-fails", "a search finds the place in the page");
         check(pages.search("qwertyuiop").isEmpty() && pages.search(" ").isEmpty(), "and nothing where there is nothing");

@@ -58,6 +58,7 @@ public:
 signals:
     void changed();
     void progressChanged();
+    void arrived();  // there is something new to look at
 
 private:
     struct Offer {

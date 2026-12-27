@@ -200,3 +200,12 @@ target_link_libraries(test_assistant PRIVATE e360_session Qt6::Test)
 e360_needs_tracker(test_assistant)
 add_test(NAME assistant COMMAND test_assistant "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(assistant PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
+# The panel for them in the real window.
+qt_add_executable(test_ai_window test_ai_window.cpp FakeServer.h "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_compile_definitions(test_ai_window PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac")
+target_link_libraries(test_ai_window PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_ai_window)
+e360_add_window(test_ai_window)
+add_test(NAME ai_window COMMAND test_ai_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(ai_window PROPERTIES FIXTURES_REQUIRED "clip;motion")

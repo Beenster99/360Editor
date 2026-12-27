@@ -11,7 +11,7 @@
 4. Look at **Before you publish** and put right what matters to you.
 5. Choose **Make the folder**.
 
-What you write is saved with your project.
+What you write is saved with your project. **Let AI write these** suggests titles, a description, tags and chapters. It needs [an account of your own](27-ai).
 
 ## Before you publish
 

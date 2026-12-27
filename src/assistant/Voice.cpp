@@ -134,6 +134,7 @@ void Voice::speak(const QString& typed) {
         QString name;
         for (const QChar c : text.left(40).simplified()) name += c.isLetterOrNumber() ? c : QChar(' ');
         name = name.simplified();
+        if (text.size() > 40 && name.contains(' ')) name = name.left(name.lastIndexOf(' '));  // no half words
         const QDir folder(m_folder.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + "/360Editor voice-over" : m_folder);
         QString file;
         for (int n = 1; file.isEmpty() || QFile::exists(file); ++n) file = folder.filePath((name.isEmpty() ? QString("Voice-over") : name) + (n > 1 ? " " + QString::number(n) : QString()) + ".mp3");

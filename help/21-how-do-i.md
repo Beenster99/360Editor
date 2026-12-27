@@ -29,6 +29,10 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Get the best parts out of an hour of riding.** Import the clips and choose **Find highlights** below the list. [More](25-highlights)
 
+**Say what I want and have it edited.** Choose **Edit by describing** in the **AI** menu. It needs an account of your own. [More](27-ai#edit-by-describing)
+
+**Find the moment where something happens.** Choose **Search your clips** in the **AI** menu and describe it. [More](27-ai#search-your-clips)
+
 **Cut out the middle of a section.** Choose **Split** where the bad part begins and again where it ends. Click the piece between and choose **Remove**.
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)
@@ -64,6 +68,8 @@ Short answers to common wishes, with a link to the page that says more.
 **Make a picture for YouTube, or save a photo from my video.** Choose **Thumbnail** at the top of the window. [More](25-thumbnail)
 
 ## Sound
+
+**Add a spoken voice.** Choose **Make a voice-over** in the **AI** menu. [More](27-ai#a-voice-over)
 
 **Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.
 

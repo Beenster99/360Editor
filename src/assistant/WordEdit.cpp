@@ -135,8 +135,9 @@ void WordEdit::onAnswer(const Claude::Answer& a) {
         const QString why = a.value["answer"].toString().trimmed();
         return say(why.isEmpty() ? tr("Nothing came of this. Try it in other words.") : why, true);
     }
-    if (m_several) return say({}, false);
-    use(0);
+    if (m_several) say({}, false);
+    else use(0);
+    emit arrived();
 }
 
 void WordEdit::use(int i) {

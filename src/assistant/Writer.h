@@ -51,6 +51,7 @@ public:
 signals:
     void changed();
     void spoken(const QString& text);
+    void arrived();  // there is something new to look at
 
 private:
     struct Moment { int section; double clip, timeline; };

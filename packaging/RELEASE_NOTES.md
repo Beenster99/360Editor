@@ -10,6 +10,8 @@
 - Publish to YouTube: write the title, description, tags and chapters, start from your own templates, and see what YouTube would refuse before you upload. You get a folder with the video, thumbnail, captions and details
 - Chapters: name the parts of your video on the timeline. They go into the YouTube description by themselves
 - Export for YouTube with one click: the size, format and quality that YouTube asks for. The app remembers it for your next video
+- Help from AI, if you want it, with a Claude account of your own: say what the video should be and get an ordinary edit, or three to compare; search your clips in words; and have titles, a description, tags and chapters written for the Publish screen. You see the price before you ask, and only small still pictures and text are sent. Everything else works without it. It is in the new **AI** menu
+- Voice-over: ElevenLabs reads your words aloud, with a key of your own, and the sound goes on the timeline
 - Titles can have a black outline
 - Photos: open many 360 photos at once, choose a view, colours and effects for each or the same for all, and export them together as JPEG or PNG, up to 8K. Or save the whole 360 photos with their new colours. A photo can go on the timeline too, with a camera move across it
 - Light copies: smaller copies of large clips, made in the background, that play and scrub smoothly. Exports always use your originals. Find them in the Clip tab

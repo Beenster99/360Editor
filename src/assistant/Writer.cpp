@@ -156,6 +156,7 @@ void Writer::send(const std::vector<Moment>& chosen, const Looker::Pictures& pic
         m_chapters = chaptersThatCount(std::move(chapters), length);
         m_written = !m_titles.isEmpty() || !m_description.isEmpty();
         say(m_written ? QString() : tr("Nothing came of this. Try it again."), !m_written);
+        if (m_written) emit arrived();
     });
     emit changed();
 }

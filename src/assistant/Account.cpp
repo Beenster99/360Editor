@@ -23,9 +23,9 @@ void Account::setKeys(std::unique_ptr<KeyStore> keys) {
 
 QVariantList Account::models() const {
     // In the order of claudeModels().
-    return {QVariantMap{{"name", tr("Best (Claude Opus)")}, {"about", tr("The best choices and the most reliable.")}},
-            QVariantMap{{"name", tr("Balanced (Claude Sonnet)")}, {"about", tr("Half the price, and nearly as good.")}},
-            QVariantMap{{"name", tr("Cheapest (Claude Haiku)")}, {"about", tr("A small part of the price. Good for searching and short texts, weaker at whole edits.")}}};
+    return {QVariantMap{{"name", tr("Best (Claude Opus)")}, {"about", tr("For whole edits. The most reliable.")}},
+            QVariantMap{{"name", tr("Balanced (Claude Sonnet)")}, {"about", tr("Half the price. Good for most videos.")}},
+            QVariantMap{{"name", tr("Cheapest (Claude Haiku)")}, {"about", tr("A small part of the price. For searching many clips, and for short texts.")}}};
 }
 
 void Account::setModel(int i) {
