@@ -10,6 +10,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
+| `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -117,6 +118,19 @@ python tools/get_tracker.py tracker
 
 Windows runs it with DirectML on any graphics card and falls back to the processor. The app looks in `tracker` beside the program, or in
 `E360_TRACKER_DIR`. `360Editor-v… clip.osv --track-test report.txt --at 20,0` follows what is 20 degrees right of the front and reports the speed.
+
+## Turning to the speaker
+
+`findSpeech` runs Silero VAD, a small model compiled into the program, on every microphone in the clip, on the processor. It skips the
+pictures. A filter first takes out rumble below 150 Hz, and loudness is evened out. The answer is one number for each tenth of a second,
+kept in the section's setting `speech.heard`, so changing the sensitivity needs no new listening.
+
+`planShots` turns stretches of speech into shots, and `directShots` turns shots into keyframes. The speaker rides on the camera, so that view keeps its
+direction in body axes, with a keyframe wherever the steadied view drifts more than 2 degrees off it. Views for silences are poses in the steadied view.
+`Project::setTrack` puts all keyframes in as one change.
+
+`360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities. In mixes of recorded voices with wind and engine
+noise it found nearly every sentence down to noise 5 dB louder than the voice, and few at 10 dB. No recording from a helmet microphone has been tried.
 
 ## Lens join
 

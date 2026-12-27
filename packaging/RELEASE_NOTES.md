@@ -4,6 +4,7 @@
 
 **New**
 
+- Turn to me when I speak: finds your voice in the clip, also in wind and engine noise, turns the view to you and sweeps back to the road, or to other views you choose, when you stop. The result is ordinary keyframes
 - Several clips in one project: import .osv files and ordinary video together, choose the parts you want and put them on one timeline
 - Speed for each section, from 0.1 to 16 times, also speeding up or slowing down on the way. The sound keeps its pitch
 - Music under the video, with volume and fades, and a volume for each section

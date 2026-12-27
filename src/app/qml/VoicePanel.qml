@@ -48,7 +48,7 @@ ColumnLayout {
                 required property int index
                 required property string modelData
                 Label { text: modelData; color: Theme.text; Layout.fillWidth: true; leftPadding: 4 }
-                IconButton { visible: voice.others.length > 1; symbol: "clear"; tip: qsTr("Remove view %1").arg(index + 1); onClicked: voice.removeOther(index) }
+                IconButton { visible: voice.others.length > 1; symbol: "clear"; implicitHeight: 28; tip: qsTr("Remove view %1").arg(index + 1); onClicked: voice.removeOther(index) }
             }
         }
         Quiet { visible: voice.others.length > 1; text: qsTr("These take turns.") }

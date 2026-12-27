@@ -131,7 +131,7 @@ static void listening(const QString& speech, const QString& folder) {
     const double loud = std::sqrt(power / double(spoken));
     for (const double noise : {0.0, 1.0, 1.4}) {  // how much louder the noise is than the voice
         std::mt19937 dice(1);
-        std::normal_distribution<double> hiss;
+        const auto hiss = [](std::mt19937& d) { double sum = -6; for (int k = 0; k < 12; ++k) sum += double(d()) / 4294967296.0; return sum; };  // the same everywhere
         double low = 0, gust = 1, aim = 1;
         std::vector<double> bed(size_t(30 * SoundFile::kRate));
         double sum = 0;
