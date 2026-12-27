@@ -5,6 +5,7 @@
 **New**
 
 - Photos: open many 360 photos at once, choose a view, colours and effects for each or the same for all, and export them together as JPEG or PNG, up to 8K. Or save the whole 360 photos with their new colours. A photo can go on the timeline too, with a camera move across it
+- Motion blur for view moves: quick turns look as smooth as from a film camera. It is in the **View** tab, for each section
 - A much larger help, with pictures: a first video step by step, every button explained, short answers to "how do I…?", what to do when something goes wrong, all keys, and a list of words. Find a topic in the contents or by searching with everyday words, and go back to where you were
 - **Help with this**, below the settings, opens the page about what you are doing
 - Suggest camera moves: the app looks all the way round your clip for riders, people and animals, and turns the view to them in between looking ahead. The result is ordinary keyframes. It runs on your own computer

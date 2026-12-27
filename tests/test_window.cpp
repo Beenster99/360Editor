@@ -509,6 +509,7 @@ int main(int argc, char** argv) {
         QTest::qWait(300);
         click("Use this view for all photos");
         QTest::qWait(300);
+        if (!find("two.jpg")) click("Show the clips");  // folded away on a small screen
         click("two.jpg");
         check(QTest::qWaitFor([&] { return player.settled() && player.title() == "two.jpg"; }, 5000) && std::abs(player.view()->fov() - fov) < 1e-6, "the other photo is a tiny planet too");
         session.photos.setFolder(QUrl::fromLocalFile(folder.filePath("photos")));
