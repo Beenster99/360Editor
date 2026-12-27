@@ -61,6 +61,21 @@ Rectangle {
     readonly property string onlyClip: project.previewing ? player.title : ""
     onOnlyClipChanged: fit()
 
+    // How sections turn into each other: a marker on every cut, and at both ends of the video.
+    readonly property int cutCount: project.previewing || !busy || project.sectionCount === 0 ? 0 : project.sectionCount + 1
+    function cutTime(cut) { return cut === project.sectionCount ? project.timelineLength : project.sections[cut]?.start ?? 0 }
+    function editCut(cut) {
+        change.cut = cut
+        const x = view.x + xOf(cutTime(cut)) - view.contentX
+        change.x = Math.max(8, Math.min(width - change.width - 8, x - change.width / 2))
+        change.open()
+    }
+    function editNearestCut() {
+        const i = project.section, part = project.sections[i]
+        if (part) editCut(project.now - part.start <= part.end - project.now ? i : i + 1)
+    }
+    ChangePopup { id: change; y: -height + 40; onAboutToShow: player.pause() }
+
     // While the start of a section is dragged, the rest of the timeline stays still and only closes up afterwards.
     QtObject {
         id: edges
@@ -346,8 +361,52 @@ Rectangle {
                             x: visible ? root.xOf(to > from ? root.blocks[to].end : root.blocks[to].start) - 2 : 0
                             y: -4; width: 4; height: parent.height + 8; radius: 2; color: "white"; z: 4
                         }
+                        // How long each change takes.
+                        Repeater {
+                            model: root.cutCount
+                            Rectangle {
+                                required property int index
+                                readonly property bool last: index === project.sectionCount
+                                readonly property real half: last ? project.fadeHalf : project.sections[index]?.half ?? 0
+                                visible: half > 0 && !edges.held
+                                x: root.xOf(root.cutTime(index) - (index === 0 ? 0 : half)); width: (index === 0 || last ? 1 : 2) * half * root.scaleX
+                                height: parent.height; radius: 3
+                                color: "white"; opacity: 0.22
+                            }
+                        }
                         TrimHandle { label: qsTr("Drag to trim the start") }
                         TrimHandle { atEnd: true; label: qsTr("Drag to trim the end") }
+                        Repeater {
+                            model: root.cutCount
+                            AbstractButton {
+                                id: marker
+                                required property int index
+                                readonly property int kind: index === project.sectionCount ? (project.fadeOut > 0 ? 2 : 0) : (project.sections[index]?.half ?? 0) > 0 ? project.sections[index].entrance : 0
+                                readonly property string label: index === 0 ? qsTr("How the video starts") : index === project.sectionCount ? qsTr("How the video ends") : qsTr("Transition from section %1 to %2").arg(index).arg(index + 1)
+                                visible: !edges.held && slot.to < 0
+                                x: root.xOf(root.cutTime(index)) - width / 2
+                                y: parent.height - height + 3
+                                z: 5
+                                width: 22; height: 22
+                                Accessible.name: label
+                                onClicked: root.editCut(index)
+                                ToolTip.text: label
+                                ToolTip.visible: hovered && !change.visible
+                                ToolTip.delay: 500
+                                background: Rectangle {
+                                    radius: 11
+                                    color: marker.hovered || (change.visible && change.cut === marker.index) ? "white" : marker.kind ? Theme.accent : Theme.raised
+                                    border { width: 1.5; color: marker.kind ? Theme.window : Theme.quiet }
+                                }
+                                contentItem: Item {
+                                    Icon {
+                                        anchors.centerIn: parent; width: 14; height: 14
+                                        name: ["add", "dissolve", "fade", "fade", "wipe"][marker.kind]
+                                        color: marker.hovered || marker.kind || (change.visible && change.cut === marker.index) ? "#0b1a2b" : Theme.text
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     Item {

@@ -1,5 +1,6 @@
 #include "project/Project.h"
 
+#include <QJsonDocument>
 #include <QFile>
 #include <QGuiApplication>
 #include <QImage>
@@ -268,11 +269,29 @@ static void testFile() {
         many.media[1].trimStart = 3;
         many.media[2].clip = third;
         many.sections = {tracked, many.media[1], s};
+        many.sections[1].entrance = Blend::Wipe;
+        many.sections[1].entranceSeconds = 0.6;
+        many.sections[2].entrance = Blend::Dissolve;
+        many.fadeOut = 1.5;
         const QString several = dir.filePath("new/several.360project");
         check(saveProject(several, many, error), "saves several clips");
         back = loadProject(several, error);
         check(back && *back == many, "several clips come back the same");
         check(missingClip(many).isEmpty(), "nothing is missing");
+        // A single clip needs the newer format only when it uses something of it.
+        const QString lone = dir.filePath("new/lone.360project");
+        const auto formatOf = [&](const ProjectState& state) {
+            check(saveProject(lone, state, error), "saves one clip");
+            back = loadProject(lone, error);
+            check(back && *back == state, "one clip comes back the same");
+            QFile f(lone);
+            return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll())["format"].toInt() : 0;
+        };
+        ProjectState one = alone(s);
+        one.media[0].clip = s.clip;
+        check(formatOf(one) < 3, "older versions can open a plain clip");
+        one.fadeOut = 0.5;
+        check(formatOf(one) == 3, "but not one that fades out");
         // Two of them moved to another folder: showing where one is finds the other.
         check(QDir(dir.path()).mkdir("moved") && QFile::rename(second, dir.filePath("moved/second.mp4")) &&
                   QFile::rename(third, dir.filePath("moved/third.mp4")), "move");

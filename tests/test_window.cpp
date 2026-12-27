@@ -218,6 +218,35 @@ int main(int argc, char** argv) {
         project.undo();
         QTest::qWait(1100);
 
+        // The marker on a cut opens the ways to get from one section to the next.
+        click("Transition from section 1 to 2");
+        click("Dissolve");
+        check(project.joint(1).both(), "the marker sets a dissolve");
+        const QRectF choices = box(need("Play it"));
+        check(QRectF(0, 0, window->width(), window->height()).contains(choices), "the choices fit in the window");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::qWait(300);
+        check(!find("Dissolve") && project.joint(1).both(), "Escape closes the choices and keeps the change");
+        click("How the video ends");
+        click("Fade out to black");
+        check(project.fadeHalf() > 0, "and one at the end");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::qWait(300);
+        project.goTo(0);
+        QTest::qWait(300);
+        click("Edit");
+        click("Transition at the nearest cut…");
+        check(find("Fade in from black") != nullptr, "the menu opens the same choices");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::qWait(300);
+        project.undo();
+        check(QTest::qWaitFor([&] { return !player.loading(); }, 5000), "undo arrives");
+        project.undo();
+        check(!project.joint(1).both() && project.fadeOut() == 0, QString("undo: %1 s at the cut, %2 s at the end").arg(project.joint(1).half).arg(project.fadeOut()));
+        project.goTo(project.timelineLength());
+        check(shows(other), "back at the end");
+        QTest::qWait(300);
+
         QQuickItem* second = need("Section 2");
         drag(middle(second), middle(need("Section 1")) - QPoint(120, 0));
         check(project.sections()[0].toMap()["name"].toString() == other, "dragging a section changes the order");

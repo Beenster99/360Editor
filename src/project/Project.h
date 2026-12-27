@@ -48,6 +48,7 @@ class Project : public QObject {
     Q_PROPERTY(int section READ sectionIndex NOTIFY changed)  // where the playhead is, or -1 while looking at a clip
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
     Q_PROPERTY(double fadeOut READ fadeOut WRITE setFadeOut NOTIFY changed)
+    Q_PROPERTY(double fadeHalf READ fadeHalf NOTIFY changed)  // as long as it fits
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
@@ -142,6 +143,7 @@ public:
     Q_INVOKABLE void setAllEntrances(int kind, double seconds);  // at every cut
     double fadeOut() const { return m_state.fadeOut; }
     void setFadeOut(double seconds);
+    double fadeHalf() const { return joint(sectionCount()).half; }
     // The change between section - 1 and section, as far as the sections are long enough for it.
     Joint joint(int section) const;
     // How the picture at the playhead is mixed, and with which section's (-1 for none).

@@ -10,6 +10,7 @@ MenuBar {
     signal saveWanted()
     signal saveAsWanted()
     signal exportWanted()
+    signal changeWanted()
     signal helpWanted(string page)
     signal quitWanted()
 
@@ -62,6 +63,7 @@ MenuBar {
         Action { text: qsTr("Remove keyframe"); shortcut: "Delete"; enabled: project.currentKey >= 0; onTriggered: project.removeKeyframe(project.currentKey) }
         Line {}
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
+        Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: root.changeWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
         Line {}
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }

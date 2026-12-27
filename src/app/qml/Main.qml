@@ -55,6 +55,7 @@ ApplicationWindow {
                 onSaveWanted: files.save()
                 onSaveAsWanted: files.saveAs()
                 onExportWanted: exportDialog.open()
+                onChangeWanted: timeline.editNearestCut()
                 onHelpWanted: page => window.showHelp(page)
                 onQuitWanted: window.close()
             }
@@ -144,7 +145,7 @@ ApplicationWindow {
                 }
                 Inspector { id: inspector; view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
             }
-            Timeline { SplitView.preferredHeight: 232; SplitView.minimumHeight: 140 }
+            Timeline { id: timeline; SplitView.preferredHeight: 232; SplitView.minimumHeight: 140 }
         }
     }
 }

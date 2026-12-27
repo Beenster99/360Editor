@@ -1,0 +1,95 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "."
+
+// How one section turns into the next, or how the video begins or ends. `cut` counts the cuts: 0 is the start of
+// the video, and one past the last section is its end.
+Popup {
+    id: root
+    property int cut: -1
+    readonly property bool first: cut === 0
+    readonly property bool last: cut > 0 && cut === project.sectionCount
+    readonly property var section: project.sections[cut] ?? null
+    readonly property int kind: last ? (project.fadeOut > 0 ? 2 : 0) : section ? (first && section.entrance !== 2 && section.entrance !== 3 ? 0 : section.entrance) : 0
+    readonly property real seconds: last ? project.fadeOut : section?.entranceSeconds ?? 1
+    readonly property real cutTime: last ? project.timelineLength : section?.start ?? 0
+    // How long it really takes: a section gives at most half of itself.
+    readonly property real fitting: last ? project.fadeHalf : first ? section?.half ?? 0 : 2 * (section?.half ?? 0)
+
+    // `kind` is an e360::Blend.
+    readonly property var choices: first ? [
+        { kind: 0, name: qsTr("Start at once"), symbol: "cut" },
+        { kind: 2, name: qsTr("Fade in from black"), symbol: "fade" },
+        { kind: 3, name: qsTr("Fade in from white"), symbol: "fade" }
+    ] : last ? [
+        { kind: 0, name: qsTr("End at once"), symbol: "cut" },
+        { kind: 2, name: qsTr("Fade out to black"), symbol: "fade" }
+    ] : [
+        { kind: 0, name: qsTr("Straight cut"), symbol: "cut" },
+        { kind: 1, name: qsTr("Dissolve"), symbol: "dissolve" },
+        { kind: 4, name: qsTr("Wipe"), symbol: "wipe" },
+        { kind: 2, name: qsTr("Through black"), symbol: "fade" },
+        { kind: 3, name: qsTr("Through white"), symbol: "fade" }
+    ]
+    function choose(kind) { last ? project.fadeOut = kind ? 1 : 0 : project.setEntrance(cut, kind, seconds) }
+    function setSeconds(s) { last ? project.fadeOut = s : project.setEntrance(cut, kind, s) }
+    function play() {
+        player.pause()
+        project.goTo(Math.max(0, cutTime - (first ? 0 : fitting) - 0.7))
+        player.play()
+    }
+
+    padding: 14
+    width: 250
+    background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 8 }
+    contentItem: ColumnLayout {
+        spacing: 4
+        Label {
+            text: root.first ? qsTr("How the video starts") : root.last ? qsTr("How the video ends") : qsTr("From section %1 to %2").arg(root.cut).arg(root.cut + 1)
+            color: Theme.text; font { pixelSize: 13; bold: true }
+            Layout.bottomMargin: 4
+        }
+        Repeater {
+            model: root.choices
+            AbstractButton {
+                id: choice
+                required property var modelData
+                text: modelData.name
+                checked: root.kind === modelData.kind
+                Accessible.role: Accessible.RadioButton
+                Layout.fillWidth: true
+                implicitHeight: 32
+                onClicked: root.choose(modelData.kind)
+                background: Rectangle { radius: 5; color: choice.checked ? Theme.clip : choice.hovered ? Theme.line : "transparent"; border { width: choice.visualFocus ? 2 : 0; color: Theme.accent } }
+                contentItem: RowLayout {
+                    spacing: 10
+                    Icon { name: choice.modelData.symbol; Layout.leftMargin: 8; Layout.preferredWidth: 20; Layout.preferredHeight: 20 }
+                    Label { text: choice.text; color: Theme.text; font.pixelSize: 13; Layout.fillWidth: true }
+                    Icon { visible: choice.checked; name: "tick"; Layout.rightMargin: 8; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
+                }
+            }
+        }
+        LabelledSlider {
+            visible: root.kind !== 0
+            label: qsTr("Length"); unit: qsTr(" s"); decimals: 1
+            from: 0.2; to: 4
+            value: root.seconds
+            onMoved: v => root.setSeconds(Math.round(v * 10) / 10)
+            Layout.fillWidth: true; Layout.topMargin: 8
+        }
+        Label {
+            visible: root.kind !== 0 && root.fitting < root.seconds - 0.05
+            text: qsTr("Takes %1 s here, because a section is short.").arg(root.fitting.toFixed(1))
+            color: Theme.warning; font.pixelSize: 12; wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        }
+        PushButton { text: qsTr("Play it"); onClicked: root.play(); Layout.fillWidth: true; Layout.topMargin: 8 }
+        PushButton {
+            visible: !root.first && !root.last && project.sectionCount > 2
+            text: qsTr("Use for every cut")
+            onClicked: project.setAllEntrances(root.kind, root.seconds)
+            Layout.fillWidth: true
+        }
+    }
+}

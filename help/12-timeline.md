@@ -31,6 +31,26 @@ Each block is a section of a clip.
 
 In a small window, **Split** and **Remove** show only their pictures: two arrows with a line between them, and a bin. Both are in the **Edit** menu too.
 
+## Transitions and fades
+
+There is a round marker on every cut, at the very start and at the very end. Click one to choose what happens there.
+
+| Choice | What you see |
+| --- | --- |
+| Straight cut | The next section starts at once |
+| Dissolve | One picture turns into the other |
+| Wipe | The next picture is uncovered from the left |
+| Through black, Through white | The picture fades away, and the next one appears |
+| Fade in, Fade out | The same, at the start and the end of the video |
+
+Drag **Length** to make it quicker or slower. **Play it** shows it. **Use for every cut** gives all cuts the same transition.
+
+The light band on the timeline shows how long the change takes. Half of it comes before the cut and half after, so nothing on the timeline moves. The sound changes over with the picture.
+
+A dissolve or a wipe shows both clips at once, so it uses a little of what you filmed outside the trim. If there is nothing left there, the first or last picture stands still for that moment. Trim the clip a little shorter to avoid that.
+
+The same choices are in the **Edit** menu, under **Transition at the nearest cut**.
+
 ## Settings belong to a section
 
 The settings on the right are for the section the playhead is in. Its name is above the tabs. Each section has its own view, keyframes, tracking, stabilisation and colour, so changing one leaves the others alone. The picture shape is the same for the whole video.
