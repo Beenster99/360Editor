@@ -16,6 +16,10 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 
 - **Axes.** Body: +X right, +Y forward, +Z up. Lens: +x image right, +y image down, +z out of the glass.
 - **Pictures** are always NV12 or P010, with one `Picture` per lens. `SphereModel::lens[i]` describes `FrameSet::picture[i]`.
+- **Where pictures live.** `ClipReader` gives pictures in system memory unless `ReaderOptions::keepOnCard` is set, as the
+  player does. Then they are shared Direct3D textures (`GpuPool`) and `PictureTextures` loads them for `view.frag`.
+  `Picture::plane()` works either way, but is slow for a picture on the card.
+- **Sound leads.** `PlayClock` follows what the speakers are playing. Each sample has a fixed place in the clip (`SoundQueue`).
 - **Time** is seconds from the start of the clip, as `double`. A frame is found by its time, never by counting.
 - **One renderer.** Export must draw with `view.frag` and `makeUniforms`, so it matches the preview.
 - **Original files are read only.** Never write beside them without asking.
@@ -44,6 +48,7 @@ the picture into NV12 on the graphics card, encode. It has its own `ClipReader` 
 system memory. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is 8-bit BT.709.
 
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
+Add `--export-h264` for H.264.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
 
 ## Build
@@ -59,6 +64,7 @@ cmake --build build
 QSG_RHI_BACKEND=opengl xvfb-run -a ctest --test-dir build --output-on-failure
 ```
 
+To measure playback: `360Editor-v… clip.osv --speed-test report.txt` (about 25 seconds; a window opens).
 To see a window without a screen: `360Editor-v… clip.osv --screenshot out.png --after 3`.
 
 Tests use a synthetic clip from `tools/make_test_osv.py`: a sphere coloured by direction, so any view has a known answer.

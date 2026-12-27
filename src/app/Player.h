@@ -2,6 +2,7 @@
 #pragma once
 
 #include "app/AudioOut.h"
+#include "app/PlayClock.h"
 #include "media/ClipReader.h"
 #include "media/Stabilizer.h"
 #include "render/SphereView.h"
@@ -94,6 +95,14 @@ public:
     const StabilizeSettings& stabilizeSettings() const { return m_stabilize; }
     void setStabilizeSettings(const StabilizeSettings& s);
 
+    // How playback has gone since the clip was opened, for the speed test.
+    struct Health {
+        int shown = 0, skipped = 0, stalls = 0;
+        bool sound = false;       // a sound device is playing
+        double soundOffset = 0;   // furthest the picture has been from the sound, in seconds
+    };
+    const Health& health() const { return m_health; }
+
 signals:
     void viewChanged();
     void clipChanged();
@@ -115,15 +124,19 @@ private:
     void onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QString& error);
     void tick();
     void present(const FrameSet& f);
-    double clock() const;
+    double clock() const { return m_clock.at(wall()); }
+    double wall() const { return double(m_elapsed.nsecsElapsed()) / 1e9; }
     void startClock(double from);
     void stopClock();
+    void moveSound();
 
     QPointer<SphereView> m_view;
     std::unique_ptr<DecodeThread> m_thread;
     AudioOut m_audio;
     QTimer m_timer;
     QElapsedTimer m_elapsed;
+    PlayClock m_clock;
+    Health m_health;
     std::shared_ptr<const ClipInfo> m_clip;
     std::filesystem::path m_path;
     std::optional<std::filesystem::path> m_proxy;
@@ -133,8 +146,7 @@ private:
     QThreadPool m_motionPool;
     std::filesystem::path m_motionPath;  // the clip m_stabilizer belongs to, or is being read for
     QString m_error;
-    double m_position = 0, m_clockBase = 0, m_volume = 1, m_reopenAt = 0;
-    double m_soundEnd = -1;  // when the sound queued so far runs out, -1 before the first
+    double m_position = 0, m_volume = 1, m_reopenAt = 0;
     int m_job = 0;
     bool m_loading = false, m_playing = false, m_clockRunning = false, m_waitingFrame = false;
     bool m_readingMotion = false;
