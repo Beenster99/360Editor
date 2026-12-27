@@ -34,7 +34,7 @@ static QRectF box(const QString& words) {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures"), 2;
+    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv]"), 2;
     before = qInstallMessageHandler(listen);
     out = QDir(argv[4]);
     app.setOrganizationName("360Editor-test");
@@ -180,6 +180,27 @@ int main(int argc, char** argv) {
     QTest::qWait(500);
     const QRectF name = box("Export video");
     save(grab({name.left() - 40, name.top() - 40, 540, 590}), "export");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(300);
+
+    // A ride where something happens, looked through for real. Set E360_TRACKER_DIR.
+    if (argc > 5) {
+        project.create("16:9", 2160, 0);
+        project.open(QUrl::fromLocalFile(argv[5]));
+        settle();
+        QTest::qWaitFor([&] { return session.highlights.ready(); }, 20000);
+        session.highlights.set("each", 5);
+        session.highlights.set("together", 40);
+        click("Find highlights…");
+        click("Find the best moments");
+        QTest::qWaitFor([&] { return !session.highlights.running(); }, 300000);
+        QTest::qWait(4000);  // its small pictures
+        const QRectF title = box("Find highlights"), foot = box("Put them on the timeline");
+        save(grab({title.left() - 20, title.top() - 20, 762, foot.bottom() - title.top() + 42}), "highlights");
+        click("Watch this moment in its clip");
+        settle();
+        save(grab(), "highlights-row");
+    }
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;
 }

@@ -19,6 +19,7 @@ MenuBar {
     signal changeWanted()
     signal moveWanted()
     signal evenColorsWanted()
+    signal highlightsWanted()
     signal helpWanted(string page)
     signal quitWanted()
 
@@ -102,6 +103,7 @@ MenuBar {
         Line {}
         Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.changeWanted() }
         Action { text: qsTr("Even out colour across clips…"); enabled: colors.clipCount > 1; onTriggered: editing.afterwards = () => root.evenColorsWanted() }
+        Action { text: qsTr("Find highlights…"); enabled: highlights.ready || highlights.running; onTriggered: editing.afterwards = () => root.highlightsWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
         Line {}
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }

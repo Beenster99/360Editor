@@ -10,8 +10,7 @@ namespace {
 constexpr double kDeg = std::numbers::pi / 180;
 constexpr int kWindows = 6;
 constexpr double kFov = 78, kTilt = -6;
-constexpr double kGone = 2.1;      // seconds unseen before it counts as someone else
-constexpr double kLeastSeen = 2.5; // seconds
+constexpr double kGone = 2.1;
 constexpr double kSmallest = 2.5;  // degrees; anything smaller is only a dot in the picture
 
 Rotation turned(double yaw, double pitch) {
@@ -60,12 +59,14 @@ std::vector<Seen> Lookout::look(ThingFinder& finder, const ClipInfo& clip, const
     return out;
 }
 
+Lookout::Lookout(double every) : m_gone(std::max(kGone, 1.3 * every)) {}
+
 void Lookout::add(double time, std::vector<Seen> seen) {
     struct Pair { double off; size_t subject, seen; };
     std::vector<Pair> pairs;
     for (size_t i = 0; i < m_all.size(); ++i) {
         const Subject& s = m_all[i];
-        if (time - s.end() > kGone) continue;
+        if (time - s.end() > m_gone) continue;
         // Where it should be by now, if it goes on the same way.
         const auto& last = s.points.back();
         Direction at = last.direction;
@@ -98,10 +99,10 @@ void Lookout::add(double time, std::vector<Seen> seen) {
         if (!taken[k]) m_all.push_back({seen[k].kind, {{time, seen[k].body, seen[k].size}}, {seen[k].sure}});
 }
 
-std::vector<Subject> Lookout::subjects() const {
+std::vector<Subject> Lookout::subjects(double least) const {
     std::vector<Subject> out;
     for (const Subject& s : m_all) {
-        if (s.end() - s.start() < kLeastSeen) continue;
+        if (s.end() - s.start() < least) continue;
         // Rocks and bushes now and then look a little like an animal.
         double sure = 0;
         for (double v : s.sure) sure += v / double(s.sure.size());

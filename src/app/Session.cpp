@@ -88,6 +88,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("tracker", &tracker);
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
+    context->setContextProperty("highlights", &highlights);
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
 }

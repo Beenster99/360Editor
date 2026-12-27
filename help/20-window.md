@@ -35,6 +35,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | Button | What it does |
 | --- | --- |
 | **Import** | Adds clips to choose from |
+| **Find highlights** | Below the list. [Picks the best moments](25-highlights) of your clips |
 | The arrow | Folds the list away, and shows it again |
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |

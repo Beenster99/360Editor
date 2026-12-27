@@ -1,6 +1,7 @@
 #include "app/Help.h"
 #include "app/Session.h"
 #include "app/SpeedTest.h"
+#include "highlights/HighlightTest.h"
 #include "speech/SpeechTest.h"
 #include "track/TrackTest.h"
 
@@ -46,12 +47,15 @@ int main(int argc, char** argv) {
     const QCommandLineOption speechTest("speech-test", "Find speech in the sound of the files, write where it is to <file> and quit.", "file");
     const QCommandLineOption shape("export-shape", "The --export shape, instead of the project's: 16:9, 9:16, 1:1 or 360.", "name");
     const QCommandLineOption handOver("hand-over", "Make a folder for another editor inside <folder>, with the --export-format, and quit.", "folder");
-    args.addOptions({handOver, shape, format, speechTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
+    const QCommandLineOption highlightTest("highlight-test", "Find the best moments of the clips, write where they are to <file> and quit.", "file");
+    args.addOptions({handOver, shape, format, speechTest, highlightTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
 
     if (args.isSet(speechTest)) return e360::runSpeechTest(args.positionalArguments(), args.value(speechTest));
+
+    if (args.isSet(highlightTest)) return e360::runHighlightTest(args.positionalArguments(), args.value(highlightTest), args.isSet(processor));
 
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
     e360::Session session;
@@ -61,6 +65,8 @@ int main(int argc, char** argv) {
     e360::Tracker& tracker = session.tracker;
     tracker.useProcessor(args.isSet(processor));
     session.reframe.useProcessor(args.isSet(processor));
+    session.highlights.useProcessor(args.isSet(processor));
+    session.highlights.keepIn(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/seen");
     e360::Help pages;
     QQmlApplicationEngine engine;
     session.give(engine.rootContext());

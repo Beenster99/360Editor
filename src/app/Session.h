@@ -4,6 +4,7 @@
 #include "app/Player.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
+#include "highlights/Highlights.h"
 #include "project/Project.h"
 #include "project/Recent.h"
 #include "project/Recovery.h"
@@ -32,6 +33,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    Highlights highlights{&player, &project};
     TravelView travel{&player, &project};
 
     void give(QQmlContext* context);  // under the names the window knows

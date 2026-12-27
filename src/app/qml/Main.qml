@@ -33,6 +33,7 @@ ApplicationWindow {
     }
     HelpWindow { id: helpWindow; palette: window.palette }
     EvenColorsDialog { id: evenDialog; onHelpWanted: helpWindow.open("11-colour") }
+    HighlightsDialog { id: highlightsDialog; onHelpWanted: helpWindow.open("25-highlights") }
     ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export"); onQueueWanted: exportQueue.open() }
     ExportQueue { id: exportQueue; onHelpWanted: helpWindow.open("06-export#the-queue"); onQuitWanted: window.close() }
 
@@ -65,6 +66,7 @@ ApplicationWindow {
                 onMusicWanted: files.addMusic()
                 onChangeWanted: timeline.editNearestCut()
                 onEvenColorsWanted: evenDialog.open()
+                onHighlightsWanted: highlightsDialog.open()
                 onMoveWanted: timeline.editMove(project.moveKey)
                 onHelpWanted: page => window.showHelp(page)
                 onQuitWanted: window.close()
@@ -105,7 +107,7 @@ ApplicationWindow {
                 spacing: 0
                 SplitView.fillHeight: true
                 SplitView.minimumHeight: 260
-                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips() }
+                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open() }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
