@@ -145,6 +145,17 @@ CameraPose FollowCamera::at(double time) const {
     return pose;
 }
 
+Sweep FollowCamera::sweep(double time, double from, double to) const {
+    const CameraPose here = at(time), under = m_track.at(time);
+    const double free = 1 - hold(time);
+    Sweep s = m_track.sweep(time, from, to);
+    for (CameraPose* p : {&s.open, &s.close}) {
+        p->yaw = here.yaw + free * std::remainder(p->yaw - under.yaw, 360.0);
+        p->pitch = std::clamp(here.pitch + free * (p->pitch - under.pitch), -90.0, 90.0);
+    }
+    return s;
+}
+
 void FollowCamera::frame(const CameraPose& pose, double time, double& pan, double& tilt) const {
     const Aim aim = subject(time);
     const auto m = poseMatrix({aim.yaw, aim.pitch}), to = poseMatrix({pose.yaw, pose.pitch});

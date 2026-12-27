@@ -117,6 +117,13 @@ e360_needs_tracker(test_effects)
 add_test(NAME effects COMMAND test_effects "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(effects PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# What moving the view does to the picture. Needs a display.
+qt_add_executable(test_moves test_moves.cpp)
+target_link_libraries(test_moves PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_moves)
+add_test(NAME moves COMMAND test_moves "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(moves PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
 # Suggested camera moves, with the real model from tools/get_tracker.py. Needs a display.
 qt_add_executable(test_reframe test_reframe.cpp)
 target_compile_definitions(test_reframe PRIVATE E360_STREET_PHOTO="${CMAKE_CURRENT_SOURCE_DIR}/data/street.jpg")
