@@ -3,6 +3,7 @@
 
 #include "media/ClipReader.h"
 #include "media/Stabilizer.h"
+#include "render/Shadow.h"
 
 #include <QSize>
 #include <memory>
@@ -30,6 +31,7 @@ struct InBetween {
     Rotation bodyFromView = kNoRotation;  // at that frame
     double part = 0;                      // how far on the way to it
     std::shared_ptr<MotionFinder> finder;
+    ShadowSettings shadow = {};           // at that frame
 };
 
 }  // namespace e360

@@ -132,7 +132,7 @@ struct Worker {
             rendererSize = size * fine;
         }
         QByteArray pixels;
-        const Layer layer{std::move(clip), {0, {loaded.picture, nullptr}}, photo.pose, kNoRotation, {}, photo.look, photo.effects};
+        const Layer layer{std::move(clip), {0, {loaded.picture, nullptr}}, photo.pose, kNoRotation, {}, photo.look, photo.effects, {}, photo.shadow};
         if (!renderer || !renderer->draw(layer, nullptr, Mix{}, {}, pixels, why)) {
             renderer.reset();
             error = QString::fromStdString(why);

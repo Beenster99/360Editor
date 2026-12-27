@@ -5,6 +5,7 @@
 #include "media/Stabilizer.h"
 #include "render/Framing.h"
 #include "render/LensJoin.h"
+#include "render/Shadow.h"
 
 namespace e360 {
 
@@ -62,8 +63,11 @@ struct ViewUniforms {
     float join[JoinFix::kSteps][4];
     float endToBody[16];
     float end[4];
+    float boxFromBody[16];
+    float shadow[4];
+    float shadowReach[4];
 };
-static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3 + sizeof(JoinFix) + 64 + 16);
+static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3 + sizeof(JoinFix) + 64 + 16 + 64 + 32);
 
 // `bodyFromView` is Stabilizer::bodyFromView at the picture's time; leave it out for no stabilisation.
 // `lookSize` is LookTexture::size.
@@ -81,6 +85,11 @@ void addSweep(ViewUniforms& u, const Sweep& sweep, int outWidth, int outHeight, 
 double joinReach(const ClipInfo& clip);
 // Draws the strip that JoinFinder reads instead of a view. Only when joinReach is not 0.
 ViewUniforms makeJoinUniforms(const ClipInfo& clip, const Picture& picture);
+
+// Draws what ShadowFinder looks at instead of a view, for a square picture of ShadowFinder::kSize pixels.
+ViewUniforms makeBoxUniforms(const ClipInfo& clip, const Picture& picture, const ShadowBox& box, const JoinFix* join);
+// Takes the shadow out of a view. `found` goes with the box in `settings`; its cover is the texture at binding 7.
+void addShadow(ViewUniforms& u, const ShadowSettings& settings, const ShadowFinder::Shadow& found);
 
 // Row-major rotation taking camera axes to body axes.
 std::array<double, 9> poseMatrix(const CameraPose& pose);

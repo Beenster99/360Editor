@@ -307,6 +307,19 @@ not on the clip's own pictures: that is far fewer pixels, and it follows any way
 It keeps state, so the past is dropped at a cut, a jump or a change of size, and drawing the same picture twice counts once. Don't call
 a uniform `noise` or `step`: those are GLSL functions, get renamed for OpenGL, and then read as 0.
 
+### Shadows
+
+A shadow keeps its direction in the world, as the sun does. So a mark (`shadow.marks` in a section's settings: time, angles and size of
+a box) is kept in the world that `Stabilizer` knows, or in the body's axes for a clip without motion data. `ShadowMarker` makes marks
+from a box dragged in the preview; `shadowAt` gives the box for one picture.
+
+`ShadowPass` works as `JoinPass` does, and both use `Glimpse` to draw a small picture and read it back: here of the box and what is
+round it. `ShadowFinder` parts dark from light, keeps the patches that belong to the box, and works out what share of the light is
+missing from the ground just inside the edge against that just outside. It looks at the mean of the last moments, in which moving
+ground blurs and the shadow does not. When the dark runs out of the box on more than one side, or is hardly darker, it changes nothing.
+`view.frag` then gives the light back before the look is applied (`lit`). While playing, a picture is drawn with what was found in the
+one before; an export waits for each picture's own.
+
 ## Export
 
 `Exporter` copies everything an export needs when it joins the queue, then `runExport` works alone: decode, draw with `view.frag`, turn

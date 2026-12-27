@@ -20,7 +20,7 @@ public:
             m_pipelines = {};
             m_over.reset();
             m_layers = std::make_unique<LayerPair>(m_rhi);
-            for (int i = 0; i < 2; ++i) (*m_layers)[i].onJoinFound([this] { update(); });
+            for (int i = 0; i < 2; ++i) (*m_layers)[i].onFound([this] { update(); });
         }
         if (m_pipelines) return;
         m_pipelines = LayerPainter::pipelines(m_rhi, (*m_layers)[0], renderTarget()->renderPassDescriptor(), renderTarget()->sampleCount());
@@ -33,9 +33,9 @@ public:
         m_routes = view->routes();
         m_mix = view->mix();
         m_overlays = view->overlays();
-        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look(), view->effects(), view->framing(), view->sweep());
+        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look(), view->effects(), view->framing(), view->shadow(), view->sweep());
         const Beside& b = view->beside();
-        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look, b.effects, b.framing, b.sweep);
+        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look, b.effects, b.framing, b.shadow, b.sweep);
         if (!m_two) m_other = {};
     }
 
@@ -70,9 +70,9 @@ public:
 private:
     static bool fill(Layer& layer, const std::shared_ptr<const Shown>& shown, const CameraPose& pose, const Rotation& bodyFromView,
                      const JoinSettings& join, const std::shared_ptr<const Cube>& look, const EffectSettings& effects, const Framing& framing,
-                     const std::optional<Sweep>& sweep) {
+                     const ShadowSettings& shadow, const std::optional<Sweep>& sweep) {
         if (!shown || !shown->frames.picture[0]) return false;
-        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look, effects, framing, sweep};
+        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look, effects, framing, shadow, sweep};
         return true;
     }
 
@@ -155,6 +155,12 @@ void SphereView::setLook(std::shared_ptr<const Cube> cube) {
 void SphereView::setEffects(const EffectSettings& s) {
     if (s == m_effects) return;
     m_effects = s;
+    update();
+}
+
+void SphereView::setShadow(const ShadowSettings& s) {
+    if (s == m_shadow) return;
+    m_shadow = s;
     update();
 }
 

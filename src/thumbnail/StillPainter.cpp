@@ -59,6 +59,7 @@ QImage StillPainter::draw(Still& still, std::string& error) {
     // For 360 footage the pose has it already.
     if (s->info->projection == Projection::Flat) layer.framing = still.part.framing;
     layer.effects = still.part.effects;
+    layer.shadow = shadowAt(still.part.shadows, still.part.shadowStrength, still.part.stabilizer.get(), frame.time);
     std::vector<Overlay> words;
     for (const Title& t : still.words)
         if (Overlay o = drawTitle(t, still.size); o.image) words.push_back(std::move(o));

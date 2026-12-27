@@ -6,6 +6,7 @@
 
 - Clean up the sound of a clip: take out wind and keep voices and the engine, or keep only voices. In the **Sound** tab. It runs on your own computer
 - Take the noise out of clips filmed in poor light. In the **Effects** tab
+- Take your own shadow, or that of the camera's stick, out of a 360 clip: drag a box round it once. In the **Effects** tab
 - Transcript: the app writes down what is said in your clips, in English. Click a word to go there, choose words and cut them from the video, and correct what it misheard. It runs on your own computer, after a one-time download of 661 MB
 - Captions made from the transcript. They follow every edit, in the look you choose, and can be saved as an .srt subtitle file for YouTube
 - Make a thumbnail for YouTube: choose a moment, or one that the app suggests, turn the 360 view to its best angle, add bold words and stronger colours, and save it at 3840 × 2160. Keep your looks as a style for the next video

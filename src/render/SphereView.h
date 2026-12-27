@@ -35,6 +35,7 @@ struct Beside {
     std::shared_ptr<const Cube> look;
     EffectSettings effects;
     Framing framing;
+    ShadowSettings shadow = {};
     std::optional<Sweep> sweep = {};
 };
 
@@ -77,6 +78,8 @@ public:
     const std::shared_ptr<const Cube>& look() const { return m_look; }
     void setEffects(const EffectSettings& s);
     const EffectSettings& effects() const { return m_effects; }
+    void setShadow(const ShadowSettings& s);  // for the picture being shown
+    const ShadowSettings& shadow() const { return m_shadow; }
     // On top of the pose, for the picture shape that shows.
     void setFraming(const Framing& f);
     const Framing& framing() const { return m_framing; }
@@ -113,6 +116,7 @@ private:
     JoinSettings m_join;
     std::shared_ptr<const Cube> m_look;
     EffectSettings m_effects;
+    ShadowSettings m_shadow;
     Framing m_framing;
     std::optional<Sweep> m_sweep;
     std::shared_ptr<const Shown> m_shown;

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "app/Player.h"
+#include "app/ShadowMarker.h"
 #include "beat/Rhythm.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
@@ -42,6 +43,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    ShadowMarker shadow{&player, &project};
     ThumbnailMaker thumbnail{&project};
     LightCopies light{&player, &project};
     Highlights highlights{&player, &project};

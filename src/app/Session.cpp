@@ -120,6 +120,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("rhythm", &rhythm);
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
+    context->setContextProperty("shadow", &shadow);
     context->setContextProperty("transcript", &transcript);
     context->setContextProperty("publish", &publish);
     context->setContextProperty("youtube", &youtube);
@@ -211,7 +212,7 @@ void Session::showMix() {
         const double w = pace.watched(t), half = p.shutter / project.outputFps() / 2;
         sweep = p.sweep(t, pace.clip(w - half), pace.clip(w + half));
     }
-    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects, p.framing, sweep});
+    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects, p.framing, shadowAt(p.shadows, p.shadowStrength, p.stabilizer.get(), frames.time), sweep});
 }
 
 ExportPart Session::part(SectionJob job, const QString& shape, double pop) {
@@ -229,6 +230,8 @@ ExportPart Session::part(SectionJob job, const QString& shape, double pop) {
     look.saturation = std::clamp(look.saturation + 0.5 * pop, -1.0, 1.0);
     p.look = bakeLook(look);
     p.effects = effectsOf(job.section.settings);
+    p.shadows = shadowMarksOf(job.section.settings);
+    p.shadowStrength = shadowStrengthOf(job.section.settings);
     if (shape == kSphere) {
         // It faces the way the section's view begins, and stays so: a scene that turns by itself makes people in a headset ill.
         p.camera = [pan = p.camera(job.section.trimStart).yaw](double) { return CameraPose{pan, 0, 0, 90, kWholeSphere}; };
@@ -263,6 +266,7 @@ std::vector<PhotoPart> Session::photoParts(bool onlyCurrent, bool onlySpheres) {
         p.look = cube;
         p.pose = m.track.at(m.trimStart);
         p.effects = effectsOf(m.settings);
+        p.shadow = shadowAt(shadowMarksOf(m.settings), shadowStrengthOf(m.settings), nullptr, 0);
         out.push_back(std::move(p));
     }
     return out;
