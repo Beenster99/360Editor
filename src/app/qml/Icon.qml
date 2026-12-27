@@ -49,6 +49,7 @@ Item {
         remove: "M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7 M10.5 11 V16 M13.5 11 V16",
         curve: "M4 18 C13 18 11 6 20 6 M4 18 H4.01 M20 6 H20.01",
         tick: "M6 12.5 L10.5 17 L18 8",
+        help: "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z M9.5 9.5 A2.5 2.5 0 1 1 12 12 V13.8 M12 16.8 H12.01",
         open: "M3 19 V5 H9 L11 8 H20 V19 Z"
     })
     implicitWidth: 20; implicitHeight: 20

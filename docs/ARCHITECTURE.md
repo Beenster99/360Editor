@@ -35,7 +35,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 - **The window.** `Main.qml` only places the parts: `EditorMenu`, `MediaPanel` (clips, left), `Transport`, `Inspector` (settings, right) and `Timeline`. A new kind of
   setting is a tab in `Inspector.qml`, which also names its help page. A new kind of thing in time is a row in `Timeline.qml`, placed with `xOf(seconds)`.
   Use `IconButton`, `PushButton`, `SlimSlider` and `Tick` instead of the plain controls. Every command needs something to click; add a key only if every editor has it.
-- **Words on screen** are plain and short. New features add to a page in `help/` and a line in `packaging/RELEASE_NOTES.md`.
+- **Words on screen** are plain and short. New features add to a page in `help/` and to `help/20-window.md`, and a line in `packaging/RELEASE_NOTES.md`.
 
 ## Several clips
 
@@ -71,7 +71,7 @@ after a run that ended badly. A lock file tells it which copies belong to window
 
 `ProjectState::titles` are in timeline time. `src/titles` draws one as a picture with a place in the frame (`Overlay`), on the processor and laid
 out in a picture 1000 high or wide, so that lines break alike at every size. `OverlayPainter` puts overlays on top of the finished mix, in the
-preview (`Session::showTitles`) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
+preview (`Session::showTitles`, which shows the chosen title without its fades while paused) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
 move; it finds them again by `Section::id`, which is not saved.
 
 ## Music and sound levels
@@ -199,6 +199,24 @@ drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AM
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
 Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
+
+## Help
+
+A page is a Markdown file in `help/`; `contents.txt` gives the order and the groups. The first line is the title, and a line
+`<!-- also: … -->` lists other words people may search for. Link to a page as `06-export`, or to a heading in it as
+`06-export#while-it-runs`. A line with only `![what it shows](pictures/name.jpg)` is a picture. `test_window` checks that every page
+is in the contents and every link and picture is there. Put the words on buttons in bold, exactly as the window shows them.
+
+`help_pictures` takes the pictures by using the real window. Run it again when the window changes:
+
+```
+python tools/make_test_osv.py ride.osv --photo road.jpg --size 1920 --seconds 40
+cmake --build build --target help_pictures
+build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures
+```
+
+`road.jpg` is any 360 photo that may be published, twice as wide as it is high. The repository is public: never use someone's own footage.
+To look at one page: `360Editor-v… --show-help 06-export --screenshot out.png`.
 
 ## Build
 

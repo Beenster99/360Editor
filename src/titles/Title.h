@@ -44,7 +44,8 @@ class TitleSet {
 public:
     explicit TitleSet(std::vector<Title> titles = {}) : m_titles(std::move(titles)) {}
     const std::vector<Title>& titles() const { return m_titles; }
-    std::vector<Overlay> at(double seconds, QSize picture) const;
+    // `solid` is a title that shows in full for all of its time, without its fades: the one being edited.
+    std::vector<Overlay> at(double seconds, QSize picture, int solid = -1) const;
 
 private:
     std::vector<Title> m_titles;

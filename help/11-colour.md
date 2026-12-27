@@ -1,4 +1,5 @@
 # Colour
+<!-- also: color grade grading filter lut log hdr white balance saturation brightness d-log match -->
 
 Open the **Colour** tab to change how a clip looks. You see each change at once, and the export matches the preview. Your project remembers the settings, **Undo** takes them back, and **Reset colour** removes them all.
 

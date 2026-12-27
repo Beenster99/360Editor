@@ -1,4 +1,5 @@
 # Suggested camera moves
+<!-- also: auto automatic reframe ai highlights -->
 
 The app can make a first set of camera moves for you. It looks all the way round your clip for other riders, people and animals, and turns the view to them in between looking ahead.
 

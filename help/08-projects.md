@@ -1,4 +1,5 @@
 # Projects, trimming and undo
+<!-- also: save load crop trim undo redo recover crash autosave backup settings -->
 
 A project is a file that holds your whole edit. Save it, close 360Editor, and carry on another day.
 
@@ -22,11 +23,11 @@ Choose **Save** to save a project. It is a small file ending in .360project that
 
 Open a project with **Open**, or drop it on the window. **Open recent**, in the **File** menu, lists the last ones, and so does the empty window. A project opens at the place where you last saved it. If you move the clips and the project together they still find each other. Otherwise 360Editor asks where a clip is now.
 
-Projects from older versions open as before. A project with several clips can't be opened in version 0.4 or older.
+Projects from older versions open as before. A project with several clips can't be opened in version 0.2 or older.
 
 ## If 360Editor closes unexpectedly
 
-While you edit, 360Editor keeps a separate copy of work you have not saved yet. After a crash or a power cut it offers that copy the next time you start. Choose **Open unsaved work** to carry on, then **Save**. At most the last few seconds are lost.
+While you edit, 360Editor keeps a separate copy of work you have not saved yet. After a crash or a power cut it offers that copy the next time you start. Choose **Open unsaved work** to carry on, then **Save**. **Not now** keeps the copy for the next time, and **Delete it** throws it away. At most the last few seconds are lost.
 
 Your own project file only changes when you choose **Save**. If you close 360Editor yourself and choose not to save, the copy is deleted.
 
@@ -38,4 +39,4 @@ Drag the yellow handles at the ends of the clip or section on the timeline. Or g
 
 Choose the curved arrows above the timeline to undo or redo. You can undo everything since you opened the clip or project. Your original footage is never changed.
 
-Next: [tracking a subject](09-track)
+Next: [exporting](06-export)

@@ -1,0 +1,60 @@
+// Uses a window the way a person does: finds things by the words on them, and clicks and drags with the mouse.
+#pragma once
+
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QTest>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+static int failures = 0;
+static void check(bool ok, const QString& what) {
+    if (ok) return;
+    ++failures;
+    std::printf("FAIL %s\n", qPrintable(what));
+}
+
+static QStringList complaints;
+static QtMessageHandler before;
+static void listen(QtMsgType type, const QMessageLogContext& context, const QString& text) {
+    if (type != QtDebugMsg && text.contains("qrc:/ui")) complaints << text;
+    before(type, context, text);
+}
+
+static QQuickWindow* window;
+
+// The first item in sight whose words or tooltip are these.
+static QQuickItem* find(QQuickItem* in, const QString& words) {
+    if (!in->isVisible()) return nullptr;
+    if (in->property("text").toString() == words || in->property("tip").toString() == words || in->property("label").toString() == words)
+        return in;
+    for (auto* child : in->childItems())
+        if (auto* found = find(child, words)) return found;
+    return nullptr;
+}
+static QQuickItem* find(const QString& words) { return find(window->contentItem()->parentItem() ? window->contentItem()->parentItem() : window->contentItem(), words); }
+// Stops here rather than crash later, when something the next steps need is missing.
+static QQuickItem* need(const QString& words) {
+    QQuickItem* item = nullptr;
+    if (QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 3000)) return item;
+    std::printf("FAIL \"%s\" is on screen, in a window of %d x %d\nFAILED\n", qPrintable(words), window->width(), window->height());
+    std::exit(1);
+}
+static QPoint middle(QQuickItem* item) { return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint(); }
+
+static void click(const QString& words) {
+    QQuickItem* item = nullptr;
+    check(QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 3000), "\"" + words + "\" is on screen");
+    if (!item) return;
+    check(item->isEnabled(), "\"" + words + "\" can be used");
+    QTest::mouseMove(window, middle(item));
+    QTest::mouseClick(window, Qt::LeftButton, {}, middle(item));
+    QTest::qWait(60);
+}
+static void drag(QPoint from, QPoint to) {
+    QTest::mousePress(window, Qt::LeftButton, {}, from);
+    for (int i = 1; i <= 5; ++i) QTest::mouseMove(window, from + (to - from) * i / 5, 15);
+    QTest::mouseRelease(window, Qt::LeftButton, {}, to);
+    QTest::qWait(60);
+}

@@ -1,4 +1,5 @@
 # Putting clips together
+<!-- also: edit cut split join merge clips order sequence crossfade fade transition dissolve wipe -->
 
 One project can hold many clips, 360 and ordinary video together. You choose parts of them, put the parts in order on the timeline, and export the whole as one video.
 
@@ -8,7 +9,11 @@ Choose **Import** at the top of the **Clips** list on the left, or drop files on
 
 If the list is folded away, choose the arrow at its top to show it.
 
+To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted.
+
 ## Choose the parts you want
+
+![A clip on its own, with a part of it marked](pictures/choose-a-part.jpg)
 
 1. Click a clip in the list. It shows on its own, with a purple bar above the picture.
 2. Go to where the part begins and choose **Start here**. Go to where it stops and choose **End here**. Or drag the yellow handles.
@@ -41,9 +46,12 @@ There is a round marker on every cut, at the very start and at the very end. Cli
 | Dissolve | One picture turns into the other |
 | Wipe | The next picture is uncovered from the left |
 | Through black, Through white | The picture fades away, and the next one appears |
-| Fade in, Fade out | The same, at the start and the end of the video |
+| Fade in from black, Fade in from white | How the video can start |
+| Fade out to black | How the video can end |
 
-Drag **Length** to make it quicker or slower. **Play it** shows it. **Use for every cut** gives all cuts the same transition.
+![The choices for a cut](pictures/transitions.jpg)
+
+Drag **Length** to make it quicker or slower. A short section gives at most half of itself, and the window says so when that makes the change shorter. **Play it** shows it. **Use for every cut** gives all cuts the same transition.
 
 The light band on the timeline shows how long the change takes. Half of it comes before the cut and half after, so nothing on the timeline moves. The sound changes over with the picture.
 

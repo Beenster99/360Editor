@@ -4,10 +4,16 @@
 
 **New**
 
+- A much larger help, with pictures: a first video step by step, every button explained, short answers to "how do I…?", what to do when something goes wrong, all keys, and a list of words. Find a topic in the contents or by searching with everyday words, and go back to where you were
+- **Help with this**, below the settings, opens the page about what you are doing
 - Suggest camera moves: the app looks all the way round your clip for riders, people and animals, and turns the view to them in between looking ahead. The result is ordinary keyframes. It runs on your own computer
 - Turn to me when I speak: finds your voice in the clip, also in wind and engine noise, turns the view to you and sweeps back to the road, or to other views you choose, when you stop. The result is ordinary keyframes
 - Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
 - HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
+
+**Fixed**
+
+- A title that you type or change shows in the picture at once. Before, a new one was an empty box until you moved on, because it fades in
 
 ## Version 0.5.0
 

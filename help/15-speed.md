@@ -1,4 +1,5 @@
 # Speed
+<!-- also: slow motion slowmo fast timelapse time lapse hyperlapse ramp -->
 
 Make a section play faster, slower, or change speed on the way.
 
@@ -7,6 +8,8 @@ Make a section play faster, slower, or change speed on the way.
 1. Click the section on the timeline.
 2. Open the **Clip** tab on the right.
 3. Choose a speed. **2×** is twice as fast, **0.5×** is half as fast. The slider gives everything from 0.1× to 16×.
+
+A clip that you look at on its own has no speed yet. Choose **Add to timeline** first.
 
 The section gets shorter or longer on the timeline, and its block shows the speed. Your footage is not changed: choose **1×** to go back.
 

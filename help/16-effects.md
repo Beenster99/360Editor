@@ -1,4 +1,5 @@
 # Effects
+<!-- also: blur vignette grain glow sharpen filter -->
 
 Open the **Effects** tab and click an effect. It goes on the section at the playhead, and you see it at once. Set how strong it is with its slider, and click it again to take it off.
 
@@ -14,6 +15,8 @@ You can use several together. Each section of the timeline has its own, the expo
 | **Film grain** | Adds the moving grain of film. |
 | **Colour fringe** | Splits colours towards the edges, like a cheap lens. |
 | **Pixelate** | Turns the picture into blocks. |
+
+**Remove all effects** takes them all off at once.
 
 ## Good to know
 

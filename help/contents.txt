@@ -1,0 +1,31 @@
+# First steps
+01-start
+19-first-video
+20-window
+21-how-do-i
+# Choosing the view
+02-look-around
+07-keyframes
+09-track
+17-speech
+18-suggest
+05-stabilise
+# Putting the video together
+03-playback
+12-timeline
+15-speed
+13-titles
+14-sound
+# Picture and colour
+11-colour
+16-effects
+10-join
+# Saving and exporting
+08-projects
+06-export
+# Looking things up
+04-problems
+22-keys
+23-words
+24-program
+RELEASE_NOTES

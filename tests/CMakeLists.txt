@@ -89,6 +89,12 @@ e360_add_window(test_window)
 add_test(NAME window COMMAND test_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(window PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# Takes the pictures for the help. Built and run by hand: see docs/ARCHITECTURE.md.
+qt_add_executable(help_pictures EXCLUDE_FROM_ALL help_pictures.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(help_pictures PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(help_pictures)
+e360_add_window(help_pictures)
+
 # Several clips on one timeline, with everything behind the window joined up. Needs a display.
 qt_add_executable(test_timeline test_timeline.cpp)
 target_link_libraries(test_timeline PRIVATE e360_session Qt6::Test)

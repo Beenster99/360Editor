@@ -1,4 +1,5 @@
 # Tracking a subject
+<!-- also: follow person object lock subject deep track ai -->
 
 The view can follow a person or an object by itself, all the way round the camera.
 
@@ -7,7 +8,7 @@ The view can follow a person or an object by itself, all the way round the camer
 3. Click the subject. To choose exactly what to follow, drag a box round it instead.
 4. Watch it being followed, or wait for it to finish. Then play it back.
 
-Tracking runs forward from where you are to the end of the clip, or to the end of your trim. To track less, trim first, or choose **Stop here**. Moving the playhead also stops it. The green bar in the **Tracking** row of the timeline shows which part is followed.
+Tracking runs forward from where you are to the end of the clip, or to the end of your trim. To track less, trim first, or choose **Stop here** or press **Esc**. Moving the playhead also stops it. The green bar in the **Tracking** row of the timeline shows which part is followed.
 
 | To do this | Do this |
 | --- | --- |

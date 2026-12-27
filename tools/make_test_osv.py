@@ -92,7 +92,15 @@ def with_subject(d, t):
     return img
 
 
-def fisheye(size, lens, times=None, subject=False, room=False):
+def from_photo(photo, d):
+    """The colour a 360 photo (twice as wide as high, its middle ahead) has in each direction."""
+    high, wide = photo.shape[:2]
+    x = (np.arctan2(d[..., 0], d[..., 1]) / (2 * np.pi) + 0.5) * wide
+    y = (0.5 - np.arcsin(np.clip(d[..., 2], -1, 1)) / np.pi) * high
+    return photo[np.clip(y.astype(int), 0, high - 1), x.astype(int) % wide] / 255
+
+
+def fisheye(size, lens, times=None, subject=False, room=False, photo=None):
     """Yields the picture for each time, or one still picture without times."""
     scale = size / SENSOR  # this camera never crops
     cx, cy = (size / 2 + (c - SENSOR / 2) * scale for c in CENTRES[lens])
@@ -109,7 +117,7 @@ def fisheye(size, lens, times=None, subject=False, room=False):
     outside = theta > MAX_THETA + 0.01
     for t in [None] if times is None else times:
         world = d if t is None else d @ attitude(t).T
-        img = with_subject(world, t) if subject else with_room(world, lens) if room else scene(world)
+        img = with_subject(world, t) if subject else from_photo(photo, world) if photo is not None else with_room(world, lens) if room else scene(world)
         img[outside] = 0
         yield (img * 255 + 0.5).astype(np.uint8)
 
@@ -203,9 +211,15 @@ def main():
     ap.add_argument("--subject", action="store_true",
                     help="--motion, and a ball to track. Its direction in body axes goes in <out>.txt: time, x, y, z, hidden")
     ap.add_argument("--room", action="store_true", help="a still scene close enough for the lenses to disagree about it")
+    ap.add_argument("--photo", help="a 360 photo to film, for pictures of the window")
     ap.add_argument("--sound", help="a sound file to use instead of a tone")
     a = ap.parse_args()
     a.motion |= a.subject
+    photo = None
+    if a.photo:
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = None
+        photo = np.asarray(Image.open(a.photo).convert("RGB"))
     frames = round(a.seconds * a.fps)
     times = [i / a.fps + READOUT / 2 for i in range(frames)] if a.motion else None
     with tempfile.TemporaryDirectory() as tmp:
@@ -213,7 +227,7 @@ def main():
         for lens in ("front", "rear"):
             raw = os.path.join(tmp, lens + ".rgb")
             with open(raw, "wb") as f:
-                for img in fisheye(a.size, lens, times, a.subject, a.room): img.tofile(f)
+                for img in fisheye(a.size, lens, times, a.subject, a.room, photo): img.tofile(f)
             inputs += [*([] if a.motion else ["-stream_loop", "-1"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{a.size}x{a.size}",
                        "-framerate", str(a.fps), "-i", raw]
         subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs,
