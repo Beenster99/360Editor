@@ -1,5 +1,7 @@
 #include "highlights/Highlights.h"
 
+#include "media/PhotoFile.h"
+
 #include <QBuffer>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -180,7 +182,7 @@ QStringList Highlights::wanted() const {
     QStringList out;
     const bool all = m_settings["all"].toBool();
     for (const Section& m : m_project->state().media)
-        if (m_project->facts(m.clip).usable() && (all || m.clip == m_project->here().clip)) out << m.clip;
+        if (m_project->facts(m.clip).usable() && !isPhotoFile(std::filesystem::path(m.clip.toStdU16String())) && (all || m.clip == m_project->here().clip)) out << m.clip;
     return out;
 }
 

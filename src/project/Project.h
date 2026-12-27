@@ -50,13 +50,14 @@ class Project : public QObject {
     // How fast the section at the playhead plays at its start and its end.
     Q_PROPERTY(double speed READ speed NOTIFY changed)
     Q_PROPERTY(double speedAtEnd READ speedAtEnd NOTIFY changed)
-    // Each has: clip, name, picture, length, fps, is360, high (picture lines), used (on the timeline), current, problem.
+    // Each has: clip, name, picture, length, fps, is360, photo, high (picture lines), used (on the timeline), current, problem.
     Q_PROPERTY(QVariantList media READ media NOTIFY changed)
     // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
     // left where they would be), speed, speedAtEnd,
     // following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY changed)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
+    Q_PROPERTY(int photoCount READ photoCount NOTIFY changed)  // those among the media
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
     Q_PROPERTY(int section READ sectionIndex NOTIFY changed)  // where the playhead is, or -1 while looking at a clip
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
@@ -71,6 +72,8 @@ class Project : public QObject {
     // of the file), problem, reading.
     Q_PROPERTY(QVariantList musics READ musics NOTIFY changed)
     Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
+    // What e360::CaptionStyle has, by the same names.
+    Q_PROPERTY(QVariantMap captions READ captions NOTIFY changed)
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
@@ -160,6 +163,7 @@ public:
     QVariantList media() const;
     QVariantList sections() const;
     int mediaCount() const { return int(m_state.media.size()); }
+    int photoCount() const;
     int sectionCount() const { return int(m_state.sections.size()); }
     bool previewing() const { return m_place.media && !m_state.media.empty(); }
     int sectionIndex() const { return m_place.media || m_state.sections.empty() ? -1 : m_place.index; }
@@ -175,6 +179,8 @@ public:
     Q_INVOKABLE void lookAt(int media);        // shows one clip on its own, to choose a part of it
     Q_INVOKABLE void backToTimeline(int section = -1);  // to where the playhead was, or to the start of a section
     Q_INVOKABLE void addToTimeline(int media);  // the part between its trim marks, at the end
+    // Gives every photo of the project the view of the one being looked at, or its colours and effects, or both.
+    Q_INVOKABLE void photosLikeThis(bool view, bool look);
     // The same for many, as one change. A clip that is still on the timeline whole, just as it was opened, makes room for them.
     // Returns which section the first of them is.
     int addParts(const std::vector<ClipPart>& parts);
@@ -210,13 +216,23 @@ public:
     Q_INVOKABLE void addMusic(const QList<QUrl>& files);
     Q_INVOKABLE void removeMusic(int index);
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
+    QVariantMap captions() const;
+    Q_INVOKABLE void setCaptions(const QVariantMap& values);  // only the ones that are named
+    // Takes a stretch of the timeline out of the video and closes the gap, as one change. Titles on what stays keep their
+    // picture. False when nothing would be left.
+    bool cutOut(double from, double to);
     // How loud the file is, 0 to 1, in `count` steps between two of its moments.
     Q_INVOKABLE QVariantList musicPeaks(int index, double from, double to, int count) const;
     std::shared_ptr<const SoundFile> soundOf(int music) const;  // null until it has been read
+    std::vector<MusicPiece> musicPieces() const;  // what can be heard of it
     SoundBed soundBed() const;  // all of it, for playing and export; empty when there is none
     QStringList unreadableMusic() const;
     double volumeOf(const Section& s) const;
-    Q_INVOKABLE void soundEverywhere();  // gives every section the volume of this one
+    static SoundCleaning cleaningOf(const Section& s);
+    Q_INVOKABLE void soundEverywhere();  // gives every section the volume and the cleaning up of this one
+    // The picture for the finished video. Changes with the same name in quick succession undo together.
+    void setThumbnail(const QString& name, const Thumbnail& thumbnail) { editAll("thumbnail " + name, [&](ProjectState& s) { s.thumbnail = thumbnail; }); }
+    double startOfSection(int section) const { return startOf(section); }  // on the timeline
     // The change between section - 1 and section, as far as the sections are long enough for it.
     Joint joint(int section) const;
     // How the picture at the playhead is mixed, and with which section's (-1 for none).
@@ -281,7 +297,10 @@ public:
     Q_INVOKABLE void clearSettings(const QString& prefix);  // back to their fallbacks, as one change
     Q_INVOKABLE void setSetting(const QString& name, const QVariant& value);
     // Changes the settings of every section and every clip to choose from, as one undoable change. See edit() for `name`.
+    Q_INVOKABLE void settingsEverywhere(const QString& prefix);  // gives every section this one's settings that begin so
     void editSettings(const QString& name, const std::function<void(const Section&, QVariantMap&)>& change);
+    // Changes the rides and their gauges, as one undoable change. See edit() for `name`.
+    void editGps(const QString& name, const std::function<void(Gps&)>& change) { editAll(name, [&](ProjectState& s) { change(s.gps); }); }
     const ClipFacts& facts(const QString& clip) const { return m_library.facts(clip); }
 
 signals:

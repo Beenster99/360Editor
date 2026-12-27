@@ -164,16 +164,22 @@ public:
         int64_t to = 0;               // and here it has to be silent again
         int64_t reached = 0;
         SectionSound sound;
+        std::unique_ptr<SoundCleaner> cleaner;  // when its sound is cleaned up
         std::optional<SoundPacer> pacer;  // when it doesn't play at its own speed
         bool fresh = true;
         int64_t missing() const { return std::max<int64_t>(0, to - reached); }
     };
 
     void add(Line& line, const DecodeAhead::Item& item) {
-        if ((item.sound.empty() && !line.pacer) || line.to <= 0) return;
+        if ((item.sound.empty() && !line.pacer && !line.cleaner) || line.to <= 0) return;
         constexpr int64_t kSlack = ClipReader::kAudioRate / 50;  // rounding in the file's time stamps, not a gap
         std::vector<int16_t> samples = item.sound;
         double time = item.soundTime;
+        if (line.cleaner) {
+            line.cleaner->push(samples, time);
+            if (!item.frame) line.cleaner->finish();
+            samples = line.cleaner->take(time, item.frame ? 0.3 : 0);
+        }
         if (line.pacer) samples = line.pacer->pace(std::move(samples), time, !item.frame);
         if (samples.empty()) return;
         line.sound.shape(samples, time);
@@ -244,6 +250,7 @@ struct PartReader {
         line.start = watched;
         line.at = at;
         line.to = to;
+        if (part.clean.any()) line.cleaner = std::make_unique<SoundCleaner>(part.clean);
         if (!pace.plain()) line.pacer.emplace(pace);
         line.sound = {start, watchedEnd, part.in, part.out, part.volume};
         mixer.add(line, first);
@@ -284,7 +291,7 @@ struct PartReader {
         }
         // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
         return {info, *now, part.camera ? part.camera(t) : CameraPose{},
-                body(now->time), part.join, part.look, part.effects, sweep, between(t, frame)};
+                body(now->time), part.join, part.look, part.effects, part.framing, sweep, between(t, frame)};
     }
 
 private:
@@ -378,6 +385,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             options.fps = rate;
             options.bitRate = s.bitRate;
             options.sound = wantSound = s.sound && (lasting || info.hasAudio);
+            options.sphere = s.sphere;
             options.encoder = s.encoder;
             writer = VideoWriter::open(file, options, result.error);
             if (!writer) return;
@@ -525,6 +533,48 @@ ExportResult runExport(const ExportSettings& settings, QOffscreenSurface* surfac
     }
     if (!result.ok) std::filesystem::remove(part, ec);
     return result;
+}
+
+ExportResult runTask(const ExportTask& task, QOffscreenSurface* surface, const std::atomic<bool>& cancel, const ExportProgress& progress) {
+    if (!task.finish) return task.steps.empty() ? ExportResult{} : runExport(task.steps.front(), surface, cancel, progress);
+    ExportResult whole;
+    std::error_code ec;
+    if (!std::filesystem::create_directories(task.folder, ec)) {
+        whole.error = "The folder could not be made. Choose another place.";
+        return whole;
+    }
+    int64_t all = 0;
+    std::vector<int64_t> lengths;
+    for (const ExportSettings& s : task.steps) {
+        double seconds = 0;
+        for (const ExportPart& p : s.parts) seconds += std::max(0.0, p.end - p.start) * 2 / (p.speed.start + p.speed.end);
+        lengths.push_back(std::max<int64_t>(1, std::llround(seconds * s.fps)));
+        all += lengths.back();
+    }
+    std::vector<ExportResult> made;
+    int64_t before = 0;
+    for (size_t i = 0; i < task.steps.size(); ++i) {
+        made.push_back(runExport(task.steps[i], surface, cancel, [&](int64_t done, int64_t total, const std::string& encoder) {
+            // The last word belongs to finish().
+            progress(std::min(all - 1, before + lengths[i] * done / std::max<int64_t>(1, total)), all, encoder);
+        }));
+        before += lengths[i];
+        whole = made.back();
+        if (!whole.ok) {
+            if (!whole.cancelled && task.steps.size() > 1) whole.error = "\"" + nameOf(task.steps[i].output) + "\": " + whole.error;
+            break;
+        }
+    }
+    if (whole.ok) {
+        whole = task.finish(made);
+        for (const ExportResult& r : made) {
+            whole.frames += r.frames;
+            if (!r.warning.empty() && whole.warning.find(r.warning) == std::string::npos) whole.warning += (whole.warning.empty() ? "" : " ") + r.warning;
+        }
+    }
+    if (whole.ok) progress(all, all, made.empty() ? "" : made.back().encoder);
+    else std::filesystem::remove_all(task.folder, ec);  // it was new, so everything in it is ours
+    return whole;
 }
 
 }  // namespace e360

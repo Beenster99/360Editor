@@ -4,10 +4,23 @@
 
 **New**
 
+- Clean up the sound of a clip: take out wind and keep voices and the engine, or keep only voices. In the **Sound** tab. It runs on your own computer
+- Take the noise out of clips filmed in poor light. In the **Effects** tab
+- Transcript: the app writes down what is said in your clips, in English. Click a word to go there, choose words and cut them from the video, and correct what it misheard. It runs on your own computer, after a one-time download of 661 MB
+- Captions made from the transcript. They follow every edit, in the look you choose, and can be saved as an .srt subtitle file for YouTube
+- Make a thumbnail for YouTube: choose a moment, or one that the app suggests, turn the 360 view to its best angle, add bold words and stronger colours, and save it at 3840 × 2160. Keep your looks as a style for the next video
+- Titles can have a black outline
+- Photos: open many 360 photos at once, choose a view, colours and effects for each or the same for all, and export them together as JPEG or PNG, up to 8K. Or save the whole 360 photos with their new colours. A photo can go on the timeline too, with a camera move across it
+- Light copies: smaller copies of large clips, made in the background, that play and scrub smoothly. Exports always use your originals. Find them in the Clip tab
+- Export queue: line up several videos, from one project or many, and go on editing while they are made
+- Export 16:9, 9:16 and 1:1 from one edit at once, and adjust the framing for one shape without changing the others
+- Export for another editor: a video of each section with spare frames, titles, music, and a timeline for DaVinci Resolve and Premiere Pro
+- Export a 360 video, up to 8K, for headsets and for websites such as YouTube
 - Smooth slow motion: **Make extra frames for slow motion**, below the speed, fills in the pictures that were not filmed. It runs on your own computer while you export
 - Ready-made camera moves: barrel roll, full turn, and opening or ending as a tiny planet. They become ordinary keyframes
 - Look where I'm going: keeps the view on the way ahead, wherever the camera points. It works from the picture, without GPS
 - Motion blur for view moves: quick turns look as smooth as from a film camera. It is in the **View** tab, for each section
+- Speed, route and elevation over the video, from the recording of a ride (.gpx, .fit or .tcx). 360Editor finds the part of the ride that belongs to each clip. Choose GPS above the timeline
 - A much larger help, with pictures: a first video step by step, every button explained, short answers to "how do I…?", what to do when something goes wrong, all keys, and a list of words. Find a topic in the contents or by searching with everyday words, and go back to where you were
 - **Help with this**, below the settings, opens the page about what you are doing
 - Suggest camera moves: the app looks all the way round your clip for riders, people and animals, and turns the view to them in between looking ahead. The result is ordinary keyframes. It runs on your own computer
@@ -19,6 +32,7 @@
 
 **Fixed**
 
+- Opening a 360 clip no longer closes the app when its name or folder has letters from another script, such as Japanese or Greek
 - A title that you type or change shows in the picture at once. Before, a new one was an empty box until you moved on, because it fades in
 
 ## Version 0.5.0

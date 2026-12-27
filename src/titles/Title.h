@@ -8,12 +8,13 @@
 #include <QMutex>
 #include <QSize>
 #include <QString>
+#include <QVariantMap>
 #include <vector>
 
 namespace e360 {
 
-enum class TitleBack { None, Shadow, Box };
-constexpr int kTitleBackCount = 3;
+enum class TitleBack { None, Shadow, Box, Outline };
+constexpr int kTitleBackCount = 4;
 
 struct Title {
     double start = 0, seconds = 4;  // on the timeline
@@ -34,6 +35,10 @@ struct Title {
 
 // Where the title lies in a picture of this shape, in parts of the picture. Lines wrap before they reach the edges.
 QRectF titleBox(const Title& title, double aspect);
+// Everything but its time, by the names above, and `box`. For the window.
+QVariantMap titleLooks(const Title& title, double aspect);
+// Changes the ones that are named.
+void setTitleLooks(Title& title, const QVariantMap& values, double aspect);
 // How strongly it shows at a moment of the timeline, 0 to 1.
 double titleStrength(const Title& title, double seconds);
 // Its words, just as large as they need to be, and where they go.

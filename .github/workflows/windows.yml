@@ -100,7 +100,19 @@ jobs:
           if ($LASTEXITCODE) { throw 'ride test clip failed' }
       - name: Package
         run: ./packaging/package.ps1 -Build build -Ffmpeg $env:FFMPEG_ROOT
+      # Too large to ship, so the tests fetch it like a person would; the same every time.
+      - uses: actions/cache@v4
+        with:
+          path: speech-reader
+          key: speech-reader-${{ hashFiles('tools/get_speech_reader.py') }}
+      - name: Get the speech reader
+        run: |
+          python tools/get_speech_reader.py speech-reader
+          if ($LASTEXITCODE) { throw 'The speech reader could not be fetched' }
       - name: Test
+        env:
+          E360_WORDS_DIR: ${{ github.workspace }}\speech-reader
+          QT_FORCE_STDERR_LOGGING: 1  # otherwise Qt's last words before a crash go to the debugger only
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
           foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {

@@ -3,6 +3,7 @@
 #include "app/Session.h"
 #include "Hands.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
 #include <QImage>
@@ -13,6 +14,7 @@
 #include <QQuickStyle>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QTimeZone>
 
 using namespace e360;
 
@@ -34,7 +36,7 @@ static QRectF box(const QString& words) {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv]"), 2;
+    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv] [360 photos]"), 2;
     before = qInstallMessageHandler(listen);
     out = QDir(argv[4]);
     app.setOrganizationName("360Editor-test");
@@ -136,6 +138,31 @@ int main(int argc, char** argv) {
     player.seek(3.5);  // it fades in; going there through the project would put the title aside
     settle();
     save(grab(), "title");
+    {
+        // A made-up ride through hills, with the clip twenty minutes in.
+        QTemporaryDir dir;
+        QFile f(dir.filePath("Coast road.gpx"));
+        check(f.open(QIODevice::WriteOnly), "a ride");
+        f.write("<gpx><trk><trkseg>");
+        double lat = -34.19, lon = 18.43, way = 0.6;
+        for (int s = 0; s < 3000; ++s) {
+            way += 0.012 * std::sin(s * 0.021) + 0.009 * std::sin(s * 0.0083) + 0.0004;
+            const double speed = s < 20 ? 0 : 17 + 6 * std::sin(s * 0.017) + 3 * std::sin(s * 0.05);
+            lat += speed * std::cos(way) / 111195;
+            lon += speed * std::sin(way) / 92000;
+            f.write(QString("<trkpt lat=\"%1\" lon=\"%2\"><ele>%3</ele><time>%4</time></trkpt>").arg(lat, 0, 'f', 7).arg(lon, 0, 'f', 7)
+                        .arg(120 + 70 * std::sin(s * 0.004) + 30 * std::sin(s * 0.013)).arg(QDateTime::fromSecsSinceEpoch(1790000000 + s, QTimeZone::UTC).toString(Qt::ISODate)).toUtf8());
+        }
+        f.write("</trkseg></trk></gpx>");
+        f.close();
+        session.gps.add({QUrl::fromLocalFile(f.fileName())});
+        session.gps.setOffHere();
+        session.gps.shift(1200);
+        session.gps.set({{"dial", true}, {"miles", true}});
+        at(8);
+        save(grab(), "gps");
+        while (!session.gps.files().isEmpty()) project.undo();
+    }
     project.addMusic({QUrl::fromLocalFile(argv[3])});
     QTest::qWait(1000);
     click("Beat");
@@ -186,17 +213,69 @@ int main(int argc, char** argv) {
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::qWait(300);
 
+    // What is said, some of it chosen, with a caption in the picture.
+    std::string said;
+    double t = 1;
+    for (const char* sentence : {"Right, we are finally on the coast road.", "The sun is out and there is hardly any traffic.", "Um, I think the turning was back there.", "No, it is fine, this goes to the harbour as well.", "Look at that view!"}) {
+        for (const QString& w : QString(sentence).split(' ')) {
+            said += QString("%1 %2 %3\n").arg(int(t * 100)).arg(int(t * 100) + 25).arg(w).toStdString();
+            t += 0.3;
+        }
+        t += 0.35;
+    }
+    project.editSettings({}, [&](const Section& s, QVariantMap& settings) { settings["words.said"] = s.clip == project.here().clip ? QString::fromStdString(said) : QString(); });
+    project.setCaptions({{"show", true}});
+    project.removeTitle(0);
+    click("Sound");
+    click("Open the transcript");
+    at(5.2);
+    QQuickItem* text = need("What is said");
+    const auto from = session.transcript.text().indexOf("Um,"), to = session.transcript.text().indexOf("No,") - 1;
+    QMetaObject::invokeMethod(text, "select", Q_ARG(int, int(from)), Q_ARG(int, int(to)));
+    save(grab({window->width() * 0.3, 40, window->width() * 0.7, box("Help with this").bottom() - 40}), "transcript");
+    while (session.project.captions()["show"].toBool()) project.undo();
+    click("Back to the settings of the clip");
+
+    click("Thumbnail");
+    QTest::qWaitFor([&] { return session.thumbnail.searched() == 1; }, 60000);
+    session.thumbnail.setTime(3);
+    session.thumbnail.turn(-0.3, 0.1);
+    click("Adventure");
+    session.thumbnail.setWords(0, {{"text", "THE COAST ROAD"}, {"size", 17}});
+    session.thumbnail.setWords(1, {{"text", "Day one"}});
+    QTest::qWait(1500);
+    save(grab(), "thumbnail");
+    click("Close");
+    QTest::qWait(300);
+
     click("Export");
     QTest::qWait(500);
     const QRectF name = box("Export video");
-    save(grab({name.left() - 40, name.top() - 40, 520, 440}), "export");
+    save(grab({name.left() - 40, name.top() - 40, 540, 590}), "export");
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::qWait(300);
 
+    // A batch of photos, the first as a tiny planet.
+    QList<QUrl> files;
+    QString eventful;
+    for (int i = 5; i < argc; ++i) {
+        const QString path = QFileInfo(argv[i]).absoluteFilePath();
+        if (path.endsWith(".osv", Qt::CaseInsensitive)) eventful = path;
+        else files << QUrl::fromLocalFile(path);
+    }
+    if (!files.isEmpty()) {
+        project.openAll(files);
+        QTest::qWaitFor([&] { return session.photos.ready(); }, 60000);
+        settle();
+        click("View");
+        click("Tiny planet");
+        save(grab({0, 0, double(window->width()), box("Go to the start").bottom() + 10}), "photos");
+    }
+
     // A ride where something happens, looked through for real. Set E360_TRACKER_DIR.
-    if (argc > 5) {
+    if (!eventful.isEmpty()) {
         project.create("16:9", 2160, 0);
-        project.open(QUrl::fromLocalFile(argv[5]));
+        project.open(QUrl::fromLocalFile(eventful));
         settle();
         QTest::qWaitFor([&] { return session.highlights.ready(); }, 20000);
         session.highlights.set("each", 5);

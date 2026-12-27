@@ -57,6 +57,7 @@ bool LayerPainter::bind() {
 
 void LayerPainter::forget() {
     m_clip.reset();
+    m_effects.forget();
     for (auto& p : m_loaded) p.reset();
 }
 
@@ -121,15 +122,15 @@ bool LayerPainter::finishBetween(const Layer& layer, QRhiResourceUpdateBatch* ba
 
 void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch) {
     auto u = makeUniforms(*layer.clip, *layer.frames.picture[0], layer.pose, size.width(), size.height(), layer.bodyFromView,
-                                m_join.fix(), m_look.size());
-    if (layer.sweep) addSweep(u, *layer.sweep, size.width(), size.height(), layer.bodyFromView);
+                                m_join.fix(), m_look.size(), layer.framing);
+    if (layer.sweep) addSweep(u, *layer.sweep, size.width(), size.height(), layer.bodyFromView, layer.framing);
     batch->updateDynamicBuffer(m_view.get(), 0, sizeof u, &u);
     const QMatrix4x4 correction = m_rhi->clipSpaceCorrMatrix();
     batch->updateDynamicBuffer(m_correction.get(), 0, 64, correction.constData());
 }
 
 bool LayerPainter::applyEffects(const Layer& layer, QSize size, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
-    m_changed = (layer.effects.any() || m_made) && m_effects.prepare(layer.effects, size, layer.frames.time, batch);
+    m_changed = (layer.effects.any() || m_made) && m_effects.prepare(layer, size, batch);
     if (m_changed && !m_first) m_first = pipeline(m_rhi, m_bindings.get(), ":/e360/view.frag.qsb", m_effects.target(), 1);
     if (m_changed && !m_first) m_changed = false;
     if (m_changed && m_made && !m_mixed) m_mixed = pipeline(m_rhi, m_between->result(), ":/e360/between.frag.qsb", m_effects.target(), 1);

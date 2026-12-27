@@ -1,0 +1,95 @@
+// Captions, and cutting out what was said. The words themselves are the business of src/words.
+#include "project/Project.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace e360 {
+
+constexpr double kShortestPiece = 0.1;  // seconds; what is left over at a cut and shorter than this goes too
+
+QVariantMap Project::captions() const {
+    const CaptionStyle& c = m_state.captions;
+    return {{"show", c.show}, {"amount", c.amount}, {"size", c.size}, {"rise", c.rise}, {"font", c.font}, {"bold", c.bold}, {"color", c.color}, {"back", int(c.back)}};
+}
+
+void Project::setCaptions(const QVariantMap& v) {
+    editAll("captions " + QStringList(v.keys()).join(' '), [&](ProjectState& s) {
+        CaptionStyle& c = s.captions;
+        c.show = v.value("show", c.show).toBool();
+        c.amount = std::clamp(v.value("amount", c.amount).toInt(), 0, 2);
+        c.size = std::clamp(v.value("size", c.size).toDouble(), 2.0, 15.0);
+        c.rise = std::clamp(v.value("rise", c.rise).toDouble(), 0.0, 90.0);
+        c.font = v.value("font", c.font).toString();
+        c.bold = v.value("bold", c.bold).toBool();
+        if (const auto color = v.value("color", c.color).value<QColor>(); color.isValid()) c.color = color;
+        c.back = TitleBack(std::clamp(v.value("back", int(c.back)).toInt(), 0, kTitleBackCount - 1));
+    });
+}
+
+bool Project::cutOut(double from, double to) {
+    if (previewing() || m_state.sections.empty() || !ready() || to - from < 1e-6) return false;
+    struct Gone { double from, to; };  // on the timeline
+    std::vector<Section> kept;
+    std::vector<Gone> gone;
+    int next = -1;  // the piece right after the cut
+    double start = 0;
+    for (const Section& s : m_state.sections) {
+        const double length = lengthOf(s);
+        double a = std::clamp(from - start, 0.0, length), b = std::clamp(to - start, 0.0, length);
+        if (b - a < 1e-6) {
+            if (start >= to - 1e-6 && next < 0) next = int(kept.size());
+            kept.push_back(s);
+            start += length;
+            continue;
+        }
+        if (a < kShortestPiece) a = 0;
+        if (length - b < kShortestPiece) b = length;
+        const Pace pace = paceOf(s);
+        const double first = pace.clip(s.trimStart + a), second = pace.clip(s.trimStart + b);
+        // Both pieces keep every keyframe, as after a split, so the camera moves just as before.
+        if (a > 0) {
+            Section piece = s;
+            piece.trimEnd = first;
+            piece.speed.end = pace.speedAt(first);
+            kept.push_back(std::move(piece));
+        }
+        if (b < length) {
+            Section piece = s;
+            piece.trimStart = second;
+            piece.speed.start = pace.speedAt(second);
+            if (a > 0) {
+                piece.id = SectionId::fresh();
+                piece.entrance = Blend::None;
+            }
+            if (next < 0) next = int(kept.size());
+            kept.push_back(std::move(piece));
+        }
+        gone.push_back({start + a, start + b});
+        start += length;
+    }
+    if (kept.empty() || gone.empty()) return false;
+    m_player->pause();
+    const auto goneIn = [&](double a, double b) {
+        double sum = 0;
+        for (const Gone& g : gone) sum += std::max(0.0, std::min(b, g.to) - std::max(a, g.from));
+        return sum;
+    };
+    const auto count = m_state.titles.size();
+    editAll({}, [&](ProjectState& s) {
+        s.sections = std::move(kept);
+        std::erase_if(s.titles, [&](const Title& t) { return goneIn(t.start, t.end()) > t.seconds - 0.05; });
+        for (Title& t : s.titles) {
+            const double inside = goneIn(t.start, t.end());
+            t.start -= goneIn(0, t.start);
+            t.seconds = std::max(std::min(t.seconds, 0.2), t.seconds - inside);
+        }
+        m_place = {false, next < 0 ? int(s.sections.size()) - 1 : next};
+    });
+    if (m_state.titles.size() != count) selectTitle(-1);
+    arrive(next < 0 ? lastFrameOf(here()) : here().trimStart);
+    stateChanged();
+    return true;
+}
+
+}  // namespace e360

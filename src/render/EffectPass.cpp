@@ -1,5 +1,7 @@
 #include "render/EffectPass.h"
 
+#include "render/CleanPass.h"
+
 #include <QFile>
 #include <QMatrix4x4>
 #include <algorithm>
@@ -75,6 +77,8 @@ struct EffectPass::Impl {
     QRhiTexture* shown[3] = {};
     Target picture;
     Blur all, edges, glow;
+    std::unique_ptr<CleanPass> clean;  // once it was needed
+    bool cleaning = false;
 
     explicit Impl(QRhi* r) : rhi(r) {
         // More than 8 bits in between, as in the export.
@@ -186,7 +190,13 @@ EffectPass::~EffectPass() = default;
 QRhiRenderPassDescriptor* EffectPass::target() const { return d->descriptor.get(); }
 QRhiShaderResourceBindings* EffectPass::result() const { return d->result.get(); }
 
-bool EffectPass::prepare(const EffectSettings& s, QSize size, double time, QRhiResourceUpdateBatch* batch) {
+void EffectPass::forget() {
+    if (d->clean) d->clean->forget();
+}
+
+bool EffectPass::prepare(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch) {
+    const EffectSettings& s = layer.effects;
+    const double time = layer.frames.time;
     if (!d->room(d->picture, size)) return false;
     const double side = std::min(size.width(), size.height());
     const auto amount = [&](Effect e) { return std::clamp(s[e], 0.0, 1.0); };
@@ -194,6 +204,14 @@ bool EffectPass::prepare(const EffectSettings& s, QSize size, double time, QRhiR
     // The first half of a slider is for the fine work.
     const auto width = [&](Effect e, double most) { return side * most * std::pow(amount(e), 1.5); };
     QRhiTexture* from = d->picture.texture.get();
+    d->cleaning = s.noise > 0;
+    if (d->cleaning) {
+        if (!d->clean) d->clean = std::make_unique<CleanPass>(d->rhi);
+        if (!d->clean->prepare(layer, from, batch)) return false;
+        from = d->clean->result();
+    } else if (d->clean) {
+        d->clean->forget();
+    }
     if (amount(Effect::Blur) > 0) {
         if (!d->blur(d->all, from, width(Effect::Blur, 0.05), 0, batch)) return false;
         from = d->all.result();
@@ -234,6 +252,7 @@ void EffectPass::run(QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch, cons
     cb->beginPass(d->picture.target.get(), Qt::black, {1.0f, 0}, batch);
     picture();
     cb->endPass();
+    if (d->cleaning) d->clean->run(cb);
     for (auto* b : {&d->all, &d->edges, &d->glow}) d->run(cb, *b);
 }
 

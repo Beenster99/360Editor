@@ -1,10 +1,14 @@
 #include "app/Session.h"
 
+#include "media/PhotoFile.h"
 #include "slow/ExtraFrames.h"
+#include "thumbnail/PictureItem.h"
 
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QQmlContext>
+#include <algorithm>
+#include <cmath>
 
 namespace e360 {
 namespace {
@@ -19,6 +23,16 @@ EffectSettings effectsOf(const QVariantMap& settings) {
         const double v = settings.value(QStringLiteral("effect.") + kEffectNames[i]).toDouble();
         s.amount[i] = v > 0 ? std::min(v, 1.0) : 0;  // also when a file says something that isn't a number
     }
+    const double noise = settings.value("clean.picture").toDouble();
+    s.noise = noise > 0 ? std::min(noise, 1.0) : 0;
+    return s;
+}
+
+const QString kSphere = "360";  // the exporter's name for a whole panorama, beside the picture shapes
+
+// These run round the edge of a picture, or away from its middle, and a panorama has neither.
+EffectSettings onSphere(EffectSettings s) {
+    for (Effect e : {Effect::Blur, Effect::SoftEdges, Effect::Glow, Effect::Vignette, Effect::Fringe}) s.amount[size_t(e)] = 0;
     return s;
 }
 
@@ -26,6 +40,16 @@ EffectSettings effectsOf(const QVariantMap& settings) {
 double shutterOf(const QVariantMap& settings) { return std::clamp(settings.value("motionBlur").toDouble(), 0.0, 1.0); }
 
 }  // namespace
+
+Framing framingOf(const QVariantMap& settings, const QString& shape) {
+    const auto value = [&](const char* name, double fallback, double low, double high) {
+        bool ok = false;
+        const double v = settings.value("frame." + shape + '.' + name).toDouble(&ok);
+        return ok && std::isfinite(v) ? std::clamp(v, low, high) : fallback;
+    };
+    return {value("pan", 0, -90, 90), value("tilt", 0, -60, 60), value("zoom", 1, 0.5, 3), settings.value("frame." + shape + ".fill").toBool(),
+            value("x", 0, -1, 1), value("y", 0, -1, 1)};
+}
 
 Session::Session() {
     connect(&project, &Project::changed, this, &Session::describe);
@@ -37,6 +61,7 @@ Session::Session() {
     connect(&player, &Player::presented, this, &Session::showMix);
     connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
     for (auto signal : {&Project::changed, &Project::placeChanged}) connect(&project, signal, this, &Session::showTitles);
+    connect(&gps, &GpsOverlay::changed, this, &Session::showTitles);
     connect(&player, &Player::presented, this, &Session::showTitles);
     connect(&player, &Player::positionChanged, this, &Session::showBlur);
     connect(&project, &Project::changed, this, &Session::showBlur);
@@ -52,20 +77,42 @@ Session::Session() {
             warning = tr("Missing from the export, because it could not be read: %1.").arg(bad.join(", ")).toStdString();
         return project.soundBed();
     });
-    exporter.setParts([this] { return parts(); });
-    exporter.setOverlays([this]() -> OverlaysAt {
-        if (project.state().titles.empty()) return {};
-        return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
+    // Light copies are made when nothing else wants the graphics card.
+    const auto share = [this] { light.setBusy(player.playing() || exporter.running() || photos.running() || tracker.running() || reframe.running() || travel.running() || highlights.running()); };
+    connect(&player, &Player::playingChanged, this, share);
+    connect(&exporter, &Exporter::runningChanged, this, share);
+    connect(&photos, &PhotoExporter::runningChanged, this, share);
+    connect(&tracker, &Tracker::stateChanged, this, share);
+    connect(&reframe, &AutoReframe::changed, this, share);
+    connect(&travel, &TravelView::changed, this, share);
+    connect(&highlights, &Highlights::changed, this, share);
+    connect(&tracker, &Tracker::stateChanged, this, &Session::showLensAndEffects);
+    exporter.setParts([this](const QString& shape) { return parts(shape); });
+    exporter.setHandoff([this](const ExportSettings& base, const QString& folder) { return handoff(base, folder); });
+    exporter.setOverlays([this](const QString& shape) { return overlays(shape); });
+    photos.setPhotos([this](bool onlyCurrent, bool onlySpheres) { return photoParts(onlyCurrent, onlySpheres); });
+    thumbnail.setFraming([](const QVariantMap& settings) { return framingOf(settings, "16:9"); });
+    thumbnail.setPart([this](int section, double pop) {
+        SectionJob job = project.job(section);
+        job.section.settings.remove("extraFrames");  // a still has no use for them
+        return part(std::move(job), "16:9", pop);
     });
+    // The model comes with the tracker's files.
+    const QString models = qEnvironmentVariable("E360_TRACKER_DIR", QCoreApplication::applicationDirPath() + "/tracker");
+    setVoiceModel(std::filesystem::path((models + "/voice.onnx").toStdU16String()));
     describe();
 }
 
 void Session::give(QQmlContext* context) {
+    qmlRegisterType<PictureItem>("E360", 1, 0, "PictureItem");
+    context->setContextProperty("thumbnail", &thumbnail);
     context->setContextProperty("player", &player);
     context->setContextProperty("project", &project);
     context->setContextProperty("exporter", &exporter);
+    context->setContextProperty("photos", &photos);
     context->setContextProperty("recent", &recent);
     context->setContextProperty("recovery", &recovery);
+    context->setContextProperty("gps", &gps);
     context->setContextProperty("tracker", &tracker);
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
@@ -73,11 +120,31 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("rhythm", &rhythm);
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
+    context->setContextProperty("transcript", &transcript);
+    context->setContextProperty("light", &light);
 }
 
 void Session::describe() {
     const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
-    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps()});
+    const auto& sections = project.state().sections;
+    const bool sphere = std::any_of(sections.begin(), sections.end(), [&](const Section& s) { return project.facts(s.clip).is360; });
+    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount()});
+    PhotoExporter::Subject p;
+    p.aspect = project.aspect();
+    for (const Section& m : project.state().media) {
+        const std::filesystem::path file(m.clip.toStdU16String());
+        if (!isPhotoFile(file)) continue;
+        const ClipFacts& facts = project.facts(m.clip);
+        p.ready = p.ready && facts.known;
+        const bool round = facts.is360 || !facts.error.isEmpty();  // one that can't be read is tried, so that the person hears why
+        ++p.all;
+        p.spheres += round;
+        if (project.previewing() && m.clip == project.here().clip) {
+            p.current = QFileInfo(m.clip).fileName();
+            p.currentSphere = round;
+        }
+    }
+    photos.setSubject(p);
 }
 
 void Session::showLensAndEffects() {
@@ -86,15 +153,33 @@ void Session::showLensAndEffects() {
     if (view && !(view->shown() && view->shown()->clip != player.clip())) {
         view->setJoin(joinOf(project.here().settings));
         view->setEffects(effectsOf(project.here().settings));
+        // The tracker keeps its subject in the middle, where the window draws the marker.
+        view->setFraming(tracker.running() ? Framing{} : framingOf(project.here().settings, project.shape()));
     }
 }
 
 void Session::showTitles() {
     SphereView* view = player.view();
     if (!view) return;
+    if (!m_titles || m_titlesVersion != project.settingsVersion()) {
+        m_titlesVersion = project.settingsVersion();
+        if (auto all = lettering(project.aspect()); !m_titles || m_titles->titles() != all) m_titles = std::make_shared<TitleSet>(std::move(all));
+    }
+    const size_t captions = m_titles->titles().size() - project.state().titles.size();
+    const int solid = player.playing() || project.title() < 0 ? -1 : int(captions) + project.title();
+    std::vector<Overlay> all;
+    if (!project.previewing()) {
+        all = gps.set()->at(project.now(), view->pixels());
+        for (Overlay& t : m_titles->at(project.now(), view->pixels(), solid)) all.push_back(std::move(t));
+    }
+    view->setOverlays(std::move(all));
+}
+
+std::vector<Title> Session::lettering(double aspect) const {
+    std::vector<Title> all = transcript.captionTitles(aspect);
     const auto& titles = project.state().titles;
-    if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
-    view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title()));
+    all.insert(all.end(), titles.begin(), titles.end());
+    return all;
 }
 
 void Session::showBlur() {
@@ -110,7 +195,7 @@ void Session::showMix() {
     const Mix mix = project.mixNow(neighbour);
     if (neighbour < 0 || !player.beside()) return view->setMix(neighbour < 0 ? mix : Mix{}, {});
     if (m_beside.section != neighbour || m_beside.version != project.settingsVersion()) {
-        m_beside = {part(project.job(neighbour)), neighbour, project.settingsVersion()};
+        m_beside = {part(project.job(neighbour), project.shape()), neighbour, project.settingsVersion()};
     }
     const ExportPart& p = m_beside.part;
     // Its own moment: the two meet at the cut.
@@ -123,12 +208,12 @@ void Session::showMix() {
         const double w = pace.watched(t), half = p.shutter / project.outputFps() / 2;
         sweep = p.sweep(t, pace.clip(w - half), pace.clip(w + half));
     }
-    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects, sweep});
+    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects, p.framing, sweep});
 }
 
-ExportPart Session::part(SectionJob job) {
+ExportPart Session::part(SectionJob job, const QString& shape, double pop) {
     ExportPart p;
-    p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // never the small preview file
+    p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // always the original, whatever the preview plays
     p.reader.sphere.swapLenses = job.section.lensSwapped;
     p.camera = std::move(job.camera);
     p.sweep = std::move(job.sweep);
@@ -136,16 +221,48 @@ ExportPart Session::part(SectionJob job) {
     p.stabilizer = std::move(job.stabilizer);
     p.stabilize = job.section.stabilize;
     p.join = joinOf(job.section.settings);
-    p.look = bakeLook(colors.lookOf(job.section.settings, job.filmed));
+    LookSettings look = colors.lookOf(job.section.settings, job.filmed);
+    look.contrast = std::clamp(look.contrast + 0.4 * pop, -1.0, 1.0);
+    look.saturation = std::clamp(look.saturation + 0.5 * pop, -1.0, 1.0);
+    p.look = bakeLook(look);
     p.effects = effectsOf(job.section.settings);
+    if (shape == kSphere) {
+        // It faces the way the section's view begins, and stays so: a scene that turns by itself makes people in a headset ill.
+        p.camera = [pan = p.camera(job.section.trimStart).yaw](double) { return CameraPose{pan, 0, 0, 90, kWholeSphere}; };
+        p.sweep = {};  // so there is no motion blur either
+        p.effects = onSphere(p.effects);
+    } else p.framing = framingOf(job.section.settings, shape);
     if (job.section.settings.value("extraFrames").toBool()) p.extraFrames = extraFrames();
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
+    p.clean = Project::cleaningOf(job.section);
     p.start = job.section.trimStart;
     p.end = job.section.trimEnd;
     p.in = job.in;
     p.out = job.out;
     return p;
+}
+
+std::vector<PhotoPart> Session::photoParts(bool onlyCurrent, bool onlySpheres) {
+    player.pause();
+    std::vector<PhotoPart> out;
+    // Photos of one batch mostly share their colours, and a table takes a moment to make.
+    std::optional<LookSettings> last;
+    std::shared_ptr<const Cube> cube;
+    for (const Section& m : project.state().media) {
+        PhotoPart p;
+        p.file = std::filesystem::path(m.clip.toStdU16String());
+        const ClipFacts& facts = project.facts(m.clip);
+        if (!isPhotoFile(p.file) || (onlySpheres && !facts.is360 && facts.error.isEmpty()) || (onlyCurrent && m.clip != project.here().clip)) continue;
+        const LookSettings look = colors.lookOf(m.settings, facts.filmed);
+        if (!last || !(*last == look)) cube = bakeLook(look);
+        last = look;
+        p.look = cube;
+        p.pose = m.track.at(m.trimStart);
+        p.effects = effectsOf(m.settings);
+        out.push_back(std::move(p));
+    }
+    return out;
 }
 
 std::shared_ptr<MotionFinder> Session::extraFrames() {
@@ -154,10 +271,40 @@ std::shared_ptr<MotionFinder> Session::extraFrames() {
     return finder;
 }
 
-std::vector<ExportPart> Session::parts() {
+OverlaysAt Session::overlays(const QString& shape) const {
+    // The captions break their lines to fit each shape.
+    auto titles = lettering(shape == kSphere ? 16.0 / 9 : shapeAspect(shape));
+    if (titles.empty() && project.state().gps.files.empty()) return {};
+    const auto both = [gauges = gps.set()->copy()](const TitleSet& words, double seconds, QSize picture) {
+        auto all = gauges->at(seconds, picture);
+        for (Overlay& t : words.at(seconds, picture)) all.push_back(std::move(t));
+        return all;
+    };
+    if (shape == kSphere)
+        // On the same screen in front of the viewer that ordinary footage hangs on.
+        return [both, set = std::make_shared<TitleSet>(titles)](double seconds, QSize picture) {
+            const double wide = kScreenFov / 360, high = kScreenFov * 9 / 16 / 180;
+            auto out = both(*set, seconds, {int(std::lround(picture.width() * wide)), int(std::lround(picture.height() * high))});
+            for (Overlay& o : out) o.place = {0.5 + (o.place.x() - 0.5) * wide, 0.5 + (o.place.y() - 0.5) * high, o.place.width() * wide, o.place.height() * high};
+            return out;
+        };
+    // Gauges keep inside by themselves. A title takes up another part of the width in another shape. One that was inside the picture stays inside.
+    if (shape != project.shape())
+        for (Title& t : titles) {
+            const QRectF was = titleBox(t, project.aspect()), now = titleBox(t, shapeAspect(shape));
+            const auto nudge = [](double low, double high, double wasLow, double wasHigh) {
+                return high - low >= 1 ? 0.5 - (low + high) / 2 : low < 0 && wasLow >= 0 ? -low : high > 1 && wasHigh <= 1 ? 1 - high : 0;
+            };
+            t.x += nudge(now.left(), now.right(), was.left(), was.right());
+            t.y += nudge(now.top(), now.bottom(), was.top(), was.bottom());
+        }
+    return [both, set = std::make_shared<TitleSet>(std::move(titles))](double seconds, QSize picture) { return both(*set, seconds, picture); };
+}
+
+std::vector<ExportPart> Session::parts(const QString& shape) {
     player.pause();
     std::vector<ExportPart> out;
-    for (SectionJob& job : project.jobs()) out.push_back(part(std::move(job)));
+    for (SectionJob& job : project.jobs()) out.push_back(part(std::move(job), shape));
     return out;
 }
 

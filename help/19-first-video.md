@@ -55,7 +55,7 @@ More: [transitions](12-timeline#transitions-and-fades), [matching colours](11-co
 
 1. Go to the start, choose **Title** and type your words. Then choose **Name** under **Ready-made places** to put them in the corner.
 2. Choose **Music** and pick your file. It plays until the video ends and fades out by itself.
-3. If the wind is louder than the music, click a section, open the **Sound** tab and lower **Volume** or choose **Mute**.
+3. If the wind is louder than the music, click a section, open the **Sound** tab and move **Take out wind** up, or choose **Mute**.
 
 More: [titles](13-titles), [music and sound](14-sound)
 
@@ -67,4 +67,4 @@ More: [titles](13-titles), [music and sound](14-sound)
 
 You now have an ordinary 4K video that plays anywhere and that other editors can open.
 
-More: [exporting](06-export)
+More: [exporting](06-export), [a thumbnail for YouTube](25-thumbnail)

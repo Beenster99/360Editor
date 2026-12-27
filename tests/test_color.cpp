@@ -395,7 +395,7 @@ int main(int argc, char** argv) {
     }
     if (encoder.empty()) exporter.setEncoder("mpeg4");
     exporter.setSubject({0.1, player.fps(), "16:9", "out", true});
-    exporter.setParts([&] {
+    exporter.setParts([&](const QString&) {
         ExportPart part;
         part.clip = argv[1];
         part.camera = project.camera();

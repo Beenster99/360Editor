@@ -22,11 +22,18 @@ Item {
     function isProject(file) { return file.toString().toLowerCase().endsWith(".360project") }
     function importClips() { importer.open() }
     function addMusic() { music.open() }
+    function saveSubtitles() {
+        subtitles.selectedFile = transcript.suggestedFile()
+        subtitles.open()
+    }
+    function addRides() { rides.open() }
+    function isRide(file) { return /\.(gpx|fit|tcx)$/i.test(file) }
     // Clips join the project that is open. A project replaces it.
     function drop(files) {
-        const list = Array.from(files)
+        const list = Array.from(files), clips = list.filter(f => !isRide(f)), found = list.filter(isRide)
         if (list.some(isProject)) openFiles(list)
-        else project.importClips(list)
+        else if (clips.length > 0) project.importClips(clips)
+        if (found.length > 0) gps.add(found)
     }
     // Runs `action` at once, or after asking about work that would be lost.
     function ifSafe(action) {
@@ -51,6 +58,8 @@ Item {
     }
 
     readonly property string clipFilter: qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)")
+    readonly property string photoFilter: qsTr("Photos (*.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
+    readonly property string bothFilter: qsTr("Clips and photos (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
     readonly property string projectFilter: qsTr("360Editor project (*.360project)")
 
     ProjectSettings { id: settingsDialog; onHelpWanted: root.helpWanted() }
@@ -58,14 +67,14 @@ Item {
         id: picker
         title: qsTr("Open clips or a project")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [qsTr("Clips and projects (*.360project *.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)"), root.projectFilter, root.clipFilter, qsTr("All files (*)")]
+        nameFilters: [qsTr("Clips, photos and projects (*.360project *.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)"), root.projectFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
         onAccepted: root.openFiles(selectedFiles)
     }
     FileDialog {
         id: importer
         title: qsTr("Import clips")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [root.clipFilter, qsTr("All files (*)")]
+        nameFilters: [root.bothFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
         onAccepted: project.importClips(selectedFiles)
     }
     FileDialog {
@@ -74,6 +83,21 @@ Item {
         fileMode: FileDialog.OpenFiles
         nameFilters: [qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)"), qsTr("All files (*)")]
         onAccepted: project.addMusic(selectedFiles)
+    }
+    FileDialog {
+        id: subtitles
+        title: qsTr("Save subtitles")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "srt"
+        nameFilters: [qsTr("Subtitles (*.srt)")]
+        onAccepted: transcript.saveSubtitles(selectedFile)
+    }
+    FileDialog {
+        id: rides
+        title: qsTr("Add a recorded ride")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [qsTr("GPS recordings (*.gpx *.fit *.tcx *.GPX *.FIT *.TCX)"), qsTr("All files (*)")]
+        onAccepted: gps.add(selectedFiles)
     }
     FileDialog {
         id: saver
@@ -87,7 +111,7 @@ Item {
     FileDialog {
         id: finder
         title: qsTr("Find the clip")
-        nameFilters: [root.clipFilter, qsTr("All files (*)")]
+        nameFilters: [root.bothFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
         onAccepted: project.locateClip(selectedFile)
     }
 

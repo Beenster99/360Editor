@@ -6,6 +6,7 @@
 #include "render/Overlay.h"
 
 #include <QByteArray>
+#include <QImage>
 #include <memory>
 #include <string>
 #include <vector>
@@ -29,11 +30,15 @@ public:
     // `other` is the neighbouring section's picture, or null when the mix needs none.
     // `overlays` lie on top of both.
     bool draw(const Layer& own, const Layer* other, const Mix& mix, const std::vector<Overlay>& overlays, QByteArray& pixels, std::string& error);
+    // The same picture as an image in full colour, for a still.
+    bool drawStill(const Layer& layer, const std::vector<Overlay>& overlays, QImage& image, std::string& error);
     // How many pictures were drawn without leaving the graphics card.
     int64_t directPictures() const;
 
 private:
     FrameRenderer();
+    // Leaves the finished picture in the view texture. Ends the frame itself when it fails.
+    bool paint(const Layer& own, const Layer* other, const Mix& mix, const std::vector<Overlay>& overlays, std::string& error);
     struct Impl;
     std::unique_ptr<Impl> d;
 };

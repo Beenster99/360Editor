@@ -30,6 +30,7 @@ struct MusicPiece {
     std::shared_ptr<const SoundFile> sound;
     int64_t at = 0, from = 0, length = 0, fadeIn = 0, fadeOut = 0;
     double volume = 1;
+    QString file;
     bool operator==(const MusicPiece&) const = default;
     void add(int64_t first, int32_t* sum, int64_t count) const;
 };

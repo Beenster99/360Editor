@@ -157,7 +157,7 @@ Music readMusic(const QJsonObject& o, const QDir& folder) {
     return m;
 }
 
-constexpr const char* kBackNames[kTitleBackCount] = {"none", "shadow", "box"};
+constexpr const char* kBackNames[kTitleBackCount] = {"none", "shadow", "box", "outline"};
 
 QJsonObject writeTitle(const Title& t) {
     return {{"start", t.start}, {"seconds", t.seconds}, {"fade", t.fade}, {"text", t.text}, {"font", t.font}, {"size", t.size},
@@ -182,6 +182,79 @@ Title readTitle(const QJsonObject& o) {
     t.x = std::clamp(o["x"].toDouble(0.5), 0.0, 1.0);
     t.y = std::clamp(o["y"].toDouble(0.5), 0.0, 1.0);
     return t;
+}
+
+QJsonObject writeCaptions(const CaptionStyle& c) {
+    return {{"show", c.show}, {"amount", c.amount}, {"size", c.size}, {"rise", c.rise}, {"font", c.font}, {"bold", c.bold},
+            {"color", c.color.name()}, {"back", kBackNames[int(c.back)]}};
+}
+
+CaptionStyle readCaptions(const QJsonObject& o) {
+    CaptionStyle c;
+    c.show = o["show"].toBool();
+    c.amount = std::clamp(o["amount"].toInt(), 0, 2);
+    c.size = std::clamp(o["size"].toDouble(c.size), 2.0, 15.0);
+    c.rise = std::clamp(o["rise"].toDouble(c.rise), 0.0, 90.0);
+    c.font = o["font"].toString();
+    c.bold = o["bold"].toBool(c.bold);
+    if (const QColor color = QColor::fromString(o["color"].toString()); color.isValid()) c.color = color;
+    for (int b = 0; b < kTitleBackCount; ++b)
+        if (o["back"].toString() == QLatin1String(kBackNames[b])) c.back = TitleBack(b);
+    return c;
+}
+
+QJsonObject writeThumbnail(const Thumbnail& t, const QDir& folder) {
+    QJsonArray words;
+    for (const Title& w : t.words) words.append(writeTitle(w));
+    QJsonObject effects;
+    for (size_t i = 0; i < t.effects.amount.size(); ++i)
+        if (t.effects.amount[i] > 0) effects[QLatin1String(kEffectNames[i])] = t.effects.amount[i];
+    return {{"clip", writeFile(t.clip, folder)}, {"time", t.time}, {"view", writePose(t.pose)}, {"words", words}, {"effects", effects}, {"pop", t.pop}};
+}
+
+Thumbnail readThumbnail(const QJsonObject& o, const QDir& folder) {
+    Thumbnail t;
+    t.clip = readFile(o["clip"].toObject(), folder);
+    t.time = std::max(0.0, o["time"].toDouble());
+    t.pose = readPose(o["view"].toObject());
+    for (const auto& w : o["words"].toArray()) t.words.push_back(readTitle(w.toObject()));
+    const QJsonObject effects = o["effects"].toObject();
+    for (size_t i = 0; i < t.effects.amount.size(); ++i) t.effects.amount[i] = std::clamp(effects[QLatin1String(kEffectNames[i])].toDouble(), 0.0, 1.0);
+    t.pop = std::clamp(o["pop"].toDouble(), 0.0, 1.0);
+    return t;
+}
+
+constexpr const char* kGaugeNames[kGaugeCount] = {"speed", "route", "elevation"};
+
+QJsonObject writeGps(const Gps& g, const QDir& folder) {
+    QJsonArray files;
+    for (const QString& f : g.files) files.append(writeFile(f, folder));
+    QJsonObject o{{"files", files}, {"miles", g.look.miles}, {"dial", g.look.dial}, {"nearby", g.look.nearby}, {"box", g.look.box}, {"color", g.look.color.name()}};
+    for (int k = 0; k < kGaugeCount; ++k) {
+        const Gauge& a = g.look.gauges[size_t(k)];
+        o[kGaugeNames[k]] = QJsonObject{{"on", a.on}, {"x", a.x}, {"y", a.y}, {"size", a.size}};
+    }
+    return o;
+}
+
+Gps readGps(const QJsonObject& o, const QDir& folder) {
+    Gps g;
+    for (const auto& v : o["files"].toArray())
+        if (const QString f = readFile(v.toObject(), folder); !f.isEmpty()) g.files.push_back(f);
+    g.look.miles = o["miles"].toBool();
+    g.look.dial = o["dial"].toBool();
+    g.look.nearby = o["nearby"].toBool();
+    g.look.box = o["box"].toBool();
+    if (const QColor c = QColor::fromString(o["color"].toString()); c.isValid()) g.look.color = c;
+    for (int k = 0; k < kGaugeCount; ++k) {
+        Gauge& a = g.look.gauges[size_t(k)];
+        const QJsonObject from = o[kGaugeNames[k]].toObject();
+        a.on = from["on"].toBool(a.on);
+        a.x = std::clamp(from["x"].toDouble(a.x), 0.0, 1.0);
+        a.y = std::clamp(from["y"].toDouble(a.y), 0.0, 1.0);
+        a.size = std::clamp(from["size"].toDouble(a.size), kSmallestGauge, kLargestGauge);
+    }
+    return g;
 }
 
 // Versions that only know formats 1 and 2 would quietly turn a drawn curve into a smooth move.
@@ -212,7 +285,7 @@ bool usable(const Output& o) {
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
     int format = kFormat;
     if (single) {
@@ -231,6 +304,8 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         QJsonArray music;
         for (const Music& m : s.music) music.append(writeMusic(m, folder));
         if (!music.isEmpty()) root["music"] = music;
+        if (s.captions != CaptionStyle()) root["captions"] = writeCaptions(s.captions);
+        if (!s.gps.files.empty()) root["gps"] = writeGps(s.gps, folder);
         root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
     }
     root["app"] = "360Editor";
@@ -240,6 +315,8 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     root["lines"] = s.output.lines;
     root["fps"] = s.output.fps;
     if (s.place.time >= 0) root["place"] = QJsonObject{{"media", s.place.media}, {"index", s.place.index}, {"time", s.place.time}};
+    // So does this one, and an older version that saves the project drops it.
+    if (s.thumbnail) root["thumbnail"] = writeThumbnail(*s.thumbnail, folder);
     // Written to one side and then swapped in, so a failed save never damages the last good one.
     QSaveFile out(file);
     const QByteArray json = QJsonDocument(root).toJson(format > 1 ? QJsonDocument::Compact : QJsonDocument::Indented);
@@ -271,6 +348,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     if (const Output o{s.output.shape, root["lines"].toInt(s.output.lines), root["fps"].toDouble()}; usable(o)) s.output = o;
     if (const QJsonObject p = root["place"].toObject(); !p.isEmpty())
         s.place = {p["media"].toBool(), std::max(0, p["index"].toInt()), p["time"].toDouble(-1)};
+    if (root["thumbnail"].isObject()) s.thumbnail = readThumbnail(root["thumbnail"].toObject(), folder);
     if (format < 3) {
         s.sections.push_back(readSection(root, folder));
         s.media.push_back(untouched(s.sections[0].clip));
@@ -291,6 +369,8 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
     for (const auto& v : root["music"].toArray())
         if (Music m = readMusic(v.toObject(), folder); !m.file.isEmpty()) s.music.push_back(std::move(m));
+    if (root["captions"].isObject()) s.captions = readCaptions(root["captions"].toObject());
+    s.gps = readGps(root["gps"].toObject(), folder);
     if (s.media.empty() && !root["media"].isArray()) {
         error = damaged;
         return {};
@@ -312,6 +392,10 @@ void moveClip(ProjectState& s, const QString& from, const QString& to) {
             else if (!QFileInfo::exists(x.clip))
                 if (const QFileInfo beside(folder, QFileInfo(x.clip).fileName()); beside.isFile()) x.clip = beside.absoluteFilePath();
         }
+    if (s.thumbnail) {
+        if (s.thumbnail->clip == from) s.thumbnail->clip = to;
+        else if (const QFileInfo beside(folder, QFileInfo(s.thumbnail->clip).fileName()); !QFileInfo::exists(s.thumbnail->clip) && beside.isFile()) s.thumbnail->clip = beside.absoluteFilePath();
+    }
     // Two entries may have turned out to be the same file.
     for (size_t i = 0; i < s.media.size(); ++i)
         for (size_t j = s.media.size(); --j > i;)

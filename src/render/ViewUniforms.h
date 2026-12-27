@@ -3,6 +3,7 @@
 
 #include "media/ClipReader.h"
 #include "media/Stabilizer.h"
+#include "render/Framing.h"
 #include "render/LensJoin.h"
 
 namespace e360 {
@@ -17,6 +18,12 @@ struct CameraPose {
     bool operator==(const CameraPose&) const = default;
 };
 
+// A value of CameraPose::wide for exports only: the whole scene as a 2:1 panorama with the camera's direction in the
+// middle. Ordinary footage hangs in it like a screen.
+inline constexpr double kWholeSphere = -1;
+// The size of that screen: a 16:9 picture this many degrees wide.
+inline constexpr double kScreenFov = 100;
+
 // How the view moves while one picture is taken: where it is when the shutter opens and when it closes.
 struct Sweep {
     CameraPose open, close;
@@ -29,6 +36,13 @@ double maxFov(double wide);
 
 // Half the height of the picture on the image plane, where 1 is one radian at its centre.
 double halfHeight(const CameraPose& pose);
+
+// The nearest pose that can be shown.
+CameraPose tidyPose(CameraPose pose);
+// Turned as if the picture had been dragged by this much, in parts of its height. Its centre follows exactly.
+CameraPose dragPose(CameraPose pose, double dx, double dy);
+// The camera with a shape's framing on top. Only for 360 footage; makeUniforms does this itself.
+CameraPose framed(const CameraPose& pose, const Framing& framing);
 
 // The direction, in camera axes, seen at a point of the picture: x and y run from -1 to 1, right and up.
 // The same sum as viewRay in view.frag. Nullopt on the black round a crystal ball.
@@ -56,11 +70,12 @@ static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3 + sizeof
 // `join` is what JoinPass found for these pictures; null leaves the join alone.
 ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
                           int outHeight, const Rotation& bodyFromView = kNoRotation,
-                          const JoinFix* join = nullptr, int lookSize = 0);
+                          const JoinFix* join = nullptr, int lookSize = 0, const Framing& framing = {});
 
 // Blurs the picture along `sweep`. Leaves it alone when that would not show, so a still view stays as sharp as it is.
-// `u` must come from makeUniforms with the same `bodyFromView` and size.
-void addSweep(ViewUniforms& u, const Sweep& sweep, int outWidth, int outHeight, const Rotation& bodyFromView = kNoRotation);
+// `u` must come from makeUniforms with the same `bodyFromView`, size and framing.
+void addSweep(ViewUniforms& u, const Sweep& sweep, int outWidth, int outHeight, const Rotation& bodyFromView = kNoRotation,
+              const Framing& framing = {});
 
 // How far either side of the join both lenses still see clearly, in radians. 0 when that is too little to compare.
 double joinReach(const ClipInfo& clip);

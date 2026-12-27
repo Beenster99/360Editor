@@ -1,5 +1,5 @@
 # Titles
-<!-- also: text caption subtitle font words lettering name -->
+<!-- also: text font words lettering name -->
 
 Put words over the picture: a name at the start, a place, or a caption.
 
@@ -33,7 +33,7 @@ The title gets a purple block on a row of its own, above the video.
 | **Size** | How large the letters are, compared with the picture |
 | The coloured dots | The colour of the words. **Other…** gives any colour |
 | **Lines** | Lines them up on the left, in the middle or on the right |
-| **Behind the words** | **Shadow** or **Box** makes words easier to read on a busy picture |
+| **Behind the words** | **Shadow**, **Box** or **Outline** makes words easier to read on a busy picture |
 | **Shows for** | How long the title stays |
 | **Fades in and out** | How gently it comes and goes. 0 is at once |
 
@@ -41,6 +41,7 @@ The cross at the top of the settings brings back the settings of the clip.
 
 ## Good to know
 
+- To show everything that is said, use [captions](25-transcript#captions) instead of titles.
 - Two titles can show at once. Each gets its own row.
 - A title stays with its picture. If you move or trim a section, the titles on it move along.
 - A title lies on top of transitions and fades, so it stays bright while the picture fades to black. End it earlier if you don't want that.

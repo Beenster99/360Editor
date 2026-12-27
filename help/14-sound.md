@@ -1,5 +1,5 @@
 # Music and sound
-<!-- also: audio music volume mute wind noise mp3 song -->
+<!-- also: audio music volume mute wind noise mp3 song hiss roar voice clean denoise engine -->
 
 ## Add music
 
@@ -25,6 +25,24 @@ The music gets a row of its own at the bottom of the timeline. The bars show how
 The **Sound** tab on the right sets the volume of the clip the playhead is in, or mutes it. **Use for every section** gives all sections the same volume.
 
 At 200% a clip that was already loud can sound harsh. Turn it down again if it does.
+
+## Clean up wind and noise
+
+Two sliders in the **Sound** tab work on the clip the playhead is in:
+
+| Slider | What it does |
+| --- | --- |
+| **Take out wind** | Takes out the roar and rumble of wind. Voices, engines and other sounds stay |
+| **Keep only voices** | Makes everything but voices softer. At 100% only voices are left |
+
+Play the clip and move a slider. You hear the change a moment after you let go. Start with **Take out wind** at 100%. If the voice is still hard to hear, move **Keep only voices** up until it is clear. A little of the engine left in often sounds more natural than none.
+
+**Use for every section** gives all sections the same cleaning up, together with the volume.
+
+- A voice that the wind drowns out completely can't be brought back.
+- Wind that whistles, or comes with the rush of air round a helmet, is not all low. **Keep only voices** takes out more of it.
+- Singing and music in the clip may count as noise when you keep only voices. Music that you add yourself is never changed.
+- It runs on your own computer, on the processor. Your clip stays as it is.
 
 The speaker under the picture only changes what you hear now. It does not change the exported video.
 

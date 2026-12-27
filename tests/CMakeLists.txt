@@ -128,6 +128,13 @@ e360_needs_tracker(test_moves)
 add_test(NAME moves COMMAND test_moves "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "-" "-" "-" "${E360_RIDE_CLIP}")
 set_tests_properties(moves PROPERTIES FIXTURES_REQUIRED "clip;motion;ride")
 
+# Rides from GPS files, lining them up with clips, and the gauges in the preview and an export. Needs a display.
+qt_add_executable(test_gps test_gps.cpp)
+target_link_libraries(test_gps PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_gps)
+add_test(NAME gps COMMAND test_gps "${E360_TEST_CLIP}")
+set_tests_properties(gps PROPERTIES FIXTURES_REQUIRED clip)
+
 # Suggested camera moves, with the real model from tools/get_tracker.py. Needs a display.
 qt_add_executable(test_reframe test_reframe.cpp)
 target_compile_definitions(test_reframe PRIVATE E360_STREET_PHOTO="${CMAKE_CURRENT_SOURCE_DIR}/data/street.jpg")
@@ -135,6 +142,40 @@ target_link_libraries(test_reframe PRIVATE e360_reframe Qt6::Test)
 e360_needs_tracker(test_reframe)
 add_test(NAME reframe COMMAND test_reframe "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(reframe PROPERTIES FIXTURES_REQUIRED clip)
+
+# Wind and noise in the sound, with the real model from tools/get_tracker.py. Needs a display.
+qt_add_executable(test_clean test_clean.cpp)
+target_compile_definitions(test_clean PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac")
+target_link_libraries(test_clean PRIVATE e360_project e360_export Qt6::Test)
+e360_needs_tracker(test_clean)
+add_test(NAME clean COMMAND test_clean "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
+
+# Taking out picture noise, for views that rest and move.
+qt_add_executable(test_noise test_noise.cpp)
+target_link_libraries(test_noise PRIVATE e360_export)
+add_test(NAME noise COMMAND test_noise)
+
+# What is said: captions, cutting by words, and the speech reader, which E360_WORDS_DIR points at. Needs a display.
+qt_add_executable(test_words test_words.cpp)
+target_compile_definitions(test_words PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac")
+target_link_libraries(test_words PRIVATE e360_words Qt6::Test)
+e360_needs_tracker(test_words)
+add_test(NAME words COMMAND test_words "${E360_TEST_CLIP}")
+set_tests_properties(words PROPERTIES FIXTURES_REQUIRED clip)
+
+# Photos, from reading them to a batch of files. Needs a display.
+qt_add_executable(test_photos test_photos.cpp)
+target_link_libraries(test_photos PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_photos)
+add_test(NAME photos COMMAND test_photos "${E360_TEST_CLIP}")
+set_tests_properties(photos PROPERTIES FIXTURES_REQUIRED clip)
+
+# Light copies of large clips: made, played, and never exported. Needs a display.
+qt_add_executable(test_light test_light.cpp)
+target_link_libraries(test_light PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_light)
+add_test(NAME light COMMAND test_light "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(light PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
 # The best moments of long clips, with the real models. Needs a display.
 qt_add_executable(test_highlights test_highlights.cpp)
@@ -149,6 +190,13 @@ target_link_libraries(test_beat PRIVATE e360_session Qt6::Test)
 e360_needs_tracker(test_beat)
 add_test(NAME beat COMMAND test_beat "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(beat PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
+# The thumbnail: its picture, words, styles and file. Needs a display.
+qt_add_executable(test_thumbnail test_thumbnail.cpp)
+target_link_libraries(test_thumbnail PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_thumbnail)
+add_test(NAME thumbnail COMMAND test_thumbnail "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(thumbnail PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
 # Frames made for slow motion, with the real model from tools/get_tracker.py: against real ones, and in an export.
 qt_add_executable(test_slow test_slow.cpp)

@@ -7,15 +7,20 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
 | `src/titles` | `Title`: words over the picture, drawn into an `Overlay` | Qt Gui, `render/Overlay.h` |
+| `src/gps` | `GpsTrack` (a ride from a file), `ClipClock` (when a clip was filmed), `Gauges`, drawn into `Overlay`s, and `GpsOverlay` (what the person sees) | `project`, `render/Overlay.h` |
 | `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
+| `src/clean` | `SoundCleaner`: takes wind, or everything but voices, out of a clip's sound (`WindFilter`, DPDFNet). No Qt | FFmpeg, ONNX Runtime |
+| `src/words` | `SpeechReader` (Parakeet: sound to timed words), `Words` (captions, cuts, .srt; plain maths), `ReaderFiles` (downloads the model), `Transcript` (what the person sees) | `speech`, `project`, Qt Network |
 | `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
 | `src/beat` | `BeatFinder` (beats and bars of a sound file), `BeatFit` (which cut and keyframe goes where), `Rhythm` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
-| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
+| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
+| `src/thumbnail` | `StillPainter` (one moment of a clip as an image), `FrameScore` (which moments look good), `ThumbnailMaker` (what the person sees) | `project`, `export` |
+| `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
@@ -77,12 +82,33 @@ out in a picture 1000 high or wide, so that lines break alike at every size. `Ov
 preview (`Session::showTitles`, which shows the chosen title without its fades while paused) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
 move; it finds them again by `Section::id`, which is not saved.
 
+## GPS gauges
+
+`ProjectState::gps` has the files and the looks, one for the whole project. `GpsOverlay` finds the ride for each section and makes a `GaugeSet` of
+`RidePart`s in timeline time, which draws for the preview (`Session::showTitles`) and, as a copy, for the export. A gauge is laid out 100 high and drawn
+again only when its `keyOf` changes, because pictures of a 4K frame are not cheap.
+
+The hard part is the clock. A camera's file name has local time, and the creation time inside the file may be local time again or UTC. `readClock`
+compares the two; where they are the same nobody knows the zone, and `startOf` looks for one that puts the clip inside a ride, near where that ride was.
+Once the person lines a clip up, its setting `gps.start` holds when it began in UTC, the same in all its sections. `gps.hide` leaves a section out.
+
 ## Music and sound levels
 
 `ProjectState::music` is in timeline time. `SoundLibrary` reads each file whole (`SoundFile`), so any moment of it can be mixed at once.
 `Project::soundBed()` gives a function that adds all music to a stretch of the timeline; `Player` calls it for the next 0.4 s while playing, and
 the export's `SoundMixer` for each piece it hands to the encoder. A section's volume is the settings `volume` and `muted`: `Player::moveSound` applies it
 late, so that a slider is heard at once, and `SectionSound` in the export.
+
+## Cleaning up sound
+
+The settings `clean.wind` and `clean.others` belong to a section. `SoundCleaner` works on the clip's own sound before anything else happens to it, for playing (`DecodeThread::hear`)
+and for the export (`SoundMixer::add`), on a thread of its own. What comes out is as long as what went in, but up to `kDelay` later, so whoever reads the
+clip has to read that much past the end.
+
+A model (DPDFNet 2, `voice.onnx`, from `tools/get_tracker.py`) splits the sound into voices and the rest. Only the rest is changed: `WindFilter` takes out
+the smear that is strongest at the bottom and leaves the narrow peaks of an engine. Then both are added up again, so voices are never filtered.
+Real wind recordings mixed with voices, equally loud: the voice stood 8 dB above the rest after taking out wind and 14 dB with only voices. On a 2.6 GHz server
+processor the model takes 0.4 of the sound's own time for each microphone. No recording from a helmet has been tried.
 
 ## Speed
 
@@ -151,6 +177,27 @@ direction in body axes, with a keyframe wherever the steadied view drifts more t
 
 `360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities. In mixes of recorded voices with wind and engine
 noise it found nearly every sentence down to noise 5 dB louder than the voice, and few at 10 dB. No recording from a helmet microphone has been tried.
+
+## Transcript and captions
+
+`readSpeech` finds speech with `findSpeechEach`, then gives each stretch to `SpeechReader`, from the microphone that hears it best. The model is
+NVIDIA's Parakeet TDT 0.6B v2 in 8 bits, on the processor. We chose it over Whisper: in wind and engine noise 5 dB louder than the voice it got 4 words
+in 100 wrong, Whisper small 15 and Whisper base 21. After a pause it sometimes leaves out a whole sentence, so stretches are kept apart, and speech that no
+word lies in is read again by itself.
+
+The words of a clip are the setting `words.said` of all its sections, in clip time. Text, captions and cuts are worked out from the sections as they
+are, so nothing needs updating after an edit. `Project::cutOut` takes a stretch of the timeline out. Captions become `Title`s only when drawn
+(`Transcript::captionTitles`), under the person's own titles; their look is `ProjectState::captions`.
+
+The model's 661 MB are not in the zip. `ReaderFiles` downloads them when the person asks, checks them, and keeps them in the program's data
+folder for all versions. This is the only thing in the program that uses the network. For the tests, or a computer without internet:
+
+```
+python tools/get_speech_reader.py speech-reader
+E360_WORDS_DIR=$PWD/speech-reader ctest --test-dir build -R words
+```
+
+`360Editor-v… clip.osv --subtitles out.srt` writes down what is said without opening a window.
 
 ## Suggesting camera moves
 
@@ -244,17 +291,76 @@ Give sizes as a part of the picture's shorter side, never in pixels, or an expor
 its pattern from the picture's time, so it is the same in both. A new effect needs a name in `Effects.h`, a few lines in
 `effects.frag` and an entry in `EffectsPanel.qml`.
 
+### Picture noise
+
+The setting `clean.picture` (0 to 1) makes `EffectPass` run `CleanPass` on the drawn view before the effects. It works on the view,
+not on the clip's own pictures: that is far fewer pixels, and it follows any way the view moves. Three steps, all shaders:
+
+1. `clean_find.frag` finds where each spot was in the picture before, from coarse to fine, in small copies of both.
+2. `clean_add.frag` fetches the cleaned past from there and adds the new picture to it, where the two agree. Alpha counts how many
+   pictures are in a pixel.
+3. `clean_smooth.frag` averages pixels with alike surroundings, the more so the fewer pictures a pixel holds.
+
+It keeps state, so the past is dropped at a cut, a jump or a change of size, and drawing the same picture twice counts once. Don't call
+a uniform `noise` or `step`: those are GLSL functions, get renamed for OpenGL, and then read as 0.
+
 ## Export
 
-`Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn
+`Exporter` copies everything an export needs when it joins the queue, then `runExport` works alone: decode, draw with `view.frag`, turn
 the picture into the encoder's own layout on the graphics card (`yuv.frag`, `PixelLayout`), encode. It has its own `ClipReader` and graphics device. Pictures stay on the
 card until they are drawn (see `PictureTextures`); finished frames come back through system memory to the encoder. Decoding,
 drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is BT.709:
 8 bits, or 10 as H.265 in an .mp4 or ProRes 422 HQ in a .mov. FFmpeg's `prores_ks` makes ProRes on the processor.
 
+The queue is a list of `ExportTask`s with finished `ExportSettings`, so nothing in it depends on the project any more. It lives only as long as the program.
+
+A task for another editor has a step for each section and then `finish`, all in a new folder that is removed if any of it fails.
+`Session::handoff` (`app/Handoff.cpp`) plans it; `writeTimeline` (`export/Handoff.h`) writes Final Cut Pro 7 XML, which Resolve and Premiere
+Pro import. A clip whose end lies under a transition has -1 there, and its in and out points reach to the far side of the transition.
+
+The shape of an export is one of `16:9`, `9:16`, `1:1` and `360`; `Session::parts(shape)` and `overlays(shape)` say what it is made of.
+A section's `Framing` for a shape is in its settings as `frame.<shape>.…`. `makeUniforms` puts it on top of the camera, so keyframes and
+tracking know nothing of it. Use `SphereView::framedPose` for what is on screen and `pose` for the camera of the edit.
+For `360` every camera gives `kWholeSphere`, and `view.frag` draws the scene as a 2:1 panorama. FFmpeg marks the .mp4 as spherical, and
+`SphereTag` adds the older mark that most players and websites read.
+
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
-Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`.
+Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`, and `--export-shape` with one of the shapes above.
+`--hand-over <folder>` instead of `--export` makes the folder for another editor inside that one.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
+
+## Thumbnail
+
+`ProjectState::thumbnail` is one moment of a clip with a view, words (`Title`) and effects of its own; nothing in it touches the video. It names the clip
+and the clip's time, so it stays with its picture when sections move. `ThumbnailMaker` draws it on its own thread with
+`FrameRenderer::drawStill`, which reads the picture back in full colour before it is turned into an encoder's layout. The window shows
+exactly what is saved, only smaller. Suggestions come from the .LRF where there is one: up to 48 moments, scored by detail, colour,
+contrast and light, each compared with the others of the same video. Styles are kept in the program's settings, not in the project.
+
+## Light copies
+
+A light copy is a .mov with every picture of a clip at half the width and height, lenses side by side, in the clip's own colours, bit depth and times,
+with a keyframe every half second and uncompressed sound. `makeLightCopy` shrinks pictures on the graphics card (`shrink.frag`), without converting them. `ClipReader`
+opens one with `ReaderOptions::lightOf` naming the clip: calibration, length and colour tags come from there, so to everyone else it is that clip with smaller
+pictures (`ClipInfo::light`). `ClipInfo` is remembered for each clip, which makes a copy quick to open.
+
+`LightCopies` keeps them in a folder of the program, never beside the clips. The name holds a hash of the clip's name, size and date, so a moved clip keeps its copy and a changed
+one loses it. `Player` asks for a copy through `setLightCopies` whenever it decides what to read (`Player::stretch`), and falls back to the clip when a copy can't be read.
+`Session` holds the work back while something plays, tracks or exports. Export takes `Section::clip` and never hears of copies. Nothing about them is in the project file.
+
+`360Editor-v… clip.osv --light-test report.txt` makes one, measures it against the clip and deletes it.
+
+## Photos
+
+A photo is a clip that shows the same `Picture` for a minute (`PhotoFile`, inside `ClipReader`), so the player, the timeline, colours, effects and video
+export need to know nothing about it. `isPhotoFile` tells one by its name, `ClipInfo::photo` and `player.photo` once it is open. FFmpeg reads the pixels; Exif and
+the 360 mark are read and written by hand in `PhotoFile`.
+
+A batch is the photos in `ProjectState::media`, each with its own view and settings; `Project::photosLikeThis` copies them to the others. `PhotoExporter` takes copies
+and `runPhotos` works alone. A view goes through `FrameRenderer` at twice the size where there is room, because a photo has far more pixels than a view of it, and
+is then made smaller. A whole 360 photo only gets its colours, on the processor, and is copied untouched when it has none.
+
+The Osmo 360 II saves stitched JPEGs of 15520 x 7760, by its specifications; none has been tried. How its RAW photos look on the card is not known.
 
 ## Help
 
@@ -268,8 +374,10 @@ is in the contents and every link and picture is there. Put the words on buttons
 ```
 python tools/make_test_osv.py ride.osv --photo road.jpg --size 1920 --seconds 40
 cmake --build build --target help_pictures
-build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv]  # the last for the highlights
+build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv] [one.jpg two.jpg three.jpg]
 ```
+
+The last ones are a ride for the page about highlights and 360 photos for the page about them. Either may be left out.
 
 `road.jpg` is any 360 photo that may be published, twice as wide as it is high. The repository is public: never use someone's own footage.
 To look at one page: `360Editor-v… --show-help 06-export --screenshot out.png`.

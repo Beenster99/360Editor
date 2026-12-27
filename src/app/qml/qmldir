@@ -16,6 +16,7 @@ TrackOverlay 1.0 TrackOverlay.qml
 EditorMenu 1.0 EditorMenu.qml
 Inspector 1.0 Inspector.qml
 ClipPanel 1.0 ClipPanel.qml
+LightPanel 1.0 LightPanel.qml
 ChangePopup 1.0 ChangePopup.qml
 Timeline 1.0 Timeline.qml
 Icon 1.0 Icon.qml
@@ -25,10 +26,14 @@ SlimSlider 1.0 SlimSlider.qml
 Tick 1.0 Tick.qml
 MediaPanel 1.0 MediaPanel.qml
 PreviewBar 1.0 PreviewBar.qml
+TranscriptPanel 1.0 TranscriptPanel.qml
 TitlePanel 1.0 TitlePanel.qml
 TitleOverlay 1.0 TitleOverlay.qml
+GpsPanel 1.0 GpsPanel.qml
+GaugeOverlay 1.0 GaugeOverlay.qml
 SoundPanel 1.0 SoundPanel.qml
 MusicPanel 1.0 MusicPanel.qml
+FramingPanel 1.0 FramingPanel.qml
 ReadyMovesPanel 1.0 ReadyMovesPanel.qml
 MotionBlurPanel 1.0 MotionBlurPanel.qml
 SpeedPanel 1.0 SpeedPanel.qml
@@ -37,3 +42,5 @@ CurveEditor 1.0 CurveEditor.qml
 MovePopup 1.0 MovePopup.qml
 ProjectSettings 1.0 ProjectSettings.qml
 Welcome 1.0 Welcome.qml
+CleanPanel 1.0 CleanPanel.qml
+ThumbnailDialog 1.0 ThumbnailDialog.qml

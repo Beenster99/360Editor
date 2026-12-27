@@ -3,7 +3,7 @@
 // so that the preview and an export of any size look the same.
 #pragma once
 
-#include "render/Effects.h"
+#include "render/Layer.h"
 
 #include <QSize>
 #include <functional>
@@ -17,11 +17,13 @@ public:
     explicit EffectPass(QRhi* rhi);
     ~EffectPass();
 
-    // `time` is that of the picture in its clip; grain changes with it. False if there is no room for this size.
-    bool prepare(const EffectSettings& settings, QSize size, double time, QRhiResourceUpdateBatch* batch);
+    // For the layer's own effects. Grain changes with the picture's time. False if there is no room for this size.
+    bool prepare(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch);
     QRhiRenderPassDescriptor* target() const;  // of the picture without effects; there once prepare() has worked
     // `picture` draws that, inside a pass. Uses up `batch`.
     void run(QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch, const std::function<void()>& picture);
+
+    void forget();  // the next pictures are of another clip
 
     // For a pipeline that ends with effects.frag, at any time.
     QRhiShaderResourceBindings* result() const;

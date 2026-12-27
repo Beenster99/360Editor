@@ -2,6 +2,7 @@
 #pragma once
 
 #include "app/SectionSound.h"
+#include "clean/SoundCleaner.h"
 #include "media/ClipReader.h"
 #include "media/SoundPacer.h"
 
@@ -19,17 +20,19 @@ namespace e360 {
 struct Stretch {
     int id = 0;
     std::filesystem::path clip;  // the original
-    std::filesystem::path file;  // what is read: the original, or the small preview file beside it
+    std::filesystem::path file;  // what is read: the original, or a smaller version of it
+    bool light = false;          // `file` is a light copy, see ReaderOptions::lightOf
     bool lensSwapped = false;
     double from = 0;
     double to = -1;  // the first moment left out, or -1 for the end of the clip. A real time when `out` is used.
     Joint in, out;   // how it takes over from the stretch before, and the next one from it. In watched time, see Pace.
     Pace pace;
+    SoundCleaning clean;
     // Not the reader's business: what the player does with it.
     double at = -1;      // where on the timeline it starts, or -1 when it isn't on one
     double volume = 1;
     bool samePart(const Stretch& o) const {
-        return file == o.file && lensSwapped == o.lensSwapped && from == o.from && to == o.to && in == o.in && out == o.out && pace == o.pace;
+        return file == o.file && lensSwapped == o.lensSwapped && from == o.from && to == o.to && in == o.in && out == o.out && pace == o.pace && clean == o.clean;
     }
 };
 
@@ -70,7 +73,8 @@ public:
     ~DecodeThread() override;
 
     // Answers through Opened. Nothing is decoded until the first seek.
-    void open(int job, Stretch stretch);
+    // `anew` first closes every file that is open.
+    void open(int job, Stretch stretch, bool anew = false);
     void seek(Course course, double seconds, bool exact);
     // Changes what follows the stretch that is playing, while it plays. False if frames that are already waiting are
     // wrong now, and only a seek can help.
@@ -86,7 +90,7 @@ protected:
     void run() override;
 
 private:
-    struct OpenRequest { int job; Stretch stretch; };
+    struct OpenRequest { int job; Stretch stretch; bool anew; };
     struct SeekRequest { Course course; double seconds; bool exact; };
     struct Source {
         std::filesystem::path file;
@@ -106,6 +110,7 @@ private:
         double soundTo = 0;   // how far into the clip the sound has been read
         double skipTo = -1;   // frames before this have been shown already
         bool over = false;
+        std::unique_ptr<SoundCleaner> cleaner;  // when its sound is cleaned up
         std::optional<SoundPacer> pacer;  // when it doesn't play at its own speed
 
         std::optional<FrameSet> next();
@@ -122,7 +127,7 @@ private:
     void prepareSoon(const Stretch& next);
     // Makes m_side show this stretch from `t` on.
     void bringSide(const Stretch& s, double t, bool exact);
-    void hear(Feed& feed, const Stretch& s, double shift, std::vector<Sound>& out);
+    void hear(Feed& feed, const Stretch& s, double shift, std::vector<Sound>& out, bool last = false);
     void discard();
     bool ended() const { return m_done && !(m_next && m_exact); }
 

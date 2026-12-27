@@ -21,7 +21,9 @@ Short answers to common wishes, with a link to the page that says more.
 
 ## Putting it together
 
-**Mix 360 footage with my other 4K footage.** Import both into one project, and set its frame rate to that of the other camera. [More](12-timeline) To finish the film in another editor instead, [export](06-export) the 360 part with quality **Best, for more editing**.
+**Mix 360 footage with my other 4K footage.** Import both into one project, and set its frame rate to that of the other camera. [More](12-timeline) To finish the film in DaVinci Resolve or Premiere Pro instead, [export for another editor](06-export#for-another-editor).
+
+**Show my speed and route.** Choose **GPS** above the timeline and add the recording of your ride. [More](25-gps)
 
 **Use two parts of one long clip.** Click the clip in the list, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
@@ -31,15 +33,37 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)
 
+**Cut out what I said wrong.** Open the [transcript](25-transcript), drag over the words and choose **Cut from the video**.
+
+**Show what I say as text.** Open the [transcript](25-transcript#captions), have it written down, then turn on **Show captions in the video**.
+
 **Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps. If it looks jerky, [have extra frames made](15-speed#make-slow-motion-smooth).
 
-**Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. The shape is the same for the whole video. To keep a wide version too, first use **Save project as…** in the **File** menu.
+**Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. For a wide version as well, tick both shapes when you [export](06-export#several-shapes-from-one-edit).
+
+**Make a video that people can look around in.** Tick **360 video** when you export. [More](06-export#360-video)
+
+**Export several videos overnight.** Use **Add to queue** for each, then **Start**. [More](06-export#the-queue)
+
+**Make 8K footage easier to edit.** Choose **Make light copies** in the **Playback** menu. The export still uses your originals. [More](03-playback#light-copies)
+
+## Photos
+
+**Turn a folder of 360 photos into ordinary ones.** Open them all, choose a view for each and choose **Export photos**. [More](25-photos)
+
+**Give all my photos the same look.** Set up one, then choose **Same for all**. [More](25-photos#the-same-for-all-photos)
+
+**Show a photo in my video.** Import it and choose the plus on it. [More](25-photos#a-photo-in-your-video)
+
+**Make a picture for YouTube, or save a photo from my video.** Choose **Thumbnail** at the top of the window. [More](25-thumbnail)
 
 ## Sound
 
 **Cut on the beat of the music.** Click the music on the timeline, choose **Beat**, then **Find the beat** and **To the beat**. [More](26-beat)
 
-**Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.
+**Make a dark, grainy clip look better.** Open the **Effects** tab and move **Take out picture noise** to about 50%. [More](16-effects#take-out-picture-noise)
+
+**Get rid of wind noise.** Open the **Sound** tab and move **Take out wind** to 100%. If you can't hear the voice well enough, move **Keep only voices** up too. [More](14-sound#clean-up-wind-and-noise)
 
 **Make the music quieter while I speak.** One piece of music has one volume. Lower it with **Volume**, or shorten it, add the same file again for the next part, and give each its own volume. **Skip the first part of the music** makes the second one carry on where the first stopped.
 
@@ -63,6 +87,4 @@ Short answers to common wishes, with a link to the page that says more.
 
 - Two pictures at the same time, such as a small one in the corner
 - Playing backwards, or freezing one picture
-- Captions made from what you say
-- Taking wind or engine noise out of the sound
-- Exporting in HDR, or as a 360 video
+- Exporting in HDR

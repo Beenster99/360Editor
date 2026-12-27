@@ -3,6 +3,7 @@
 #include <QFont>
 #include <QMutexLocker>
 #include <QPainter>
+#include <QPen>
 #include <QTextLayout>
 #include <algorithm>
 #include <cmath>
@@ -21,7 +22,11 @@ struct Words {
 
 QSizeF paper(double aspect) { return aspect >= 1 ? QSizeF(kShort * aspect, kShort) : QSizeF(kShort, kShort / aspect); }
 
-Words layOut(const Title& t, double aspect) {
+// How wide the outline is all round, as a part of the size of the letters.
+constexpr double kOutline = 0.07;
+
+// With `outline`, the letters are only that: black, and wider all round.
+Words layOut(const Title& t, double aspect, bool outline = false) {
     Words w;
     w.pixels = std::max(1.0, t.size / 100 * kShort);
     QFont font;
@@ -37,6 +42,12 @@ Words layOut(const Title& t, double aspect) {
     for (const QString& text : t.text.split('\n')) {
         auto p = std::make_unique<QTextLayout>(text, font);
         p->setTextOption(option);
+        if (outline) {
+            QTextLayout::FormatRange all{0, int(text.size()), {}};
+            all.format.setTextOutline(QPen(Qt::black, w.pixels * kOutline * 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            all.format.setForeground(Qt::black);
+            p->setFormats({all});
+        }
         p->beginLayout();
         for (QTextLine line = p->createLine(); line.isValid(); line = p->createLine()) {
             line.setLineWidth(widest);
@@ -111,6 +122,29 @@ QRectF titleBox(const Title& t, double aspect) {
     return {t.x - wide * (t.align + 1) / 2, t.y - high / 2, wide, high};
 }
 
+QVariantMap titleLooks(const Title& t, double aspect) {
+    return {{"text", t.text}, {"font", t.font}, {"size", t.size}, {"bold", t.bold}, {"italic", t.italic}, {"color", t.color}, {"align", t.align},
+            {"back", int(t.back)}, {"x", t.x}, {"y", t.y}, {"box", titleBox(t, aspect)}};
+}
+
+void setTitleLooks(Title& t, const QVariantMap& v, double aspect) {
+    const auto number = [&](const char* name, double was, double low, double high) { return std::clamp(v.value(name, was).toDouble(), low, high); };
+    t.size = number("size", t.size, 1, 50);
+    t.x = number("x", t.x, 0, 1);
+    t.y = number("y", t.y, 0, 1);
+    // Setting its lines another way leaves the title where it is.
+    const QRectF box = titleBox(t, aspect);
+    const int align = t.align;
+    t.align = std::clamp(v.value("align", t.align).toInt(), -1, 1);
+    if (t.align != align && !v.contains("x")) t.x = std::clamp(box.left() + box.width() * (t.align + 1) / 2, 0.0, 1.0);
+    t.back = TitleBack(std::clamp(v.value("back", int(t.back)).toInt(), 0, kTitleBackCount - 1));
+    t.text = v.value("text", t.text).toString();
+    t.font = v.value("font", t.font).toString();
+    t.bold = v.value("bold", t.bold).toBool();
+    t.italic = v.value("italic", t.italic).toBool();
+    if (const auto c = v.value("color", t.color).value<QColor>(); c.isValid()) t.color = c;
+}
+
 double titleStrength(const Title& t, double now) {
     // A picture belongs to the title when it begins inside it. Times of pictures are rounded.
     const double since = now - t.start + 1e-4, left = t.end() - now - 1e-4;
@@ -148,6 +182,12 @@ Overlay drawTitle(const Title& t, QSize picture) {
             p.setBrush(QColor(0, 0, 0, 160));
             const double round = w.pixels * scale * 0.15;
             p.drawRoundedRect(QRectF(QPointF(0, 0), QSizeF(size)), round, round);
+        } else if (t.back == TitleBack::Outline) {
+            p.save();
+            p.scale(scale, scale);
+            const Words round = layOut(t, aspect, true);
+            for (const auto& line : round.lines) line->draw(&p, {room.width(), room.height()});
+            p.restore();
         } else {
             const double drop = w.pixels * scale * 0.03;
             p.drawImage(QPointF(drop, drop), shadowOf(words, std::max(1, int(std::lround(w.pixels * scale * 0.05)))));
@@ -170,7 +210,11 @@ std::vector<Overlay> TitleSet::at(double seconds, QSize picture, int solid) cons
     m_drawn.resize(m_titles.size());
     for (size_t i = 0; i < m_titles.size(); ++i) {
         const double strength = titleStrength(m_titles[i], seconds);
-        if (strength <= 0) continue;
+        if (strength <= 0) {
+            // Captions come by the hundreds, so those that are over are not kept.
+            if (seconds < m_titles[i].start - 1 || seconds > m_titles[i].end() + 1) m_drawn[i] = {};
+            continue;
+        }
         if (!m_drawn[i].image) m_drawn[i] = drawTitle(m_titles[i], picture);
         if (!m_drawn[i].image) continue;
         out.push_back(m_drawn[i]);
