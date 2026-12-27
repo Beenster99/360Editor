@@ -10,6 +10,7 @@ MenuBar {
     signal saveWanted()
     signal saveAsWanted()
     signal exportWanted()
+    signal musicWanted()
     signal changeWanted()
     signal helpWanted(string page)
     signal quitWanted()
@@ -64,7 +65,9 @@ MenuBar {
         Line {}
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
         Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: project.addTitle() }
+        Action { text: qsTr("Add music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
         Action { text: qsTr("Remove this title"); enabled: project.title >= 0 && !project.previewing; onTriggered: project.removeTitle(project.title) }
+        Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
         Line {}
         Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: root.changeWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
@@ -99,6 +102,7 @@ MenuBar {
         Action { text: qsTr("Getting started"); onTriggered: root.helpWanted("01-start") }
         Action { text: qsTr("Putting clips together"); onTriggered: root.helpWanted("12-timeline") }
         Action { text: qsTr("Titles"); onTriggered: root.helpWanted("13-titles") }
+        Action { text: qsTr("Music and sound"); onTriggered: root.helpWanted("14-sound") }
         Action { text: qsTr("When something looks wrong"); onTriggered: root.helpWanted("04-problems") }
         Line {}
         Action { text: qsTr("Version %1").arg(appVersion); enabled: false }

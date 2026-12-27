@@ -4,6 +4,7 @@
 #include <QAudioSink>
 #include <QIODevice>
 #include <QMutex>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <vector>
@@ -18,6 +19,7 @@ public:
     // Adds stereo samples that belong at `at`. What is already there from the same line stays.
     void append(int64_t at, std::vector<int16_t> samples, int line = 0);
     void drop();
+    std::vector<int16_t> peek(int64_t at, int64_t count) const;
     // The next read continues from here. Sound already added is kept.
     void moveTo(int64_t at);
     int64_t position() const;
@@ -52,6 +54,8 @@ public:
     void skipTo(double time);
     void clear() { m_queue.drop(); }
     void setVolume(double v);
+    // What will be heard from `time` on, as far as it is known. For tests.
+    std::vector<int16_t> peek(double time, int64_t samples) { return m_queue.peek(std::llround(time * 48000), samples); }
 
 private:
     int64_t waiting() const;  // samples in the sound card's own buffer

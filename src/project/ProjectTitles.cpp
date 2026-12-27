@@ -50,6 +50,7 @@ void Project::selectTitle(int i) {
     i = i < 0 || i >= int(m_state.titles.size()) ? -1 : i;
     if (i == m_title) return;
     m_title = i;
+    if (i >= 0) m_music = -1;
     m_lastEdit.clear();
     emit changed();
 }

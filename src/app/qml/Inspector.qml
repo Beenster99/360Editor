@@ -8,11 +8,13 @@ Rectangle {
     id: root
     required property var view
     color: Theme.panel
+    signal musicWanted()
     readonly property var tabs: [
         { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
         { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
         { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true },
         { id: "color", name: qsTr("Colour"), help: "11-colour", only360: false },
+        { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false },
         { id: "clip", name: qsTr("Clip"), help: "04-problems", only360: false }
     ]
     readonly property var shown: tabs.filter(t => player.is360 || !t.only360)
@@ -21,10 +23,12 @@ Rectangle {
 
     // A chosen title has its settings here, in place of the clip's.
     readonly property bool titled: project.title >= 0 && !project.previewing
+    readonly property bool musical: project.music >= 0 && !project.previewing
+    readonly property bool apart: titled || musical
 
     component Page: ColumnLayout {
         property string page
-        visible: root.titled ? page === "title" : root.tab.id === page
+        visible: root.apart ? page === (root.titled ? "title" : "music") : root.tab.id === page
         Layout.fillWidth: true
         Layout.margins: 16
         spacing: Theme.gap
@@ -34,14 +38,14 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
         RowLayout {
-            visible: root.titled
+            visible: root.apart
             Layout.margins: 8; Layout.leftMargin: 16
-            Label { text: qsTr("Title"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
-            IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: project.title = -1 }
+            Label { text: root.titled ? qsTr("Title") : qsTr("Music"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
+            IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: project.title = project.music = -1 }
         }
         // With several clips, everything below belongs to one of them.
         Label {
-            visible: !root.titled && (project.mediaCount > 1 || project.sectionCount > 1)
+            visible: !root.apart && (project.mediaCount > 1 || project.sectionCount > 1)
             Layout.fillWidth: true
             Layout.topMargin: 10; Layout.leftMargin: 16; Layout.rightMargin: 16
             elide: Text.ElideMiddle
@@ -50,7 +54,7 @@ Rectangle {
             text: project.previewing ? qsTr("Clip: %1").arg(player.title) : qsTr("Section %1 of %2: %3").arg(project.section + 1).arg(project.sectionCount).arg(player.title)
         }
         RowLayout {
-            visible: !root.titled
+            visible: !root.apart
             Layout.fillWidth: true
             Layout.margins: 6
             spacing: 2
@@ -89,6 +93,8 @@ Rectangle {
                     PushButton { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
                 }
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
+                Page { page: "music"; MusicPanel { Layout.fillWidth: true } }
+                Page { page: "sound"; SoundPanel { onMusicWanted: root.musicWanted(); Layout.fillWidth: true } }
                 Page { page: "track"; TrackPanel { Layout.fillWidth: true } }
                 Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
                 Page { page: "color"; ColorPanel { Layout.fillWidth: true } }

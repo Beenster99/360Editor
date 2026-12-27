@@ -1,4 +1,5 @@
 // Exports the synthetic clip and reads the result back: right size, length, colours, camera moves and sound.
+#include "Wav.h"
 #include "titles/Title.h"
 #include "export/Exporter.h"
 #include "export/FrameRenderer.h"
@@ -335,6 +336,53 @@ int main(int argc, char** argv) {
             if (n == 27) CHECK(std::abs(luma(p, 0.3, 0.3) - (g + 235) / 2) < 5, "half way to white, not %f", luma(p, 0.3, 0.3));
         });
         CHECK(part(heard, 0.98, 1.02) < 1500, "quiet in the middle: %f", part(heard, 0.98, 1.02));
+
+        // Music under everything, also under a clip without sound, and the clip's own volume.
+        std::printf("music\n");
+        {
+            writeWav(file(u"song.wav"), 48000 * 2, [](int64_t i) { return int16_t(6000 * std::sin(i * 0.05)); });
+            const std::atomic<bool> no{false};
+            const auto song = SoundFile::read(file(u"song.wav"), no, error);
+            CHECK(song && song->length() == 48000 * 2 && song->peaks.size() == 100, "reads a sound file: %s", error.c_str());
+            ExportSettings u = m;
+            u.parts.resize(1);
+            u.parts[0].in = u.parts[0].out = {};
+            const auto exported = [&] {
+                CHECK(exportNow(u, quiet).ok, "exports");
+                std::vector<int16_t> all_;
+                if (auto in = ClipReader::open(u.output, {}, error))
+                    while (in->next()) {
+                        const auto more = in->takeAudio(at);
+                        all_.insert(all_.end(), more.begin(), more.end());
+                    }
+                return all_;
+            };
+            const double own = part(exported(), 0.2, 0.8);
+            u.parts[0].volume = 0.25;
+            const double soft = part(exported(), 0.2, 0.8);
+            CHECK(std::abs(soft / own - 0.25) < 0.03, "a quarter as loud: %f and %f", soft, own);
+            u.parts[0].volume = 0;
+            u.music = [song](int64_t from, int32_t* sum, int64_t count) {
+                for (int64_t i = 0; i < count; ++i)
+                    if (from + i >= 24000 && from + i < 24000 + song->length()) sum[i * 2] += song->samples[size_t(from + i - 24000) * 2], sum[i * 2 + 1] += song->samples[size_t(from + i - 24000) * 2];
+            };
+            const auto both = exported();
+            CHECK(part(both, 0, 0.45) < 60 && std::abs(part(both, 0.55, 0.95) - 6000 / std::sqrt(2.0)) < 300, "music from half a second on: %f %f", part(both, 0, 0.45), part(both, 0.55, 0.95));
+            const auto silent = file(u"silent.mp4");
+            std::thread([&] {
+                WriterOptions o;
+                o.width = 640, o.height = 360, o.fps = {30, 1}, o.codec = s.codec, o.encoder = s.encoder, o.sound = false;
+                auto writer = VideoWriter::open(silent, o, error);
+                const std::vector<uint8_t> grey(640 * 360 * 3 / 2, 128);
+                for (int i = 0; writer && i < 30; ++i) writer->writePicture(grey.data(), error);
+                CHECK(writer && writer->finish(error), "%s", error.c_str());
+            }).join();
+            u.parts[0].clip = silent;
+            u.parts[0].start = 0;
+            u.parts[0].end = 1;
+            const auto alone = exported();
+            CHECK(std::abs(double(alone.size()) / 96000 - 1) < 0.06 && std::abs(part(alone, 0.55, 0.95) - 6000 / std::sqrt(2.0)) < 300, "music under a silent clip: %zu, %f", alone.size(), part(alone, 0.55, 0.95));
+        }
 
         // Words over the picture, in the right place, coming and going.
         std::printf("a title\n");

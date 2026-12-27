@@ -23,6 +23,9 @@ struct Stretch {
     double from = 0;
     double to = -1;  // the first moment left out, or -1 for the end of the clip. A real time when `out` is used.
     Joint in, out;   // how it takes over from the stretch before, and the next one from it
+    // Not the reader's business: what the player does with it.
+    double at = -1;      // where on the timeline it starts, or -1 when it isn't on one
+    double volume = 1;
     bool samePart(const Stretch& o) const {
         return file == o.file && lensSwapped == o.lensSwapped && from == o.from && to == o.to && in == o.in && out == o.out;
     }
@@ -55,7 +58,8 @@ public:
     struct Sound {
         double due;
         std::vector<int16_t> samples;
-        int line;  // see SoundQueue
+        int line;     // see SoundQueue
+        int stretch;  // whose sound it is
     };
 
     using Opened = std::function<void(int, std::shared_ptr<const ClipInfo>, QString)>;

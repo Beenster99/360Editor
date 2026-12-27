@@ -65,6 +65,17 @@ std::optional<Follow> readFollow(const QJsonObject& o) {
     return f;
 }
 
+QJsonObject writeFile(const QString& file, const QDir& folder) { return {{"path", file}, {"relative", folder.relativeFilePath(file)}}; }
+
+// Where the file is now: where it was, or in the same place beside the project, or right beside it.
+QString readFile(const QJsonObject& o, const QDir& folder) {
+    const QString path = o["path"].toString(), relative = o["relative"].toString();
+    if (QFileInfo::exists(path)) return path;
+    for (const QString& c : {relative, QFileInfo(relative).fileName()})
+        if (!c.isEmpty() && QFileInfo(folder, c).isFile()) return QDir::cleanPath(folder.absoluteFilePath(c));
+    return path;
+}
+
 QJsonObject writeSection(const Section& s, const QDir& folder) {
     QJsonArray keys;
     for (const Keyframe& k : s.track.keys) {
@@ -76,7 +87,7 @@ QJsonObject writeSection(const Section& s, const QDir& folder) {
     QJsonObject trim{{"start", s.trimStart}};
     if (s.trimEnd >= 0) trim["end"] = s.trimEnd;
     QJsonObject o{
-        {"clip", QJsonObject{{"path", s.clip}, {"relative", folder.relativeFilePath(s.clip)}}},
+        {"clip", writeFile(s.clip, folder)},
         {"lensSwapped", s.lensSwapped},
         {"trim", trim},
         {"camera", QJsonObject{{"still", writePose(s.track.still)}, {"keyframes", keys}}},
@@ -90,16 +101,7 @@ QJsonObject writeSection(const Section& s, const QDir& folder) {
 
 Section readSection(const QJsonObject& o, const QDir& folder) {
     Section s;
-    const QJsonObject clip = o["clip"].toObject();
-    s.clip = clip["path"].toString();
-    if (!QFileInfo::exists(s.clip)) {
-        const QString relative = clip["relative"].toString();
-        for (const QString& c : {relative, QFileInfo(relative).fileName()})
-            if (!c.isEmpty() && QFileInfo(folder, c).isFile()) {
-                s.clip = QDir::cleanPath(folder.absoluteFilePath(c));
-                break;
-            }
-    }
+    s.clip = readFile(o["clip"].toObject(), folder);
     s.lensSwapped = o["lensSwapped"].toBool();
     s.trimStart = std::max(0.0, o["trim"]["start"].toDouble());
     s.trimEnd = o["trim"]["end"].toDouble(-1);
@@ -126,6 +128,24 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
         if (entrance["kind"].toString() == QLatin1String(kBlendNames[b])) s.entrance = Blend(b);
     s.entranceSeconds = std::clamp(entrance["seconds"].toDouble(s.entranceSeconds), 0.0, kLongestBlend);
     return s;
+}
+
+QJsonObject writeMusic(const Music& m, const QDir& folder) {
+    QJsonObject o{{"file", writeFile(m.file, folder)}, {"start", m.start}, {"from", m.from}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut}};
+    if (m.seconds >= 0) o["seconds"] = m.seconds;
+    return o;
+}
+
+Music readMusic(const QJsonObject& o, const QDir& folder) {
+    Music m;
+    m.file = readFile(o["file"].toObject(), folder);
+    m.start = std::max(0.0, o["start"].toDouble());
+    m.from = std::max(0.0, o["from"].toDouble());
+    m.seconds = o["seconds"].toDouble(-1);
+    m.volume = std::clamp(o["volume"].toDouble(1), 0.0, 2.0);
+    m.fadeIn = std::clamp(o["fadeIn"].toDouble(), 0.0, kLongestBlend);
+    m.fadeOut = std::clamp(o["fadeOut"].toDouble(), 0.0, kLongestBlend);
+    return m;
 }
 
 constexpr const char* kBackNames[kTitleBackCount] = {"none", "shadow", "box"};
@@ -174,7 +194,7 @@ double shapeAspect(const QString& shape) {
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty();
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty();
     QJsonObject root;
     int format = kFormat;
     if (single) {
@@ -190,6 +210,9 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         QJsonArray titles;
         for (const Title& t : s.titles) titles.append(writeTitle(t));
         if (!titles.isEmpty()) root["titles"] = titles;
+        QJsonArray music;
+        for (const Music& m : s.music) music.append(writeMusic(m, folder));
+        if (!music.isEmpty()) root["music"] = music;
         root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
     }
     root["app"] = "360Editor";
@@ -241,6 +264,8 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     }
     s.fadeOut = std::clamp(root["fadeOut"].toDouble(), 0.0, kLongestBlend);
     for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
+    for (const auto& v : root["music"].toArray())
+        if (Music m = readMusic(v.toObject(), folder); !m.file.isEmpty()) s.music.push_back(std::move(m));
     if (s.media.empty()) {
         error = damaged;
         return {};

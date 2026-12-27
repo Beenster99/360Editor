@@ -41,6 +41,14 @@ void SoundQueue::append(int64_t at, std::vector<int16_t> s, int line) {
     for (size_t i = 0; i < s.size(); ++i) out[i] = int16_t(std::clamp(int(out[i]) + s[i], -32768, 32767));
 }
 
+std::vector<int16_t> SoundQueue::peek(int64_t at, int64_t count) const {
+    QMutexLocker lock(&m_mutex);
+    std::vector<int16_t> out(size_t(count) * 2);
+    for (int64_t i = std::max(at, m_first); i < std::min(at + count, m_first + int64_t(m_samples.size() / 2)); ++i)
+        for (int64_t c = 0; c < 2; ++c) out[size_t((i - at) * 2 + c)] = m_samples[size_t((i - m_first) * 2 + c)];
+    return out;
+}
+
 void SoundQueue::drop() {
     QMutexLocker lock(&m_mutex);
     m_samples.clear();

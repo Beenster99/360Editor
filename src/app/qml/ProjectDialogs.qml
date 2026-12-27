@@ -11,6 +11,7 @@ Item {
     function open() { picker.open() }
     function openFiles(files) { ifSafe(() => project.openAll(files)) }
     function importClips() { importer.open() }
+    function addMusic() { music.open() }
     // Clips join the project that is open. A project replaces it.
     function drop(files) {
         const list = Array.from(files)
@@ -55,6 +56,13 @@ Item {
         fileMode: FileDialog.OpenFiles
         nameFilters: [root.clipFilter, qsTr("All files (*)")]
         onAccepted: project.importClips(selectedFiles)
+    }
+    FileDialog {
+        id: music
+        title: qsTr("Add music")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)"), qsTr("All files (*)")]
+        onAccepted: project.addMusic(selectedFiles)
     }
     FileDialog {
         id: saver

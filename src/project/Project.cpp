@@ -27,6 +27,7 @@ Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(pl
         setCourse();  // lengths decide how much room there is for a change between two sections
         stateChanged();
     });
+    connect(&m_sounds, &SoundLibrary::changed, this, &Project::stateChanged);
     connect(player, &Player::stabilizeChanged, this, [this] {
         takePlayerSettings();
         if (following()) showCamera();  // the motion data has arrived, or the view it is relative to has changed
@@ -64,6 +65,7 @@ template <class F> bool Project::edit(const QString& name, F&& change) {
 
 void Project::stateChanged() {
     if (m_title >= int(m_state.titles.size())) m_title = -1;
+    if (m_music >= int(m_state.music.size())) m_music = -1;
     keepFacts();
     ++m_settingsVersion;
     emit changed();
@@ -169,7 +171,7 @@ void Project::start(ProjectState state, const QString& file) {
     m_saved = m_state;
     for (Section& s : m_state.sections) s.id = SectionId::fresh();
     m_place = {m_state.sections.empty(), 0};
-    m_title = -1;
+    m_title = m_music = -1;
     m_back = 0;
     m_file = file;
     m_undo.clear();
@@ -248,6 +250,9 @@ void Project::keepFacts() {
     QStringList clips;
     for (const Section& m : m_state.media) clips << m.clip;
     m_library.keep(clips);
+    QStringList sounds;
+    for (const Music& m : m_state.music) sounds << m.file;
+    m_sounds.keep(sounds);
     const QScopedValueRollback guard(m_applying, true);
     for (const Section& s : m_state.sections)
         if (const auto camera = m_library.facts(s.clip).camera)
@@ -273,7 +278,7 @@ Joint Project::joint(int i) const {
 
 Player::Part Project::part(int i) const {
     const Section& s = m_state.sections[size_t(i)];
-    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, joint(i), joint(i + 1)};
+    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, joint(i), joint(i + 1), startOf(i), volumeOf(s)};
     if (p.out.half > 0) p.to = endOf(s);
     return p;
 }
@@ -281,7 +286,7 @@ Player::Part Project::part(int i) const {
 // Tells the player what to play and what lies on either side.
 void Project::setCourse() {
     const int i = sectionIndex();
-    if (i < 0) return m_player->setCourse({here().clip, here().lensSwapped, 0, here().trimEnd, {}, {}}, {}, {});
+    if (i < 0) return m_player->setCourse({here().clip, here().lensSwapped, 0, here().trimEnd, {}, {}, -1, volumeOf(here())}, {}, {});
     std::optional<Player::Part> before, next;
     if (i > 0) before = part(i - 1);
     if (i + 1 < sectionCount()) next = part(i + 1);
@@ -405,10 +410,15 @@ QVariantList Project::sections() const {
 }
 
 void Project::importClips(const QList<QUrl>& files) {
-    const auto clips = clipsIn(files);
+    // Sound goes under the video, whichever way it came in.
+    QList<QUrl> sounds, videos;
+    for (const QUrl& f : files) (isSoundFile(f.toLocalFile()) ? sounds : videos) << f;
+    if (!sounds.isEmpty() && m_state.sections.empty()) emit failed(tr("Put a clip on the timeline first. Then you can add music to it."));
+    else if (!sounds.isEmpty()) addMusic(sounds);
+    const auto clips = clipsIn(videos);
     if (clips.empty()) return;
     // Nothing worth keeping yet: an empty window, or one clip that couldn't be opened.
-    if (m_state.media.empty() || (mediaCount() == 1 && !m_player->loaded() && !m_player->loading())) return openAll(files);
+    if (m_state.media.empty() || (mediaCount() == 1 && !m_player->loaded() && !m_player->loading())) return openAll(videos);
     editAll({}, [&](ProjectState& s) {
         for (const QString& clip : clips) {
             if (std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; })) continue;
@@ -510,6 +520,7 @@ void Project::split() {
 }
 
 bool Project::timelineReady() const {
+    if (!std::all_of(m_state.music.begin(), m_state.music.end(), [&](const Music& m) { return m_sounds.entry(m.file).known; })) return false;
     return !m_state.sections.empty() && std::all_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) {
         const ClipFacts& f = m_library.facts(s.clip);
         return f.usable() && (!f.camera || m_player->motionRead(std::filesystem::path(s.clip.toStdU16String())));

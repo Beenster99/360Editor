@@ -195,7 +195,7 @@ void DecodeThread::hear(Feed& f, const Stretch& s, double shift, std::vector<Sou
     double time = 0;
     auto samples = f.takeSound(time);
     soundOf(s).shape(samples, time);
-    if (!samples.empty()) out.push_back({time + shift, std::move(samples), f.line});
+    if (!samples.empty()) out.push_back({time + shift, std::move(samples), f.line, s.id});
 }
 
 void DecodeThread::run() {

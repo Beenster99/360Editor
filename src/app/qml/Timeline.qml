@@ -11,6 +11,7 @@ Rectangle {
     color: Theme.panel
     // A press on the timeline takes the keyboard away from the words of a title, so that Space plays again.
     readonly property real frameTime: player.fps > 0 ? 1 / player.fps : 1 / 30
+    signal musicWanted()
     readonly property int headings: 104
     readonly property real wantedHeight: Math.max(232, 51 + tall.wanted)  // so that every row shows
     readonly property int inset: 14  // room for the handles at both ends
@@ -167,8 +168,11 @@ Rectangle {
         clip: true
         Accessible.name: label + " " + words
         border { width: chosen ? 2 : 0; color: Theme.accent }
+        default property alias under: below.data
+        property bool titled: false  // the words along the top, with room below them
+        Item { id: below; anchors.fill: parent }
         Label {
-            x: Math.min(Math.max(12, view.contentX - strip.x + 8), Math.max(12, strip.width - 60)); width: Math.max(0, strip.width - x - 12); height: parent.height
+            x: Math.min(Math.max(12, view.contentX - strip.x + 8), Math.max(12, strip.width - 60)); width: Math.max(0, strip.width - x - 12); height: strip.titled ? 18 : parent.height
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
             text: strip.words; color: "white"; font.pixelSize: 12
         }
@@ -232,9 +236,10 @@ Rectangle {
             IconButton { visible: !project.previewing; symbol: "split"; text: root.width >= 1240 ? qsTr("Split") : ""; tip: qsTr("Cut this section in two at the playhead"); enabled: project.canSplit; onClicked: project.split() }
             IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; tip: qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: project.removeSection(project.section) }
             IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1240 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
+            IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1320 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
             Divider { visible: !project.previewing }
-            IconButton { symbol: "trimStart"; text: qsTr("Start here"); tip: qsTr("Cut everything before the playhead"); onClicked: project.trimStartHere() }
-            IconButton { symbol: "trimEnd"; text: qsTr("End here"); tip: qsTr("Cut everything after the playhead"); onClicked: project.trimEndHere() }
+            IconButton { symbol: "trimStart"; text: root.width >= 980 ? qsTr("Start here") : ""; tip: qsTr("Cut everything before the playhead"); onClicked: project.trimStartHere() }
+            IconButton { symbol: "trimEnd"; text: root.width >= 980 ? qsTr("End here") : ""; tip: qsTr("Cut everything after the playhead"); onClicked: project.trimEndHere() }
             IconButton { visible: project.trimmed; symbol: "clear"; text: root.width >= 1000 ? qsTr("Clear trim") : ""; tip: qsTr("Use the whole clip again"); onClicked: { root.hold(); project.clearTrim(); if (!root.zoomed) root.fit() } }
             Divider { visible: player.is360 }
             IconButton {
@@ -261,7 +266,7 @@ Rectangle {
             IconButton { symbol: "zoomOut"; tip: qsTr("Show more of the timeline"); enabled: root.scaleX > root.fitScale; onClicked: root.zoomBy(1 / 1.5) }
             SlimSlider {
                 Accessible.name: qsTr("Timeline zoom")
-                visible: root.width >= 1320  // the buttons beside it do the same
+                visible: root.width >= 1400  // the buttons beside it do the same
                 readonly property real range: Math.log(root.maxScale / root.fitScale)
                 enabled: range > 0.01
                 function place() { return range > 0.01 ? Math.max(0, Math.log(root.scaleX / root.fitScale) / range) : 0 }
@@ -294,6 +299,7 @@ Rectangle {
                 Row { id: clipRow; heading: project.previewing ? qsTr("Clip") : qsTr("Video"); symbol: "clip"; height: 56 }
                 Row { heading: qsTr("Camera"); symbol: "view"; height: 30 }
                 Row { id: trackingRow; heading: qsTr("Tracking"); symbol: "track"; height: 22; visible: root.blocks.some(b => b.following) }
+                Row { id: musicRow; heading: qsTr("Music"); symbol: "music"; height: 38 * Math.max(1, project.musics.length); visible: !project.previewing && project.musics.length > 0 }
                 Row { id: videoRow; heading: qsTr("Timeline"); symbol: "clip"; height: 30; visible: project.previewing }
             }
             Label { visible: !root.busy; x: root.headings + 16; y: ruler.height; height: 56; verticalAlignment: Text.AlignVCenter; text: qsTr("Your clip appears here when you open it"); color: Theme.quiet }
@@ -598,6 +604,56 @@ Rectangle {
                             chosen: project.title === index
                             onPicked: project.title = index
                             onChanged: (start, seconds) => project.setTitle(index, { start: start, seconds: seconds })
+                        }
+                    }
+
+                    Repeater {
+                        model: musicRow.visible ? project.musics.length : 0
+                        Strip {
+                            id: tune
+                            required property int index
+                            readonly property var piece: project.musics[index] ?? ({ start: 0, seconds: 1, from: 0, name: "", volume: 1, problem: "", reading: false })
+                            y: rows.y + musicRow.y + index * 38 + 1; height: 36
+                            start: piece.start; seconds: piece.seconds
+                            words: piece.problem ? qsTr("%1: can't be opened").arg(piece.name) : piece.reading ? qsTr("Reading %1…").arg(piece.name) : piece.name
+                            label: qsTr("Music %1").arg(index + 1)
+                            color: piece.problem ? Theme.raised : Theme.music
+                            titled: true
+                            chosen: project.music === index
+                            onPicked: project.music = index
+                            onChanged: (start, seconds) => {
+                                // The start can't be drawn out past the beginning of the file, and the end not past its end.
+                                if (Math.abs(seconds - piece.seconds) < 1e-6) project.setMusic(index, { start: start })
+                                else if (Math.abs(start - piece.start) < 1e-6) project.setMusic(index, { seconds: seconds })
+                                else {
+                                    const to = Math.max(start, piece.start - piece.from)
+                                    project.setMusic(index, { start: to, from: piece.from + to - piece.start, seconds: start + seconds - to })
+                                }
+                            }
+                            // How loud it is, for the part in sight.
+                            Canvas {
+                                readonly property real hidden: Math.max(0, view.contentX - tune.x)
+                                readonly property var piece: tune.piece
+                                readonly property real scaleX: root.scaleX
+                                x: hidden; y: 17; height: 17
+                                width: Math.max(1, Math.min(tune.width - hidden, view.width))
+                                onPieceChanged: requestPaint()
+                                onScaleXChanged: requestPaint()
+                                onHiddenChanged: requestPaint()
+                                onWidthChanged: requestPaint()
+                                onPaint: {
+                                    const c = getContext("2d"), n = Math.floor(width / 3)
+                                    c.clearRect(0, 0, width, height)
+                                    if (n < 1 || tune.piece.reading) return
+                                    const from = piece.from + hidden / scaleX
+                                    const peaks = project.musicPeaks(tune.index, from, from + n * 3 / scaleX, n)
+                                    c.fillStyle = Qt.rgba(1, 1, 1, 0.55)
+                                    for (let i = 0; i < peaks.length; ++i) {
+                                        const h = Math.max(1, Math.min(1, peaks[i] * piece.volume) * height)
+                                        c.fillRect(i * 3, height - h, 2, h)
+                                    }
+                                }
+                            }
                         }
                     }
 

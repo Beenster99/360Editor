@@ -54,6 +54,10 @@ class Project : public QObject {
     Q_PROPERTY(QVariantList titles READ titles NOTIFY changed)
     Q_PROPERTY(int titleLanes READ titleLanes NOTIFY changed)
     Q_PROPERTY(int title READ title WRITE selectTitle NOTIFY changed)  // the one whose settings show, or -1
+    // Each has what e360::Music has, by the same names (seconds is how long it really plays), and: name, whole (seconds
+    // of the file), problem, reading.
+    Q_PROPERTY(QVariantList musics READ musics NOTIFY changed)
+    Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
@@ -156,6 +160,18 @@ public:
     Q_INVOKABLE void addTitle();  // at the playhead
     Q_INVOKABLE void removeTitle(int index);
     Q_INVOKABLE void setTitle(int index, const QVariantMap& values);  // only the ones that are named
+    QVariantList musics() const;
+    int music() const { return m_music; }
+    void selectMusic(int index);
+    Q_INVOKABLE void addMusic(const QList<QUrl>& files);
+    Q_INVOKABLE void removeMusic(int index);
+    Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
+    // How loud the file is, 0 to 1, in `count` steps between two of its moments.
+    Q_INVOKABLE QVariantList musicPeaks(int index, double from, double to, int count) const;
+    SoundBed soundBed() const;  // all of it, for playing and export; empty when there is none
+    QStringList unreadableMusic() const;
+    double volumeOf(const Section& s) const;
+    Q_INVOKABLE void soundEverywhere();  // gives every section the volume of this one
     // The change between section - 1 and section, as far as the sections are long enough for it.
     Joint joint(int section) const;
     // How the picture at the playhead is mixed, and with which section's (-1 for none).
@@ -235,6 +251,7 @@ private:
     double endOf(const Section& s) const;       // clip time, a real one
     double lengthOf(const Section& s) const { return std::max(0.0, endOf(s) - s.trimStart); }
     double startOf(int section) const;
+    double musicLength(const Music& m) const;
     double lastFrameOf(const Section& s) const;  // the time of the last frame shown
     void keepFacts();
     void goThere(Place place, double clipTime, bool scrubbing = false);
@@ -265,7 +282,8 @@ private:
     QPointer<SphereView> m_view;
     ProjectState m_state, m_saved;
     Place m_place;
-    int m_title = -1;
+    SoundLibrary m_sounds;
+    int m_title = -1, m_music = -1;
     double m_back = 0;  // where on the timeline the playhead was before looking at a clip
     std::vector<Step> m_undo, m_redo;
     QString m_file, m_missingFile, m_missingClip, m_lastEdit;

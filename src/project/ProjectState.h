@@ -3,6 +3,7 @@
 
 #include "project/CameraTrack.h"
 #include "project/Follow.h"
+#include "project/Music.h"
 #include "render/Blend.h"
 #include "titles/Title.h"
 
@@ -45,6 +46,7 @@ struct ProjectState {
     std::vector<Section> sections;  // the timeline, in order, without gaps
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
+    std::vector<Music> music;
     bool operator==(const ProjectState&) const = default;
 };
 

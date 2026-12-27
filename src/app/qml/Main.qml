@@ -21,7 +21,7 @@ ApplicationWindow {
         toolTipBase: Theme.raised; toolTipText: Theme.text
     }
 
-    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? "12-timeline" : inspector.titled ? "13-titles" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
+    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? "12-timeline" : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
 
     ProjectDialogs { id: files }
     property bool leaving: false
@@ -55,6 +55,7 @@ ApplicationWindow {
                 onSaveWanted: files.save()
                 onSaveAsWanted: files.saveAs()
                 onExportWanted: exportDialog.open()
+                onMusicWanted: files.addMusic()
                 onChangeWanted: timeline.editNearestCut()
                 onHelpWanted: page => window.showHelp(page)
                 onQuitWanted: window.close()
@@ -144,9 +145,9 @@ ApplicationWindow {
                     }
                     Transport { Layout.fillWidth: true }
                 }
-                Inspector { id: inspector; view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
+                Inspector { id: inspector; onMusicWanted: files.addMusic(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
             }
-            Timeline { id: timeline; SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
+            Timeline { id: timeline; onMusicWanted: files.addMusic(); SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
         }
     }
 }

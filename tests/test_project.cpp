@@ -281,6 +281,14 @@ static void testFile() {
         words.back = TitleBack::Box;
         words.y = 0.8;
         many.titles = {words, Title{}};
+        Music tune;
+        tune.file = dir.filePath("new/tune.mp3");
+        tune.start = 0.5;
+        tune.from = 2;
+        tune.volume = 0.4;
+        tune.fadeIn = 1.5;
+        many.music = {tune, tune};
+        many.music[1].seconds = 3;
         const QString several = dir.filePath("new/several.360project");
         check(saveProject(several, many, error), "saves several clips");
         back = loadProject(several, error);

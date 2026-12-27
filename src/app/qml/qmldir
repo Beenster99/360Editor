@@ -23,3 +23,5 @@ MediaPanel 1.0 MediaPanel.qml
 PreviewBar 1.0 PreviewBar.qml
 TitlePanel 1.0 TitlePanel.qml
 TitleOverlay 1.0 TitleOverlay.qml
+SoundPanel 1.0 SoundPanel.qml
+MusicPanel 1.0 MusicPanel.qml

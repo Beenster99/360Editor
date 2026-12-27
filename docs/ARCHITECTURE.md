@@ -62,6 +62,13 @@ out in a picture 1000 high or wide, so that lines break alike at every size. `Ov
 preview (`Session::showTitles`) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
 move; it finds them again by `Section::id`, which is not saved.
 
+## Music and sound levels
+
+`ProjectState::music` is in timeline time. `SoundLibrary` reads each file whole (`SoundFile`), so any moment of it can be mixed at once.
+`Project::soundBed()` gives a function that adds all music to a stretch of the timeline; `Player` calls it for the next 0.4 s while playing, and
+the export's `SoundMixer` for each piece it hands to the encoder. A section's volume is the settings `volume` and `muted`: `Player::moveSound` applies it
+late, so that a slider is heard at once, and `SectionSound` in the export.
+
 ## Osmo 360 II
 
 The owner's camera is an Osmo 360 II. Checked on two real 8K clips (24 and 60 fps): schema name `dvtm_OQ102.proto`, Avata 360

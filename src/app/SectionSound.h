@@ -4,6 +4,7 @@
 #include "media/ClipReader.h"
 #include "render/Blend.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -11,9 +12,12 @@
 
 namespace e360 {
 
+inline int16_t louder(int16_t sample, double by) { return int16_t(std::clamp(std::lround(sample * by), -32768L, 32767L)); }
+
 struct SectionSound {
     double from = 0, to = std::numeric_limits<double>::infinity();  // seconds of the clip
     Joint in, out;
+    double volume = 1;
 
     // The sound also runs on while the section shows beside another.
     double first() const { return from - (in.both() ? in.half : 0); }
@@ -30,18 +34,18 @@ struct SectionSound {
             samples.erase(samples.begin(), samples.begin() + ptrdiff_t(skip * 2));
             time += double(skip) / kRate;
         }
-        if (in.half <= 0 && out.half <= 0) return;
+        if (in.half <= 0 && out.half <= 0 && volume == 1) return;
         // In steps of a millisecond or so, straight in between.
         constexpr size_t kStep = 64;
-        const auto level = [&](size_t i) { const double t = time + double(i) / kRate; return soundAt(in, out, t - from, to - t); };
+        const auto level = [&](size_t i) { const double t = time + double(i) / kRate; return volume * soundAt(in, out, t - from, to - t); };
         double a = level(0);
         for (size_t i = 0, n = samples.size() / 2; i < n; i += kStep) {
             const double b = level(i + kStep);
             if (a != 1 || b != 1)
                 for (size_t k = i; k < std::min(n, i + kStep); ++k) {
                     const double g = a + (b - a) * double(k - i) / double(kStep);
-                    samples[k * 2] = int16_t(std::lround(samples[k * 2] * g));
-                    samples[k * 2 + 1] = int16_t(std::lround(samples[k * 2 + 1] * g));
+                    samples[k * 2] = louder(samples[k * 2], g);
+                    samples[k * 2 + 1] = louder(samples[k * 2 + 1], g);
                 }
             a = b;
         }

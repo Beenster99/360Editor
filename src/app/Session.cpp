@@ -26,6 +26,12 @@ Session::Session() {
         if (SphereView* view = player.view())
             for (auto signal : {&QQuickItem::widthChanged, &QQuickItem::heightChanged}) connect(view, signal, this, &Session::showTitles);
     });
+    connect(&project, &Project::changed, this, [this] { player.setMusic(project.soundBed()); });
+    exporter.setMusic([this](std::string& warning) {
+        if (const QStringList bad = project.unreadableMusic(); !bad.isEmpty())
+            warning = tr("Missing from the export, because it could not be read: %1.").arg(bad.join(", ")).toStdString();
+        return project.soundBed();
+    });
     exporter.setParts([this] { return parts(); });
     exporter.setOverlays([this]() -> OverlaysAt {
         if (project.state().titles.empty()) return {};
@@ -86,6 +92,7 @@ ExportPart Session::part(SectionJob job) {
     p.stabilize = job.section.stabilize;
     p.join = joinOf(job.section.settings);
     p.look = bakeLook(colors.lookOf(job.section.settings, job.filmedInLog));
+    p.volume = project.volumeOf(job.section);
     p.start = job.section.trimStart;
     p.end = job.section.trimEnd;
     p.in = job.in;
