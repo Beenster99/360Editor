@@ -8,6 +8,7 @@
 #include "render/Layer.h"
 #include "render/LookTexture.h"
 #include "render/PictureTextures.h"
+#include "render/ShadowPass.h"
 
 #include <memory>
 #include <rhi/qrhi.h>
@@ -27,7 +28,7 @@ public:
     // In this order, before the pass in which it is drawn.
     // Loads what changed. False when a picture could not be loaded; what was there before stays.
     bool load(const Layer& layer, QRhiResourceUpdateBatch* batch);
-    // Compares the lenses where they meet. When true, `batch` is used up. See JoinPass.
+    // Compares the lenses where they meet, and looks at the shadow that is to go. When true, `batch` is used up. See JoinPass.
     bool compare(const Layer& layer, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch);
     // For a layer in between two frames: draws both, to be mixed by finishBetween once the frame has ended. When true,
     // `batch` is used up. If the second one is false, the layer's own frame is drawn as it is.
@@ -45,7 +46,8 @@ public:
 
     const ClipInfo* clip() const { return m_clip.get(); }
     void forget();  // the next pictures are of another clip
-    void onJoinFound(std::function<void()> call) { m_join.changed = std::move(call); }
+    // When something was found that changes how the picture is drawn.
+    void onFound(std::function<void()> call) { m_join.changed = call, m_shadow.changed = std::move(call); }
     // How many pictures were loaded, by the way they took, since the last call.
     std::pair<int, int> takeRoutes() { return {std::exchange(m_direct, 0), std::exchange(m_memory, 0)}; }
 
@@ -57,6 +59,7 @@ private:
     QRhi* m_rhi;
     std::unique_ptr<PictureTextures> m_source[2];  // one for each lens
     JoinPass m_join;
+    ShadowPass m_shadow;
     LookTexture m_look;
     EffectPass m_effects;
     std::unique_ptr<QRhiGraphicsPipeline> m_first;  // draws the picture that gets the effects

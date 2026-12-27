@@ -356,7 +356,9 @@ Still ThumbnailMaker::still(QSize size) const {
     const int section = sectionOf(t);
     Still s;
     s.part = m_part(section, t.pop);
+    const double noise = s.part.effects.noise;  // the clip's, not a matter of style
     s.part.effects = t.effects;
+    s.part.effects.noise = noise;
     s.time = std::min(t.time, std::max(s.part.start, s.part.end - 0.5 / std::max(1.0, m_project->facts(t.clip).fps)));
     s.pose = t.pose;
     s.words = t.words;

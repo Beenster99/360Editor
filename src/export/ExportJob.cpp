@@ -279,9 +279,10 @@ struct PartReader {
         const double gap = next->time - now->time, on = gap > 0 ? (t - now->time) / gap : 0;
         // A real frame is better, and a hole in the clip is not to be filled with guesses.
         if (on < 0.02 || on >= 1 || gap > 0.25) return {};
-        return InBetween{*next, body(next->time), on, part.extraFrames};
+        return InBetween{*next, body(next->time), on, part.extraFrames, shadow(next->time)};
     }
     Rotation body(double time) const { return part.stabilizer ? part.stabilizer->bodyFromView(time, part.stabilize) : kNoRotation; }
+    ShadowSettings shadow(double time) const { return shadowAt(part.shadows, part.shadowStrength, part.stabilizer.get(), time); }
     // `frame` is how long one frame of the export lasts.
     Layer layer(double t, double frame) const {
         std::optional<Sweep> sweep;
@@ -291,7 +292,7 @@ struct PartReader {
         }
         // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
         return {info, *now, part.camera ? part.camera(t) : CameraPose{},
-                body(now->time), part.join, part.look, part.effects, part.framing, sweep, between(t, frame)};
+                body(now->time), part.join, part.look, part.effects, part.framing, shadow(now->time), sweep, between(t, frame)};
     }
 
 private:

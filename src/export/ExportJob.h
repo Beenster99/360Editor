@@ -42,6 +42,8 @@ struct ExportPart {
     JoinSettings join;
     std::shared_ptr<const Cube> look;  // null for the clip's own colours
     EffectSettings effects;
+    std::vector<ShadowMark> shadows;  // where a shadow is that should go
+    double shadowStrength = 1;
     Framing framing;
     std::shared_ptr<MotionFinder> extraFrames;  // makes the frames the clip lacks; null repeats the ones it has
     double start = 0, end = 0;  // seconds of the clip; end 0 means to the end, and `out` needs a real one

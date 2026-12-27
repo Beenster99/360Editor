@@ -567,7 +567,7 @@ int Project::photoCount() const {
 void Project::photosLikeThis(bool view, bool look) {
     if (!isPhoto(here().clip)) return;
     const Section like = here();
-    const auto isLook = [](const QString& name) { return name.startsWith("color.") || name.startsWith("effect."); };
+    const auto isLook = [](const QString& name) { return name.startsWith("color.") || name.startsWith("effect.") || name == "clean.picture"; };
     editAll({}, [&](ProjectState& s) {
         for (Section& m : s.media) {
             if (!isPhoto(m.clip) || m.clip == like.clip) continue;

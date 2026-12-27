@@ -23,6 +23,7 @@ struct PhotoPart {
     CameraPose pose;
     std::shared_ptr<const Cube> look;  // null for its own colours
     EffectSettings effects;            // only show in a view
+    ShadowSettings shadow = {};        // the same
 };
 
 struct PhotoSettings {

@@ -4,7 +4,7 @@ import "."
 // Lets the titles in the picture be clicked and dragged. The words themselves are part of the picture.
 Item {
     id: root
-    visible: !project.previewing && !player.playing && !tracker.picking && !tracker.running
+    visible: !project.previewing && !player.playing && !tracker.picking && !tracker.running && !shadow.picking
     // Where a dragged title is held, in the middle of the picture.
     property bool middleX: false
     property bool middleY: false

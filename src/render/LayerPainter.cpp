@@ -17,13 +17,14 @@ Layer endOf(const Layer& layer) {
     Layer end = layer;
     end.frames = layer.between->after;
     end.bodyFromView = layer.between->bodyFromView;
+    end.shadow = layer.between->shadow;
     end.between.reset();
     return end;
 }
 
 }  // namespace
 
-LayerPainter::LayerPainter(QRhi* rhi) : m_rhi(rhi), m_join(rhi), m_look(rhi), m_effects(rhi) {
+LayerPainter::LayerPainter(QRhi* rhi) : m_rhi(rhi), m_join(rhi), m_shadow(rhi), m_look(rhi), m_effects(rhi) {
     for (auto& t : m_source) t = std::make_unique<PictureTextures>(rhi);
     const auto linear = QRhiSampler::Linear;
     const auto clamp = QRhiSampler::ClampToEdge;
@@ -51,6 +52,7 @@ bool LayerPainter::bind() {
         QRhiShaderResourceBinding::sampledTexture(4, fragment, m_source[1]->luma(), s),
         QRhiShaderResourceBinding::sampledTexture(5, fragment, m_source[1]->chroma(), s),
         m_look.binding(),
+        m_shadow.binding(),
     });
     return m_bindings->create();
 }
@@ -67,6 +69,7 @@ bool LayerPainter::load(const Layer& layer, QRhiResourceUpdateBatch* batch) {
     if (m_replaced) {
         forget();
         m_join.forget();
+        m_shadow.forget();
         m_clip = layer.clip;
     }
     bool ok = true;
@@ -91,12 +94,17 @@ bool LayerPainter::load(const Layer& layer, QRhiResourceUpdateBatch* batch) {
 }
 
 bool LayerPainter::compare(const Layer& layer, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
-    const bool own = m_join.draw(cb, batch, m_source, std::exchange(m_replaced, false), *layer.clip, layer.frames, layer.join);
-    if (!layer.between) return own;
-    if (own) batch = m_rhi->nextResourceUpdateBatch();
-    const bool after = m_after->compare(endOf(layer), cb, batch);
-    if (own && !after) batch->release();
-    return own || after;
+    const bool replaced = std::exchange(m_replaced, false);
+    bool used = false;
+    // Whoever uses up the batch leaves the next one a new one.
+    const auto step = [&](auto&& draw) {
+        if (draw()) batch = m_rhi->nextResourceUpdateBatch(), used = true;
+    };
+    step([&] { return m_join.draw(cb, batch, m_source, replaced, *layer.clip, layer.frames, layer.join); });
+    step([&] { return m_shadow.draw(cb, batch, m_source, replaced, *layer.clip, layer.frames, m_join.fix(), layer.shadow); });
+    if (layer.between) step([&] { return m_after->compare(endOf(layer), cb, batch); });
+    if (used) batch->release();
+    return used;
 }
 
 bool LayerPainter::startBetween(const Layer& layer, QSize size, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
@@ -124,6 +132,7 @@ void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* 
     auto u = makeUniforms(*layer.clip, *layer.frames.picture[0], layer.pose, size.width(), size.height(), layer.bodyFromView,
                                 m_join.fix(), m_look.size(), layer.framing);
     if (layer.sweep) addSweep(u, *layer.sweep, size.width(), size.height(), layer.bodyFromView, layer.framing);
+    m_shadow.apply(u, layer.shadow, batch);
     batch->updateDynamicBuffer(m_view.get(), 0, sizeof u, &u);
     const QMatrix4x4 correction = m_rhi->clipSpaceCorrMatrix();
     batch->updateDynamicBuffer(m_correction.get(), 0, 64, correction.constData());

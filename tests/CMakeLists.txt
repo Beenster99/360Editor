@@ -155,6 +155,11 @@ qt_add_executable(test_noise test_noise.cpp)
 target_link_libraries(test_noise PRIVATE e360_export)
 add_test(NAME noise COMMAND test_noise)
 
+# Taking a shadow out of the picture.
+qt_add_executable(test_shadow test_shadow.cpp)
+target_link_libraries(test_shadow PRIVATE e360_export)
+add_test(NAME shadow COMMAND test_shadow)
+
 # What is said: captions, cutting by words, and the speech reader, which E360_WORDS_DIR points at. Needs a display.
 qt_add_executable(test_words test_words.cpp)
 target_compile_definitions(test_words PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac")

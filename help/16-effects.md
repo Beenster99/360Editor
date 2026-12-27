@@ -1,5 +1,5 @@
 # Effects
-<!-- also: blur vignette grain glow sharpen filter noise noisy grainy dark night denoise clean -->
+<!-- also: blur vignette grain glow sharpen filter noise noisy grainy dark night denoise clean shadow stick selfie erase remove -->
 
 Open the **Effects** tab and click an effect. It goes on the section at the playhead, and you see it at once. Set how strong it is with its slider, and click it again to take it off.
 
@@ -26,6 +26,21 @@ Clips filmed in poor light are often grainy: the dark parts swarm with coloured 
 - Too much makes grass, gravel and cloth look smooth. Move it back down until they look right.
 - It is real work for the graphics card. If playback starts to stutter, turn it on last, just before you export.
 - It comes before the effects, so **Sharpen** and **Film grain** do as they should.
+
+## Take out a shadow
+
+In sunshine a 360 camera also films the shadow of whoever carries it, or of its stick. It can be lightened until it is gone:
+
+1. Stop where the shadow lies on plain ground, and turn the view to it.
+2. In the **Effects** tab, under **Clean up**, click **Take out a shadow**.
+3. Drag a box round the whole shadow, not much larger than it is.
+
+You need to do this only once for most clips. The sun stays where it is, so the app knows where to look when the camera turns, and it finds the shape again in every picture. Under a cloud it does nothing.
+
+- If the shadow comes back later in the clip, for example on a slope, stop there and choose **Mark it here too**. Between two marks the box moves from one to the other.
+- It works best on a road, sand or short grass. Where the shadow falls on a hedge, a wall or a dark patch, some of it stays, or all of it.
+- **How much of the shadow** goes: a little of it often looks more natural than none. **Leave the shadow in** takes the marks away.
+- This is for 360 clips only.
 
 ## Good to know
 

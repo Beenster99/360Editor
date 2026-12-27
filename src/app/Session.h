@@ -2,6 +2,7 @@
 #pragma once
 
 #include "app/Player.h"
+#include "app/ShadowMarker.h"
 #include "assistant/Account.h"
 #include "assistant/SceneSearch.h"
 #include "assistant/Voice.h"
@@ -47,6 +48,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    ShadowMarker shadow{&player, &project};
     ThumbnailMaker thumbnail{&project};
     LightCopies light{&player, &project};
     Highlights highlights{&player, &project};
