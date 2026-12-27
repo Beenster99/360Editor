@@ -2,7 +2,8 @@
 """Writes a small synthetic .osv clip, so the app can be tested without camera footage.
 
 Two fisheye HEVC tracks, a tone, and a DJI metadata track carrying a lens calibration laid out the way
-the Osmo 360 II is reported to write it (schema OQ102, Avata 360 field numbers, front lens first).
+the Osmo 360 II writes it (schema OQ102, Avata 360 field numbers, front lens first, lens directions
+measured from the front lens).
 
 With --motion the camera turns, tips and shakes in front of a scene that stands still, and the
 metadata carries its attitude the way OpenOSV documents it. A stabilised view must then stand still.
@@ -92,7 +93,7 @@ def dewarp(lens):
     cx, cy = CENTRES[lens]
     b = f32(1, FX) + f32(2, FX) + f32(3, cx) + f32(4, cy)
     b += b"".join(f32(5 + i, K[i]) for i in range(4)) + f32(10, SENSOR) + f32(11, SENSOR)
-    b += f32(12, 0.0 if lens == "front" else 180.0) + f32(13, 90.0) + f32(14, 0.0)
+    b += f32(12, 0.0 if lens == "front" else 180.0) + f32(13, 0.0) + f32(14, 0.0)
     return b + f32(15, K[4]) + f32(24, 8.0)
 
 
