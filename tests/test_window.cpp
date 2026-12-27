@@ -125,7 +125,11 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
     click("File");
     check(need("Open recent")->isEnabled(), "the menu has recent projects");
+    click("Project settings…");
+    need("Use these settings");
+    QTest::qWait(300);
     QTest::keyClick(window, Qt::Key_Escape);
+    check(QTest::qWaitFor([] { return !find("Use these settings"); }, 3000), "Escape closes the settings the menu opened");
     QTest::qWait(300);
 
     project.open(QUrl::fromLocalFile(argv[1]));
@@ -318,7 +322,7 @@ int main(int argc, char** argv) {
         click("Transition at the nearest cut…");
         check(find("Fade in from black") != nullptr, "the menu opens the same choices");
         QTest::keyClick(window, Qt::Key_Escape);
-        QTest::qWait(300);
+        check(QTest::qWaitFor([&] { return !find("Fade in from black"); }, 3000), "Escape closes them here too");
         project.undo();
         check(QTest::qWaitFor([&] { return !player.loading(); }, 5000), "undo arrives");
         project.undo();
@@ -364,6 +368,14 @@ int main(int argc, char** argv) {
         click("Edit");
         click("Remove this title");
         check(project.titles().empty(), "removes it");
+        click("Edit");
+        click("Add a title");
+        check(QTest::qWaitFor([&] { return project.title() == 0; }, 3000), "the menu adds one too");
+        QTest::qWait(100);
+        QTest::keyClick(window, 'A');
+        check(title()["text"].toString() == "A", "and typing replaces its words: " + title()["text"].toString());
+        click("Edit");
+        click("Remove this title");
         project.goTo(project.timelineLength());
         check(shows(other), "back at the end");
         QTest::qWait(300);
