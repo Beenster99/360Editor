@@ -5,10 +5,10 @@
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "project/Project.h"
-#include "reframe/AutoReframe.h"
-#include "speech/VoiceSwitch.h"
 #include "project/Recent.h"
 #include "project/Recovery.h"
+#include "reframe/AutoReframe.h"
+#include "speech/VoiceSwitch.h"
 #include "track/Tracker.h"
 
 class QQmlContext;
