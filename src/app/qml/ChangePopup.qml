@@ -40,6 +40,7 @@ Popup {
         player.play()
     }
 
+    focus: true  // for Escape
     padding: 14
     width: 250
     background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 8 }

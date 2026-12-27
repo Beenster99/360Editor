@@ -37,6 +37,7 @@ Popup {
         player.play()
     }
 
+    focus: true
     padding: 14
     width: 548
     margins: 8
