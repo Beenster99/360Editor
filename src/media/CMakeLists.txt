@@ -1,7 +1,7 @@
 # Everything that touches files: probing, lens model, decoding. No Qt here, so it is testable alone.
 add_library(e360_media STATIC
   SphereModel.h SphereModel.cpp
-  ClipReader.h ClipReader.cpp
+  ClipReader.h ClipReader.cpp PhotoFile.h PhotoFile.cpp
   SoundFile.h SoundFile.cpp
   Pace.h SoundPacer.h SoundPacer.cpp
   GpuPool.h GpuPool.cpp

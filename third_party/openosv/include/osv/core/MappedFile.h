@@ -16,9 +16,16 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace osv {
+
+/// A path for messages. path::string() throws on Windows when a name has characters outside the system's code page.
+[[nodiscard]] inline std::string utf8Name(const std::filesystem::path& path) {
+    const auto text = path.u8string();
+    return {reinterpret_cast<const char*>(text.data()), text.size()};
+}
 
 class MappedFile {
 public:

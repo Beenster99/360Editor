@@ -234,9 +234,15 @@ void VoiceSwitch::toggle(double time) {
     }
 }
 
+// The speaker rides along with the camera.
+std::optional<Aim> VoiceSwitch::speakerOf(const Section& s) {
+    const QVariantMap who = s.settings.value("speech.speaker").toMap();
+    return who.isEmpty() ? std::nullopt : std::optional(aimOf(who, true));
+}
+
 VoiceSwitch::Plan VoiceSwitch::plan() const {
     const Section& s = m_project->here();
-    const QVariantMap chosen = settingsOf(s), who = s.settings.value("speech.speaker").toMap();
+    const QVariantMap chosen = settingsOf(s);
     Plan p;
     p.how.before = chosen["before"].toDouble();
     p.how.turn = chosen["cut"].toBool() ? 0 : chosen["turn"].toDouble();
@@ -246,9 +252,9 @@ VoiceSwitch::Plan VoiceSwitch::plan() const {
     if (p.how.turn <= 0) p.how.before = std::min(p.how.before, 0.3);  // a cut needs no run-up
     for (const Speech& w : speechOf(s))
         if (!isOff(s, w)) p.speech.push_back(w);
-    // The speaker rides along with the camera. Other views are steadied like any other, and so stay with the way the
-    // camera travels, except where stabilisation keeps facing one way.
-    if (!who.isEmpty()) p.speaker = aimOf(who, true);
+    p.speaker = speakerOf(s);
+    // Other views are steadied like any other, and so stay with the way the camera travels, except where stabilisation
+    // keeps facing one way.
     for (const QVariant& v : othersOf(s)) p.views.push_back(aimOf(v.toMap(), s.stabilize.lockDirection));
     return p;
 }

@@ -12,9 +12,11 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
+| `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
-| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
+| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
+| `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
@@ -173,6 +175,19 @@ and only the silences are filled. `directShots` writes the keyframes for both.
 
 The model, `dfine-s.onnx`, comes with the tracker's files from `tools/get_tracker.py`. It uses the graphics card on Windows and falls back to the processor.
 
+## Finding highlights
+
+`scout` goes through a clip once and returns `Evidence`: turning and leaning from the motion data, speech and loudness from one pass over the
+sound, and from a picture every 2 seconds (5 without a graphics card) who is there and what the surroundings look like. Where someone is on the
+move it goes back and looks every half second. `withoutFixtures` drops whatever is large and always in the same place, such as the rider.
+`Highlights` keeps the evidence in the program's data folder (`keepIn`), under a name made from the file's path, size and date. Raise `kVersion` in
+`Highlights.cpp` whenever `Scout` finds something else.
+
+`worthOf` turns evidence into one number from 0 to 1 for each reason, on scales that are the same for every clip, so that a dull clip gives nothing.
+`pickMoments` is quick enough to run again for every change of taste. The result goes on the timeline as ordinary sections, through `Project::addParts`.
+
+`360Editor-v… clip.osv --highlight-test report.txt` writes down what it found and how long that took. It has only been tried on made-up clips.
+
 ## Ready-made moves and the direction of travel
 
 `withMove` (`src/project/ReadyMove.h`) adds a barrel roll and the like as keyframes. The view takes the short way between two keyframes, so once round
@@ -229,15 +244,53 @@ its pattern from the picture's time, so it is the same in both. A new effect nee
 
 ## Export
 
-`Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn
+`Exporter` copies everything an export needs when it joins the queue, then `runExport` works alone: decode, draw with `view.frag`, turn
 the picture into the encoder's own layout on the graphics card (`yuv.frag`, `PixelLayout`), encode. It has its own `ClipReader` and graphics device. Pictures stay on the
 card until they are drawn (see `PictureTextures`); finished frames come back through system memory to the encoder. Decoding,
 drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is BT.709:
 8 bits, or 10 as H.265 in an .mp4 or ProRes 422 HQ in a .mov. FFmpeg's `prores_ks` makes ProRes on the processor.
 
+The queue is a list of `ExportTask`s with finished `ExportSettings`, so nothing in it depends on the project any more. It lives only as long as the program.
+
+A task for another editor has a step for each section and then `finish`, all in a new folder that is removed if any of it fails.
+`Session::handoff` (`app/Handoff.cpp`) plans it; `writeTimeline` (`export/Handoff.h`) writes Final Cut Pro 7 XML, which Resolve and Premiere
+Pro import. A clip whose end lies under a transition has -1 there, and its in and out points reach to the far side of the transition.
+
+The shape of an export is one of `16:9`, `9:16`, `1:1` and `360`; `Session::parts(shape)` and `overlays(shape)` say what it is made of.
+A section's `Framing` for a shape is in its settings as `frame.<shape>.…`. `makeUniforms` puts it on top of the camera, so keyframes and
+tracking know nothing of it. Use `SphereView::framedPose` for what is on screen and `pose` for the camera of the edit.
+For `360` every camera gives `kWholeSphere`, and `view.frag` draws the scene as a 2:1 panorama. FFmpeg marks the .mp4 as spherical, and
+`SphereTag` adds the older mark that most players and websites read.
+
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
-Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`.
+Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`, and `--export-shape` with one of the shapes above.
+`--hand-over <folder>` instead of `--export` makes the folder for another editor inside that one.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
+
+## Light copies
+
+A light copy is a .mov with every picture of a clip at half the width and height, lenses side by side, in the clip's own colours, bit depth and times,
+with a keyframe every half second and uncompressed sound. `makeLightCopy` shrinks pictures on the graphics card (`shrink.frag`), without converting them. `ClipReader`
+opens one with `ReaderOptions::lightOf` naming the clip: calibration, length and colour tags come from there, so to everyone else it is that clip with smaller
+pictures (`ClipInfo::light`). `ClipInfo` is remembered for each clip, which makes a copy quick to open.
+
+`LightCopies` keeps them in a folder of the program, never beside the clips. The name holds a hash of the clip's name, size and date, so a moved clip keeps its copy and a changed
+one loses it. `Player` asks for a copy through `setLightCopies` whenever it decides what to read (`Player::stretch`), and falls back to the clip when a copy can't be read.
+`Session` holds the work back while something plays, tracks or exports. Export takes `Section::clip` and never hears of copies. Nothing about them is in the project file.
+
+`360Editor-v… clip.osv --light-test report.txt` makes one, measures it against the clip and deletes it.
+
+## Photos
+
+A photo is a clip that shows the same `Picture` for a minute (`PhotoFile`, inside `ClipReader`), so the player, the timeline, colours, effects and video
+export need to know nothing about it. `isPhotoFile` tells one by its name, `ClipInfo::photo` and `player.photo` once it is open. FFmpeg reads the pixels; Exif and
+the 360 mark are read and written by hand in `PhotoFile`.
+
+A batch is the photos in `ProjectState::media`, each with its own view and settings; `Project::photosLikeThis` copies them to the others. `PhotoExporter` takes copies
+and `runPhotos` works alone. A view goes through `FrameRenderer` at twice the size where there is room, because a photo has far more pixels than a view of it, and
+is then made smaller. A whole 360 photo only gets its colours, on the processor, and is copied untouched when it has none.
+
+The Osmo 360 II saves stitched JPEGs of 15520 x 7760, by its specifications; none has been tried. How its RAW photos look on the card is not known.
 
 ## Help
 
@@ -251,8 +304,10 @@ is in the contents and every link and picture is there. Put the words on buttons
 ```
 python tools/make_test_osv.py ride.osv --photo road.jpg --size 1920 --seconds 40
 cmake --build build --target help_pictures
-build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures
+build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv] [one.jpg two.jpg three.jpg]
 ```
+
+The last ones are a ride for the page about highlights and 360 photos for the page about them. Either may be left out.
 
 `road.jpg` is any 360 photo that may be published, twice as wide as it is high. The repository is public: never use someone's own footage.
 To look at one page: `360Editor-v… --show-help 06-export --screenshot out.png`.

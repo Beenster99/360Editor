@@ -18,6 +18,7 @@ struct ClipFacts {
     QString error;  // why it can't be opened, fit to show a person
     double duration = 0, fps = 0;
     int width = 0, height = 0;
+    int64_t pixels = 0;                 // of one moment, over both lenses
     bool is360 = false, hasAudio = false;
     Filmed filmed;
     std::optional<double> stamp;  // see ClipInfo

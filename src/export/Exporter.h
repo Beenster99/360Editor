@@ -1,4 +1,6 @@
-// The export as the interface sees it: choices, progress and result. The work is in ExportJob.
+// The exports as the interface sees them: choices for the next ones, and a queue that makes one after the other.
+// The work is in ExportJob. Everything an export needs is copied when it joins the queue, so the edit can go on, or
+// another project be opened, while it waits and while it runs.
 #pragma once
 
 #include "export/ExportJob.h"
@@ -7,6 +9,7 @@
 #include <QObject>
 #include <QStringList>
 #include <QUrl>
+#include <QVariantList>
 #include <memory>
 #include <thread>
 
@@ -27,18 +30,23 @@ class Exporter : public QObject {
     Q_PROPERTY(QString suffix READ suffix NOTIFY settingsChanged)            // of the file, with its dot
     Q_PROPERTY(bool hasQuality READ hasQuality NOTIFY settingsChanged)       // ProRes has only one
     Q_PROPERTY(bool sound READ sound WRITE setSound NOTIFY settingsChanged)
+    // The shapes to make, one file for each: "16:9", "9:16", "1:1" and "360". Never empty.
+    Q_PROPERTY(QStringList shapes READ shapes NOTIFY settingsChanged)
+    Q_PROPERTY(bool canSphere READ canSphere NOTIFY settingsChanged)  // there is 360 footage to make a 360 video of
+    // Instead of a finished video: a folder for another editor, with a video of each section and a timeline.
+    Q_PROPERTY(bool handoff READ handoff WRITE setHandoff NOTIFY settingsChanged)
     Q_PROPERTY(double seconds READ seconds NOTIFY settingsChanged)
-    Q_PROPERTY(double megabytes READ megabytes NOTIFY settingsChanged)  // an estimate
+    Q_PROPERTY(double megabytes READ megabytes NOTIFY settingsChanged)  // an estimate, of all files together
     // False until every clip and its motion data have been read.
     Q_PROPERTY(bool ready READ ready NOTIFY settingsChanged)
-    // How it is going.
+    // In the order they are made. Each has: name, folder, detail, state (waiting, running, done, failed or stopped), problem, file.
+    Q_PROPERTY(QVariantList queue READ queue NOTIFY queueChanged)
+    Q_PROPERTY(int waiting READ waiting NOTIFY queueChanged)
+    // How the one that is being made is going.
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(double secondsLeft READ secondsLeft NOTIFY progressChanged)  // -1 until it can be told
     Q_PROPERTY(QString encoder READ encoder NOTIFY progressChanged)
-    Q_PROPERTY(QString error READ error NOTIFY runningChanged)
-    Q_PROPERTY(QString warning READ warning NOTIFY runningChanged)
-    Q_PROPERTY(QUrl result READ result NOTIFY runningChanged)  // the finished file, empty until there is one
 
 public:
     explicit Exporter(QObject* parent = nullptr);
@@ -48,22 +56,26 @@ public:
     struct Subject {
         double seconds = 0;
         double fps = 0;
-        QString shape = "16:9";  // "16:9", "9:16" or "1:1"
+        QString shape = "16:9";  // the project's own
         QString name;            // for the file
         bool ready = false;
         int lines = 2160;  // what the project asks for: the shorter side, and the frame rate or 0 for that of the footage
         double rate = 0;
+        bool sphere = false;  // some of it is 360 footage
+        int sections = 1;
         bool operator==(const Subject&) const = default;
     };
     void setSubject(const Subject& s);
-    // Back to the size and frame rate of the project, after choosing others for one export.
+    // Back to the shape, size and frame rate of the project, after choosing others for one export.
     Q_INVOKABLE void matchProject();
-    // Asked for the parts, in order, when an export starts. It runs on another thread, so they must hold their own
-    // copy of everything they need.
-    void setParts(std::function<std::vector<ExportPart>()> parts) { m_parts = std::move(parts); }
+    // Asked for the parts, in order, when an export joins the queue. It runs on another thread, so they must hold their
+    // own copy of everything they need. `shape` is one of those above.
+    void setParts(std::function<std::vector<ExportPart>(const QString& shape)> parts) { m_parts = std::move(parts); }
     // May set a warning for the person to see at the end.
     void setMusic(std::function<SoundBed(std::string& warning)> music) { m_music = std::move(music); }
-    void setOverlays(std::function<OverlaysAt()> overlays) { m_overlays = std::move(overlays); }
+    // Asked for everything when a folder for another editor joins the queue. The settings have no parts yet.
+    void setHandoff(std::function<ExportTask(const ExportSettings& base, const QString& folder)> handoff) { m_makeHandoff = std::move(handoff); }
+    void setOverlays(std::function<OverlaysAt(const QString& shape)> overlays) { m_overlays = std::move(overlays); }
 
     QStringList sizes() const;
     QStringList rates() const;
@@ -84,54 +96,91 @@ public:
     bool hasQuality() const { return m_codec != VideoCodec::ProRes; }
     bool sound() const { return m_sound; }
     void setSound(bool v) { change(m_sound, v); }
+    QStringList shapes() const { return m_shapes; }
+    Q_INVOKABLE void setShape(const QString& shape, bool wanted);  // the last one stays
+    bool handoff() const { return m_handoff; }
+    void setHandoff(bool v);
+    bool canSphere() const { return m_subject.sphere; }
     double seconds() const { return m_subject.seconds; }
     double megabytes() const;
-
     bool ready() const { return m_subject.ready; }
+
+    // An unused name in the Videos folder.
+    Q_INVOKABLE QUrl suggestedFile() const;
+    // What add() makes when asked for this file: the file itself, or one beside it for each shape.
+    // For another editor it is a folder, in the same place. Each has: file, name, detail.
+    Q_INVOKABLE QVariantList filesFor(const QUrl& file) const;
+    Q_INVOKABLE double freeMegabytes(const QUrl& file) const;  // -1 when unknown
+
+    QVariantList queue() const;
+    int waiting() const;
+    Q_INVOKABLE void add(const QUrl& file);  // to the end of the queue, with the choices as they are now
+    Q_INVOKABLE void start();                // makes everything that waits
+    Q_INVOKABLE void run(const QUrl& file) { add(file); start(); }
+    Q_INVOKABLE void cancel();               // stops the one being made; the others go on waiting
+    Q_INVOKABLE void remove(int index);      // stops it first, if it is being made, and goes on with the next
+    Q_INVOKABLE void again(int index);       // one that failed or was stopped waits again
+    Q_INVOKABLE void clearFinished();
+    Q_INVOKABLE void giveUp();               // stops, and forgets what waits
+
     bool running() const { return m_running; }
     double progress() const { return m_progress; }
     double secondsLeft() const { return m_secondsLeft; }
     QString encoder() const { return m_encoder; }
+    // About the last one that ended.
     QString error() const { return m_error; }
     QString warning() const { return m_warning; }
     QUrl result() const { return m_result; }
-
-    // An unused name in the Videos folder.
-    Q_INVOKABLE QUrl suggestedFile() const;
-    Q_INVOKABLE double freeMegabytes(const QUrl& file) const;  // -1 when unknown
-    Q_INVOKABLE void run(const QUrl& file);
-    Q_INVOKABLE void cancel() { m_cancel = true; }
-    Q_INVOKABLE void clearResult();
 
     void setEncoder(const std::string& name) { m_forcedEncoder = name; }  // for tests
 
 signals:
     void settingsChanged();
+    void queueChanged();
     void runningChanged();
     void progressChanged();
-    void finished(bool ok);
+    void finished(bool ok);  // one export; `running` is false for a moment, also when another follows
 
 private:
+    enum class State { Waiting, Running, Done, Failed, Stopped };
+    struct Job {
+        int id = 0;
+        std::shared_ptr<const ExportTask> task;  // null once it is done
+        QUrl file;
+        QString name, detail, problem;
+        State state = State::Waiting;
+    };
     template <class T>
     void change(T& member, const T& v) {
         if (member == v) return;
         member = v;
         emit settingsChanged();
     }
-    QSize pixels(int size) const;
-    int64_t bitRate() const;
+    QSize pixels(const QString& shape, int size) const;
+    int64_t bitRate(const QString& shape) const;
     double fps() const;
+    QString detailOf(const QString& shape) const;
+    bool promised(const QUrl& file) const;  // a job in the queue will write it
+    void next();
     void onProgress(int64_t done, int64_t total, const QString& encoder);
     void onFinished(const ExportResult& r);
 
     Subject m_subject;
-    std::function<std::vector<ExportPart>()> m_parts;
-    std::function<OverlaysAt()> m_overlays;
+    std::function<std::vector<ExportPart>(const QString&)> m_parts;
+    std::function<OverlaysAt(const QString&)> m_overlays;
     std::function<SoundBed(std::string&)> m_music;
+    std::function<ExportTask(const ExportSettings&, const QString&)> m_makeHandoff;
+    bool m_handoff = false;
     int m_size = 0, m_rate = 0, m_quality = 1;
     VideoCodec m_codec = VideoCodec::H265;
     bool m_sound = true;
+    QStringList m_shapes{"16:9"};
     std::string m_forcedEncoder;
+
+    std::vector<Job> m_queue;
+    int m_lastId = 0, m_current = 0;  // the id of the one being made
+    bool m_going = false;   // carry on with the next when one ends
+    bool m_forget = false;  // take the current one off the list when it has stopped
 
     std::unique_ptr<QOffscreenSurface> m_surface;
     std::thread m_thread;

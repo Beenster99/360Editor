@@ -31,6 +31,7 @@ Rest the mouse on a button to see what it does. Drag the line above the timeline
 | --- | --- |
 | .osv | A DJI 360 clip. Both lenses are joined into one view. |
 | .lrf | The small preview file the camera saves beside each clip. |
+| .jpg, .png, .tif, .webp | A [photo](25-photos), either 360 or ordinary. |
 | .mp4, .mov, .m4v, .mkv | Shown as ordinary video, or as a 360 panorama if it is one. |
 
 Your original files are never changed.

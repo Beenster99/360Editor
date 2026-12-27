@@ -62,11 +62,13 @@ struct ClipInfo {
     int rotation = 0;                   // clockwise degrees to apply when showing a flat clip
     double fps = 0.0;
     double duration = 0.0;
+    bool photo = false;                 // a still picture, shown for as long as the clip lasts
     Filmed filmed;
     std::optional<double> stamp;        // when the file says it was made, seconds since 1970. Many cameras mean local time
     std::string videoCodec;
     std::string decoder;                // "Direct3D 11" or "Software"
     bool hasAudio = false;
+    bool light = false;                 // the pictures come from a light copy, see ReaderOptions::lightOf
     std::vector<std::string> warnings;
 };
 
@@ -79,6 +81,9 @@ struct ReaderOptions {
     // For tests: software pictures become 8 bit, which every Direct3D can share.
     bool eightBit = false;
     SphereOptions sphere;
+    // The file is a light copy of this clip (see src/light): smaller pictures with the clip's own times, both lenses
+    // side by side. Everything else it is asked comes from the clip.
+    std::filesystem::path lightOf;
 };
 
 class ClipReader {
@@ -106,6 +111,7 @@ public:
 
 private:
     ClipReader();
+    static std::unique_ptr<ClipReader> openLight(const std::filesystem::path& path, ReaderOptions options, std::string& error);
     struct Impl;
     std::unique_ptr<Impl> d;
 };

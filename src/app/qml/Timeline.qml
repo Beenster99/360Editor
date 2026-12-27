@@ -24,6 +24,7 @@ Rectangle {
         : project.sections
     readonly property int blockCount: !busy ? 0 : project.previewing ? 1 : project.sectionCount
     readonly property int current: project.previewing ? 0 : project.section
+    readonly property var best: project.previewing ? highlights.moments.map((m, i) => Object.assign(m, { index: i })).filter(m => m.clip === project.media.find(c => c.current)?.clip) : []
 
     // Fitted to the window until the person zooms or trims. A trim must not change the scale under the mouse.
     property bool fitted: true
@@ -310,6 +311,7 @@ Rectangle {
                 y: ruler.height
                 width: parent.width
                 spacing: 4
+                Row { id: highlightRow; heading: qsTr("Highlights"); symbol: "highlight"; height: 22; visible: root.best.length > 0 }
                 Row { id: titlesRow; heading: qsTr("Titles"); symbol: "title"; height: 26 * project.titleLanes; visible: !project.previewing && project.titles.length > 0 }
                 Row { id: clipRow; heading: project.previewing ? qsTr("Clip") : qsTr("Video"); symbol: "clip"; height: 56 }
                 Row { heading: qsTr("Camera"); symbol: "view"; height: 30 }
@@ -633,6 +635,24 @@ Rectangle {
                         }
                     }
 
+                    Repeater {
+                        model: root.best.length
+                        AbstractButton {
+                            id: star
+                            required property int index
+                            readonly property var moment: root.best[index] ?? ({ start: 0, end: 0, why: "", on: false, index: -1 })
+                            property string label: qsTr("%1. Click to mark this moment").arg(moment.why)
+                            x: root.xOf(moment.start); width: Math.max(6, (moment.end - moment.start) * root.scaleX)
+                            y: rows.y + highlightRow.y; height: 22
+                            opacity: moment.on ? 1 : 0.5
+                            Accessible.name: label
+                            onClicked: highlights.show(moment.index)
+                            ToolTip.text: label
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 500
+                            background: Rectangle { radius: 4; color: star.hovered ? Qt.lighter(Theme.highlight, 1.2) : Theme.highlight }
+                        }
+                    }
                     Repeater {
                         model: voice.stretches.length
                         AbstractButton {

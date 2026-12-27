@@ -14,16 +14,17 @@ Rectangle {
     signal helpWanted()
     readonly property var tabs: [
         { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
-        { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
-        { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true },
+        { id: "track", name: qsTr("Track"), help: "09-track", only360: true, moving: true },
+        { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true, moving: true },
         { id: "color", name: qsTr("Colour"), help: "11-colour", only360: false },
         { id: "effects", name: qsTr("Effects"), help: "16-effects", only360: false },
-        { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false },
+        { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false, moving: true },
         { id: "clip", name: qsTr("Clip"), help: "15-speed", only360: false }
     ]
-    readonly property var shown: tabs.filter(t => player.is360 || !t.only360)
+    readonly property var shown: tabs.filter(t => (player.is360 || !t.only360) && !(player.photo && t.moving))
     property string chosen: "view"
     readonly property var tab: shown.find(t => t.id === chosen) ?? shown[0]
+    readonly property bool still: player.photo && project.previewing  // one picture: nothing moves
 
     // A chosen title has its settings here, in place of the clip's.
     readonly property bool titled: project.title >= 0 && !project.previewing
@@ -81,6 +82,9 @@ Rectangle {
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         ScrollView {
+            // Every page starts at its top, also when the one before was scrolled down.
+            readonly property string page: root.titled ? "title" : root.musical ? "music" : root.tab.id
+            onPageChanged: contentItem.contentY = 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -96,8 +100,9 @@ Rectangle {
                     LabelledSlider { label: qsTr("Field of view"); from: 20; to: root.view.maxFov; value: root.view.fov; onMoved: v => root.view.fov = v; Layout.fillWidth: true }
                     LabelledSlider { label: qsTr("Soften edges"); unit: "%"; from: 0; to: 100; value: Math.min(100, root.view.wide * 100); onMoved: v => root.view.wide = v / 100; Layout.fillWidth: true }
                     PushButton { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
-                    ReadyMovesPanel { Layout.fillWidth: true; Layout.topMargin: 4 }
-                    MotionBlurPanel { Layout.fillWidth: true; Layout.topMargin: 4 }
+                    ReadyMovesPanel { visible: !root.still; Layout.fillWidth: true; Layout.topMargin: 4 }
+                    MotionBlurPanel { visible: !root.still; Layout.fillWidth: true; Layout.topMargin: 4 }
+                    FramingPanel { visible: !root.still; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
                 Page { page: "music"; MusicPanel { Layout.fillWidth: true } }
@@ -114,9 +119,11 @@ Rectangle {
                 Page { page: "effects"; EffectsPanel { Layout.fillWidth: true } }
                 Page {
                     page: "clip"
-                    SpeedPanel { Layout.fillWidth: true }
+                    SpeedPanel { visible: !player.photo; Layout.fillWidth: true }
+                    FramingPanel { visible: !player.is360 && !root.still; Layout.fillWidth: true; Layout.topMargin: 8 }
                     ClipPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
-                    JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
+                    LightPanel { visible: !player.photo; Layout.fillWidth: true; Layout.topMargin: 8 }
+                    JoinPanel { visible: player.is360 && !player.photo; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
             }
         }
