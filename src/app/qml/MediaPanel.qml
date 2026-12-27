@@ -1,0 +1,121 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "."
+
+// The clips of the project. Choosing one shows it on its own; its plus button puts it on the timeline.
+// Folds to a strip. In a narrow window it opens over the picture instead of beside it.
+Item {
+    id: root
+    signal importWanted()
+    property bool roomy: true
+    property bool open: roomy
+    onRoomyChanged: open = roomy
+    readonly property int full: 224
+    implicitWidth: open && roomy ? full : 44
+    z: 2
+
+    function lengthText(s) { return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") }
+
+    Rectangle {
+        width: root.open ? root.full : parent.width
+        height: parent.height
+        color: Theme.panel
+        MouseArea { anchors.fill: parent }  // nothing underneath should feel a click
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 0
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: 5
+                spacing: 2
+                Label { visible: root.open; text: qsTr("Clips"); color: Theme.text; font.bold: true; Layout.leftMargin: 8; Layout.fillWidth: true }
+                IconButton { visible: root.open; symbol: "add"; text: qsTr("Import"); tip: qsTr("Add clips to choose from"); onClicked: root.importWanted() }
+                IconButton { symbol: root.open ? "previous" : "next"; tip: root.open ? qsTr("Fold the clips away") : qsTr("Show the clips"); onClicked: root.open = !root.open }
+            }
+            IconButton { visible: !root.open; symbol: "add"; tip: qsTr("Add clips to choose from"); Layout.leftMargin: 5; onClicked: root.importWanted() }
+            Rectangle { visible: root.open; Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+            ListView {
+                id: list
+                visible: root.open
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.margins: 8
+                clip: true
+                spacing: 8
+                model: project.mediaCount
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Rectangle {
+                    id: card
+                    required property int index
+                    readonly property var clip_: project.media[index] ?? ({})
+                    readonly property bool bad: (clip_.problem ?? "") !== ""
+                    property string label: clip_.name ?? ""
+                    width: list.width; height: 64
+                    radius: 6
+                    color: clip_.current ? "#2d3b52" : hover.hovered ? Theme.raised : Theme.window
+                    border { width: clip_.current ? 1 : 0; color: Theme.accent }
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: label
+                    HoverHandler { id: hover }
+                    ToolTip.text: bad ? clip_.problem : qsTr("%1\nClick to look at it and choose a part").arg(label)
+                    ToolTip.visible: hover.hovered && !add.hovered && !remove.hovered
+                    ToolTip.delay: 700
+                    MouseArea { anchors.fill: parent; enabled: !card.bad; cursorShape: Qt.PointingHandCursor; onClicked: { project.lookAt(card.index); if (!root.roomy) root.open = false } }
+                    Rectangle {
+                        id: picture
+                        x: 6; anchors.verticalCenter: parent.verticalCenter
+                        width: 78; height: 44; radius: 3; color: "black"; clip: true
+                        Image { anchors.fill: parent; source: card.clip_.picture ?? ""; fillMode: Image.PreserveAspectCrop }
+                        Rectangle {
+                            visible: card.clip_.length > 0
+                            anchors { right: parent.right; bottom: parent.bottom; margins: 2 }
+                            width: time.width + 6; height: time.height + 2; radius: 2; color: "#c0000000"
+                            Label { id: time; anchors.centerIn: parent; text: root.lengthText(card.clip_.length ?? 0); color: "white"; font.pixelSize: 10 }
+                        }
+                    }
+                    Label {
+                        anchors { left: picture.right; leftMargin: 8; right: parent.right; rightMargin: 6; top: parent.top; topMargin: 8 }
+                        text: card.label; color: Theme.text; font.pixelSize: 12; elide: Text.ElideMiddle
+                    }
+                    Label {
+                        anchors { left: picture.right; leftMargin: 8; bottom: parent.bottom; bottomMargin: 11 }
+                        text: card.bad ? qsTr("Can't be opened") : !card.clip_.length ? qsTr("Reading…") : (card.clip_.is360 ? "360" : qsTr("Video")) + (card.clip_.used ? " · " + qsTr("used") : "")
+                        color: card.bad ? Theme.warning : Theme.quiet; font.pixelSize: 11
+                    }
+                    IconButton {
+                        id: add
+                        anchors { right: parent.right; rightMargin: 4; bottom: parent.bottom; bottomMargin: 3 }
+                        visible: !card.bad
+                        enabled: card.clip_.length > 0
+                        implicitHeight: 28; implicitWidth: 28; symbolSize: 18
+                        symbol: "add"; tip: qsTr("Put this clip at the end of the timeline")
+                        onClicked: project.addToTimeline(card.index)
+                    }
+                    IconButton {
+                        id: remove
+                        anchors { right: add.visible ? add.left : parent.right; bottom: add.bottom; bottomMargin: 0 }
+                        visible: !card.clip_.used && project.mediaCount > 1 && (hover.hovered || card.bad)
+                        implicitHeight: 28; implicitWidth: 28; symbolSize: 16
+                        symbol: "clear"; tip: qsTr("Take this clip out of the project")
+                        onClicked: project.removeMedia(card.index)
+                    }
+                }
+                footer: Label {
+                    width: list.width
+                    topPadding: 10
+                    visible: project.mediaCount < 3
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Theme.quiet
+                    font.pixelSize: 12
+                    text: qsTr("Import more clips, or drop them here")
+                }
+            }
+            Item { visible: !root.open; Layout.fillHeight: true }
+        }
+    }
+    Rectangle { x: root.open ? root.full - 1 : parent.width - 1; width: 1; height: parent.height; color: Theme.window }
+}

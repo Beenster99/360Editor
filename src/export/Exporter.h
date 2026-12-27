@@ -12,14 +12,8 @@
 
 namespace e360 {
 
-class Player;
-
 class Exporter : public QObject {
     Q_OBJECT
-    // What to export. The project sets these.
-    Q_PROPERTY(double start READ start WRITE setStart NOTIFY settingsChanged)
-    Q_PROPERTY(double end READ end WRITE setEnd NOTIFY settingsChanged)  // 0 means the end of the clip
-    Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY settingsChanged)  // "16:9", "9:16" or "1:1"
     // How. Each is an index into the list of the same name.
     Q_PROPERTY(QStringList sizes READ sizes NOTIFY settingsChanged)
     Q_PROPERTY(QStringList rates READ rates CONSTANT)
@@ -33,7 +27,7 @@ class Exporter : public QObject {
     Q_PROPERTY(bool sound READ sound WRITE setSound NOTIFY settingsChanged)
     Q_PROPERTY(double seconds READ seconds NOTIFY settingsChanged)
     Q_PROPERTY(double megabytes READ megabytes NOTIFY settingsChanged)  // an estimate
-    // False until the clip and its motion data have been read.
+    // False until every clip and its motion data have been read.
     Q_PROPERTY(bool ready READ ready NOTIFY settingsChanged)
     // How it is going.
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
@@ -45,19 +39,23 @@ class Exporter : public QObject {
     Q_PROPERTY(QUrl result READ result NOTIFY runningChanged)  // the finished file, empty until there is one
 
 public:
-    explicit Exporter(Player* player, QObject* parent = nullptr);
+    explicit Exporter(QObject* parent = nullptr);
     ~Exporter() override;
 
-    // Used by the next export. It runs on another thread, so it must hold its own copy of everything it needs.
-    // Without one, the export keeps the view that is on screen when it starts.
-    void setCamera(CameraPath camera) { m_camera = std::move(camera); }
+    // What to export, as far as the choices depend on it. The owner keeps this up to date.
+    struct Subject {
+        double seconds = 0;
+        double fps = 0;
+        QString shape = "16:9";  // "16:9", "9:16" or "1:1"
+        QString name;            // for the file
+        bool ready = false;
+        bool operator==(const Subject&) const = default;
+    };
+    void setSubject(const Subject& s) { change(m_subject, s); }
+    // Asked for the parts, in order, when an export starts. It runs on another thread, so they must hold their own
+    // copy of everything they need.
+    void setParts(std::function<std::vector<ExportPart>()> parts) { m_parts = std::move(parts); }
 
-    double start() const { return m_start; }
-    void setStart(double v) { change(m_start, v); }
-    double end() const { return m_end; }
-    void setEnd(double v) { change(m_end, v); }
-    QString shape() const { return m_shape; }
-    void setShape(const QString& v) { change(m_shape, v); }
     QStringList sizes() const;
     QStringList rates() const;
     int size() const { return m_size; }
@@ -75,10 +73,10 @@ public:
     bool hasQuality() const { return m_codec != VideoCodec::ProRes; }
     bool sound() const { return m_sound; }
     void setSound(bool v) { change(m_sound, v); }
-    double seconds() const;
+    double seconds() const { return m_subject.seconds; }
     double megabytes() const;
 
-    bool ready() const;
+    bool ready() const { return m_subject.ready; }
     bool running() const { return m_running; }
     double progress() const { return m_progress; }
     double secondsLeft() const { return m_secondsLeft; }
@@ -100,7 +98,6 @@ signals:
     void settingsChanged();
     void runningChanged();
     void progressChanged();
-    void starting();  // the moment to call setCamera
     void finished(bool ok);
 
 private:
@@ -116,10 +113,8 @@ private:
     void onProgress(int64_t done, int64_t total, const QString& encoder);
     void onFinished(const ExportResult& r);
 
-    Player* m_player;
-    CameraPath m_camera;
-    double m_start = 0, m_end = 0;
-    QString m_shape = "16:9";
+    Subject m_subject;
+    std::function<std::vector<ExportPart>()> m_parts;
     int m_size = 0, m_rate = 0, m_quality = 1;
     VideoCodec m_codec = VideoCodec::H265;
     bool m_sound = true;

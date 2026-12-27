@@ -1,0 +1,40 @@
+# Putting clips together
+
+One project can hold many clips, 360 and ordinary video together. You choose parts of them, put the parts in order on the timeline, and export the whole as one video.
+
+## Bring in clips
+
+Choose **Import** at the top of the **Clips** list on the left, or drop files on the window. You can choose several files at once.
+
+If the list is folded away, choose the arrow at its top to show it.
+
+## Choose the parts you want
+
+1. Click a clip in the list. It shows on its own, with a purple bar above the picture.
+2. Go to where the part begins and choose **Start here**. Go to where it stops and choose **End here**. Or drag the yellow handles.
+3. For a 360 clip, set the view and any keyframes now or later.
+4. Choose **Add to timeline**. The part goes at the end.
+
+You can then mark another part of the same clip and add that too. **Back to timeline** shows the finished video again. The plus button on a clip in the list adds it without looking at it first.
+
+## Arrange the timeline
+
+Each block is a section of a clip.
+
+| To do this | Do this |
+| --- | --- |
+| Go to a section | Click it |
+| Change the order | Drag a section. The white line shows where it will land |
+| Make it shorter or longer | Click it, then drag its yellow handles |
+| Cut it in two | Move the playhead to the place and choose **Split** |
+| Take it out | Click it and choose **Remove**. The clip stays in the list |
+
+In a small window, **Split** and **Remove** show only their pictures: two arrows with a line between them, and a bin. Both are in the **Edit** menu too.
+
+## Settings belong to a section
+
+The settings on the right are for the section the playhead is in. Its name is above the tabs. Each section has its own view, keyframes, tracking, stabilisation and colour, so changing one leaves the others alone. The picture shape is the same for the whole video.
+
+Ordinary video has no view to turn. If its shape differs from the finished video, black bars fill the rest.
+
+[Export](06-export) makes one video of everything on the timeline, in order.

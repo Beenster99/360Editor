@@ -10,7 +10,7 @@ Click or drag along the ruler to move the red playhead.
 | --- | --- |
 | See more detail | Choose the plus button above the timeline, or hold **Ctrl** and turn the mouse wheel over it |
 | Move along when zoomed in | Turn the mouse wheel over the timeline, or drag the bar below it |
-| See the whole clip again | Choose **Fit the whole clip**, the last button on the right |
+| See everything again | Choose **Fit the whole timeline**, the last button on the right |
 
 While you drag the playhead, the picture jumps between keyframes so that it keeps up. When you let go you get the exact frame.
 

@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <functional>
+#include <vector>
 
 class QOffscreenSurface;
 
@@ -15,8 +16,9 @@ namespace e360 {
 // Where the camera points at a moment of the clip (seconds). Called on the export thread.
 using CameraPath = std::function<CameraPose(double)>;
 
-struct ExportSettings {
-    std::filesystem::path clip, output;
+// Part of a clip, and how to draw it.
+struct ExportPart {
+    std::filesystem::path clip;
     ReaderOptions reader;
     CameraPath camera;
     std::shared_ptr<const Stabilizer> stabilizer;  // may be null
@@ -24,8 +26,13 @@ struct ExportSettings {
     JoinSettings join;
     std::shared_ptr<const Cube> look;  // null for the clip's own colours
     double start = 0, end = 0;  // seconds of the clip; end 0 means to the end
+};
+
+struct ExportSettings {
+    std::filesystem::path output;
+    std::vector<ExportPart> parts;  // one after the other
     int width = 3840, height = 2160;
-    double fps = 0;             // 0 keeps the clip's own
+    double fps = 0;             // 0 keeps the first clip's own
     VideoCodec codec = VideoCodec::H265;
     int64_t bitRate = 60'000'000;
     bool sound = true;

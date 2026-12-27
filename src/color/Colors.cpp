@@ -38,31 +38,11 @@ bool fromList(const QVariantList& list, ColorStats& s) {
     return true;
 }
 
-// What a camera pose sees of a 360 clip, or the whole of an ordinary one, as small RGB pictures.
+constexpr int kLookSize = 128;
+
 bool seeClip(const ClipInfo& clip, const FrameSet& frames, const Rotation& bodyFromWindow, double fov, std::vector<uint8_t>& rgb) {
-    constexpr int kSize = 128;
     std::vector<uint8_t> one;
-    if (clip.projection != Projection::Flat) {
-        if (!drawWindow(clip, frames, {bodyFromWindow, std::clamp(fov, 20.0, 120.0)}, kSize, one)) return false;
-    } else {
-        const Picture* p = frames.picture[0].get();
-        if (!p || !p->plane(0) || !p->plane(1)) return false;
-        const ViewUniforms u = makeUniforms(clip, *p, {}, 16, 9);
-        const auto read = [&](int plane, int x, int y) {
-            const uint8_t* row = p->plane(plane) + ptrdiff_t(y) * p->stride(plane);
-            return p->tenBit() ? float(reinterpret_cast<const uint16_t*>(row)[x]) / 65535.0f : float(row[x]) / 255.0f;
-        };
-        one.reserve(kSize * kSize * 3);
-        for (int py = 0; py < kSize; ++py)
-            for (int px = 0; px < kSize; ++px) {
-                const int cx = (2 * px + 1) * (p->width() / 2) / (2 * kSize), cy = (2 * py + 1) * (p->height() / 2) / (2 * kSize);
-                const float luma = (read(0, 2 * cx, 2 * cy) + read(0, 2 * cx + 1, 2 * cy) + read(0, 2 * cx, 2 * cy + 1) +
-                                    read(0, 2 * cx + 1, 2 * cy + 1)) / 4;
-                const float cb = read(1, 2 * cx, cy), cr = read(1, 2 * cx + 1, cy);
-                for (const auto& row : u.yuv)
-                    one.push_back(uint8_t(std::clamp(row[0] * luma + row[1] * cb + row[2] * cr + row[3], 0.0f, 1.0f) * 255 + 0.5f));
-            }
-    }
+    if (!drawSmall(clip, frames, bodyFromWindow, fov, kLookSize, one)) return false;
     rgb.insert(rgb.end(), one.begin(), one.end());
     return true;
 }
@@ -104,6 +84,7 @@ Colors::Colors(Player* player, Project* project, QObject* parent) : QObject(pare
     m_pool.setMaxThreadCount(1);
     connect(project, &Project::changed, this, &Colors::update);
     connect(player, &Player::viewChanged, this, &Colors::showOnView);
+    connect(player, &Player::clipShown, this, &Colors::showOnView);
     connect(player, &Player::clipChanged, this, [this] {
         // An answer about another clip is no use.
         if (m_player->loading() && m_matching) {
@@ -136,7 +117,9 @@ void Colors::reset() { m_project->clearSettings("color."); }
 QString Colors::lut() const { return QFileInfo(m_project->setting("color.lut").toString()).completeBaseName(); }
 void Colors::chooseLut(const QUrl& file) {
     QString error;
-    if (!loadCube(file.toLocalFile(), error)) {
+    const auto cube = loadCube(file.toLocalFile(), error);
+    m_luts[file.toLocalFile()] = {cube, error};
+    if (!cube) {
         m_lutProblem = error;
         emit changed();
         return;
@@ -181,9 +164,17 @@ void Colors::matchTo(const QUrl& url) {
     });
 }
 
-void Colors::update() {
+const Colors::Lut& Colors::lutFor(const QString& file) {
+    const auto [it, fresh] = m_luts.try_emplace(file);
+    if (fresh && !file.isEmpty()) it->second.cube = loadCube(file, it->second.problem);
+    return it->second;
+}
+
+LookSettings Colors::lookOf(const QVariantMap& settings, bool filmedInLog) {
     LookSettings s;
-    const auto number = [&](const char* name, double low) { return std::clamp(value(name).toDouble(), low, low < -1 ? -low : 1.0); };
+    const auto number = [&](const char* name, double low) {
+        return std::clamp(settings.value(QStringLiteral("color.") + name, fallback(name)).toDouble(), low, low < -1 ? -low : 1.0);
+    };
     s.exposure = number("exposure", -3);
     s.contrast = number("contrast", -1);
     s.highlights = number("highlights", -1);
@@ -194,19 +185,21 @@ void Colors::update() {
     s.lutAmount = number("lutAmount", 0);
     s.matchAmount = number("matchAmount", 0);
     s.filterAmount = number("filterAmount", 0);
-    s.filter = value("filter").toString().toStdString();
+    s.filter = settings.value("color.filter").toString().toStdString();
     // The camera says whether it filmed in D-Log M, until the person says otherwise.
-    const auto clip = m_player->clip();
-    s.fromLog = m_project->setting("color.fromLog", clip && clip->sphere && clip->sphere->filmedInLog).toBool();
-    const QVariantMap match = m_project->setting("color.match").toMap();
+    s.fromLog = settings.value("color.fromLog", filmedInLog).toBool();
+    const QVariantMap match = settings.value("color.match").toMap();
     if (LookSettings::Match m; fromList(match["from"].toList(), m.from) && fromList(match["to"].toList(), m.to)) s.match = m;
+    s.lut = lutFor(settings.value("color.lut").toString()).cube;
+    return s;
+}
 
-    const QString file = m_project->setting("color.lut").toString();
-    if (file == m_lutFile) s.lut = m_look.lut;
-    else {
+void Colors::update() {
+    const auto clip = m_player->clip();
+    const LookSettings s = lookOf(m_project->here().settings, clip && clip->sphere && clip->sphere->filmedInLog);
+    if (const QString file = m_project->setting("color.lut").toString(); file != m_lutFile) {
         m_lutFile = file;
-        m_lutProblem.clear();
-        if (!file.isEmpty()) s.lut = loadCube(file, m_lutProblem);
+        m_lutProblem = lutFor(file).problem;
     }
     if (!(s == m_look)) {
         m_look = s;
@@ -218,7 +211,9 @@ void Colors::update() {
 }
 
 void Colors::showOnView() {
-    if (m_player->view()) m_player->view()->setLook(m_cube);
+    SphereView* view = m_player->view();
+    // The clip before keeps its own look until the new one has a picture.
+    if (view && !(view->shown() && view->shown()->clip != m_player->clip())) view->setLook(m_cube);
 }
 
 }  // namespace e360

@@ -10,7 +10,8 @@ ApplicationWindow {
     minimumWidth: 900; minimumHeight: 560
     visible: true
     color: Theme.window
-    title: player.loaded ? (project.name || player.title) + (project.dirty ? " *" : "") : qsTr("Open a clip to start")
+    title: named ? named + (project.dirty ? " *" : "") : qsTr("Open a clip to start")
+    readonly property string named: project.name || (project.mediaCount > 1 ? qsTr("New project") : player.loaded ? player.title : "")
     palette {
         window: Theme.panel; windowText: Theme.text
         base: Theme.window; text: Theme.text; placeholderText: Theme.quiet
@@ -20,7 +21,7 @@ ApplicationWindow {
         toolTipBase: Theme.raised; toolTipText: Theme.text
     }
 
-    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
+    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? "12-timeline" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
 
     ProjectDialogs { id: files }
     property bool leaving: false
@@ -35,6 +36,10 @@ ApplicationWindow {
 
     Shortcut { sequence: "Escape"; enabled: tracker.picking || tracker.running; onActivated: tracker.running ? tracker.stop() : tracker.picking = false }
 
+    DropArea {
+        anchors.fill: parent
+        onDropped: drop => { if (drop.hasUrls) files.drop(drop.urls) }
+    }
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -46,6 +51,7 @@ ApplicationWindow {
                 id: menu
                 anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
                 onOpenWanted: files.open()
+                onImportWanted: files.importClips()
                 onSaveWanted: files.save()
                 onSaveAsWanted: files.saveAs()
                 onExportWanted: exportDialog.open()
@@ -56,7 +62,7 @@ ApplicationWindow {
                 anchors.centerIn: parent
                 width: Math.min(implicitWidth, parent.width - 2 * Math.max(menu.width, actions.width) - 40)
                 elide: Text.ElideMiddle
-                text: player.loaded ? (project.name || player.title) + (project.dirty ? qsTr(" (not saved)") : "") : ""
+                text: window.named + (window.named && project.dirty ? qsTr(" (not saved)") : "")
                 color: Theme.quiet
                 font.pixelSize: 13
             }
@@ -64,9 +70,9 @@ ApplicationWindow {
                 id: actions
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 spacing: 6
-                IconButton { symbol: "open"; text: qsTr("Open"); tip: qsTr("Open a clip or a project"); onClicked: files.open() }
+                IconButton { symbol: "open"; text: qsTr("Open"); tip: qsTr("Open clips or a project"); onClicked: files.open() }
                 IconButton { symbol: "save"; text: qsTr("Save"); tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }
-                IconButton { symbol: "export"; text: qsTr("Export"); tip: qsTr("Make the finished video"); strong: true; enabled: player.loaded; onClicked: exportDialog.open() }
+                IconButton { symbol: "export"; text: qsTr("Export"); tip: qsTr("Make the finished video"); strong: true; enabled: project.sectionCount > 0; onClicked: exportDialog.open() }
             }
         }
         SplitView {
@@ -81,10 +87,12 @@ ApplicationWindow {
                 spacing: 0
                 SplitView.fillHeight: true
                 SplitView.minimumHeight: 260
+                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0; Layout.fillHeight: true; onImportWanted: files.importClips() }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    PreviewBar { visible: project.previewing; Layout.fillWidth: true }
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -94,8 +102,8 @@ ApplicationWindow {
                             // Takes the shape of the finished picture.
                             visible: player.loaded
                             anchors.centerIn: parent
-                            width: player.is360 ? Math.min(parent.width, parent.height * project.aspect) : parent.width
-                            height: player.is360 ? width / project.aspect : parent.height
+                            width: Math.min(parent.width, parent.height * project.aspect)
+                            height: width / project.aspect
                             Component.onCompleted: player.view = sphere
                         }
                         MouseArea {
@@ -109,10 +117,6 @@ ApplicationWindow {
                             onDoubleClicked: project.resetView()
                         }
                         TrackOverlay { view: sphere; anchors.fill: sphere }
-                        DropArea {
-                            anchors.fill: parent
-                            onDropped: drop => { if (drop.hasUrls) files.openFile(drop.urls[0]) }
-                        }
                         ColumnLayout {
                             anchors.centerIn: parent
                             width: Math.min(parent.width - 48, 460)
@@ -124,7 +128,7 @@ ApplicationWindow {
                                 wrapMode: Text.Wrap
                                 color: player.error ? Theme.warning : Theme.text
                                 font.pixelSize: player.error ? 16 : 20
-                                text: player.loading ? qsTr("Opening…") : player.error ? player.error : qsTr("Drop a clip here")
+                                text: player.loading ? qsTr("Opening…") : player.error ? player.error : qsTr("Drop your clips here")
                             }
                             Label {
                                 Layout.fillWidth: true
@@ -140,7 +144,7 @@ ApplicationWindow {
                 }
                 Inspector { id: inspector; view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
             }
-            Timeline { SplitView.preferredHeight: 218; SplitView.minimumHeight: 140 }
+            Timeline { SplitView.preferredHeight: 232; SplitView.minimumHeight: 140 }
         }
     }
 }

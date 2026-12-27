@@ -1,24 +1,53 @@
-// The edit in progress: trim, picture shape, keyframes, undo and the project file.
+// The edit in progress: the timeline, trim, picture shape, keyframes, undo and the project file.
 // Sits between the player and the preview: it moves the view while the clip plays, and turns
 // what the person does to the view into keyframes.
+//
+// The person is always somewhere: in a section of the timeline, or looking at one of the clips it can be made from.
+// Trim, keyframes, tracking, stabilisation and settings all belong to that place, and move on with the playhead.
 #pragma once
 
 #include "app/Player.h"
+#include "project/Library.h"
 #include "project/ProjectState.h"
 
 #include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QUrl>
+#include <QVariantMap>
 #include <QVariantList>
 #include <vector>
 
 namespace e360 {
 
+// One section with everything needed to draw it without the project, on any thread.
+struct SectionJob {
+    Section section;
+    CameraFunction camera;
+    std::shared_ptr<const Stabilizer> stabilizer;  // may be null
+    bool filmedInLog = false;
+};
+
 class Project : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY changed)
     Q_PROPERTY(double aspect READ aspect NOTIFY changed)
+    // The timeline, or the clip being looked at: how far along the playhead is, and how long the whole is. Seconds.
+    Q_PROPERTY(double now READ now NOTIFY placeChanged)
+    Q_PROPERTY(double length READ length NOTIFY changed)
+    // Add this to a clip time of the section the playhead is in to get its place on the timeline.
+    Q_PROPERTY(double shift READ shift NOTIFY changed)
+    // Each has: clip, name, picture, length, fps, is360, high (picture lines), used (on the timeline), current, problem.
+    Q_PROPERTY(QVariantList media READ media NOTIFY changed)
+    // Each has: name, picture, start and end (on the timeline), shift, keys (clip times), from and to (clip times),
+    // following, followStart, followEnd, problem.
+    Q_PROPERTY(QVariantList sections READ sections NOTIFY changed)
+    Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
+    Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
+    Q_PROPERTY(int section READ sectionIndex NOTIFY changed)  // where the playhead is, or -1 while looking at a clip
+    Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
+    Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
+    Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
     Q_PROPERTY(double trimStart READ trimStart WRITE setTrimStart NOTIFY changed)
     Q_PROPERTY(double trimEnd READ trimEnd WRITE setTrimEnd NOTIFY changed)
@@ -48,33 +77,66 @@ class Project : public QObject {
 public:
     explicit Project(Player* player, QObject* parent = nullptr);
 
-    // The camera at any time in the clip. It holds its own copy, so another thread may keep and call it.
+    // The camera at any time in the clip at the playhead. It holds its own copy, so another thread may keep and call it.
     CameraFunction camera() const;
 
     const ProjectState& state() const { return m_state; }
+    const Section& here() const { return at(m_state); }  // what every setting below reads and changes
     QString shape() const { return m_state.shape; }
     void setShape(const QString& shape);
     double aspect() const { return shapeAspect(m_state.shape); }
-    double trimStart() const { return m_state.trimStart; }
+    double trimStart() const { return here().trimStart; }
     void setTrimStart(double seconds);
     double trimEnd() const;
     void setTrimEnd(double seconds);
-    bool trimmed() const { return m_state.trimStart > 0 || m_state.trimEnd >= 0; }
+    bool trimmed() const { return here().trimStart > 0 || here().trimEnd >= 0; }
     QVariantList keyTimes() const;
-    int keyCount() const { return int(m_state.track.keys.size()); }
+    int keyCount() const { return int(here().track.keys.size()); }
     int currentKey() const;
     int moveKey() const;
     int ease() const;
     void setEase(int ease);
     bool canUndo() const { return !m_undo.empty(); }
     bool canRedo() const { return !m_redo.empty(); }
-    bool canSave() const { return m_player->loaded() || hasFile(); }
+    bool canSave() const { return !m_state.media.empty() && (m_player->loaded() || mediaCount() > 1 || hasFile()); }
     bool dirty() const;
     bool hasFile() const { return !m_file.isEmpty(); }
     QString name() const;
 
-    // Opens a project or a clip. A clip starts a new project.
-    Q_INVOKABLE void open(const QUrl& file);
+    double now() const;
+    double length() const;
+    double shift() const { return previewing() ? 0 : startOf(m_place.index) - here().trimStart; }
+    QVariantList media() const;
+    QVariantList sections() const;
+    int mediaCount() const { return int(m_state.media.size()); }
+    int sectionCount() const { return int(m_state.sections.size()); }
+    bool previewing() const { return m_place.media && !m_state.media.empty(); }
+    int sectionIndex() const { return m_place.media || m_state.sections.empty() ? -1 : m_place.index; }
+    double timelineLength() const { return startOf(sectionCount()); }
+    bool canSplit() const;
+
+    // Goes to a moment of the timeline, or of the clip being looked at.
+    Q_INVOKABLE void goTo(double seconds, bool scrubbing = false);
+    Q_INVOKABLE void step(int frames);
+
+    // Adds clips to choose from. The first one is shown if there was nothing before.
+    Q_INVOKABLE void importClips(const QList<QUrl>& files);
+    Q_INVOKABLE void lookAt(int media);        // shows one clip on its own, to choose a part of it
+    Q_INVOKABLE void backToTimeline(int section = -1);  // to where the playhead was, or to the start of a section
+    Q_INVOKABLE void addToTimeline(int media);  // the part between its trim marks, at the end
+    Q_INVOKABLE void removeMedia(int media);    // only when it isn't used
+    Q_INVOKABLE void moveSection(int from, int to);  // `to` counts places after the move
+    Q_INVOKABLE void removeSection(int index);
+    Q_INVOKABLE void split();  // in two at the playhead
+
+    // For export: every section in order. Ready once all their lengths and motion are known.
+    bool timelineReady() const;
+    std::vector<SectionJob> jobs() const;
+    double mainFps() const;  // the rate most of the timeline has
+
+    // Opens a project or clips. Clips start a new project; one alone goes straight on its timeline.
+    Q_INVOKABLE void open(const QUrl& file) { openAll({file}); }
+    Q_INVOKABLE void openAll(const QList<QUrl>& files);
     // Answers clipMissing with the footage's new place.
     Q_INVOKABLE void locateClip(const QUrl& file);
     Q_INVOKABLE bool save();
@@ -82,8 +144,9 @@ public:
     Q_INVOKABLE QUrl suggestedFile() const;
 
     Q_INVOKABLE void togglePlay();  // stays inside the trim
-    Q_INVOKABLE void trimStartHere() { setTrimStart(m_player->position()); }
-    Q_INVOKABLE void trimEndHere() { setTrimEnd(m_player->position() + frame()); }
+    // Marking a new part of a clip lets go of the other end when it is on the wrong side.
+    Q_INVOKABLE void trimStartHere();
+    Q_INVOKABLE void trimEndHere();
     Q_INVOKABLE void clearTrim();
 
     Q_INVOKABLE void addKeyframe();
@@ -95,12 +158,12 @@ public:
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
 
-    bool following() const { return m_state.follow.has_value(); }
-    double followStart() const { return following() ? m_state.follow->path->points.front().time : 0; }
-    double followEnd() const { return following() ? m_state.follow->path->end : 0; }
-    double followCalm() const { return following() ? m_state.follow->calm : Follow{}.calm; }
+    bool following() const { return here().follow.has_value(); }
+    double followStart() const { return following() ? here().follow->path->points.front().time : 0; }
+    double followEnd() const { return following() ? here().follow->path->end : 0; }
+    double followCalm() const { return following() ? here().follow->calm : Follow{}.calm; }
     void setFollowCalm(double calm);
-    bool subjectCentred() const { return !following() || (m_state.follow->pan == 0 && m_state.follow->tilt == 0); }
+    bool subjectCentred() const { return !following() || (here().follow->pan == 0 && here().follow->tilt == 0); }
     // Follows a new path. Framing and calmness carry over from the one before.
     void setPath(std::shared_ptr<const SubjectPath> path);
     // While tracking runs: turns the view to the subject without changing the project. Call endLive when done.
@@ -111,10 +174,10 @@ public:
     Q_INVOKABLE void stopFollowing();      // forgets the path
     Q_INVOKABLE void followToKeyframes();  // the same moves as keyframes, to edit by hand
 
-    // Per-clip settings of other features, saved and undone with everything else.
+    // Per-section settings of other features, saved and undone with everything else.
     // Watch `changed` to follow them. Values must be ones JSON can hold.
     Q_INVOKABLE QVariant setting(const QString& name, const QVariant& fallback = {}) const {
-        return m_state.settings.value(name, fallback);
+        return here().settings.value(name, fallback);
     }
     int settingsVersion() const { return m_settingsVersion; }
     void clearSettings(const QString& prefix);  // back to their fallbacks, as one change
@@ -127,29 +190,57 @@ signals:
     void clipMissing(const QString& path);
 
 private:
+    // Where the person is: section or clip number `index`.
+    struct Place {
+        bool media = false;
+        int index = 0;
+        bool operator==(const Place&) const = default;
+    };
+    struct Step {
+        ProjectState state;
+        Place place;
+    };
     double frame() const { return m_player->fps() > 0 ? 1 / m_player->fps() : 1.0 / 30; }
     bool ready() const { return m_player->loaded() && !m_player->loading(); }
+    const Section& at(const ProjectState& s) const;
+    Section& at(ProjectState& s) const { return const_cast<Section&>(at(std::as_const(s))); }
+    double clipLength(const Section& s) const;  // 0 until it is known
+    double endOf(const Section& s) const;       // clip time, a real one
+    double lengthOf(const Section& s) const { return std::max(0.0, endOf(s) - s.trimStart); }
+    double startOf(int section) const;
+    double lastFrameOf(const Section& s) const;  // the time of the last frame shown
+    void keepFacts();
+    void goThere(Place place, double clipTime, bool scrubbing = false);
+    void arrive(double clipTime, bool scrubbing = false);
+    void goToTimeline(double seconds, bool scrubbing);
+    void setCourse();
+    void clampToTrim();
     // Makes one undoable change. Changes with the same name in quick succession undo together.
-    template <class F> bool edit(const QString& name, F&& change);
+    template <class F> bool edit(const QString& name, F&& change);         // to the place the person is
+    template <class F> bool editAll(const QString& name, F&& change);      // to anything
     void start(ProjectState state, const QString& file);
-    void restore(std::vector<ProjectState>& from, std::vector<ProjectState>& to);
+    void restore(std::vector<Step>& from, std::vector<Step>& to);
     void showCamera();
     void viewMoved();
     void onPosition();
     void onClip();
+    void onCrossed();
     // The camera while following, made when first needed after a change. Null when not following.
     std::shared_ptr<const FollowCamera> followCamera() const;
     CameraPose poseAt(double time, int key) const;
     void takePlayerSettings();  // lens order and stabilisation, which the person changes on the player
-    void givePlayerSettings();
     void stateChanged();
 
     Player* m_player;
+    Library m_library;
     QPointer<SphereView> m_view;
     ProjectState m_state, m_saved;
-    std::vector<ProjectState> m_undo, m_redo;
-    QString m_file, m_missingFile, m_lastEdit;
+    Place m_place;
+    double m_back = 0;  // where on the timeline the playhead was before looking at a clip
+    std::vector<Step> m_undo, m_redo;
+    QString m_file, m_missingFile, m_missingClip, m_lastEdit;
     std::optional<ProjectState> m_missing;  // loaded, but waiting for its footage to be found
+    ProjectState m_missingAsSaved;
     QElapsedTimer m_sinceEdit;
     // What the following camera was made from, to know when it is out of date.
     mutable struct {
@@ -164,7 +255,6 @@ private:
     bool m_live = false;  // tracking is running and turns the view
     int m_settingsVersion = 0;
     bool m_applying = false;   // we are moving the view or player ourselves
-    bool m_goToStart = false;  // jump to the trimmed start once the clip is open
 };
 
 }  // namespace e360

@@ -13,7 +13,7 @@ The video goes to your Videos folder unless you choose **Change**.
 | Size | **4K** to cut together with other 4K footage. The numbers follow the picture shape. |
 | Format | **H.265** gives smaller files. Choose **H.264** if another program can't open them. The other two are explained below. |
 | Quality | **Best** if you will edit the video again. **Smaller file** for sharing. |
-| Frame rate | The rate of the footage you will mix it with. A lower rate skips frames and a higher one repeats them, so **Same as the clip** is smoothest. |
+| Frame rate | The rate of the footage you will mix it with. A lower rate skips frames and a higher one repeats them, so **Same as the footage** is smoothest. With clips of different rates, that is the one most of the video has. |
 | Sound | Turn it off if you will add your own. |
 
 Exports always use the full-quality clip, even while you are playing the small preview file.

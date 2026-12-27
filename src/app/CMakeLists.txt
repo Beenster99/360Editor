@@ -1,14 +1,18 @@
 # The player is a library so tests can drive it without a window.
-qt_add_library(e360_player STATIC Player.h Player.cpp AudioOut.h AudioOut.cpp
+qt_add_library(e360_player STATIC Player.h Player.cpp DecodeThread.h DecodeThread.cpp AudioOut.h AudioOut.cpp
   PlayClock.h SpeedTest.h SpeedTest.cpp)
 target_include_directories(e360_player PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(e360_player PUBLIC e360_media e360_render Qt6::Core Qt6::Multimedia)
+
+# Everything behind the window, for the app and for the tests of the whole.
+qt_add_library(e360_session STATIC Session.h Session.cpp)
+target_link_libraries(e360_session PUBLIC e360_player e360_project e360_render e360_track e360_color e360_export Qt6::Quick)
 
 qt_add_executable(360Editor WIN32 main.cpp Help.h Help.cpp)
 target_compile_definitions(360Editor PRIVATE E360_VERSION="${PROJECT_VERSION}")
 # Each release's program carries its version in its name.
 set_target_properties(360Editor PROPERTIES OUTPUT_NAME "360Editor-v${PROJECT_VERSION}")
-target_link_libraries(360Editor PRIVATE e360_player e360_project e360_render e360_track e360_color e360_export Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(360Editor PRIVATE e360_session Qt6::Quick Qt6::QuickControls2)
 
 e360_needs_tracker(360Editor)
 

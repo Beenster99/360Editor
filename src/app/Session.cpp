@@ -1,0 +1,63 @@
+#include "app/Session.h"
+
+#include <QFileInfo>
+#include <QQmlContext>
+
+namespace e360 {
+namespace {
+
+JoinSettings joinOf(const QVariantMap& settings) {
+    return {settings.value("alignJoin", true).toBool(), settings.value("evenJoin", true).toBool()};
+}
+
+}  // namespace
+
+Session::Session() {
+    connect(&project, &Project::changed, this, &Session::describe);
+    connect(&player, &Player::stabilizeChanged, this, &Session::describe);
+    connect(&project, &Project::changed, this, &Session::showJoin);
+    connect(&player, &Player::viewChanged, this, &Session::showJoin);
+    connect(&player, &Player::clipShown, this, &Session::showJoin);
+    exporter.setParts([this] { return parts(); });
+    describe();
+}
+
+void Session::give(QQmlContext* context) {
+    context->setContextProperty("player", &player);
+    context->setContextProperty("project", &project);
+    context->setContextProperty("exporter", &exporter);
+    context->setContextProperty("tracker", &tracker);
+    context->setContextProperty("colors", &colors);
+}
+
+void Session::describe() {
+    const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
+    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady()});
+}
+
+void Session::showJoin() {
+    SphereView* view = player.view();
+    // The clip before keeps its own until the new one has a picture.
+    if (view && !(view->shown() && view->shown()->clip != player.clip())) view->setJoin(joinOf(project.here().settings));
+}
+
+std::vector<ExportPart> Session::parts() {
+    player.pause();
+    std::vector<ExportPart> out;
+    for (SectionJob& job : project.jobs()) {
+        ExportPart p;
+        p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // never the small preview file
+        p.reader.sphere.swapLenses = job.section.lensSwapped;
+        p.camera = std::move(job.camera);
+        p.stabilizer = std::move(job.stabilizer);
+        p.stabilize = job.section.stabilize;
+        p.join = joinOf(job.section.settings);
+        p.look = bakeLook(colors.lookOf(job.section.settings, job.filmedInLog));
+        p.start = job.section.trimStart;
+        p.end = job.section.trimEnd;
+        out.push_back(std::move(p));
+    }
+    return out;
+}
+
+}  // namespace e360

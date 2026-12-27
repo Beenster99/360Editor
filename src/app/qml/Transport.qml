@@ -17,14 +17,14 @@ Rectangle {
     RowLayout {
         anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
         spacing: 6
-        Label { text: root.clockText(player.position); color: Theme.text; font { pixelSize: 14; bold: true; features: { "tnum": 1 } } }
-        Label { text: "/ " + root.clockText(player.duration); color: Theme.quiet; font.features: { "tnum": 1 } }
+        Label { text: root.clockText(project.now); color: Theme.text; font { pixelSize: 14; bold: true; features: { "tnum": 1 } } }
+        Label { visible: root.width >= 620; text: "/ " + root.clockText(project.length); color: Theme.quiet; font.features: { "tnum": 1 } }
     }
     RowLayout {
         anchors.centerIn: parent
         spacing: 4
-        IconButton { symbol: "start"; tip: qsTr("Go to the start"); onClicked: player.seek(project.trimStart) }
-        IconButton { symbol: "back"; tip: qsTr("Back one frame"); onClicked: player.step(-1) }
+        IconButton { symbol: "start"; tip: qsTr("Go to the start"); onClicked: project.goTo(project.previewing ? project.trimStart : 0) }
+        IconButton { symbol: "back"; tip: qsTr("Back one frame"); onClicked: project.step(-1) }
         IconButton {
             symbol: player.playing ? "pause" : "play"
             tip: player.playing ? qsTr("Pause") : qsTr("Play")
@@ -33,8 +33,8 @@ Rectangle {
             onClicked: project.togglePlay()
             Layout.preferredWidth: 52; Layout.preferredHeight: 38
         }
-        IconButton { symbol: "forward"; tip: qsTr("Forward one frame"); onClicked: player.step(1) }
-        IconButton { symbol: "end"; tip: qsTr("Go to the end"); onClicked: player.seek(project.trimEnd - (player.fps > 0 ? 1 / player.fps : 0)) }
+        IconButton { symbol: "forward"; tip: qsTr("Forward one frame"); onClicked: project.step(1) }
+        IconButton { symbol: "end"; tip: qsTr("Go to the end"); onClicked: project.goTo(project.previewing ? project.trimEnd - (player.fps > 0 ? 1 / player.fps : 0) : project.length) }
     }
     RowLayout {
         anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
@@ -42,13 +42,14 @@ Rectangle {
         ComboBox {
             id: shapes
             readonly property var values: ["16:9", "9:16", "1:1"]
-            visible: player.is360
-            Accessible.name: qsTr("Picture shape")
+            property string label: qsTr("Picture shape")
+            Accessible.name: label
+            displayText: root.width >= 620 ? currentText : values[currentIndex]
             ToolTip.text: qsTr("Picture shape"); ToolTip.visible: hovered && !popup.visible; ToolTip.delay: 500
             model: [qsTr("16:9 wide"), qsTr("9:16 phone"), qsTr("1:1 square")]
             currentIndex: values.indexOf(project.shape)
             onActivated: index => { project.shape = values[index]; currentIndex = Qt.binding(() => values.indexOf(project.shape)) }
-            Layout.preferredWidth: root.width >= 780 ? 118 : 108; Layout.preferredHeight: 34
+            Layout.preferredWidth: root.width >= 780 ? 118 : root.width >= 620 ? 108 : 78; Layout.preferredHeight: 34
         }
         IconButton {
             property real before: 1

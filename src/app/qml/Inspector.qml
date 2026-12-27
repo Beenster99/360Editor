@@ -30,6 +30,16 @@ Rectangle {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
+        // With several clips, everything below belongs to one of them.
+        Label {
+            visible: project.mediaCount > 1 || project.sectionCount > 1
+            Layout.fillWidth: true
+            Layout.topMargin: 10; Layout.leftMargin: 16; Layout.rightMargin: 16
+            elide: Text.ElideMiddle
+            color: Theme.quiet
+            font.pixelSize: 12
+            text: project.previewing ? qsTr("Clip: %1").arg(player.title) : qsTr("Section %1 of %2: %3").arg(project.section + 1).arg(project.sectionCount).arg(player.title)
+        }
         RowLayout {
             Layout.fillWidth: true
             Layout.margins: 6

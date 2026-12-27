@@ -9,7 +9,14 @@ Item {
     property var afterSaving: null
 
     function open() { picker.open() }
-    function openFile(file) { ifSafe(() => project.open(file)) }
+    function openFiles(files) { ifSafe(() => project.openAll(files)) }
+    function importClips() { importer.open() }
+    // Clips join the project that is open. A project replaces it.
+    function drop(files) {
+        const list = Array.from(files)
+        if (list.some(f => f.toString().toLowerCase().endsWith(".360project"))) openFiles(list)
+        else project.importClips(list)
+    }
     // Runs `action` at once, or after asking about work that would be lost.
     function ifSafe(action) {
         if (!project.dirty) { action(); return }
@@ -37,9 +44,17 @@ Item {
 
     FileDialog {
         id: picker
-        title: qsTr("Open a clip or project")
+        title: qsTr("Open clips or a project")
+        fileMode: FileDialog.OpenFiles
         nameFilters: [qsTr("Clips and projects (*.360project *.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)"), root.projectFilter, root.clipFilter, qsTr("All files (*)")]
-        onAccepted: root.openFile(selectedFile)
+        onAccepted: root.openFiles(selectedFiles)
+    }
+    FileDialog {
+        id: importer
+        title: qsTr("Import clips")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [root.clipFilter, qsTr("All files (*)")]
+        onAccepted: project.importClips(selectedFiles)
     }
     FileDialog {
         id: saver
@@ -81,7 +96,7 @@ Item {
     }
     Question {
         id: missing
-        title: qsTr("The clip has moved")
+        title: qsTr("A clip has moved")
         standardButtons: Dialog.Open | Dialog.Cancel
         onAccepted: finder.open()
     }

@@ -212,7 +212,7 @@ void Tracker::onFinished() {
     } else {
         auto path = std::make_shared<SubjectPath>();
         // Picking again corrects the path from here on. What came before was right.
-        if (const auto& old = m_project->state().follow)
+        if (const auto& old = m_project->here().follow)
             for (const auto& p : old->path->points)
                 if (p.time < r.points.front().time) path->points.push_back(p);
         path->points.insert(path->points.end(), r.points.begin(), r.points.end());

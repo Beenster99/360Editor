@@ -1,12 +1,8 @@
 // Uses the real window the way a person does: with the mouse on what is on screen, and the few usual keys.
 #include "app/Help.h"
-#include "app/Player.h"
-#include "color/Colors.h"
-#include "export/Exporter.h"
-#include "project/Project.h"
-#include "render/SphereView.h"
-#include "track/Tracker.h"
+#include "app/Session.h"
 
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -16,6 +12,7 @@
 #include <QTest>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 using namespace e360;
 
@@ -45,6 +42,13 @@ static QQuickItem* find(QQuickItem* in, const QString& words) {
     return nullptr;
 }
 static QQuickItem* find(const QString& words) { return find(window->contentItem()->parentItem() ? window->contentItem()->parentItem() : window->contentItem(), words); }
+// Stops here rather than crash later, when something the next steps need is missing.
+static QQuickItem* need(const QString& words) {
+    QQuickItem* item = nullptr;
+    if (QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 3000)) return item;
+    std::printf("FAIL \"%s\" is on screen, in a window of %d x %d\nFAILED\n", qPrintable(words), window->width(), window->height());
+    std::exit(1);
+}
 static QPoint middle(QQuickItem* item) { return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint(); }
 
 static void click(const QString& words) {
@@ -64,23 +68,19 @@ static void drag(QPoint from, QPoint to) {
 }
 
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // a crash must not swallow what was found before it
     QGuiApplication app(argc, argv);
     if (argc < 2) return 2;
     before = qInstallMessageHandler(listen);
     QQuickStyle::setStyle("Basic");
     qmlRegisterType<SphereView>("E360", 1, 0, "SphereView");
-    Player player;
-    Project project(&player);
-    Exporter exporter(&player);
-    Tracker tracker(&player, &project);
-    Colors colors(&player, &project);
+    Session session;
+    Player& player = session.player;
+    Project& project = session.project;
+    Tracker& tracker = session.tracker;
     Help pages;
     QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty("player", &player);
-    engine.rootContext()->setContextProperty("project", &project);
-    engine.rootContext()->setContextProperty("exporter", &exporter);
-    engine.rootContext()->setContextProperty("tracker", &tracker);
-    engine.rootContext()->setContextProperty("colors", &colors);
+    session.give(engine.rootContext());
     engine.rootContext()->setContextProperty("help", &pages);
     engine.rootContext()->setContextProperty("appVersion", "test");
     engine.load(QUrl("qrc:/ui/Main.qml"));
@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
     // Zooming in keeps the playhead where the person can see it.
     click("Show the timeline in more detail");
     check(startHandle->mapToScene({0, 0}).x() < left - 20, "zooming in stretches the timeline");
-    click("Fit the whole clip");
+    click("Fit the whole timeline");
     check(std::abs(startHandle->mapToScene({0, 0}).x() - left) < 1, "Fit shows all of it again");
 
     // Only the usual keys do something. A stray letter must never change the edit.
@@ -160,7 +160,7 @@ int main(int argc, char** argv) {
     click("Add keyframe");
     window->resize(window->minimumSize());
     QTest::qWait(300);
-    for (const char* words : {"Export", "Clear trim", "Remove keyframe", "Next keyframe", "Fit the whole clip", "Clip"}) {
+    for (const char* words : {"Export", "Use the whole clip again", "Remove keyframe", "Next keyframe", "Fit the whole timeline", "Clip"}) {
         QQuickItem* item = find(words);
         check(item != nullptr, QString("\"%1\" is still there in a small window").arg(words));
         if (!item) continue;
@@ -171,9 +171,84 @@ int main(int argc, char** argv) {
 
     // Nothing under the picture lies on top of anything else.
     const auto box = [](QQuickItem* i) { return i ? i->mapRectToScene({0, 0, i->width(), i->height()}) : QRectF(); };
-    const QRectF last = box(find("Go to the end")), next = box(find("16:9 wide"));
+    const QRectF last = box(find("Go to the end")), next = box(find("Picture shape"));
     check(!last.isEmpty() && !next.isEmpty() && last.right() <= next.left(),
           QString("the last play button ends at %1, before the picture shape at %2").arg(last.right()).arg(next.left()));
+
+    // Several clips: choose parts in the panel, put them on the timeline, arrange and cut them.
+    if (argc > 2) {
+        window->resize(1360, 820);
+        while (project.canUndo()) project.undo();
+        const QString other = QFileInfo(QString::fromLocal8Bit(argv[2])).fileName(), one = QFileInfo(QString::fromLocal8Bit(argv[1])).fileName();
+        project.importClips({QUrl::fromLocalFile(argv[2])});
+        const auto ready = [&] { return QTest::qWaitFor([&] { return project.mediaCount() == 2 && project.media()[1].toMap()["length"].toDouble() > 0 && !player.loading(); }, 10000); };
+        check(ready(), "imports a clip");
+        QTest::qWait(300);
+        // On a small screen the window can't be that wide, and the clips begin folded away.
+        const bool folded = !find("Import");
+        if (folded) click("Show the clips");
+        click(other);
+        const auto shows = [&](const QString& name) { return QTest::qWaitFor([&] { return player.title() == name && !player.loading(); }, 5000) && (QTest::qWait(150), true); };
+        check(shows(other) && project.previewing(), "a click on a clip shows it");
+        check(!find("Cut this section in two at the playhead"), "no cutting while looking at a clip");
+        // Mark a part with the handle, then add it with the button above the picture.
+        QQuickItem* mark = need("Drag to trim the end");
+        const double wide = mark->mapToScene({mark->width(), 0}).x() - need("Drag to trim the start")->mapToScene({0, 0}).x();
+        const int before = middle(mark).x();
+        drag(middle(mark), middle(mark) - QPoint(int(wide / 2), 0));
+        check(std::abs(middle(mark).x() - (before - int(wide / 2))) < 4, "the end mark stays under the mouse");
+        const double part = project.trimEnd();
+        click("Add to timeline");
+        check(project.sectionCount() == 2 && project.previewing(), "adds the marked part");
+        check(find("Go to section 2") != nullptr, "the video so far shows under the clip");
+        click("Back to timeline");
+        check(shows(one) && project.sectionIndex() == 0, "back to the timeline");
+        QTest::qWait(200);
+        check(std::abs(project.timelineLength() - player.duration() - part) < 0.05, "both sections are on it");
+
+        click("Section 2");
+        check(shows(other) && project.sectionIndex() == 1, "a click on a section goes there");
+        // A section's start can be dragged both ways, and the rest closes up afterwards.
+        QQuickItem* start = need("Drag to trim the start");
+        const int at = middle(start).x();
+        const double whole = project.timelineLength();
+        drag(middle(start), middle(start) + QPoint(40, 0));
+        check(project.trimStart() > 0.05 && project.timelineLength() < whole - 0.05, "trims the start of a section");
+        check(std::abs(middle(start).x() - at) < 2, "the gap closes when the mouse lets go");
+        project.undo();
+        QTest::qWait(1100);
+
+        QQuickItem* second = need("Section 2");
+        drag(middle(second), middle(need("Section 1")) - QPoint(120, 0));
+        check(project.sections()[0].toMap()["name"].toString() == other, "dragging a section changes the order");
+        check(project.sectionIndex() == 0, "the playhead goes with it");
+        click("Undo");
+        check(project.sections()[0].toMap()["name"].toString() == one, "undo puts it back");
+        QTest::qWait(300);
+        const QPoint mid = middle(need("Section 1"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, mid);
+        check(shows(one), "goes to the first section");
+        QTest::qWait(300);
+        check(project.now() > 0.5, "to the place that was clicked");
+        click("Cut this section in two at the playhead");
+        check(project.sectionCount() == 3 && project.sectionIndex() == 1, "splits");
+        click("Take this section off the timeline");
+        check(project.sectionCount() == 2, "removes");
+        QTest::qWait(300);
+        if (folded) click("Show the clips");
+        click("Fold the clips away");
+        check(!find("Import"), "the clips fold away");
+        click("Show the clips");
+        check(find("Import") != nullptr, "and come back");
+        if (folded) click("Fold the clips away");
+        window->resize(window->minimumSize());
+        QTest::qWait(300);
+        for (const char* words : {"Export", "Show the clips", "Take this section off the timeline", "Fit the whole timeline", "Picture shape"}) {
+            QQuickItem* item = find(words);
+            check(item && QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})),
+                  QString("\"%1\" fits in a small window with several clips").arg(words));
+        }
+    }
 
     // An ordinary view must come back after an unreadable file.
     project.open(QUrl::fromLocalFile("/nonexistent.mp4"));

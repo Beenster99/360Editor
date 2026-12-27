@@ -83,8 +83,15 @@ set_tests_properties(color PROPERTIES FIXTURES_REQUIRED clip)
 
 # The whole window, used with a mouse. Needs a display.
 qt_add_executable(test_window test_window.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
-target_link_libraries(test_window PRIVATE e360_player e360_project e360_render e360_track e360_color e360_export Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+target_link_libraries(test_window PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 e360_needs_tracker(test_window)
 e360_add_window(test_window)
-add_test(NAME window COMMAND test_window "${E360_TEST_CLIP}")
-set_tests_properties(window PROPERTIES FIXTURES_REQUIRED clip)
+add_test(NAME window COMMAND test_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(window PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
+# Several clips on one timeline, with everything behind the window joined up. Needs a display.
+qt_add_executable(test_timeline test_timeline.cpp)
+target_link_libraries(test_timeline PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_timeline)
+add_test(NAME timeline COMMAND test_timeline "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(timeline PROPERTIES FIXTURES_REQUIRED "clip;motion")

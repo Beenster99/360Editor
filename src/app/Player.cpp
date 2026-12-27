@@ -1,133 +1,15 @@
 #include "app/Player.h"
 
 #include <QFileInfo>
-#include <QThread>
 #include <algorithm>
 #include <cmath>
-#include <condition_variable>
-#include <deque>
-#include <functional>
-#include <mutex>
 
 namespace e360 {
 
-// Owns the reader. Keeps a short queue of decoded frames ahead of the player and
-// answers only the newest seek, so dragging the timeline never builds up a backlog.
-class DecodeThread : public QThread {
-public:
-    // Eight 8K frame pairs take about 350 MB.
-    static constexpr size_t kAhead = 8;
-
-    struct Sound {
-        double time;
-        std::vector<int16_t> samples;
-    };
-
-    using Opened = std::function<void(int, std::shared_ptr<const ClipInfo>, QString)>;
-    explicit DecodeThread(Opened opened) : m_opened(std::move(opened)) { start(); }
-    ~DecodeThread() override {
-        {
-            std::lock_guard lock(m_mutex);
-            m_quit = true;
-        }
-        m_wake.notify_all();
-        wait();
-    }
-
-    void open(int job, std::filesystem::path path, ReaderOptions options) {
-        std::lock_guard lock(m_mutex);
-        m_open = OpenRequest{job, std::move(path), options};
-        m_seek.reset();
-        discard();
-        m_wake.notify_all();
-    }
-
-    void seek(double seconds, bool exact) {
-        std::lock_guard lock(m_mutex);
-        m_seek = SeekRequest{seconds, exact};
-        discard();
-        m_wake.notify_all();
-    }
-
-    // The newest frame due at `now`, dropping any older ones and counting them in `skipped`.
-    std::optional<FrameSet> take(double now, int& skipped) {
-        std::lock_guard lock(m_mutex);
-        std::optional<FrameSet> out;
-        while (!m_frames.empty() && m_frames.front().time <= now) {
-            if (out) ++skipped;
-            out = std::move(m_frames.front());
-            m_frames.pop_front();
-        }
-        if (out) m_wake.notify_all();
-        return out;
-    }
-    std::vector<Sound> takeSound() {
-        std::lock_guard lock(m_mutex);
-        return std::exchange(m_sound, {});
-    }
-    // How many frames wait, and whether no more will come.
-    std::pair<size_t, bool> state() {
-        std::lock_guard lock(m_mutex);
-        return {m_frames.size(), m_ended && !m_seek};
-    }
-
-protected:
-    void run() override {
-        std::unique_ptr<ClipReader> reader;
-        std::unique_lock lock(m_mutex);
-        for (;;) {
-            m_wake.wait(lock, [&] {
-                return m_quit || m_open || (reader && (m_seek || (!m_ended && m_frames.size() < kAhead)));
-            });
-            if (m_quit) return;
-            if (m_open) {
-                const OpenRequest request = *std::exchange(m_open, {});
-                lock.unlock();
-                std::string error;
-                reader.reset();
-                reader = ClipReader::open(request.path, request.options, error);
-                std::shared_ptr<const ClipInfo> info;
-                if (reader) info = std::make_shared<ClipInfo>(reader->info());
-                m_opened(request.job, info, QString::fromStdString(error));
-                lock.lock();
-                continue;
-            }
-            const auto request = std::exchange(m_seek, {});
-            const int generation = m_generation;
-            lock.unlock();
-            if (request) reader->seek(request->seconds, request->exact);
-            auto frame = reader->next();
-            Sound sound;
-            sound.samples = reader->takeAudio(sound.time);
-            lock.lock();
-            if (generation != m_generation) continue;  // overtaken by another seek or clip
-            if (frame) m_frames.push_back(std::move(*frame));
-            else m_ended = true;
-            if (!sound.samples.empty()) m_sound.push_back(std::move(sound));
-        }
-    }
-
-private:
-    struct OpenRequest { int job; std::filesystem::path path; ReaderOptions options; };
-    struct SeekRequest { double seconds; bool exact; };
-
-    void discard() {
-        ++m_generation;
-        m_frames.clear();
-        m_sound.clear();
-        m_ended = false;
-    }
-
-    Opened m_opened;
-    std::mutex m_mutex;
-    std::condition_variable m_wake;
-    std::optional<OpenRequest> m_open;
-    std::optional<SeekRequest> m_seek;
-    std::deque<FrameSet> m_frames;
-    std::vector<Sound> m_sound;
-    int m_generation = 0;
-    bool m_ended = false, m_quit = false;
-};
+namespace {
+QString toQString(const std::filesystem::path& p) { return QString::fromStdU16String(p.u16string()); }
+std::filesystem::path toPath(const QString& s) { return std::filesystem::path(s.toStdU16String()); }
+}  // namespace
 
 Player::Player(QObject* parent) : QObject(parent) {
     m_thread = std::make_unique<DecodeThread>([this](int job, std::shared_ptr<const ClipInfo> clip, QString error) {
@@ -142,6 +24,7 @@ Player::Player(QObject* parent) : QObject(parent) {
 }
 
 Player::~Player() {
+    m_motionPool.clear();
     m_motionPool.waitForDone();
     m_thread.reset();
 }
@@ -152,7 +35,7 @@ void Player::setView(SphereView* v) {
     emit viewChanged();
 }
 
-QString Player::title() const { return QFileInfo(QString::fromStdU16String(m_path.u16string())).fileName(); }
+QString Player::title() const { return QFileInfo(toQString(m_path)).fileName(); }
 
 QString Player::summary() const {
     if (!m_clip) return {};
@@ -181,25 +64,53 @@ QStringList Player::details() const {
     for (const auto& w : m_clip->warnings) out << QString::fromStdString(w);
     if (m_clip->sphere)
         for (const auto& n : m_clip->sphere->notes) out << QString::fromStdString(n);
-    if (m_stabilizer)
-        for (const auto& n : m_stabilizer->notes()) out << QString::fromStdString(n);
-    else if (!m_motionNote.isEmpty()) out << tr("No motion data: %1").arg(m_motionNote);
+    if (const Motion* m = motionOf(m_path); m && m->stabilizer)
+        for (const auto& n : m->stabilizer->notes()) out << QString::fromStdString(n);
+    else if (m && !m->note.isEmpty()) out << tr("No motion data: %1").arg(m->note);
     return out;
 }
 
-void Player::open(const QUrl& file) {
-    m_path = std::filesystem::path(file.toLocalFile().toStdU16String());
-    m_proxy = findProxy(m_path);
-    m_usingProxy = false;
-    m_lensSwapped = false;
-    m_position = 0;
-    m_motionPath.clear();
-    m_stabilizer.reset();
-    m_motionNote.clear();
-    m_readingMotion = false;
-    emit stabilizeChanged();
+void Player::open(const QUrl& file, bool lensSwapped, double at) {
+    m_motionPool.clear();
+    m_motions.clear();
+    m_preferProxy = false;
+    m_path.clear();
     if (m_view) m_view->resetView();
-    reopen(0);
+    show(file.toLocalFile(), lensSwapped, at);
+}
+
+void Player::show(const QString& clip, bool lensSwapped, double at, bool scrubbing) {
+    const auto path = toPath(clip);
+    if (path == m_path && lensSwapped == m_lensSwapped && (m_clip || m_loading)) return seek(at, scrubbing);
+    m_path = path;
+    m_proxy = findProxy(m_path);
+    m_usingProxy = m_preferProxy && m_proxy;
+    m_lensSwapped = lensSwapped;
+    m_now.to = -1;
+    m_next.reset();
+    emit stabilizeChanged();
+    reopen(at);
+}
+
+Stretch Player::stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to) {
+    Stretch s{++m_stretches, clip, clip, lensSwapped, from, to};
+    if (m_preferProxy)
+        if (const auto proxy = findProxy(clip)) s.file = *proxy;
+    return s;
+}
+
+void Player::setCourse(double to, const std::optional<Part>& part) {
+    std::optional<Stretch> next;
+    if (part) {
+        next = stretch(toPath(part->clip), part->lensSwapped, part->from, part->to);
+        if (m_next && m_next->samePart(*next)) next = m_next;
+    }
+    if (to == m_now.to && (next ? m_next && next->id == m_next->id : !m_next)) return;
+    m_now.to = to;
+    m_next = next;
+    if (m_loading || m_thread->change(m_now, m_next)) return;
+    m_stale = true;
+    if (m_playing) seek(m_position);
 }
 
 void Player::reopen(double at) {
@@ -208,11 +119,10 @@ void Player::reopen(double at) {
     m_audio.clear();
     m_loading = true;
     m_error.clear();
-    m_reopenAt = at;
-    ReaderOptions options;
-    options.sphere.swapLenses = m_lensSwapped;
-    options.keepOnCard = true;
-    m_thread->open(++m_job, m_usingProxy ? *m_proxy : m_path, options);
+    m_position = m_reopenAt = at;
+    m_now = stretch(m_path, m_lensSwapped, 0, m_now.to);
+    if (m_next) m_next = stretch(m_next->clip, m_next->lensSwapped, m_next->from, m_next->to);
+    m_thread->open(++m_job, m_now);
     emit clipChanged();
 }
 
@@ -222,38 +132,57 @@ void Player::onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QStri
     m_clip = std::move(clip);
     m_error = error;
     if (!m_clip && m_view) m_view->show(nullptr);
-    m_position = 0;
+    m_position = m_clip ? std::clamp(m_reopenAt, 0.0, m_clip->duration) : 0;
     m_health = {};
     if (m_view) m_view->routes()->direct = m_view->routes()->memory = 0;
+    if (m_clip && m_clip->sphere) readMotion(m_path, m_clip->sphere->camera, true);
+    const bool play = std::exchange(m_playWhenOpen, false);
     emit clipChanged();
     emit positionChanged();
-    if (m_clip) {
-        readMotion();
+    if (m_clip && !m_loading) {
         seek(m_reopenAt);
+        if (play) this->play();
     }
 }
 
+const Player::Motion* Player::motionOf(const std::filesystem::path& clip) const {
+    const auto it = m_motions.find(clip);
+    return it == m_motions.end() ? nullptr : &it->second;
+}
+
+QString Player::motion() const {
+    const Motion* m = motionOf(m_path);
+    return !m ? "none" : !m->read ? "reading" : m->stabilizer ? "ready" : "none";
+}
+
+std::shared_ptr<const Stabilizer> Player::stabilizerFor(const std::filesystem::path& clip) const {
+    const Motion* m = motionOf(clip);
+    return m ? m->stabilizer : nullptr;
+}
+
+bool Player::motionRead(const std::filesystem::path& clip) const {
+    const Motion* m = motionOf(clip);
+    return m && m->read;
+}
+
 // Runs beside playback, because a long clip takes seconds. The preview file shares its clip's motion.
-void Player::readMotion() {
-    if (!m_clip->sphere || m_motionPath == m_path) return;
-    m_motionPath = m_path;
-    m_readingMotion = true;
+void Player::readMotion(const std::filesystem::path& clip, CameraModel camera, bool urgent) {
+    if (motionOf(clip)) return;
+    m_motions[clip];
     emit stabilizeChanged();
     m_motionPool.setMaxThreadCount(1);
-    m_motionPool.clear();
-    m_motionPool.start([this, path = m_path, camera = m_clip->sphere->camera] {
+    m_motionPool.start([this, clip, camera] {
         std::string error;
-        auto s = Stabilizer::load(path, camera, error);
-        QMetaObject::invokeMethod(this, [this, path, s, error] {
-            if (path != m_motionPath) return;  // another clip was opened meanwhile
-            m_readingMotion = false;
-            m_stabilizer = s;
-            m_motionNote = QString::fromStdString(error);
-            stabilize();
+        auto s = Stabilizer::load(clip, camera, error);
+        QMetaObject::invokeMethod(this, [this, clip, s, error] {
+            const auto it = m_motions.find(clip);
+            if (it == m_motions.end() || it->second.read) return;  // another project was opened meanwhile
+            it->second = {s, QString::fromStdString(error), true};
+            if (clip == m_path) stabilize();
             emit stabilizeChanged();
             emit detailsChanged();
         }, Qt::QueuedConnection);
-    });
+    }, urgent ? 1 : 0);
 }
 
 void Player::setStabilizeSettings(const StabilizeSettings& s) {
@@ -266,13 +195,14 @@ void Player::setStabilizeSettings(const StabilizeSettings& s) {
 void Player::stabilize() {
     if (!m_view) return;
     const auto& shown = m_view->shown();
-    m_view->setBodyFromView(m_stabilizer && shown ? m_stabilizer->bodyFromView(shown->frames.time, m_stabilize)
-                                                  : kNoRotation);
+    if (shown && shown->clip != m_clip) return;  // still the clip before; present() comes back here
+    const auto stabilizer = this->stabilizer();
+    m_view->setBodyFromView(stabilizer && shown ? stabilizer->bodyFromView(shown->frames.time, m_stabilize) : kNoRotation);
 }
 
 void Player::setUsingProxy(bool on) {
     if (on == m_usingProxy || (on && !m_proxy)) return;
-    m_usingProxy = on;
+    m_usingProxy = m_preferProxy = on;
     reopen(m_position);
 }
 
@@ -291,14 +221,17 @@ void Player::setVolume(double v) {
 }
 
 void Player::play() {
-    if (!m_clip || m_playing) return;
-    if (m_position >= m_clip->duration - 1.5 / m_clip->fps) seek(0);
+    if (m_loading) m_playWhenOpen = true;
+    if (!m_clip || m_playing || m_loading) return;
+    if (m_now.to < 0 && !m_next && m_position >= m_clip->duration - 1.5 / m_clip->fps) seek(0);
+    else if (m_stale) seek(m_position);
     m_playing = true;
     m_timer.start();
     emit playingChanged();
 }
 
 void Player::pause() {
+    m_playWhenOpen = false;
     if (!m_playing) return;
     m_playing = false;
     stopClock();
@@ -306,11 +239,26 @@ void Player::pause() {
 }
 
 void Player::seek(double seconds, bool scrubbing) {
+    if (m_loading) {
+        m_position = m_reopenAt = std::max(0.0, seconds);
+        emit positionChanged();
+        return;
+    }
     if (!m_clip) return;
     seconds = std::clamp(seconds, 0.0, m_clip->duration);
     stopClock();
     m_audio.clear();
-    m_thread->seek(seconds, !scrubbing);
+    m_shift = 0;
+    m_stale = false;
+    // Someone may look at what lies beyond the end of the part. From there, only the clip itself goes on.
+    if (m_now.to >= 0 && seconds > m_now.to - 0.5 / m_clip->fps) {
+        Stretch beyond = m_now;
+        beyond.to = -1;
+        m_thread->seek(beyond, {}, seconds, !scrubbing);
+        m_stale = true;
+    } else {
+        m_thread->seek(m_now, m_next, seconds, !scrubbing);
+    }
     m_waitingFrame = true;
     m_timer.start();
     m_position = seconds;
@@ -328,7 +276,7 @@ void Player::show(const FrameSet& frames) {
 }
 
 void Player::startClock(double from) {
-    m_health.sound = m_clip->hasAudio && m_audio.start(from);
+    m_health.sound = (m_clip->hasAudio || m_next) && m_audio.start(from);
     m_clock.start(from, wall(), m_health.sound);
     m_clockRunning = true;
 }
@@ -339,11 +287,32 @@ void Player::stopClock() {
 }
 
 void Player::moveSound() {
-    for (auto& s : m_thread->takeSound()) m_audio.append(s.time, std::move(s.samples));
+    for (auto& s : m_thread->takeSound()) m_audio.append(s.due, std::move(s.samples));
+}
+
+// The next part takes over. Everyone hears of it before its first picture is drawn.
+void Player::cross(const DecodeThread::Frame& f) {
+    if (!m_next || m_next->id != f.stretch) return;
+    m_now = *std::exchange(m_next, {});
+    m_shift = f.shift;
+    m_clip = f.clip;
+    m_path = m_now.clip;
+    m_position = f.set.time;
+    m_lensSwapped = m_now.lensSwapped;
+    m_proxy = findProxy(m_path);
+    m_usingProxy = m_now.file != m_now.clip;
+    if (m_clip->sphere) readMotion(m_path, m_clip->sphere->camera, true);
+    emit crossed();
+    emit stabilizeChanged();
+    emit clipChanged();
 }
 
 void Player::present(const FrameSet& f) {
-    if (m_view) m_view->show(std::make_shared<Shown>(Shown{m_clip, f}));
+    if (m_view) {
+        const bool other = !m_view->shown() || m_view->shown()->clip != m_clip;
+        m_view->show(std::make_shared<Shown>(Shown{m_clip, f}));
+        if (other) emit clipShown();
+    }
     stabilize();
     m_position = f.time;
     emit positionChanged();
@@ -357,7 +326,10 @@ void Player::tick() {
         if (!waiting && !ended) return;
         const double wanted = m_position;
         int unused = 0;
-        if (auto f = m_thread->take(wanted + 0.6 / m_clip->fps, unused)) present(*f);
+        if (auto f = m_thread->take(wanted + 0.6 / m_clip->fps, unused)) {
+            cross(*f);
+            present(f->set);
+        }
         m_waitingFrame = false;
         if (!m_playing) {
             m_timer.stop();
@@ -373,21 +345,22 @@ void Player::tick() {
         // Let a few frames build up so playback starts smoothly.
         auto [waiting, ended] = m_thread->state();
         if (waiting < DecodeThread::kAhead - 1 && !ended) return;
-        startClock(m_position);
+        startClock(m_position + m_shift);
     }
     if (m_health.sound && !m_clock.follow(m_audio.heard(), wall())) m_audio.skipTo(clock());
 
     const double now = clock();
     auto frame = m_thread->take(now, m_health.skipped);
     if (frame) {
-        present(*frame);
+        cross(*frame);
+        present(frame->set);
         ++m_health.shown;
         // Decoding can't keep up: refill the queue and restart the clock from here, or sound would run away.
-        if (now - frame->time > 0.25) {
+        if (now - frame->due() > 0.25) {
             ++m_health.stalls;
             stopClock();
         } else if (m_health.sound && m_clock.hasSound()) {
-            const double off = std::abs(m_audio.heard() - frame->time);
+            const double off = std::abs(m_audio.heard() - frame->due());
             m_health.soundOffset = std::max(m_health.soundOffset, off);
         }
         return;

@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     const QPointF b = place(12);
     tracker.pick(b.x() - 55, b.y() - 55, b.x() + 55, b.y() + 55);  // a box this time
     check(finished(60000), "finishes");
-    const auto path = project.state().follow->path;
+    const auto path = project.here().follow->path;
     check(std::abs(project.followStart()) < 0.01 && std::abs(path->end - truth[21].first) < 0.05, "corrects from there on, to the trim");
     double worst = 0;
     for (const auto& p : path->points)

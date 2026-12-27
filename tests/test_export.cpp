@@ -1,5 +1,4 @@
 // Exports the synthetic clip and reads the result back: right size, length, colours, camera moves and sound.
-#include "app/Player.h"
 #include "export/Exporter.h"
 #include "export/FrameRenderer.h"
 
@@ -117,14 +116,15 @@ int main(int argc, char** argv) {
         {u"film.mp4", 1280, 720, 24000 / 1001.0, 0, 2, 48}};
     for (const auto& run : runs) {
         ExportSettings s;
-        s.clip = clip;
+        s.parts.resize(1);
+        s.parts[0].clip = clip;
         s.output = file(run.name);
-        s.camera = path;
+        s.parts[0].camera = path;
         s.width = run.w;
         s.height = run.h;
         s.fps = run.fps;
-        s.start = run.start;
-        s.end = run.end;
+        s.parts[0].start = run.start;
+        s.parts[0].end = run.end;
         s.bitRate = 40'000'000;
         s.codec = use;
         s.encoder = encoder;
@@ -164,7 +164,8 @@ int main(int argc, char** argv) {
     // ---- stabilised: the motion clip's camera turns and shakes, and the locked view must not ----
     {
         ExportSettings s;
-        s.clip = argv[2];
+        s.parts.resize(1);
+        s.parts[0].clip = argv[2];
         s.output = file(u"steady.mp4");
         s.width = 1280;
         s.height = 720;
@@ -172,9 +173,9 @@ int main(int argc, char** argv) {
         s.codec = use;
         s.encoder = encoder;
         std::string error;
-        s.stabilizer = Stabilizer::load(s.clip, CameraModel::Osmo360II, error);
-        s.stabilize = {false, true, true};
-        CHECK(s.stabilizer, "%s", error.c_str());
+        s.parts[0].stabilizer = Stabilizer::load(s.parts[0].clip, CameraModel::Osmo360II, error);
+        s.parts[0].stabilize = {false, true, true};
+        CHECK(s.parts[0].stabilizer, "%s", error.c_str());
         std::printf("stabilised\n");
         const ExportResult r = exportNow(s, quiet);
         CHECK(r.ok, "%s", r.error.c_str());
@@ -187,6 +188,86 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ---- several clips, one after the other, each with its own size, rate, camera and sound ----
+    {
+        // An ordinary clip: grey pictures at 25 a second and a loud tone, made here.
+        const auto plain = file(u"plain.mp4");
+        std::string error;
+        std::thread([&] {
+            WriterOptions o;
+            o.codec = use;
+            o.encoder = encoder;
+            o.width = 640;
+            o.height = 360;
+            o.fps = {25, 1};
+            auto w = VideoWriter::open(plain, o, error);
+            const std::vector<uint8_t> grey(640 * 360 * 3 / 2, 128);
+            std::vector<int16_t> tone(ClipReader::kAudioRate * 2 * 2);
+            for (size_t i = 0; i < tone.size(); ++i) tone[i] = int16_t(12000 * std::sin(double(i / 2) * 0.1));
+            bool ok = w != nullptr;
+            for (int i = 0; ok && i < 50; ++i) ok = w->writePicture(grey.data(), error);
+            ok = ok && w->writeSound(tone.data(), tone.size() / 2, error) && w->finish(error);
+            CHECK(ok, "%s", error.c_str());
+        }).join();
+        ExportSettings s;
+        s.output = file(u"several.mp4");
+        s.width = 1280;
+        s.height = 720;
+        s.bitRate = 40'000'000;
+        s.codec = use;
+        s.encoder = encoder;
+        s.parts.resize(4);
+        s.parts[0].clip = clip;       // 0 to 0.5 s
+        s.parts[0].camera = path;
+        s.parts[0].start = 1;
+        s.parts[0].end = 1.5;
+        s.parts[1].clip = plain;      // 0.5 to 1.3 s
+        s.parts[1].start = 0.4;
+        s.parts[1].end = 1.2;
+        s.parts[2].clip = argv[2];    // 1.3 to 2 s
+        s.parts[2].start = 0;
+        s.parts[2].end = 0.7;
+        s.parts[2].stabilizer = Stabilizer::load(s.parts[2].clip, CameraModel::Osmo360II, error);
+        s.parts[2].stabilize = {false, true, true};
+        s.parts[3] = s.parts[0];      // 2 to 3 s
+        s.parts[3].start = 0.2;
+        s.parts[3].end = 1.2;
+        std::printf("several clips\n");
+        const ExportResult r = exportNow(s, quiet);
+        CHECK(r.ok && r.warning.empty() && r.frames == 90, "%d frames %s%s", int(r.frames), r.error.c_str(), r.warning.c_str());
+        auto back = ClipReader::open(s.output, {}, error);
+        CHECK(back, "%s", error.c_str());
+        std::vector<int16_t> sound;
+        double at = 0;
+        for (int n = 0; back; ++n) {
+            const auto f = back->next();
+            if (!f) break;
+            const auto more = back->takeAudio(at);
+            sound.insert(sound.end(), more.begin(), more.end());
+            if (n == 0 || n == 14) checkPicture(*f->picture[0], path(1 + n / 30.0), f->time);
+            if (n == 15 || n == 38) {
+                const Picture& p = *f->picture[0];
+                const uint8_t* row = p.plane(0) + ptrdiff_t(p.height() / 2) * p.stride(0);
+                const int grey = p.tenBit() ? reinterpret_cast<const uint16_t*>(row)[p.width() / 2] >> 8 : row[p.width() / 2];
+                CHECK(std::abs(grey - 128) < 4, "frame %d belongs to the ordinary clip, but is %d", n, grey);
+            }
+            if (n == 39 || n == 59) checkPicture(*f->picture[0], {}, f->time, 5);
+            if (n == 60 || n == 89) checkPicture(*f->picture[0], path(0.2 + (n - 60) / 30.0), f->time);
+        }
+        CHECK(std::abs(double(sound.size()) / 2 / ClipReader::kAudioRate - 3) < 0.05, "%zu samples of sound", sound.size() / 2);
+        // The tone is far louder than anything else, so it shows where the sound changes hands.
+        const auto loud = [&](double from, double to) {
+            const auto i = [&](double t) { return sound.begin() + ptrdiff_t(std::min(sound.size() / 2, size_t(t * ClipReader::kAudioRate)) * 2); };
+            return loudness({i(from), i(to)});
+        };
+        CHECK(loud(0.55, 1.25) > 7000 && loud(0.1, 0.47) < 6000 && loud(1.33, 1.9) < 6000, "sound changes with the picture: %f %f %f",
+              loud(0.1, 0.47), loud(0.55, 1.25), loud(1.33, 1.9));
+
+        s.parts[1].clip = file(u"not there.mp4");
+        const ExportResult bad = exportNow(s, quiet);
+        CHECK(!bad.ok && bad.error.find("not there.mp4") != std::string::npos, "says which clip is the trouble: %s", bad.error.c_str());
+    }
+
     // ---- sound that runs on past the last picture must not add pictures ----
     {
         WriterOptions o;
@@ -195,7 +276,8 @@ int main(int argc, char** argv) {
         o.width = 640;
         o.height = 360;
         ExportSettings s;
-        s.clip = file(u"long sound.mp4");
+        s.parts.resize(1);
+        s.parts[0].clip = file(u"long sound.mp4");
         s.output = file(u"long sound out.mp4");
         s.width = 640;
         s.height = 360;
@@ -203,7 +285,7 @@ int main(int argc, char** argv) {
         s.encoder = encoder;
         std::string error;
         std::thread([&] {
-            auto w = VideoWriter::open(s.clip, o, error);
+            auto w = VideoWriter::open(s.parts[0].clip, o, error);
             const std::vector<uint8_t> grey(640 * 360 * 3 / 2, 128);
             const std::vector<int16_t> tone(ClipReader::kAudioRate * 13 / 30 * 2, 1000);
             bool ok = w != nullptr;
@@ -237,12 +319,13 @@ int main(int argc, char** argv) {
         }
 
         ExportSettings s;
-        s.clip = clip;
+        s.parts.resize(1);
+        s.parts[0].clip = clip;
         s.output = file(u"edit.mov");
-        s.camera = path;
+        s.parts[0].camera = path;
         s.width = 1280;
         s.height = 720;
-        s.end = 1;
+        s.parts[0].end = 1;
         s.codec = VideoCodec::ProRes;
         std::printf("ProRes\n");
         const ExportResult r = exportNow(s, quiet);
@@ -287,11 +370,12 @@ int main(int argc, char** argv) {
     // ---- pictures that stay on the graphics card must export the same. Works with Windows' software Direct3D too ----
     {
         ExportSettings s;
-        s.clip = clip;
+        s.parts.resize(1);
+        s.parts[0].clip = clip;
         s.output = file(u"card.mp4");
-        s.reader.hardware = false;
-        s.reader.uploadSoftware = s.reader.eightBit = true;
-        s.camera = path;
+        s.parts[0].reader.hardware = false;
+        s.parts[0].reader.uploadSoftware = s.parts[0].reader.eightBit = true;
+        s.parts[0].camera = path;
         s.width = 1280;
         s.height = 720;
         s.bitRate = 40'000'000;
@@ -314,7 +398,8 @@ int main(int argc, char** argv) {
     // ---- things that go wrong ----
     {
         ExportSettings s;
-        s.clip = clip;
+        s.parts.resize(1);
+        s.parts[0].clip = clip;
         s.width = 640;
         s.height = 360;
         s.codec = use;
@@ -340,15 +425,18 @@ int main(int argc, char** argv) {
 
     // ---- through the object the dialog uses, in 4K ----
     {
-        Player player;
-        Exporter exporter(&player);
+        Exporter exporter;
         exporter.setCodec(use);
         exporter.setEncoder(encoder);
-        player.open(QUrl::fromLocalFile(argv[1]));
-        CHECK(QTest::qWaitFor([&] { return exporter.ready(); }, 20000), "clip opens");
-        exporter.setCamera(path);
-        exporter.setStart(1);
-        exporter.setEnd(1.2);
+        exporter.setSubject({0.2, 30, "16:9", "dialog", true});
+        exporter.setParts([&] {
+            ExportPart part;
+            part.clip = clip;
+            part.camera = path;
+            part.start = 1;
+            part.end = 1.2;
+            return std::vector{part};
+        });
         CHECK(exporter.sizes().first() == QStringLiteral("4K (3840 × 2160)"), "%s", qPrintable(exporter.sizes().first()));
         CHECK(std::abs(exporter.seconds() - 0.2) < 1e-9 && exporter.megabytes() > 0.5, "estimate %f MB", exporter.megabytes());
         const auto out = file(u"dialog.mp4");
@@ -365,7 +453,7 @@ int main(int argc, char** argv) {
             if (auto f = back->next()) checkPicture(*f->picture[0], path(1), 1);
         exporter.setCodec(VideoCodec::ProRes);
         CHECK(exporter.suggestedFile().path().endsWith(".mov") && !exporter.hasQuality(), "ProRes goes in a .mov");
-        exporter.setShape("9:16");
+        exporter.setSubject({0.2, 30, "9:16", "dialog", true});
         CHECK(exporter.sizes().first() == QStringLiteral("4K (2160 × 3840)"), "%s", qPrintable(exporter.sizes().first()));
     }
     std::printf("%s\n", failures ? "FAILED" : "OK");

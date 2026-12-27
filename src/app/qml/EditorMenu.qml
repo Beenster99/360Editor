@@ -6,6 +6,7 @@ import "."
 MenuBar {
     id: root
     signal openWanted()
+    signal importWanted()
     signal saveWanted()
     signal saveAsWanted()
     signal exportWanted()
@@ -44,10 +45,11 @@ MenuBar {
     Drop {
         title: qsTr("File")
         Action { text: qsTr("Open…"); shortcut: "Ctrl+O"; onTriggered: root.openWanted() }
+        Action { text: qsTr("Import clips…"); shortcut: "Ctrl+I"; onTriggered: root.importWanted() }
         Action { text: qsTr("Save project"); shortcut: "Ctrl+S"; enabled: project.canSave; onTriggered: root.saveWanted() }
         Action { text: qsTr("Save project as…"); enabled: project.canSave; onTriggered: root.saveAsWanted() }
         Line {}
-        Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: player.loaded; onTriggered: root.exportWanted() }
+        Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
         Line {}
         Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
     }
@@ -59,8 +61,11 @@ MenuBar {
         Action { text: qsTr("Add keyframe"); enabled: player.is360 && project.currentKey < 0; onTriggered: project.addKeyframe() }
         Action { text: qsTr("Remove keyframe"); shortcut: "Delete"; enabled: project.currentKey >= 0; onTriggered: project.removeKeyframe(project.currentKey) }
         Line {}
-        Action { text: qsTr("Start the video here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
-        Action { text: qsTr("End the video here"); enabled: player.loaded; onTriggered: project.trimEndHere() }
+        Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
+        Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
+        Line {}
+        Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
+        Action { text: qsTr("End here"); enabled: player.loaded; onTriggered: project.trimEndHere() }
         Action { text: qsTr("Clear trim"); enabled: project.trimmed; onTriggered: project.clearTrim() }
     }
     Drop {
@@ -78,15 +83,16 @@ MenuBar {
         title: qsTr("Playback")
         Action { text: player.playing ? qsTr("Pause") : qsTr("Play"); shortcut: "Space"; enabled: player.loaded; onTriggered: project.togglePlay() }
         Line {}
-        Action { text: qsTr("Back one frame"); shortcut: "Left"; enabled: player.loaded; onTriggered: player.step(-1) }
-        Action { text: qsTr("Forward one frame"); shortcut: "Right"; enabled: player.loaded; onTriggered: player.step(1) }
-        Action { text: qsTr("Go to the start"); shortcut: "Home"; enabled: player.loaded; onTriggered: player.seek(0) }
-        Action { text: qsTr("Go to the end"); shortcut: "End"; enabled: player.loaded; onTriggered: player.seek(player.duration) }
+        Action { text: qsTr("Back one frame"); shortcut: "Left"; enabled: player.loaded; onTriggered: project.step(-1) }
+        Action { text: qsTr("Forward one frame"); shortcut: "Right"; enabled: player.loaded; onTriggered: project.step(1) }
+        Action { text: qsTr("Go to the start"); shortcut: "Home"; enabled: player.loaded; onTriggered: project.goTo(0) }
+        Action { text: qsTr("Go to the end"); shortcut: "End"; enabled: player.loaded; onTriggered: project.goTo(project.length) }
     }
     Drop {
         title: qsTr("Help")
         Action { text: qsTr("Help"); shortcut: "F1"; onTriggered: root.helpWanted("") }
         Action { text: qsTr("Getting started"); onTriggered: root.helpWanted("01-start") }
+        Action { text: qsTr("Putting clips together"); onTriggered: root.helpWanted("12-timeline") }
         Action { text: qsTr("When something looks wrong"); onTriggered: root.helpWanted("04-problems") }
         Line {}
         Action { text: qsTr("Version %1").arg(appVersion); enabled: false }

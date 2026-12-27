@@ -148,20 +148,29 @@ private:
     std::thread m_thread;  // last, so the rest exists before it starts
 };
 
-// Puts decoded sound on the export's own time line, which starts at 0.
+// Puts decoded sound on the export's own time line, which starts at 0. Counts in samples.
 class SoundLine {
 public:
-    SoundLine(EncodeBehind& encoder, double start, int64_t length) : m_encoder(encoder), m_start(start), m_length(length) {}
-    int64_t missing() const { return m_length - m_written; }
+    explicit SoundLine(EncodeBehind& encoder) : m_encoder(encoder) {}
+    // The next part runs from `from` to `to` on the line, and starts at `start` seconds of its clip.
+    void begin(double start, int64_t from, int64_t to) {
+        m_start = start;
+        m_from = from;
+        m_to = to;
+        m_fresh = true;
+    }
+    // The part turned out shorter than planned.
+    void endAt(int64_t to) { m_to = to; }
+    int64_t missing() const { return std::max<int64_t>(0, m_to - m_written); }
 
     bool add(const DecodeAhead::Item& item) {
         if (item.sound.empty()) return true;
         constexpr int64_t kSlack = ClipReader::kAudioRate / 50;  // rounding in the file's time stamps, not a gap
-        const auto at = int64_t(std::llround((item.soundTime - m_start) * ClipReader::kAudioRate));
+        const auto at = m_from + int64_t(std::llround((item.soundTime - m_start) * ClipReader::kAudioRate));
         int64_t skip = 0;
-        if (const int64_t gap = at - m_written; m_written == 0 || std::abs(gap) > kSlack) {
+        if (const int64_t gap = at - m_written; std::exchange(m_fresh, false) || std::abs(gap) > kSlack) {
             if (gap > 0) {
-                if (!write(std::vector<int16_t>(size_t(std::min(gap, missing())) * 2))) return false;
+                if (!silence(gap)) return false;
             } else {
                 skip = -gap;
             }
@@ -170,6 +179,7 @@ public:
         const int16_t* from = item.sound.data() + skip * 2;
         return n <= 0 || write({from, from + n * 2});
     }
+    bool silence(int64_t samples) { return write(std::vector<int16_t>(size_t(std::min(samples, missing())) * 2)); }
 
 private:
     bool write(std::vector<int16_t> samples) {
@@ -178,8 +188,9 @@ private:
         return m_encoder.sound(std::move(samples));
     }
     EncodeBehind& m_encoder;
-    double m_start;
-    int64_t m_length, m_written = 0;
+    double m_start = 0;
+    int64_t m_from = 0, m_to = 0, m_written = 0;
+    bool m_fresh = true;
 };
 
 // Keeps Windows from going to sleep half way through.
@@ -196,101 +207,152 @@ std::string clockText(double s) {
     return text;
 }
 
+std::string nameOf(const std::filesystem::path& p) {
+    const auto name = p.filename().u8string();
+    return {name.begin(), name.end()};
+}
+
 void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffscreenSurface* surface,
               const std::atomic<bool>& cancel, const ExportProgress& progress, ExportResult& result) {
-    ReaderOptions how = s.reader;
-    how.keepOnCard = true;
-    auto reader = ClipReader::open(s.clip, how, result.error);
-    if (!reader) return;
-    const ClipInfo& info = reader->info();
-    double start = std::clamp(s.start, 0.0, info.duration);
-    const double end = s.end > 0 ? std::min(s.end, info.duration) : info.duration;
-    const Rate rate = exactRate(s.fps > 0 ? s.fps : info.fps);
-    const double fps = rate.value();
-    // The small allowance stops a rounding error adding a frame.
-    auto total = int64_t(std::ceil((end - start) * fps - 0.01));
-    if (total <= 0) {
-        result.error = "There is nothing between the start and the end of the export.";
-        return;
-    }
-    if (start > 0 && !reader->seek(start, true)) {
-        result.error = "The start of the export could not be found in the clip.";
-        return;
-    }
-    auto renderer = FrameRenderer::create(s.width, s.height, layoutFor(s.codec), surface, result.error);
-    if (!renderer) return;
-    renderer->setLook(s.look);
-
-    WriterOptions options;
-    options.codec = s.codec;
-    options.width = s.width;
-    options.height = s.height;
-    options.fps = rate;
-    options.bitRate = s.bitRate;
-    options.sound = s.sound && info.hasAudio;
-    options.encoder = s.encoder;
-    auto writer = VideoWriter::open(file, options, result.error);
-    if (!writer) return;
-    result.encoder = writer->encoderName();
-
-    DecodeAhead decoder(*reader);
-    const auto first = decoder.take();
-    if (!first.frame) {
-        result.error = "No pictures could be read from the clip.";
-        return;
-    }
-    // Some clips have sound a moment before the first picture. Begin with the picture, not with copies of it.
-    if (first.frame->time > start) {
-        start = first.frame->time;
-        total = std::max<int64_t>(1, int64_t(std::ceil((end - start) * fps - 0.01)));
-    }
-    progress(0, total, result.encoder);
-    EncodeBehind encoder(*writer);
-    const auto encoderFailed = [&] { encoder.finish(result.error); };
-    SoundLine sound(encoder, start, options.sound ? int64_t(double(total) / fps * ClipReader::kAudioRate) : 0);
-    if (!sound.add(first)) return encoderFailed();
-    std::optional<FrameSet> now, next = first.frame;
-    bool ended = false;
-    const auto advance = [&] {
-        auto item = decoder.take();
-        ended = !item.frame;
-        now = std::move(next);
-        next = std::move(item.frame);
-        return sound.add(item);
+    const bool several = s.parts.size() > 1;
+    const auto fail = [&](const ExportPart& p, std::string why) {
+        result.error = several ? "\"" + nameOf(p.clip) + "\": " + why : std::move(why);
     };
-    QByteArray picture;
-    for (int64_t n = 0; n < total; ++n) {
-        const double t = start + double(n) / fps;
-        // Show the frame nearest to t. Just under half a frame, so doubling the rate repeats every frame evenly.
-        while (!now || (next && next->time <= t + 0.4 / info.fps)) {
-            if (cancel) break;
-            if (!advance()) return encoderFailed();
+    std::unique_ptr<FrameRenderer> renderer;
+    std::unique_ptr<VideoWriter> writer;
+    std::unique_ptr<EncodeBehind> encoder;
+    std::optional<SoundLine> sound;
+    const auto encoderFailed = [&] { encoder->finish(result.error); };
+    Rate rate;
+    double fps = 0;
+    int64_t all = 0;           // frames in the whole export, as far as is known
+    double planned = 0;        // where the current part starts, in seconds of the export
+    double unread = 0;         // seconds that clips turned out not to have
+    std::string shortClip;     // where the most recent of those were missing
+    double later = 0;          // the length of the parts after this one
+    for (const ExportPart& p : s.parts) later += p.end > 0 ? std::max(0.0, p.end - p.start) : 0;
+
+    for (const ExportPart& part : s.parts) {
+        later -= part.end > 0 ? std::max(0.0, part.end - part.start) : 0;
+        ReaderOptions how = part.reader;
+        how.keepOnCard = true;
+        std::string why;
+        auto reader = ClipReader::open(part.clip, how, why);
+        if (!reader) return fail(part, why);
+        const ClipInfo& info = reader->info();
+        double start = std::clamp(part.start, 0.0, info.duration);
+        const double end = part.end > 0 ? std::min(part.end, info.duration) : info.duration;
+        if (!writer) {
+            rate = exactRate(s.fps > 0 ? s.fps : info.fps);
+            fps = rate.value();
         }
+        // Each part ends on the frame nearest to where it should, so that many short parts don't add up to a drift.
+        // The small allowance stops a rounding error adding a frame.
+        const int64_t before = result.frames;
+        const auto framesUntil = [&](double t) { return int64_t(std::ceil(t * fps - 0.01)); };
+        int64_t total = framesUntil(planned + end - start) - before;
+        if (total <= 0) {
+            if (several) {
+                planned += std::max(0.0, end - start);
+                continue;
+            }
+            return fail(part, "There is nothing between the start and the end of the export.");
+        }
+        if (start > 0 && !reader->seek(start, true)) return fail(part, "The start of the export could not be found in the clip.");
+        if (!renderer) {
+            renderer = FrameRenderer::create(s.width, s.height, layoutFor(s.codec), surface, result.error);
+            if (!renderer) return;
+            WriterOptions options;
+            options.codec = s.codec;
+            options.width = s.width;
+            options.height = s.height;
+            options.fps = rate;
+            options.bitRate = s.bitRate;
+            options.sound = s.sound && (several || info.hasAudio);
+            options.encoder = s.encoder;
+            writer = VideoWriter::open(file, options, result.error);
+            if (!writer) return;
+            result.encoder = writer->encoderName();
+            encoder = std::make_unique<EncodeBehind>(*writer);
+            sound.emplace(*encoder);
+        }
+        renderer->changeClip();
+        renderer->setLook(part.look);
+
+        DecodeAhead decoder(*reader);
+        const auto first = decoder.take();
+        if (!first.frame) return fail(part, "No pictures could be read from the clip.");
+        // Some clips have sound a moment before the first picture. Begin with the picture, not with copies of it.
+        if (first.frame->time > start) {
+            start = first.frame->time;
+            total = std::max<int64_t>(1, framesUntil(planned + end - start) - before);
+        }
+        all = std::max(before + total, framesUntil(planned + end - start + later));
+        progress(result.frames, all, result.encoder);
+        const auto samplesAt = [&](int64_t frame) { return int64_t(double(frame) / fps * ClipReader::kAudioRate); };
+        const bool wantSound = s.sound && (several || info.hasAudio);
+        // Where in the clip the part's first frame falls: up to a frame after `start`, because frames are shared by all parts.
+        const double offset = double(before) / fps - planned;
+        sound->begin(start + offset, wantSound ? samplesAt(before) : 0, wantSound ? samplesAt(before + total) : 0);
+        if (!sound->add(first)) return encoderFailed();
+        std::optional<FrameSet> now, next = first.frame;
+        bool ended = false;
+        const auto advance = [&] {
+            auto item = decoder.take();
+            ended = !item.frame;
+            now = std::move(next);
+            next = std::move(item.frame);
+            return sound->add(item);
+        };
+        QByteArray picture;
+        int64_t n = 0;
+        for (; n < total; ++n) {
+            const double t = start + offset + double(n) / fps;
+            // Show the frame nearest to t. Just under half a frame, so doubling the rate repeats every frame evenly.
+            // Never one from beyond the end: between two parts it would flash by.
+            while (!now || (next && next->time <= t + 0.4 / info.fps && next->time < end - 0.25 / info.fps)) {
+                if (cancel) break;
+                if (!advance()) return encoderFailed();
+            }
+            if (cancel) {
+                result.cancelled = true;
+                return;
+            }
+            // The last picture has had its time. A clip's stated length also covers its sound, which often runs on.
+            if (ended && t > now->time + 0.75 / info.fps) break;
+            const CameraPose pose = part.camera ? part.camera(t) : CameraPose{};
+            // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
+            const Rotation steady = part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation;
+            if (!renderer->draw(info, *now, pose, steady, part.join, picture, result.error)) return;
+            if (!encoder->picture(std::move(picture))) return encoderFailed();
+            progress(++result.frames, std::max(all, result.frames), result.encoder);
+        }
+        planned += end - start;
+        if (n < total) {
+            const double missing = double(total - n) / fps;
+            unread += missing;
+            if (missing > 0.5) shortClip = (several ? "\"" + nameOf(part.clip) + "\"" : "The clip") + " could only be read up to " + clockText(start + double(n) / fps);
+            planned = double(result.frames) / fps;
+            if (several && wantSound) sound->endAt(samplesAt(result.frames));
+        }
+        // Sound is stored a little behind the pictures. Give up a second past the end, when there is simply none.
+        while (sound->missing() > 0 && !ended && !cancel && next->time < end + 1.0)
+            if (!advance()) return encoderFailed();
         if (cancel) {
             result.cancelled = true;
             return;
         }
-        // The last picture has had its time. A clip's stated length also covers its sound, which often runs on.
-        if (ended && t > now->time + 0.75 / info.fps) break;
-        const CameraPose pose = s.camera ? s.camera(t) : CameraPose{};
-        // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
-        const Rotation steady = s.stabilizer ? s.stabilizer->bodyFromView(now->time, s.stabilize) : kNoRotation;
-        if (!renderer->draw(info, *now, pose, steady, s.join, picture, result.error)) return;
-        if (!encoder.picture(std::move(picture))) return encoderFailed();
-        progress(++result.frames, total, result.encoder);
+        // The next part's sound must start in the right place, also when this one has none.
+        if (several && !sound->silence(sound->missing())) return encoderFailed();
     }
-    if (const double short_ = double(total - result.frames) / fps; short_ > 0.5)
-        result.warning = "The clip could only be read up to " + clockText(start + double(result.frames) / fps) +
-                         ", so the export is " + clockText(short_) + " shorter than expected.";
-    // Sound is stored a little behind the pictures. Give up a second past the end, when there is simply none.
-    while (sound.missing() > 0 && !ended && !cancel && next->time < end + 1.0)
-        if (!advance()) return encoderFailed();
-    if (cancel) {
-        result.cancelled = true;
+    if (!encoder) {
+        result.error = "There is nothing on the timeline to export.";
         return;
     }
+    if (!shortClip.empty()) result.warning = shortClip + ", so the export is " + clockText(unread) + " shorter than expected.";
     result.directPictures = renderer->directPictures();
-    result.ok = encoder.finish(result.error);
+    result.ok = encoder->finish(result.error);
+    if (result.ok) progress(result.frames, result.frames, result.encoder);
 }
 
 }  // namespace
@@ -301,8 +363,8 @@ ExportResult runExport(const ExportSettings& settings, QOffscreenSurface* surfac
     ExportResult result;
     std::error_code ec;
     // Originals are read only, whatever name was typed.
-    if (std::filesystem::equivalent(settings.clip, settings.output, ec)) {
-        result.error = "That is the original clip. Choose another name for the export.";
+    if (std::any_of(settings.parts.begin(), settings.parts.end(), [&](const ExportPart& p) { return std::filesystem::equivalent(p.clip, settings.output, ec); })) {
+        result.error = "That is an original clip. Choose another name for the export.";
         return result;
     }
     // A second copy of the program may be exporting to the same name.

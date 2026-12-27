@@ -1,7 +1,9 @@
-// Plays one clip. Decoding runs on its own thread; this object lives on the GUI thread.
+// Plays one clip, and runs on into the next when told what follows. Decoding runs on its own thread; this object lives
+// on the GUI thread. Every time is in seconds of the clip on screen.
 #pragma once
 
 #include "app/AudioOut.h"
+#include "app/DecodeThread.h"
 #include "app/PlayClock.h"
 #include "media/ClipReader.h"
 #include "media/Stabilizer.h"
@@ -14,11 +16,10 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
+#include <map>
 #include <memory>
 
 namespace e360 {
-
-class DecodeThread;
 
 class Player : public QObject {
     Q_OBJECT
@@ -70,7 +71,23 @@ public:
     double volume() const { return m_volume; }
     void setVolume(double v);
 
-    Q_INVOKABLE void open(const QUrl& file);
+    // Part of a clip, as the timeline knows it.
+    struct Part {
+        QString clip;
+        bool lensSwapped = false;
+        double from = 0;
+        double to = -1;  // the first moment left out, or -1 for the end of the clip
+    };
+
+    // Starts afresh with this clip: forgets the view and everything known about other clips.
+    Q_INVOKABLE void open(const QUrl& file) { open(file, false, 0); }
+    void open(const QUrl& file, bool lensSwapped, double at);
+    // Goes to a moment of any clip. Quick when it is the one on screen or the one before it. The old picture stays
+    // until the new one is there.
+    void show(const QString& clip, bool lensSwapped, double at, bool scrubbing = false);
+    // Where playing stops, and what plays on from there. When it gets there, `crossed` is sent and the next part
+    // becomes the clip of this player.
+    void setCourse(double to, const std::optional<Part>& next);
     Q_INVOKABLE void play();
     Q_INVOKABLE void pause();
     Q_INVOKABLE void toggle() { m_playing ? pause() : play(); }
@@ -83,7 +100,7 @@ public:
     std::shared_ptr<const ClipInfo> clip() const { return m_clip; }
     const std::filesystem::path& file() const { return m_path; }  // the original, also while the preview file plays
 
-    QString motion() const { return m_readingMotion ? "reading" : m_stabilizer ? "ready" : "none"; }
+    QString motion() const;
     bool steady() const { return m_stabilize.steady; }
     bool level() const { return m_stabilize.level; }
     bool lockDirection() const { return m_stabilize.lockDirection; }
@@ -93,7 +110,11 @@ public:
     void setLockDirection(bool on) { change(&StabilizeSettings::lockDirection, on); }
     void setSmoothness(double v) { change(&StabilizeSettings::smoothness, qBound(0.0, v, 1.0)); }
     // For export and project files: safe to copy and use on another thread. Null without motion data.
-    std::shared_ptr<const Stabilizer> stabilizer() const { return m_stabilizer; }
+    std::shared_ptr<const Stabilizer> stabilizer() const { return stabilizerFor(m_path); }
+    std::shared_ptr<const Stabilizer> stabilizerFor(const std::filesystem::path& clip) const;
+    // Reads a clip's motion ahead of time; stabilizeChanged says when any clip is done.
+    void readMotion(const std::filesystem::path& clip, CameraModel camera, bool urgent = false);
+    bool motionRead(const std::filesystem::path& clip) const;
     const StabilizeSettings& stabilizeSettings() const { return m_stabilize; }
     void setStabilizeSettings(const StabilizeSettings& s);
 
@@ -108,6 +129,8 @@ public:
 signals:
     void viewChanged();
     void clipChanged();
+    void crossed();    // playing has run on into the next part; clipChanged follows
+    void clipShown();  // the first picture of another clip is about to be drawn
     void detailsChanged();
     void positionChanged();
     void playingChanged();
@@ -120,13 +143,20 @@ private:
         s.*field = value;
         setStabilizeSettings(s);
     }
-    void readMotion();
+    struct Motion {
+        std::shared_ptr<const Stabilizer> stabilizer;
+        QString note;  // why there is none
+        bool read = false;
+    };
+    const Motion* motionOf(const std::filesystem::path& clip) const;
+    Stretch stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to);
+    void cross(const DecodeThread::Frame& f);
     void stabilize();
     void reopen(double at);
     void onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QString& error);
     void tick();
     void present(const FrameSet& f);
-    double clock() const { return m_clock.at(wall()); }
+    double clock() const { return m_clock.at(wall()); }  // in playing time, see DecodeThread::Frame
     double wall() const { return double(m_elapsed.nsecsElapsed()) / 1e9; }
     void startClock(double from);
     void stopClock();
@@ -142,17 +172,18 @@ private:
     std::shared_ptr<const ClipInfo> m_clip;
     std::filesystem::path m_path;
     std::optional<std::filesystem::path> m_proxy;
-    std::shared_ptr<const Stabilizer> m_stabilizer;
+    Stretch m_now;
+    std::optional<Stretch> m_next;
+    double m_shift = 0;    // from clip time to playing time
+    bool m_stale = false;  // the course changed, so what has been decoded is no use for playing
     StabilizeSettings m_stabilize;
-    QString m_motionNote;  // why there is no stabiliser
     QThreadPool m_motionPool;
-    std::filesystem::path m_motionPath;  // the clip m_stabilizer belongs to, or is being read for
+    std::map<std::filesystem::path, Motion> m_motions;
     QString m_error;
     double m_position = 0, m_volume = 1, m_reopenAt = 0;
-    int m_job = 0;
-    bool m_loading = false, m_playing = false, m_clockRunning = false, m_waitingFrame = false;
-    bool m_readingMotion = false;
-    bool m_usingProxy = false, m_lensSwapped = false;
+    int m_job = 0, m_stretches = 0;
+    bool m_loading = false, m_playing = false, m_playWhenOpen = false, m_clockRunning = false, m_waitingFrame = false;
+    bool m_usingProxy = false, m_preferProxy = false, m_lensSwapped = false;
 };
 
 }  // namespace e360

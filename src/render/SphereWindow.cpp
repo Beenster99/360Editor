@@ -144,4 +144,28 @@ bool drawWindow(const ClipInfo& clip, const FrameSet& frames, const SphereWindow
     return true;
 }
 
+bool drawSmall(const ClipInfo& clip, const FrameSet& frames, const Rotation& bodyFromWindow, double fov, int size,
+               std::vector<uint8_t>& rgb) {
+    if (clip.projection != Projection::Flat) return drawWindow(clip, frames, {bodyFromWindow, std::clamp(fov, 20.0, 120.0)}, size, rgb);
+    const Picture* p = frames.picture[0].get();
+    if (!p || !p->plane(0) || !p->plane(1)) return false;
+    const ViewUniforms u = makeUniforms(clip, *p, {}, 16, 9);
+    const auto read = [&](int plane, int x, int y) {
+        const uint8_t* row = p->plane(plane) + ptrdiff_t(y) * p->stride(plane);
+        return p->tenBit() ? float(reinterpret_cast<const uint16_t*>(row)[x]) / 65535.0f : float(row[x]) / 255.0f;
+    };
+    rgb.clear();
+    rgb.reserve(size_t(size) * size_t(size) * 3);
+    for (int py = 0; py < size; ++py)
+        for (int px = 0; px < size; ++px) {
+            const int cx = (2 * px + 1) * (p->width() / 2) / (2 * size), cy = (2 * py + 1) * (p->height() / 2) / (2 * size);
+            const float luma = (read(0, 2 * cx, 2 * cy) + read(0, 2 * cx + 1, 2 * cy) + read(0, 2 * cx, 2 * cy + 1) +
+                                read(0, 2 * cx + 1, 2 * cy + 1)) / 4;
+            const float cb = read(1, 2 * cx, cy), cr = read(1, 2 * cx + 1, cy);
+            for (const auto& row : u.yuv)
+                rgb.push_back(uint8_t(std::clamp(row[0] * luma + row[1] * cb + row[2] * cr + row[3], 0.0f, 1.0f) * 255 + 0.5f));
+        }
+    return true;
+}
+
 }  // namespace e360
