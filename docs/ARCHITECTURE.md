@@ -11,6 +11,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
+| `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
@@ -162,6 +163,19 @@ and only the silences are filled. `directShots` writes the keyframes for both.
 
 The model, `dfine-s.onnx`, comes with the tracker's files from `tools/get_tracker.py`. It uses the graphics card on Windows and falls back to the processor.
 
+## Finding highlights
+
+`scout` goes through a clip once and returns `Evidence`: turning and leaning from the motion data, speech and loudness from one pass over the
+sound, and from a picture every 2 seconds (5 without a graphics card) who is there and what the surroundings look like. Where someone is on the
+move it goes back and looks every half second. `withoutFixtures` drops whatever is large and always in the same place, such as the rider.
+`Highlights` keeps the evidence in the program's data folder (`keepIn`), under a name made from the file's path, size and date. Raise `kVersion` in
+`Highlights.cpp` whenever `Scout` finds something else.
+
+`worthOf` turns evidence into one number from 0 to 1 for each reason, on scales that are the same for every clip, so that a dull clip gives nothing.
+`pickMoments` is quick enough to run again for every change of taste. The result goes on the timeline as ordinary sections, through `Project::addParts`.
+
+`360Editor-v… clip.osv --highlight-test report.txt` writes down what it found and how long that took. It has only been tried on made-up clips.
+
 ## Ready-made moves and the direction of travel
 
 `withMove` (`src/project/ReadyMove.h`) adds a barrel roll and the like as keyframes. The view takes the short way between two keyframes, so once round
@@ -240,7 +254,7 @@ is in the contents and every link and picture is there. Put the words on buttons
 ```
 python tools/make_test_osv.py ride.osv --photo road.jpg --size 1920 --seconds 40
 cmake --build build --target help_pictures
-build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures
+build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv]  # the last for the highlights
 ```
 
 `road.jpg` is any 360 photo that may be published, twice as wide as it is high. The repository is public: never use someone's own footage.

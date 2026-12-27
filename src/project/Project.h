@@ -30,6 +30,13 @@ struct SectionJob {
     SweepFunction sweep = {};
 };
 
+// A part of clip number `media` of the project, in clip time.
+struct ClipPart {
+    int media = 0;
+    double start = 0, end = 0;
+    std::optional<CameraTrack> track;  // in place of the clip's own
+};
+
 class Project : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY changed)
@@ -166,6 +173,10 @@ public:
     Q_INVOKABLE void lookAt(int media);        // shows one clip on its own, to choose a part of it
     Q_INVOKABLE void backToTimeline(int section = -1);  // to where the playhead was, or to the start of a section
     Q_INVOKABLE void addToTimeline(int media);  // the part between its trim marks, at the end
+    // The same for many, as one change. A clip that is still on the timeline whole, just as it was opened, makes room for them.
+    // Returns which section the first of them is.
+    int addParts(const std::vector<ClipPart>& parts);
+    void markPart(int media, double start, double end);  // sets the trim marks of the clip being looked at, and goes there
     Q_INVOKABLE void removeMedia(int media);    // only when it isn't used
     Q_INVOKABLE void moveSection(int from, int to);  // `to` counts places after the move
     Q_INVOKABLE void removeSection(int index);
