@@ -91,7 +91,7 @@ void Project::setMusic(int i, const QVariantMap& v) {
     });
 }
 
-SoundBed Project::soundBed() const {
+std::vector<MusicPiece> Project::musicPieces() const {
     std::vector<MusicPiece> pieces;
     const auto samples = [](double seconds) { return int64_t(std::llround(seconds * SoundFile::kRate)); };
     for (const Music& m : m_state.music) {
@@ -100,8 +100,13 @@ SoundBed Project::soundBed() const {
         if (!sound || length <= 0) continue;
         // The fades give way to each other in a short piece.
         const double fit = std::min(1.0, length / std::max(1e-6, m.fadeIn + m.fadeOut));
-        pieces.push_back({sound, samples(m.start), samples(m.from), samples(length), samples(m.fadeIn * fit), samples(m.fadeOut * fit), m.volume});
+        pieces.push_back({sound, samples(m.start), samples(m.from), samples(length), samples(m.fadeIn * fit), samples(m.fadeOut * fit), m.volume, m.file});
     }
+    return pieces;
+}
+
+SoundBed Project::soundBed() const {
+    auto pieces = musicPieces();
     if (pieces.empty()) return {};
     return [pieces = std::move(pieces)](int64_t from, int32_t* sum, int64_t count) {
         for (const MusicPiece& p : pieces) p.add(from, sum, count);

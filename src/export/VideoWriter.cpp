@@ -1,11 +1,13 @@
 #include "export/VideoWriter.h"
 
+#include "export/SphereTag.h"
 #include "media/ClipReader.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/opt.h>
+#include <libavutil/spherical.h>
 }
 
 #include <algorithm>
@@ -30,6 +32,7 @@ using CodecPtr = std::unique_ptr<AVCodecContext, CodecFree>;
 using FramePtr = std::unique_ptr<AVFrame, FrameFree>;
 
 constexpr int kAacFrame = 1024;
+constexpr int kTicks = 60000;  // in a second, for pictures with times of their own. Fits every usual frame rate.
 
 std::string avError(int code) {
     char text[AV_ERROR_MAX_STRING_SIZE] = {};
@@ -101,7 +104,10 @@ struct VideoWriter::Impl {
     std::vector<int16_t> pending;  // sound short of a whole AAC frame
     int64_t pictures = 0, samples = 0;
     PixelLayout layout = PixelLayout::Nv12;
+    int64_t lasts = 0;  // each picture, in ticks; 0 when they are simply counted
     std::string name;
+    std::filesystem::path file;
+    bool sphere = false;
 
     CodecPtr openVideo(const WriterOptions& o, const Candidate& c) {
         const AVCodec* codec = avcodec_find_encoder_by_name(c.encoder);
@@ -112,7 +118,7 @@ struct VideoWriter::Impl {
         ctx->pix_fmt = layout == PixelLayout::P210   ? AV_PIX_FMT_YUV422P10LE
                        : layout == PixelLayout::P010 ? AV_PIX_FMT_P010LE
                                                      : AV_PIX_FMT_NV12;
-        ctx->time_base = {o.fps.den, o.fps.num};
+        ctx->time_base = o.ownTimes ? AVRational{1, kTicks} : AVRational{o.fps.den, o.fps.num};
         ctx->framerate = {o.fps.num, o.fps.den};
         ctx->sample_aspect_ratio = {1, 1};
         if (o.codec == VideoCodec::ProRes) {  // sets its own size, and works on parts of a picture side by side
@@ -125,8 +131,8 @@ struct VideoWriter::Impl {
             ctx->rc_buffer_size = int(std::min<int64_t>(o.bitRate * 2, INT32_MAX));
         }
         // A keyframe every second keeps scrubbing quick in other editors.
-        ctx->gop_size = std::max(1, int(std::lround(o.fps.value())));
-        ctx->max_b_frames = c.bFrames;
+        ctx->gop_size = std::max(1, int(std::lround(o.fps.value() * (o.ownTimes ? 0.5 : 1))));
+        ctx->max_b_frames = o.ownTimes ? 0 : c.bFrames;
         ctx->color_range = AVCOL_RANGE_MPEG;
         ctx->colorspace = AVCOL_SPC_BT709;
         ctx->color_primaries = AVCOL_PRI_BT709;
@@ -170,7 +176,7 @@ struct VideoWriter::Impl {
             return false;
         }
         while ((r = avcodec_receive_packet(ctx, packet.get())) >= 0) {
-            if (ctx == video.get() && packet->duration == 0) packet->duration = 1;
+            if (ctx == video.get() && packet->duration == 0) packet->duration = std::max<int64_t>(1, lasts);
             av_packet_rescale_ts(packet.get(), ctx->time_base, stream->time_base);
             packet->stream_index = stream->index;
             if (const int w = av_interleaved_write_frame(output.get(), packet.get()); w < 0) {
@@ -214,12 +220,15 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
     const auto u8 = file.u8string();
     const std::string name(reinterpret_cast<const char*>(u8.data()), u8.size());
     AVFormatContext* raw = nullptr;
-    if (avformat_alloc_output_context2(&raw, nullptr, options.codec == VideoCodec::ProRes ? "mov" : "mp4", name.c_str()) < 0) {
+    if (avformat_alloc_output_context2(&raw, nullptr, options.codec == VideoCodec::ProRes || options.ownTimes ? "mov" : "mp4", name.c_str()) < 0) {
         error = "The video file could not be set up.";
         return nullptr;
     }
     d.output.reset(raw);
     d.layout = layoutFor(options.codec);
+    if (options.ownTimes) d.lasts = std::lround(kTicks / options.fps.value());
+    d.file = file;
+    d.sphere = options.sphere;
 
     std::vector<Candidate> tries = candidates(options.codec);
     if (!options.encoder.empty()) tries = {{options.encoder.c_str(), options.encoder.c_str(), {}, 0}};
@@ -240,8 +249,16 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
     d.videoStream->avg_frame_rate = d.video->framerate;
     // The tag that Windows, Apple and Adobe software expect for H.265.
     if (d.video->codec_id == AV_CODEC_ID_HEVC) d.videoStream->codecpar->codec_tag = MKTAG('h', 'v', 'c', '1');
+    if (options.sphere) {
+        size_t size = 0;
+        AVSphericalMapping* map = av_spherical_alloc(&size);
+        map->projection = AV_SPHERICAL_EQUIRECTANGULAR;
+        AVCodecParameters* par = d.videoStream->codecpar;
+        if (!av_packet_side_data_add(&par->coded_side_data, &par->nb_coded_side_data, AV_PKT_DATA_SPHERICAL, map, size, 0)) av_free(map);
+        raw->strict_std_compliance = FF_COMPLIANCE_UNOFFICIAL;  // what FFmpeg calls the note that it is one
+    }
     if (options.sound) {
-        d.audio = d.openAudio(options.codec == VideoCodec::ProRes);
+        d.audio = d.openAudio(options.codec == VideoCodec::ProRes || options.ownTimes);
         if (!d.audio) {
             error = "The sound encoder could not start.";
             return nullptr;
@@ -257,7 +274,7 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
     return w;
 }
 
-bool VideoWriter::writePicture(const uint8_t* pixels, std::string& error) {
+bool VideoWriter::writePicture(const uint8_t* pixels, std::string& error, double seconds) {
     AVCodecContext* ctx = d->video.get();
     FramePtr f(av_frame_alloc());
     f->format = ctx->pix_fmt;
@@ -297,7 +314,9 @@ bool VideoWriter::writePicture(const uint8_t* pixels, std::string& error) {
         else if (f->format == AV_PIX_FMT_YUV420P) split(in, line(1, y), line(2, y), 0);
         else std::memcpy(line(1, y), in, row);
     }
-    f->pts = d->pictures++;
+    f->pts = d->lasts ? std::max(d->pictures, int64_t(std::llround(seconds * kTicks))) : d->pictures;
+    d->pictures = f->pts + 1;
+    f->duration = d->lasts;
     return d->encode(ctx, d->videoStream, f.get(), error);
 }
 
@@ -323,6 +342,10 @@ bool VideoWriter::finish(std::string& error) {
     const int closed = avio_closep(&d->output->pb);
     if (r >= 0) r = closed;
     if (r < 0) error = writeError(r);
+    else if (d->sphere && !tagAsSphere(d->file)) {
+        error = "The file could not be marked as a 360 video.";
+        return false;
+    }
     return r >= 0;
 }
 

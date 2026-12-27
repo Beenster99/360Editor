@@ -1,5 +1,6 @@
 #include "project/Project.h"
 
+#include "media/PhotoFile.h"
 #include "project/ReadyMove.h"
 
 #include <QFileInfo>
@@ -13,6 +14,9 @@ namespace e360 {
 
 constexpr qint64 kSameEditMs = 1000;
 constexpr size_t kUndoSteps = 500;
+constexpr double kPhotoOnTimeline = 5;  // seconds, until the person drags its end
+
+static bool isPhoto(const QString& clip) { return isPhotoFile(std::filesystem::path(clip.toStdU16String())); }
 
 Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(player) {
     const auto watchView = [this] {
@@ -136,7 +140,8 @@ void Project::openAll(const QList<QUrl>& files) {
             s.clip = clip;
             fresh.media.push_back(s);
             s.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
-            if (files.size() == 1) fresh.sections.push_back(s);
+            // A photo is more often wanted as a photo than as a video of it.
+            if (files.size() == 1 && !isPhoto(clip)) fresh.sections.push_back(s);
         }
         if (fresh.media.empty()) return;
         const ProjectState empty = m_saved;
@@ -478,7 +483,7 @@ QVariantList Project::media() const {
         const ClipFacts& f = m_library.facts(m.clip);
         const bool used = std::any_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) { return s.clip == m.clip; });
         out << QVariantMap{{"clip", m.clip}, {"name", QFileInfo(m.clip).fileName()}, {"picture", f.picture}, {"length", f.duration},
-                           {"fps", f.fps}, {"is360", f.is360}, {"high", f.height}, {"used", used}, {"problem", f.error},
+                           {"fps", f.fps}, {"is360", f.is360}, {"photo", isPhoto(m.clip)}, {"high", f.height}, {"used", used}, {"problem", f.error},
                            {"current", previewing() && m_place.index == i}};
     }
     return out;
@@ -541,7 +546,70 @@ void Project::backToTimeline(int section) {
 
 void Project::addToTimeline(int i) {
     if (i < 0 || i >= mediaCount() || !m_library.facts(m_state.media[size_t(i)].clip).usable()) return;
-    editAll({}, [&](ProjectState& s) { s.sections.push_back(s.media[size_t(i)]); s.sections.back().id = SectionId::fresh(); });
+    editAll({}, [&](ProjectState& s) { 
+        Section& added = s.sections.emplace_back(s.media[size_t(i)]);
+        added.id = SectionId::fresh();
+        if (isPhoto(added.clip) && added.trimEnd < 0) added.trimEnd = added.trimStart + kPhotoOnTimeline;
+    });
+}
+
+int Project::photoCount() const {
+    return int(std::count_if(m_state.media.begin(), m_state.media.end(), [](const Section& m) { return isPhoto(m.clip); }));
+}
+
+void Project::photosLikeThis(bool view, bool look) {
+    if (!isPhoto(here().clip)) return;
+    const Section like = here();
+    const auto isLook = [](const QString& name) { return name.startsWith("color.") || name.startsWith("effect."); };
+    editAll({}, [&](ProjectState& s) {
+        for (Section& m : s.media) {
+            if (!isPhoto(m.clip) || m.clip == like.clip) continue;
+            if (view) m.track = like.track;
+            if (!look) continue;
+            m.settings.removeIf([&](const auto& i) { return isLook(i.key()); });
+            for (auto i = like.settings.begin(); i != like.settings.end(); ++i)
+                if (isLook(i.key())) m.settings[i.key()] = i.value();
+        }
+    });
+}
+
+int Project::addParts(const std::vector<ClipPart>& parts) {
+    int first = sectionCount();
+    editAll({}, [&](ProjectState& s) {
+        if (s.sections.size() == 1 && std::any_of(parts.begin(), parts.end(), [&](const ClipPart& p) {
+                if (p.media < 0 || p.media >= mediaCount()) return false;
+                Section opened = s.media[size_t(p.media)];
+                opened.trimStart = 0;
+                opened.trimEnd = -1;
+                opened.track.still = s.sections[0].track.still;  // looking around is not work
+                opened.stabilize = s.sections[0].stabilize;
+                return opened == s.sections[0];
+            })) {
+            s.sections.clear();
+            first = 0;
+        }
+        for (const ClipPart& p : parts) {
+            if (p.media < 0 || p.media >= mediaCount() || !m_library.facts(s.media[size_t(p.media)].clip).usable()) continue;
+            Section x = s.media[size_t(p.media)];
+            const double length = clipLength(x);
+            x.trimStart = std::clamp(p.start, 0.0, std::max(0.0, length - 0.1));
+            x.trimEnd = p.end >= length ? -1 : std::max(p.end, x.trimStart + 0.1);
+            if (p.track) x.track = *p.track;
+            x.id = SectionId::fresh();
+            s.sections.push_back(std::move(x));
+        }
+    });
+    return first;
+}
+
+void Project::markPart(int i, double start, double end) {
+    if (!previewing() || m_place.index != i) return;
+    editAll({}, [&](ProjectState& s) {
+        Section& m = s.media[size_t(i)];
+        m.trimStart = std::max(0.0, start);
+        m.trimEnd = end >= clipLength(m) ? -1 : end;
+    });
+    m_player->seek(std::max(0.0, start));
 }
 
 void Project::removeMedia(int i) {
@@ -652,7 +720,7 @@ std::vector<SectionJob> Project::jobs() const {
 double Project::mainFps() const {
     std::map<double, double> seconds;
     for (const Section& s : m_state.sections)
-        if (const double fps = m_library.facts(s.clip).fps; fps > 0) seconds[fps] += lengthOf(s);
+        if (const double fps = m_library.facts(s.clip).fps; fps > 0 && !isPhoto(s.clip)) seconds[fps] += lengthOf(s);
     const auto most = std::max_element(seconds.begin(), seconds.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
     return most == seconds.end() ? m_player->fps() : most->first;
 }
@@ -822,6 +890,17 @@ void Project::setOutput(const QString& shape, int lines, double fps) {
 
 void Project::setSetting(const QString& name, const QVariant& value) {
     edit("setting " + name, [&](Section& s) { s.settings[name] = value; });
+}
+
+void Project::settingsEverywhere(const QString& prefix) {
+    const QVariantMap mine = here().settings;
+    editAll("", [&](ProjectState& s) {
+        for (Section& one : s.sections) {
+            erase_if(one.settings, [&](const auto& i) { return i.key().startsWith(prefix); });
+            for (auto i = mine.begin(); i != mine.end(); ++i)
+                if (i.key().startsWith(prefix)) one.settings[i.key()] = i.value();
+        }
+    });
 }
 
 void Project::editSettings(const QString& name, const std::function<void(const Section&, QVariantMap&)>& change) {

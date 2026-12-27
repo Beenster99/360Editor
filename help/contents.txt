@@ -13,9 +13,11 @@
 # Putting the video together
 03-playback
 12-timeline
+25-highlights
 15-speed
 13-titles
 14-sound
+25-gps
 # Picture and colour
 11-colour
 16-effects
@@ -23,6 +25,8 @@
 # Saving and exporting
 08-projects
 06-export
+25-thumbnail
+25-photos
 # Looking things up
 04-problems
 22-keys

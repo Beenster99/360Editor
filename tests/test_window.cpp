@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
             }
         }
         const auto first = [&](const QString& words) { return pages.search(words).value(0).toMap()["id"].toString(); };
-        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "13-titles"}, {"crossfade", "12-timeline"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
+        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "13-titles"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
             check(first(words) == page, QString("a search for \"%1\" finds %2 first, not %3").arg(words, page, first(words)));
         check(pages.search("disk full")[0].toMap()["anchor"].toString() == "when-an-export-fails", "a search finds the place in the page");
         check(pages.search("qwertyuiop").isEmpty() && pages.search(" ").isEmpty(), "and nothing where there is nothing");
@@ -360,7 +360,48 @@ int main(int argc, char** argv) {
         QTest::keyClick(window, Qt::Key_Escape);
         QTest::qWait(300);
         for (int i = 0; i < 2; ++i) project.undo();
-        click("View");
+
+        // Highlights of all clips, from the menu and from below the list of clips.
+        if (!folded) click("Fold the clips away");  // the button there has the same words
+        click("Edit");
+        click("Find highlights…");
+        check(find("New scenery") && find("Look through all 2 clips"), "the menu opens it");
+        click("Close");
+        QTest::qWait(300);
+        click("Show the clips");
+        QTest::qWait(300);
+        click("Find highlights…");
+        check(QRectF(0, 0, window->width(), window->height()).contains(box(need("Find the best moments"))), "it fits in the window");
+        if (argc > 4) {
+            session.highlights.setModelFolder(std::filesystem::path(QString::fromLocal8Bit(argv[4]).toStdU16String()));
+            session.highlights.useProcessor(true);
+            click("Find the best moments");
+            check(QTest::qWaitFor([&] { return !session.highlights.running(); }, 60000) && session.highlights.count() > 0, "finds something: " + session.highlights.message());
+            const int all = session.highlights.count(), had = project.sectionCount();
+            click("Highlight 1");
+            check(session.highlights.chosen() == all - 1, "a click leaves one out");
+            click("Highlight 1");
+            click("Watch this moment in its clip");
+            check(QTest::qWaitFor([&] { return project.previewing() && !player.loading(); }, 5000) && project.trimEnd() - project.trimStart() > 0.5, "shows it in its clip");
+            QTest::qWait(300);
+            check(find("Highlights") != nullptr, "with a row for the highlights");
+            click("Find highlights…");
+            click("Put them on the timeline");
+            check(QTest::qWaitFor([&] { return !player.loading(); }, 5000) && !project.previewing() && project.sectionCount() == had + all, "they go on the timeline");
+            project.undo();  // the sections
+            QTest::qWaitFor([&] { return !player.loading(); }, 5000);
+            project.undo();  // the marks
+            QTest::qWaitFor([&] { return !player.loading(); }, 5000);
+            check(project.sectionCount() == had, "and come off again");
+            if (project.previewing()) project.backToTimeline(0);
+            else project.goTo(0);
+            check(shows(one), "back at the start");
+        } else {
+            click("Close");
+        }
+        QTest::qWait(300);
+        if (folded) click("Fold the clips away");
+        QTest::qWait(300);
 
         click("Section 2");
         check(shows(other) && project.sectionIndex() == 1, "a click on a section goes there");
@@ -420,6 +461,39 @@ int main(int argc, char** argv) {
         project.undo();
         check(!project.setting("extraFrames").toBool(), "undone");
 
+        // Light copies, further down the same tab.
+        QTemporaryDir copies;
+        session.light.setFolder(QUrl::fromLocalFile(copies.path()));
+        session.light.setEncoder("mpeg4");
+        const auto reach = [&](const QString& words) {
+            QQuickItem* item = need(words);
+            for (QQuickItem* up = item->parentItem(); up; up = up->parentItem())
+                if (up->property("contentY").isValid() && up->property("contentHeight").toDouble() > up->height()) {
+                    const double most = up->property("contentHeight").toDouble() - up->height();
+                    up->setProperty("contentY", std::clamp(up->property("contentY").toDouble() + item->mapToItem(up, {0, 0}).y() - up->height() / 2, 0.0, most));
+                    QTest::qWait(60);
+                    break;
+                }
+            click(words);
+        };
+        check(find("The clips of this project are small enough without them.") && !find("Folder…"), "small clips are not offered copies");
+        session.light.setLarge(1);
+        QTest::qWait(60);
+        reach(session.light.large() == 1 ? "Make a light copy" : QString("Make %1 light copies").arg(session.light.large()));
+        check(session.light.making(), "a button makes light copies");
+        check(QTest::qWaitFor([&] { return !session.light.making() && player.usingLight() && player.settled(); }, 60000), "and the player uses them: " + session.light.error());
+        reach("Play from light copies");
+        check(QTest::qWaitFor([&] { return player.usingOriginal() && player.settled(); }, 10000), "a tick goes back to the originals");
+        reach("Delete all…");
+        check(session.light.ready() > 0, "deleting asks first");
+        reach("Delete copies");
+        check(QTest::qWaitFor([&] { return !session.light.deleting(); }, 15000) && session.light.ready() == 0 && session.light.megabytes() == 0, "and then deletes");
+        session.light.setUse(true);
+        session.light.setLarge(8'000'000);
+        click("Sound");
+        const QPointF top = need("Mute")->mapToScene({0, 0});
+        check(top.y() > 0 && top.y() < window->height() / 2.0, "another tab starts at its top");
+
         // A title: add it, type, drag it in the picture and along the timeline.
         project.goTo(0.5);
         check(shows(one), "at the start");
@@ -457,6 +531,32 @@ int main(int argc, char** argv) {
         check(title()["text"].toString() == "A", "and typing replaces its words: " + title()["text"].toString());
         click("Edit");
         click("Remove this title");
+
+        // A ride from a GPS file: a button, the settings, and gauges to drag in the picture.
+        click("Show speed, route and elevation from a GPS file");
+        check(find("Add a ride…") && !find("I set off here"), "asks for a ride first");
+        {
+            QFile f(folder.filePath("ride.gpx"));
+            check(f.open(QIODevice::WriteOnly), "a file to write");
+            f.write("<gpx><trk><trkseg>");
+            for (int i = 0; i < 600; ++i)
+                f.write(QString("<trkpt lat=\"%1\" lon=\"-3.4\"><ele>%2</ele><time>2026-09-30T10:%3:%4Z</time></trkpt>").arg(51.8 + std::max(0, i - 60) * 0.0002, 0, 'f', 6).arg(200 + i % 90).arg(i / 60, 2, 10, QChar('0')).arg(i % 60, 2, 10, QChar('0')).toUtf8());
+            f.write("</trkseg></trk></gpx>");
+        }
+        session.gps.add({QUrl::fromLocalFile(folder.filePath("ride.gpx"))});
+        QTest::qWait(200);
+        click("I set off here");
+        check(session.gps.lined() && session.gps.fits(), "a clip without a clock is lined up by hand");
+        click("+1 min");
+        check(session.gps.moment().startsWith("0:02:0"), "and moved: " + session.gps.moment());
+        const QRectF was = session.gps.gauges()[0].toMap()["box"].toRectF();
+        const QPoint speed = middle(need("Speed in the picture"));
+        drag(speed, speed + QPoint(60, -50));
+        const QRectF is = session.gps.gauges()[0].toMap()["box"].toRectF();
+        check(is.x() > was.x() + 0.03 && is.y() < was.y() - 0.03, "a gauge can be dragged");
+        click("Back to the settings of the clip");
+        check(!find("I set off here"), "the settings of the clip come back");
+        while (!session.gps.files().isEmpty()) project.undo();
         project.goTo(project.timelineLength());
         check(shows(other), "back at the end");
         QTest::qWait(300);
@@ -491,6 +591,171 @@ int main(int argc, char** argv) {
             check(item && QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})),
                   QString("\"%1\" fits in a small window with several clips").arg(words));
         }
+    }
+
+    // The thumbnail, made with the mouse.
+    {
+        ThumbnailMaker& maker = session.thumbnail;
+        if (project.previewing()) project.backToTimeline();
+        QTest::qWaitFor([&] { return project.timelineReady() && player.settled(); }, 20000);
+        const int before_ = project.keyCount();
+        click("Thumbnail");
+        need("Make a thumbnail");
+        check(QTest::qWaitFor([&] { return !maker.picture().isNull() && maker.searched() == 1; }, 60000), "draws the picture and suggests moments");
+        click("Good moment 1");
+        check(std::abs(maker.time() - maker.suggestions()[0].toMap()["time"].toDouble()) < 0.05, "a suggestion can be clicked");
+        click("Add words");
+        check(maker.words().size() == 1 && find("Words 1 in the picture"), "words can be added");
+        QTest::qWait(100);
+        for (char c : std::string("Go")) QTest::keyClick(window, c);
+        check(maker.words()[0].toMap()["text"] == "Go", "and typed over: " + maker.words()[0].toMap()["text"].toString());
+        const double x = maker.words()[0].toMap()["x"].toDouble();
+        drag(middle(need("Words 1 in the picture")), middle(need("Words 1 in the picture")) + QPoint(90, -60));
+        check(maker.words()[0].toMap()["x"].toDouble() > x + 0.05, "and dragged");
+        click("Bold");
+        const double yaw = maker.now().pose.yaw;
+        QQuickItem* slider = need("Moment of the video");
+        const QPoint sky = slider->mapToScene({slider->width() * 0.6, -120}).toPoint();
+        drag(sky, sky + QPoint(-80, 0));
+        check(!maker.canTurn() || maker.now().pose.yaw != yaw, "the picture can be turned");
+        check(project.keyCount() == before_, "without touching the video");
+        for (const char* words : {"Close", "Save picture…", "Moment of the video", "Styles"}) {
+            QQuickItem* item = find(words);
+            check(item && QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})), QString("\"%1\" fits in a small window").arg(words));
+        }
+        click("Close");
+        QTest::qWait(300);
+        check(!maker.active() && !find("Make a thumbnail"), "closes");
+    }
+
+    // Exporting: several shapes at once, waiting in the queue, then made while the window can be used.
+    {
+        project.goTo(0);
+        project.setShape("16:9");
+        QTest::qWait(300);
+        Exporter& exporter = session.exporter;
+        check(QTest::qWaitFor([&] { return exporter.ready(); }, 10000), "ready to export");
+        exporter.setCodec(VideoCodec::H264);
+        exporter.setEncoder("mpeg4");
+        const auto fits = [&](const char* words) {
+            QQuickItem* item = need(words);
+            check(QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})), QString("\"%1\" fits in a small window").arg(words));
+        };
+        click("Export");
+        need("Export video");
+        QTest::qWait(300);
+        click("9:16 phone");
+        click("360 video");
+        check(exporter.shapes() == QStringList({project.shape(), "9:16", "360"}), "ticks add shapes: " + exporter.shapes().join(' '));
+        fits("Add to queue");
+        fits("Export video");
+        click("360 video");
+        // For another editor there is one folder, in the project's own shape.
+        click("For another editor");
+        QTest::qWait(300);
+        check(exporter.handoff() && exporter.shapes() == QStringList(project.shape()) && !find("9:16 phone"), "no shapes to choose for another editor");
+        fits("Add to queue");
+        click("Finished video");
+        QTest::qWait(300);
+        click("9:16 phone");
+        const int before_ = exporter.waiting();
+        click("Add to queue");
+        need("Export queue");
+        QTest::qWait(300);
+        check(exporter.waiting() == before_ + 2 && !exporter.running() && find("Waiting"), "they wait in the queue");
+        fits("Start");
+        click("Take it out of the queue");
+        check(exporter.waiting() == 1, "one can be taken out");
+        click("Close");
+        QTest::qWait(300);
+        // Closing the program would lose what waits.
+        window->close();
+        need("Close the program");
+        QTest::qWait(300);
+        click("Stay");
+        QTest::qWait(300);
+        check(window->isVisible() && exporter.waiting() == 1, "asks before the queue is lost");
+        click("Show the export queue");
+        QTest::qWait(300);
+        const QUrl made = exporter.queue()[0].toMap()["file"].toUrl();
+        click("Start");
+        check(exporter.running(), "starts");
+        click("Close");
+        QTest::qWait(300);
+        click("Add keyframe");
+        check(project.keyCount() > 0, "the edit goes on meanwhile");
+        click("Undo");
+        check(QTest::qWaitFor([&] { return !exporter.running(); }, 60000) && exporter.error().isEmpty(), "makes it: " + exporter.error());
+        click("Show the export queue");
+        need("Finished");
+        QTest::qWait(300);
+        click("Clear finished");
+        check(exporter.queue().isEmpty(), "and the list can be cleared");
+        click("Close");
+        QTest::qWait(300);
+        QFile::remove(made.toLocalFile());
+
+        // Framing for one shape only.
+        window->resize(1360, 820);
+        QTest::qWait(200);
+        QQuickItem* tab = find(need("Track")->parentItem(), "View");  // not the menu of that name
+        QTest::mouseClick(window, Qt::LeftButton, {}, middle(tab));
+        need("Framing for 16:9 only");
+        project.setShape("9:16");
+        QTest::qWait(100);
+        need("Framing for 9:16 only");
+        project.setSetting("frame.9:16.pan", 30);
+        check(player.view()->framing().pan == 30, "the preview shows it");
+        project.setShape("16:9");
+        check(player.view()->framing().pan == 0, "and the other shape is left alone");
+    }
+
+    // Photos: a batch of them, from the button that makes them alike to the files.
+    {
+        window->resize(1360, 820);
+        QImage photo(1024, 512, QImage::Format_RGB888);
+        photo.fill(QColor(90, 140, 60));
+        QList<QUrl> files;
+        for (const char* name : {"one.jpg", "two.jpg"}) {
+            check(photo.save(folder.filePath(name)), "writes a photo");
+            files << QUrl::fromLocalFile(folder.filePath(name));
+        }
+        project.openAll(files);
+        check(QTest::qWaitFor([&] { return player.loaded() && player.settled() && player.photo() && session.photos.ready(); }, 10000), "photos open");
+        QTest::qWait(300);
+        check(!find("Track") && !find("Steady") && !find("Sound") && find("View") && find("Colour"), "only the tabs that make sense for a photo");
+        click("View");
+        check(!find("Open as planet") && !find("Motion blur"), "and no camera moves for a still picture");
+        click("Tiny planet");
+        const double fov = player.view()->fov();
+        click("Same for all");
+        QTest::qWait(300);
+        click("Use this view for all photos");
+        QTest::qWait(300);
+        if (!find("two.jpg")) click("Show the clips");  // folded away on a small screen
+        click("two.jpg");
+        check(QTest::qWaitFor([&] { return player.settled() && player.title() == "two.jpg"; }, 5000) && std::abs(player.view()->fov() - fov) < 1e-6, "the other photo is a tiny planet too");
+        session.photos.setFolder(QUrl::fromLocalFile(folder.filePath("photos")));
+        click("Export photos");
+        need("Which photos");
+        QTest::qWait(300);
+        click("Size of the photos");
+        click("1080p (1920 × 1080)");
+        click("What to save");
+        click("The whole 360 photo, with your colours");
+        check(!find("Size of the photos") && session.photos.sphere(), "a whole photo keeps its size");
+        click("What to save");
+        click("The view you chose for each");
+        QQuickItem* go = nullptr;  // the button in the dialog, not the one at the top of the window
+        for (auto* item : window->findChildren<QQuickItem*>())
+            if (item->isVisible() && item->property("text").toString() == "Export" && item->property("highlighted").toBool()) go = item;
+        check(go != nullptr, "the dialog can export");
+        if (go) QTest::mouseClick(window, Qt::LeftButton, {}, middle(go));
+        check(QTest::qWaitFor([&] { return session.photos.finished(); }, 30000), "and does");
+        QTest::qWait(200);
+        check(session.photos.written() == 2 && find("Export finished") && QImage(folder.filePath("photos/two reframed.jpg")).size() == QSize(1920, 1080), "both photos are there");
+        click("Close");
+        QTest::qWait(300);
     }
 
     // Work left behind by a run that ended badly.

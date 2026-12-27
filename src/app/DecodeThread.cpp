@@ -22,9 +22,9 @@ DecodeThread::~DecodeThread() {
     wait();
 }
 
-void DecodeThread::open(int job, Stretch stretch) {
+void DecodeThread::open(int job, Stretch stretch, bool anew) {
     std::lock_guard lock(m_mutex);
-    m_open = OpenRequest{job, std::move(stretch)};
+    m_open = OpenRequest{job, std::move(stretch), anew || (m_open && m_open->anew)};
     m_seek.reset();
     discard();
     m_wake.notify_all();
@@ -126,7 +126,11 @@ DecodeThread::Source DecodeThread::openSource(const Stretch& s, std::string& err
     ReaderOptions options;
     options.sphere.swapLenses = s.lensSwapped;
     options.keepOnCard = true;
-    Source out{s.file, s.lensSwapped, ClipReader::open(s.file, options, error), nullptr};
+    ReaderOptions first = options;
+    if (s.light) first.lightOf = s.clip;
+    Source out{s.file, s.lensSwapped, ClipReader::open(s.file, first, error), nullptr};
+    // A light copy that is damaged or gone is no reason to show nothing.
+    if (!out.reader && s.light) out.reader = ClipReader::open(s.clip, options, error);
     if (out.reader) out.info = std::make_shared<ClipInfo>(out.reader->info());
     return out;
 }
@@ -228,6 +232,11 @@ void DecodeThread::run() {
             std::string error;
             rest(m_side);
             rest(m_main);
+            if (request.anew) {
+                m_coming = {};
+                m_comingId = 0;
+                m_idle.clear();
+            }
             m_main.source = obtain(request.stretch, error);
             m_opened(request.job, m_main.source.info, QString::fromStdString(error));
             lock.lock();
