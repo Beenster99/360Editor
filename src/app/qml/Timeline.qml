@@ -136,10 +136,12 @@ Rectangle {
             cursorShape: Qt.SizeHorCursor
             property real pressX
             property real before
+            property real end  // of the section, on the timeline
             onPressed: mouse => {
                 player.pause()
                 root.hold()
                 pressX = mapToItem(sheet, mouse.x, 0).x
+                end = root.blocks[root.current]?.end ?? 0
                 before = handle.atEnd ? project.trimEnd : project.trimStart
                 edges.lead = 0
                 edges.held = true
@@ -147,7 +149,9 @@ Rectangle {
             onPositionChanged: mouse => {
                 if (!pressed) return
                 // A second on the timeline is more of the clip when it plays faster.
-                const to = before + (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX * (project.speed + project.speedAtEnd) / 2
+                // Whichever end is dragged, it is the cut after the section that moves, once the timeline has closed up.
+                const way = handle.atEnd ? 1 : -1, by = way * (root.toBeat(end + way * (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX) - end)
+                const to = before + by * (project.speed + project.speedAtEnd) / 2
                 if (handle.atEnd) project.trimEnd = to
                 else {
                     project.trimStart = to
@@ -163,12 +167,14 @@ Rectangle {
         }
     }
 
+    // The beat of the music closest to this time, when something is dragged close to it.
+    function toBeat(t) { return previewing ? t : rhythm.snap(t, 7 / scaleX) }
     // Holds on to the playhead, the cuts and both ends when something is dragged close to them.
     function snap(t) {
         let best = t, off = 7 / scaleX
         for (const at of [project.now, project.timelineLength].concat(project.sections.map(s => s.start)))
             if (Math.abs(at - t) < off) { best = at; off = Math.abs(at - t) }
-        return best
+        return best === t ? toBeat(t) : best
     }
     // Something that lies on the timeline by itself: drag it to move it, or its ends to change how long it is.
     component Strip: Rectangle {
@@ -603,7 +609,7 @@ Rectangle {
                                                 if (!pressed || !moves.mine) return
                                                 const x = mapToItem(sheet, mouse.x, 0).x
                                                 if (Math.abs(x - from) > 3) moving = true
-                                                if (moving) project.moveKeyframe(key.index, project.inClip(root.timeAt(x)))
+                                                if (moving) project.moveKeyframe(key.index, project.inClip(root.toBeat(root.timeAt(x))))
                                             }
                                             onReleased: if (moving) goHere()
                                             ToolTip.text: qsTr("Click to go here, drag to move it in time")
@@ -711,6 +717,35 @@ Rectangle {
                                 else {
                                     const to = Math.max(start, piece.start - piece.from)
                                     project.setMusic(index, { start: to, from: piece.from + to - piece.start, seconds: start + seconds - to })
+                                }
+                            }
+                            // Its beats, and a taller mark where a bar begins.
+                            Canvas {
+                                readonly property real hidden: Math.max(0, view.contentX - tune.x)
+                                readonly property var beats: rhythm.beats[tune.index] ?? ({ times: [], bars: [] })
+                                readonly property real scaleX: root.scaleX
+                                readonly property real start: tune.start
+                                x: hidden; z: 1; height: 36
+                                width: Math.max(1, Math.min(tune.width - hidden, view.width))
+                                visible: beats.times.length > 1
+                                onBeatsChanged: requestPaint()
+                                onScaleXChanged: requestPaint()
+                                onStartChanged: requestPaint()
+                                onHiddenChanged: requestPaint()
+                                onWidthChanged: requestPaint()
+                                onPaint: {
+                                    const c = getContext("2d"), times = beats.times, bars = beats.bars
+                                    c.clearRect(0, 0, width, height)
+                                    if (times.length < 2) return
+                                    // Too close together to tell apart, only the bars show.
+                                    const all = (times[times.length - 1] - times[0]) / (times.length - 1) * scaleX >= 5
+                                    c.fillStyle = Theme.beat
+                                    for (let i = 0; i < times.length; ++i) {
+                                        const x = (times[i] - start) * scaleX - hidden
+                                        if (x < 0 || x > width || !(all || bars[i])) continue
+                                        if (bars[i]) c.fillRect(Math.round(x) - 1, 16, 2, 20)
+                                        else c.fillRect(Math.round(x), 26, 1, 10)
+                                    }
                                 }
                             }
                             // How loud it is, for the part in sight.

@@ -61,6 +61,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
     context->setContextProperty("highlights", &highlights);
+    context->setContextProperty("rhythm", &rhythm);
     context->setContextProperty("colors", &colors);
 }
 

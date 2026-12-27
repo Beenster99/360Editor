@@ -18,6 +18,10 @@ struct Music {
     double seconds = -1;  // how long it plays, or -1 for as long as the file and the video last
     double volume = 1;    // 1 is as recorded
     double fadeIn = 0, fadeOut = 2;
+    // Its beat, for the timeline to hold on to: whether it is wanted, counted half (-1) or twice (1) as fast as it was heard,
+    // and how many beats later than heard each bar begins.
+    bool beat = false;
+    int beatRate = 0, beatShift = 0;
     bool operator==(const Music&) const = default;
 };
 

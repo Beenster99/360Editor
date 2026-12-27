@@ -149,6 +149,8 @@ public:
     double onTimelineOf(int section, double clipTime) const;  // the same for any section; -1 is a clip on its own
     double endOfSection(int section) const { return endOf(m_state.sections[size_t(section)]); }  // clip time
     Q_INVOKABLE void setSpeed(double start, double end);
+    // Changes the trim and the keyframes of any sections, as one change. It may not add, remove or reorder them. True when something changed.
+    bool changeSections(const std::function<void(std::vector<Section>&)>& change);
     Pace pace() const { return previewing() ? Pace() : paceOf(here()); }
     QVariantList media() const;
     QVariantList sections() const;
@@ -204,6 +206,7 @@ public:
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
     // How loud the file is, 0 to 1, in `count` steps between two of its moments.
     Q_INVOKABLE QVariantList musicPeaks(int index, double from, double to, int count) const;
+    std::shared_ptr<const SoundFile> soundOf(int music) const;  // null until it has been read
     SoundBed soundBed() const;  // all of it, for playing and export; empty when there is none
     QStringList unreadableMusic() const;
     double volumeOf(const Section& s) const;

@@ -137,7 +137,17 @@ int main(int argc, char** argv) {
     settle();
     save(grab(), "title");
     project.addMusic({QUrl::fromLocalFile(argv[3])});
-    QTest::qWait(2500);
+    QTest::qWait(1000);
+    click("Beat");
+    click("Find the beat");
+    QTest::qWaitFor([&] { return session.rhythm.found(); }, 60000);
+    click("To the bar");
+    settle();
+    save(grab(), "beat");
+    click("Undo");
+    click("Music 1");
+    project.setMusic(0, {{"beat", false}});
+    QTest::qWait(1500);
     click("Back to the settings of the clip");
     at(4);
 

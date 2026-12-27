@@ -2,6 +2,7 @@
 #pragma once
 
 #include "app/Player.h"
+#include "beat/Rhythm.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "highlights/Highlights.h"
@@ -30,6 +31,7 @@ public:
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
     Highlights highlights{&player, &project};
+    Rhythm rhythm{&project};
 
     void give(QQmlContext* context);  // under the names the window knows
 

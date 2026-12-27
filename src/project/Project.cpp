@@ -369,6 +369,13 @@ double Project::inClip(double t) const {
     return previewing() || m_state.sections.empty() ? t : paceOf(here()).clip(t - startOf(m_place.index) + here().trimStart);
 }
 
+bool Project::changeSections(const std::function<void(std::vector<Section>&)>& change) {
+    if (previewing() || !editAll({}, [&](ProjectState& s) { change(s.sections); })) return false;
+    clampToTrim();
+    showCamera();
+    return true;
+}
+
 void Project::setSpeed(double start, double end) {
     if (previewing() || m_state.sections.empty()) return;
     edit("speed", [&](Section& s) { s.speed = {std::clamp(start, kSlowest, kFastest), std::clamp(end, kSlowest, kFastest)}; });
