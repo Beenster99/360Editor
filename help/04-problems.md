@@ -1,6 +1,6 @@
 # When something looks wrong
 
-**Front and back are the wrong way round, or the two halves don't meet.** Turn on **Swap front and back lenses**. Cameras store the two lenses in different orders, and the Osmo 360 II has not been checked as thoroughly as the original Osmo 360.
+**Front and back are the wrong way round, or the two halves don't meet.** Turn on **Swap front and back lenses**. Cameras store the two lenses in different orders.
 
 **There is a visible join between the lenses.** Things close to the camera don't line up perfectly yet. A cleaner join is planned for version 0.4.
 

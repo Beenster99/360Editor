@@ -40,6 +40,16 @@ Lens toLens(const osv::geom::LensRig& rig, int i) {
     return out;
 }
 
+// The Osmo 360 II measures its lenses from the front lens (x image right, y image down, z out of the
+// glass) where the Osmo 360 measures from the camera's body. Changes `lens` to start from our body axes.
+void startFromBody(Lens& lens) {
+    for (size_t row = 0; row < 9; row += 3) {
+        const double y = lens.bodyToLens[row + 1], z = lens.bodyToLens[row + 2];
+        lens.bodyToLens[row + 1] = z;   // forward is the front lens's z
+        lens.bodyToLens[row + 2] = -y;  // up is its -y
+    }
+}
+
 }  // namespace
 
 const char* cameraModelName(CameraModel model) {
@@ -103,13 +113,20 @@ std::optional<SphereModel> readDjiSphereModel(const std::filesystem::path& path,
 
     const double dfl = meta.value().clip().digitalFocalLength;
     const double fxMean = 0.5 * (double(cal.slave.fx) + double(cal.master.fx));
+    // The Osmo 360 II always shows the whole lens picture, only smaller, where the Osmo 360 crops some modes.
+    // The focal length it writes beside the calibration belongs to something else, so it must not be used.
+    const bool wholePicture = model.camera == CameraModel::Osmo360II;
+    std::optional<double> scale;
+    if (wholePicture) scale = double(model.lensWidth) / cal.slave.width;
     auto scaling = geom::StreamScaling::derive(model.lensWidth, model.lensHeight, int(cal.slave.width),
-                                               int(cal.slave.height), dfl, fxMean, std::nullopt, &warnings);
+                                               int(cal.slave.height), dfl, fxMean, scale, &warnings);
     if (!scaling.ok()) {
         error = scaling.error().toString();
         return std::nullopt;
     }
-    auto rig = geom::LensRig::build(cal, scaling.value(), geom::FocalSource::DigitalFocalLength, dfl, {});
+    auto rig = geom::LensRig::build(
+        cal, scaling.value(),
+        wholePicture ? geom::FocalSource::ScaledCalibration : geom::FocalSource::DigitalFocalLength, dfl, {});
     if (!rig.ok()) {
         error = rig.error().toString();
         return std::nullopt;
@@ -117,16 +134,18 @@ std::optional<SphereModel> readDjiSphereModel(const std::filesystem::path& path,
     model.notes.insert(model.notes.end(), warnings.begin(), warnings.end());
     model.notes.insert(model.notes.end(), rig.value().notes.begin(), rig.value().notes.end());
 
-    // The Osmo 360 stores the rear (slave) lens first. The Osmo 360 II is reported to store the front
-    // (master) lens first; that is unconfirmed, hence lensOrderAssumed and the swap option.
+    // The Osmo 360 stores the rear (slave) lens first, the Osmo 360 II the front (master) lens.
+    // Checked on real 360 II clips: what the two lenses see at the join only lines up in this order.
     bool masterFirst = model.camera == CameraModel::Osmo360II;
-    model.lensOrderAssumed = model.camera != CameraModel::Osmo360;
+    model.lensOrderAssumed = model.camera != CameraModel::Osmo360 && model.camera != CameraModel::Osmo360II;
     if (options.swapLenses) masterFirst = !masterFirst;
     model.notes.push_back(masterFirst ? "Lens order: front lens first" : "Lens order: rear lens first");
 
     model.trackId = {int(order.value().slaveTrackId), int(order.value().masterTrackId)};
     model.lens[0] = toLens(rig.value(), masterFirst ? geom::kMasterLens : geom::kSlaveLens);
     model.lens[1] = toLens(rig.value(), masterFirst ? geom::kSlaveLens : geom::kMasterLens);
+    if (model.camera == CameraModel::Osmo360II)
+        for (Lens& lens : model.lens) startFromBody(lens);
     return model;
 }
 
