@@ -94,6 +94,7 @@ Rectangle {
                     LabelledSlider { label: qsTr("Field of view"); from: 20; to: root.view.maxFov; value: root.view.fov; onMoved: v => root.view.fov = v; Layout.fillWidth: true }
                     LabelledSlider { label: qsTr("Soften edges"); unit: "%"; from: 0; to: 100; value: Math.min(100, root.view.wide * 100); onMoved: v => root.view.wide = v / 100; Layout.fillWidth: true }
                     PushButton { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
+                    MotionBlurPanel { Layout.fillWidth: true; Layout.topMargin: 4 }
                 }
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
                 Page { page: "music"; MusicPanel { Layout.fillWidth: true } }

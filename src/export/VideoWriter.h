@@ -44,6 +44,7 @@ struct WriterOptions {
 class VideoWriter {
 public:
     // Returns nullptr and sets `error` to a sentence fit to show a person.
+    // Not for the window's thread: Windows' encoders undo the COM set-up that Qt needs there.
     static std::unique_ptr<VideoWriter> open(const std::filesystem::path& file, const WriterOptions& options,
                                              std::string& error);
     ~VideoWriter();

@@ -11,6 +11,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <cmath>
 #include <cstdio>
 #include <numbers>
@@ -24,6 +25,13 @@ static void check(bool ok, const QString& what) {
     std::printf("FAIL %s\n", qPrintable(what));
 }
 static std::filesystem::path path(const QString& s) { return std::filesystem::path(s.toStdU16String()); }
+
+// Like the program, which never does this on the window's thread: see VideoWriter::open.
+template <class F> static void elsewhere(F work) {
+    const std::unique_ptr<QThread> thread(QThread::create(work));
+    thread->start();
+    thread->wait();
+}
 
 // How far apart two pictures are, on average, of 255.
 static double apart(const QImage& a, const QImage& b) {
@@ -141,23 +149,30 @@ int main(int argc, char** argv) {
 
     // Whichever real encoder this machine has, or the one in every FFmpeg.
     std::string encoder = "mpeg4";
-    for (VideoCodec codec : {VideoCodec::H265Ten, VideoCodec::H265, VideoCodec::H264}) {
-        WriterOptions o;
-        std::string error;
-        o.codec = codec;
-        o.ownTimes = true;
-        if (const auto w = VideoWriter::open(path(dir.filePath("probe.mov")), o, error)) {
-            encoder.clear();
-            break;
+    elsewhere([&] {
+        for (VideoCodec codec : {VideoCodec::H265Ten, VideoCodec::H265, VideoCodec::H264}) {
+            WriterOptions o;
+            std::string error;
+            o.codec = codec;
+            o.ownTimes = true;
+            if (const auto w = VideoWriter::open(path(dir.filePath("probe.mov")), o, error)) {
+                encoder.clear();
+                break;
+            }
         }
-    }
+    });
+    const auto make = [&](const QString& clip, const QString& copy, WorkGate& gate, const std::function<void(double)>& progress) {
+        LightCopyResult r;
+        elsewhere([&] { r = makeLightCopy(path(clip), path(copy), &surface, gate, progress, encoder); });
+        return r;
+    };
 
     // ---- the copies themselves ----
     for (const QString& clip : {still, moving}) {
         WorkGate gate;
         double last = 0;
         const QString copy = dir.filePath(QFileInfo(clip).completeBaseName() + ".mov");
-        const auto r = makeLightCopy(path(clip), path(copy), &surface, gate, [&](double p) { check(p >= last, "progress"); last = p; }, encoder);
+        const auto r = make(clip, copy, gate, [&](double p) { check(p >= last, "progress"); last = p; });
         std::printf("made by %s, %d of its pictures on the card\n", r.encoder.c_str(), int(r.direct));
         check(r.ok && last > 0.9, "makes a light copy: " + QString::fromStdString(r.error));
         if (r.ok) compareFiles(clip, copy, clip == still);
@@ -165,12 +180,12 @@ int main(int argc, char** argv) {
     {
         WorkGate gate;
         gate.stop();
-        const auto r = makeLightCopy(path(still), path(dir.filePath("stopped.mov")), &surface, gate, [](double) {}, encoder);
+        const auto r = make(still, dir.filePath("stopped.mov"), gate, [](double) {});
         check(!r.ok && r.stopped && QDir(dir.path()).entryList({"stopped*"}).isEmpty(), "stopping leaves nothing behind");
         WorkGate other;
-        const auto bad = makeLightCopy(path(dir.filePath("none.osv")), path(dir.filePath("bad.mov")), &surface, other, [](double) {}, encoder);
+        const auto bad = make(dir.filePath("none.osv"), dir.filePath("bad.mov"), other, [](double) {});
         check(!bad.ok && !bad.error.empty(), "a missing clip explains itself");
-        const auto nowhere = makeLightCopy(path(still), path(dir.filePath("no folder/copy.mov")), &surface, other, [](double) {}, encoder);
+        const auto nowhere = make(still, dir.filePath("no folder/copy.mov"), other, [](double) {});
         check(!nowhere.ok && !nowhere.error.empty(), "so does a folder that isn't there");
     }
 
@@ -324,8 +339,8 @@ int main(int argc, char** argv) {
     check(QTest::qWaitFor([&] { return !light.making(); }, 60000) && light.ready() == 2, "until asked again: " + light.error());
 
     // A clip that has changed is another clip.
-    const QString elsewhere = dir.filePath("elsewhere");
-    light.setFolder(QUrl::fromLocalFile(elsewhere));
+    const QString another = dir.filePath("elsewhere");
+    light.setFolder(QUrl::fromLocalFile(another));
     check(light.ready() == 2 && copies().size() == 2, "copies in the old folder stay in use");
     light.setAutomatic(false);
     {
@@ -337,7 +352,7 @@ int main(int argc, char** argv) {
     project.importClips({QUrl::fromLocalFile(still)});
     check(QTest::qWaitFor([&] { return light.large() == 2; }, 10000) && light.ready() == 1, "but not one of an older version of the clip");
     light.make();
-    check(QTest::qWaitFor([&] { return !light.making(); }, 60000) && light.ready() == 2 && QDir(elsewhere).entryList({"*.light.mov"}).size() == 1, "new ones go to the new folder: " + light.error());
+    check(QTest::qWaitFor([&] { return !light.making(); }, 60000) && light.ready() == 2 && QDir(another).entryList({"*.light.mov"}).size() == 1, "new ones go to the new folder: " + light.error());
 
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;

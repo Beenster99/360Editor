@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QOffscreenSurface>
 #include <QTemporaryDir>
+#include <QThread>
 #include <algorithm>
 
 namespace e360 {
@@ -58,7 +59,10 @@ int runLightTest(const QString& name, const QString& reportPath) {
     WorkGate gate;
     QElapsedTimer t;
     t.start();
-    const LightCopyResult r = makeLightCopy(clip, copy, &surface, gate, [](double) {});
+    LightCopyResult r;
+    const std::unique_ptr<QThread> making(QThread::create([&] { r = makeLightCopy(clip, copy, &surface, gate, [](double) {}); }));
+    making->start();
+    making->wait();
     const double took = double(t.elapsed()) / 1000;
     QString text = "360Editor " + QCoreApplication::applicationVersion() + " light copy test\n";
     if (r.ok) {
