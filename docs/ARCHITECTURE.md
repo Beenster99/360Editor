@@ -22,9 +22,10 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in three small libraries; 
 
 ## Osmo 360 II
 
-The owner's camera is an Osmo 360 II. As of v0.1 no 360 II clip has been tested. What we rely on is second-hand: schema name
-`dvtm_OQ102.proto`, Avata 360 field layout, front lens in the first video track. OpenOSV sees such a clip as an Avata 360, so
-its `productMount()` (a drone's mounting) must **not** be applied to this camera when stabilisation is added.
+The owner's camera is an Osmo 360 II. Checked on two real 8K clips (24 and 60 fps): schema name `dvtm_OQ102.proto`, Avata 360
+field layout, front lens in the first video track. The calibration measures both lenses from the front lens, not from the body;
+`readDjiSphereModel` turns that into our body axes. The motion sensor's axes are OpenOSV's Avata 360 ones: worldFromBody times
+`productMount()` gives the attitude of our body axes. Do not apply the mount a second time to the lenses.
 
 ## Build
 
