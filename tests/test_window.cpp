@@ -251,8 +251,18 @@ int main(int argc, char** argv) {
         project.goTo(0.5);
         check(shows(one), "at the start");
         QTest::qWait(300);
+        const auto tell = [&](const char* when) {
+            auto* f = window->activeFocusItem();
+            std::printf("%s: %d titles, chosen %d, text '%s', section %d, playing %d, loading %d, now %f, active %d, focus %s %s, button at %d,%d enabled %d\n", when, int(project.titles().size()), project.title(),
+                        qPrintable(project.titles().value(0).toMap()["text"].toString()), project.sectionIndex(), player.playing(), player.loading(), project.now(), window->isActive(),
+                        f ? f->metaObject()->className() : "-", f ? qPrintable(f->property("text").toString()) : "", middle(need("Add a title at the playhead")).x(), middle(need("Add a title at the playhead")).y(), need("Add a title at the playhead")->isEnabled());
+            std::fflush(stdout);
+            window->grabWindow().save(QString("dist/%1.png").arg(when));
+        };
+        tell("before");
         click("Add a title at the playhead");
-        for (char c : std::string("My day")) QTest::keyClick(window, c);
+        tell("clicked");
+        for (char c : std::string("My day")) QTest::keyClick(window, c), tell((QByteArray("key") + (c == ' ' ? '_' : c)).constData());
         QTest::qWait(60);
         const auto title = [&] { return project.titles().value(0).toMap(); };
         check(title()["text"].toString() == "My day" && !player.playing(), "typing replaces the words: " + title()["text"].toString());

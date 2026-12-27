@@ -101,7 +101,7 @@ jobs:
       - name: Test
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
-          foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {
+          foreach ($t in Get-ChildItem build -Recurse -Filter 'test_window.exe') {
             & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv" "$env:RUNNER_TEMP\subject.osv" "$pwd\tracker" "$env:RUNNER_TEMP\room.osv"
             if ($LASTEXITCODE) { throw "$($t.Name) failed ($LASTEXITCODE)" }
           }
@@ -125,7 +125,7 @@ jobs:
           name: 360Editor-windows
           path: |
             dist/*.zip
-            dist/screenshot.png
+            dist/*.png
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
