@@ -180,6 +180,39 @@ Title readTitle(const QJsonObject& o) {
     return t;
 }
 
+constexpr const char* kGaugeNames[kGaugeCount] = {"speed", "route", "elevation"};
+
+QJsonObject writeGps(const Gps& g, const QDir& folder) {
+    QJsonArray files;
+    for (const QString& f : g.files) files.append(writeFile(f, folder));
+    QJsonObject o{{"files", files}, {"miles", g.look.miles}, {"dial", g.look.dial}, {"nearby", g.look.nearby}, {"box", g.look.box}, {"color", g.look.color.name()}};
+    for (int k = 0; k < kGaugeCount; ++k) {
+        const Gauge& a = g.look.gauges[size_t(k)];
+        o[kGaugeNames[k]] = QJsonObject{{"on", a.on}, {"x", a.x}, {"y", a.y}, {"size", a.size}};
+    }
+    return o;
+}
+
+Gps readGps(const QJsonObject& o, const QDir& folder) {
+    Gps g;
+    for (const auto& v : o["files"].toArray())
+        if (const QString f = readFile(v.toObject(), folder); !f.isEmpty()) g.files.push_back(f);
+    g.look.miles = o["miles"].toBool();
+    g.look.dial = o["dial"].toBool();
+    g.look.nearby = o["nearby"].toBool();
+    g.look.box = o["box"].toBool();
+    if (const QColor c = QColor::fromString(o["color"].toString()); c.isValid()) g.look.color = c;
+    for (int k = 0; k < kGaugeCount; ++k) {
+        Gauge& a = g.look.gauges[size_t(k)];
+        const QJsonObject from = o[kGaugeNames[k]].toObject();
+        a.on = from["on"].toBool(a.on);
+        a.x = std::clamp(from["x"].toDouble(a.x), 0.0, 1.0);
+        a.y = std::clamp(from["y"].toDouble(a.y), 0.0, 1.0);
+        a.size = std::clamp(from["size"].toDouble(a.size), kSmallestGauge, kLargestGauge);
+    }
+    return g;
+}
+
 // Versions that only know formats 1 and 2 would quietly turn a drawn curve into a smooth move.
 bool hasCurves(const Section& s) {
     return std::any_of(s.track.keys.begin(), s.track.keys.end(), [](const Keyframe& k) { return k.ease == Ease::Curve; });
@@ -208,7 +241,7 @@ bool usable(const Output& o) {
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.gps.files.empty() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
     int format = kFormat;
     if (single) {
@@ -227,6 +260,7 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         QJsonArray music;
         for (const Music& m : s.music) music.append(writeMusic(m, folder));
         if (!music.isEmpty()) root["music"] = music;
+        if (!s.gps.files.empty()) root["gps"] = writeGps(s.gps, folder);
         root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
     }
     root["app"] = "360Editor";
@@ -287,6 +321,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
     for (const auto& v : root["music"].toArray())
         if (Music m = readMusic(v.toObject(), folder); !m.file.isEmpty()) s.music.push_back(std::move(m));
+    s.gps = readGps(root["gps"].toObject(), folder);
     if (s.media.empty() && !root["media"].isArray()) {
         error = damaged;
         return {};

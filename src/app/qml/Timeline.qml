@@ -102,7 +102,7 @@ Rectangle {
         function of(block) { return held && !project.previewing && block >= root.current ? lead : 0 }
     }
 
-    component Divider: Rectangle { implicitWidth: 1; implicitHeight: 20; color: Theme.line; Layout.leftMargin: 6; Layout.rightMargin: 6 }
+    component Divider: Rectangle { implicitWidth: 1; implicitHeight: 20; color: Theme.line; Layout.leftMargin: root.width < 980 ? 3 : 6; Layout.rightMargin: Layout.leftMargin }
     component Row: Item {
         property string heading
         property string symbol
@@ -253,6 +253,7 @@ Rectangle {
             IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; tip: qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: project.removeSection(project.section) }
             IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1240 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
             IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1320 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
+            IconButton { visible: !project.previewing; symbol: "gps"; text: root.width >= 1320 ? qsTr("GPS") : ""; tip: qsTr("Show speed, route and elevation from a GPS file"); enabled: project.section >= 0; onClicked: gps.open = true }
             Divider { visible: !project.previewing }
             IconButton { symbol: "trimStart"; text: root.width >= 980 ? qsTr("Start here") : ""; tip: qsTr("Cut everything before the playhead"); onClicked: project.trimStartHere() }
             IconButton { symbol: "trimEnd"; text: root.width >= 980 ? qsTr("End here") : ""; tip: qsTr("Cut everything after the playhead"); onClicked: project.trimEndHere() }

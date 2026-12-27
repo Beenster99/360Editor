@@ -13,6 +13,7 @@ extern "C" {
 #include <libavutil/hwcontext_d3d11va.h>
 #endif
 #include <libavutil/opt.h>
+#include <libavutil/parseutils.h>
 #include <libavutil/pixdesc.h>
 #include <libavutil/spherical.h>
 #include <libswresample/swresample.h>
@@ -355,6 +356,12 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
     }
     d.startTime = raw->start_time == AV_NOPTS_VALUE ? 0.0 : double(raw->start_time) / AV_TIME_BASE;
     d.info.duration = raw->duration > 0 ? double(raw->duration) / AV_TIME_BASE : 0.0;
+
+    if (const auto* made = av_dict_get(raw->metadata, "creation_time", nullptr, 0)) {
+        int64_t micro = 0;
+        // Cameras without a set clock write 1970, or 1904.
+        if (av_parse_time(&micro, made->value, 0) >= 0 && micro > int64_t(946684800) * 1000000) d.info.stamp = double(micro) / 1e6;
+    }
 
     // ---- what kind of picture is it ----
     std::vector<AVStream*> videoStreams;

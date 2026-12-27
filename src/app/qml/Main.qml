@@ -21,7 +21,7 @@ ApplicationWindow {
         toolTipBase: Theme.raised; toolTipText: Theme.text
     }
 
-    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? "12-timeline" : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
+    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? "12-timeline" : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.riding ? "25-gps" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
 
     ProjectDialogs { id: files; onHelpWanted: helpWindow.open("08-projects") }
     property bool leaving: false
@@ -124,6 +124,7 @@ ApplicationWindow {
                             onWheel: wheel => sphere.fov *= Math.pow(0.999, wheel.angleDelta.y)
                             onDoubleClicked: project.resetView()
                         }
+                        GaugeOverlay { anchors.fill: sphere }
                         TitleOverlay { anchors.fill: sphere }
                         TrackOverlay { view: sphere; anchors.fill: sphere }
                         Welcome {
@@ -139,7 +140,7 @@ ApplicationWindow {
                     }
                     Transport { Layout.fillWidth: true }
                 }
-                Inspector { id: inspector; onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
+                Inspector { id: inspector; onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
             }
             Timeline { id: timeline; onMusicWanted: files.addMusic(); SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
         }

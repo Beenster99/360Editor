@@ -21,6 +21,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Mix 360 footage with my other 4K footage.** Import both into one project, and set its frame rate to that of the other camera. [More](12-timeline) To finish the film in another editor instead, [export](06-export) the 360 part with quality **Best, for more editing**.
 
+**Show my speed and route.** Choose **GPS** above the timeline and add the recording of your ride. [More](25-gps)
+
 **Use two parts of one long clip.** Click the clip in the list, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
 **Cut out the middle of a section.** Choose **Split** where the bad part begins and again where it ends. Click the piece between and choose **Remove**.

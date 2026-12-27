@@ -28,7 +28,7 @@ Exports need free disk space. The export window says how much, and warns when th
 | Exports | Your Videos folder, unless you choose another. |
 | Unsaved work, kept in case of a crash | In a folder of the program, until you save. |
 
-For a backup, copy the project together with its clips, music and .cube files. A project alone holds no pictures.
+For a backup, copy the project together with its clips, music, GPS recordings and .cube files. A project alone holds no pictures.
 
 ## Your privacy
 

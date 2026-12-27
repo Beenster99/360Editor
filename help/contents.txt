@@ -16,6 +16,7 @@
 15-speed
 13-titles
 14-sound
+25-gps
 # Picture and colour
 11-colour
 16-effects

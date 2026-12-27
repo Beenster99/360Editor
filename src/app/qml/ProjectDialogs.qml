@@ -22,11 +22,14 @@ Item {
     function isProject(file) { return file.toString().toLowerCase().endsWith(".360project") }
     function importClips() { importer.open() }
     function addMusic() { music.open() }
+    function addRides() { rides.open() }
+    function isRide(file) { return /\.(gpx|fit|tcx)$/i.test(file) }
     // Clips join the project that is open. A project replaces it.
     function drop(files) {
-        const list = Array.from(files)
+        const list = Array.from(files), clips = list.filter(f => !isRide(f)), found = list.filter(isRide)
         if (list.some(isProject)) openFiles(list)
-        else project.importClips(list)
+        else if (clips.length > 0) project.importClips(clips)
+        if (found.length > 0) gps.add(found)
     }
     // Runs `action` at once, or after asking about work that would be lost.
     function ifSafe(action) {
@@ -74,6 +77,13 @@ Item {
         fileMode: FileDialog.OpenFiles
         nameFilters: [qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)"), qsTr("All files (*)")]
         onAccepted: project.addMusic(selectedFiles)
+    }
+    FileDialog {
+        id: rides
+        title: qsTr("Add a recorded ride")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [qsTr("GPS recordings (*.gpx *.fit *.tcx *.GPX *.FIT *.TCX)"), qsTr("All files (*)")]
+        onAccepted: gps.add(selectedFiles)
     }
     FileDialog {
         id: saver

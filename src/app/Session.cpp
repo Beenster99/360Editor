@@ -31,6 +31,7 @@ Session::Session() {
     connect(&player, &Player::presented, this, &Session::showMix);
     connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
     for (auto signal : {&Project::changed, &Project::placeChanged}) connect(&project, signal, this, &Session::showTitles);
+    connect(&gps, &GpsOverlay::changed, this, &Session::showTitles);
     connect(&player, &Player::presented, this, &Session::showTitles);
     connect(&player, &Player::playingChanged, this, &Session::showTitles);
     connect(&player, &Player::viewChanged, this, [this] {
@@ -45,8 +46,12 @@ Session::Session() {
     });
     exporter.setParts([this] { return parts(); });
     exporter.setOverlays([this]() -> OverlaysAt {
-        if (project.state().titles.empty()) return {};
-        return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
+        if (project.state().titles.empty() && project.state().gps.files.empty()) return {};
+        return [titles = std::make_shared<TitleSet>(project.state().titles), gauges = gps.set()->copy()](double seconds, QSize picture) {
+            auto all = gauges->at(seconds, picture);
+            for (Overlay& t : titles->at(seconds, picture)) all.push_back(std::move(t));
+            return all;
+        };
     });
     describe();
 }
@@ -57,6 +62,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("exporter", &exporter);
     context->setContextProperty("recent", &recent);
     context->setContextProperty("recovery", &recovery);
+    context->setContextProperty("gps", &gps);
     context->setContextProperty("tracker", &tracker);
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
@@ -82,7 +88,12 @@ void Session::showTitles() {
     if (!view) return;
     const auto& titles = project.state().titles;
     if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
-    view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title()));
+    std::vector<Overlay> all;
+    if (!project.previewing()) {
+        all = gps.set()->at(project.now(), view->pixels());
+        for (Overlay& t : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title())) all.push_back(std::move(t));
+    }
+    view->setOverlays(std::move(all));
 }
 
 void Session::showMix() {

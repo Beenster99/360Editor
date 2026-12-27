@@ -2,4 +2,4 @@
 qt_add_library(e360_project STATIC
   CameraTrack.h CameraTrack.cpp Follow.h Follow.cpp ProjectState.h ProjectState.cpp Library.h Library.cpp Project.h Project.cpp ProjectTitles.cpp Music.h Music.cpp ProjectMusic.cpp Recent.h Recent.cpp Recovery.h Recovery.cpp)
 target_include_directories(e360_project PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
-target_link_libraries(e360_project PUBLIC e360_player e360_render e360_titles Qt6::Core)
+target_link_libraries(e360_project PUBLIC e360_player e360_render e360_titles e360_gps Qt6::Core)

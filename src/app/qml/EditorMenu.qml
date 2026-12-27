@@ -93,6 +93,7 @@ MenuBar {
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
         Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => project.addTitle() }
         Action { text: qsTr("Add music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
+        Action { text: qsTr("Speed and route from GPS"); enabled: project.section >= 0; onTriggered: gps.open = true }
         Action { text: qsTr("Remove this title"); enabled: project.title >= 0 && !project.previewing; onTriggered: project.removeTitle(project.title) }
         Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
         Line {}

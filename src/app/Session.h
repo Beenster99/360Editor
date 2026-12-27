@@ -4,6 +4,7 @@
 #include "app/Player.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
+#include "gps/GpsOverlay.h"
 #include "project/Project.h"
 #include "project/Recent.h"
 #include "project/Recovery.h"
@@ -25,6 +26,7 @@ public:
     Recent recent;
     Recovery recovery{&project};  // idle until started
     Colors colors{&player, &project};
+    GpsOverlay gps{&project};
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
@@ -34,7 +36,7 @@ public:
 private:
     void describe();  // the timeline to the exporter
     void showLensAndEffects();
-    void showTitles();
+    void showTitles();  // and the gauges, which lie under them
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();
     ExportPart part(SectionJob job);

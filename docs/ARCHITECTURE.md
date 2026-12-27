@@ -7,6 +7,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
 | `src/titles` | `Title`: words over the picture, drawn into an `Overlay` | Qt Gui, `render/Overlay.h` |
+| `src/gps` | `GpsTrack` (a ride from a file), `ClipClock` (when a clip was filmed), `Gauges`, drawn into `Overlay`s, and `GpsOverlay` (what the person sees) | `project`, `render/Overlay.h` |
 | `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
@@ -73,6 +74,16 @@ after a run that ended badly. A lock file tells it which copies belong to window
 out in a picture 1000 high or wide, so that lines break alike at every size. `OverlayPainter` puts overlays on top of the finished mix, in the
 preview (`Session::showTitles`, which shows the chosen title without its fades while paused) and in the export (`ExportSettings::overlays`). `Project::carryTitles` keeps a title with its picture when sections
 move; it finds them again by `Section::id`, which is not saved.
+
+## GPS gauges
+
+`ProjectState::gps` has the files and the looks, one for the whole project. `GpsOverlay` finds the ride for each section and makes a `GaugeSet` of
+`RidePart`s in timeline time, which draws for the preview (`Session::showTitles`) and, as a copy, for the export. A gauge is laid out 100 high and drawn
+again only when its `keyOf` changes, because pictures of a 4K frame are not cheap.
+
+The hard part is the clock. A camera's file name has local time, and the creation time inside the file may be local time again or UTC. `readClock`
+compares the two; where they are the same nobody knows the zone, and `startOf` looks for one that puts the clip inside a ride, near where that ride was.
+Once the person lines a clip up, its setting `gps.start` holds when it began in UTC, the same in all its sections. `gps.hide` leaves a section out.
 
 ## Music and sound levels
 

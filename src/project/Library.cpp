@@ -34,6 +34,7 @@ ClipFacts look(const QString& clip) {
     f.hasAudio = c.hasAudio;
     if (c.sphere) f.camera = c.sphere->camera;
     f.filmed = c.filmed;
+    f.stamp = c.stamp;
     return f;
 }
 
