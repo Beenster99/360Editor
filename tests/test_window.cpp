@@ -415,6 +415,10 @@ int main(int argc, char** argv) {
         check(find("At the end") != nullptr, "a second slider for the speed at the end");
         click("1×");
         check(project.speed() == 1 && std::abs(project.timelineLength() - normal) < 1e-6 && !find("At the end"), "back to normal");
+        click("Make extra frames for slow motion");
+        check(project.setting("extraFrames").toBool(), "slow motion gets extra frames");
+        project.undo();
+        check(!project.setting("extraFrames").toBool(), "undone");
 
         // A title: add it, type, drag it in the picture and along the timeline.
         project.goTo(0.5);
