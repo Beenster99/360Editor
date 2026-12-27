@@ -117,12 +117,16 @@ e360_needs_tracker(test_effects)
 add_test(NAME effects COMMAND test_effects "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(effects PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
-# What moving the view does to the picture. Needs a display.
+# What moving the view does to the picture, ready-made moves, and finding the direction of travel. Needs a display.
+set(E360_RIDE_CLIP "${CMAKE_CURRENT_BINARY_DIR}/ride.osv" CACHE FILEPATH "Synthetic .osv that travels along a road")
+add_test(NAME make_ride_clip COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_test_osv.py"
+         "${E360_RIDE_CLIP}" --ride --size 640 --seconds 3 --fps 24)
+set_tests_properties(make_ride_clip PROPERTIES FIXTURES_SETUP ride)
 qt_add_executable(test_moves test_moves.cpp)
 target_link_libraries(test_moves PRIVATE e360_session Qt6::Test)
 e360_needs_tracker(test_moves)
-add_test(NAME moves COMMAND test_moves "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
-set_tests_properties(moves PROPERTIES FIXTURES_REQUIRED "clip;motion")
+add_test(NAME moves COMMAND test_moves "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "-" "-" "-" "${E360_RIDE_CLIP}")
+set_tests_properties(moves PROPERTIES FIXTURES_REQUIRED "clip;motion;ride")
 
 # Suggested camera moves, with the real model from tools/get_tracker.py. Needs a display.
 qt_add_executable(test_reframe test_reframe.cpp)
@@ -143,3 +147,10 @@ add_test(NAME clean COMMAND test_clean "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}"
 qt_add_executable(test_noise test_noise.cpp)
 target_link_libraries(test_noise PRIVATE e360_export)
 add_test(NAME noise COMMAND test_noise)
+
+# Frames made for slow motion, with the real model from tools/get_tracker.py: against real ones, and in an export.
+qt_add_executable(test_slow test_slow.cpp)
+target_link_libraries(test_slow PRIVATE e360_slow e360_export Qt6::GuiPrivate Qt6::Test)
+e360_needs_tracker(test_slow)
+add_test(NAME slow COMMAND test_slow "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "-" "${E360_TRACKER_DIR}" "-" "${E360_RIDE_CLIP}")
+set_tests_properties(slow PROPERTIES FIXTURES_REQUIRED ride)

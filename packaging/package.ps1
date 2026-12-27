@@ -26,7 +26,7 @@ Copy-Item "$($crt.FullName)\*.dll" $out
 foreach ($dll in 'onnxruntime.dll', 'DirectML.dll') { Copy-Item "$($exe.DirectoryName)\$dll" $out }
 if (-not (Test-Path "$root\tracker\sam2-see.onnx")) { throw 'Make the tracker files first: tools/get_tracker.py' }
 New-Item -ItemType Directory "$out\tracker" | Out-Null
-Copy-Item "$root\tracker\sam2-*.onnx", "$root\tracker\dfine-s.onnx", "$root\tracker\voice.onnx" "$out\tracker"
+Copy-Item "$root\tracker\sam2-*.onnx", "$root\tracker\dfine-s.onnx", "$root\tracker\between.onnx", "$root\tracker\voice.onnx" "$out\tracker"
 
 Copy-Item "$root\packaging\RELEASE_NOTES.md" "$out\Release notes.md"
 $lic = New-Item -ItemType Directory "$out\licenses"

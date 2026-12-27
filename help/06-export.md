@@ -16,7 +16,7 @@ The video goes to your Videos folder unless you choose **Change**.
 | Size | **4K** to cut together with other 4K footage. The numbers follow the picture shape. |
 | Format | **H.265** gives smaller files. Choose **H.264** if another program can't open them. The other two are explained below. |
 | Quality | **Best** if you will edit the video again. **Smaller file** for sharing. |
-| Frame rate | The rate of the footage you will mix it with. A lower rate skips frames and a higher one repeats them, so **Same as the footage** is smoothest. With clips of different rates, that is the one most of the video has. |
+| Frame rate | The rate of the footage you will mix it with. A lower rate skips frames and a higher one repeats them (unless you have [extra frames](15-speed#make-slow-motion-smooth) made), so **Same as the footage** is smoothest. With clips of different rates, that is the one most of the video has. |
 | Sound | Clear the tick for a silent video, for example if you will add sound in another editor. It leaves out music too. |
 
 Exports always use the full-quality clip, even while you are playing the small preview file.
@@ -46,4 +46,6 @@ The window shows how much is left and what is doing the encoding. If it says **W
 | The graphics card ran out of room, or stopped responding | Close other programs that use it, such as games or another editor, and try again. |
 | That is an original clip | Choose another name, so that your footage is not overwritten. |
 | The clip could only be read up to a certain time | The file is probably damaged or was copied only part of the way. Copy it from the camera again. |
+| The graphics card could not be used for the extra frames | The video is fine, but took longer. Update the graphics driver before the next one. |
+| The extra frames could not be made | [Slow motion](15-speed#make-slow-motion-smooth) shows some pictures twice instead. If a file is missing, extract the whole zip again. |
 | Missing from the export | The project uses a music file that can't be found or read. Put it back in its place, or remove it. |

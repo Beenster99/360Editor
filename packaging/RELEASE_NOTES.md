@@ -6,6 +6,9 @@
 
 - Clean up the sound of a clip: take out wind and keep voices and the engine, or keep only voices. In the **Sound** tab. It runs on your own computer
 - Take the noise out of clips filmed in poor light. In the **Effects** tab
+- Smooth slow motion: **Make extra frames for slow motion**, below the speed, fills in the pictures that were not filmed. It runs on your own computer while you export
+- Ready-made camera moves: barrel roll, full turn, and opening or ending as a tiny planet. They become ordinary keyframes
+- Look where I'm going: keeps the view on the way ahead, wherever the camera points. It works from the picture, without GPS
 - Motion blur for view moves: quick turns look as smooth as from a film camera. It is in the **View** tab, for each section
 - A much larger help, with pictures: a first video step by step, every button explained, short answers to "how do I…?", what to do when something goes wrong, all keys, and a list of words. Find a topic in the contents or by searching with everyday words, and go back to where you were
 - **Help with this**, below the settings, opens the page about what you are doing
