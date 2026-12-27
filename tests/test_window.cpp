@@ -165,6 +165,7 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
 
     // Settings, one tab at a time.
+    check(find("Barrel roll") && find("Look where I'm going") && find("Blur while the view moves"), "the View tab, which shows first, has the ready-made moves");
     for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Sound", "Mute"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
@@ -457,6 +458,10 @@ int main(int argc, char** argv) {
         check(find("At the end") != nullptr, "a second slider for the speed at the end");
         click("1×");
         check(project.speed() == 1 && std::abs(project.timelineLength() - normal) < 1e-6 && !find("At the end"), "back to normal");
+        click("Make extra frames for slow motion");
+        check(project.setting("extraFrames").toBool(), "slow motion gets extra frames");
+        project.undo();
+        check(!project.setting("extraFrames").toBool(), "undone");
 
         // A title: add it, type, drag it in the picture and along the timeline.
         project.goTo(0.5);
