@@ -68,6 +68,21 @@ double halfHeight(const CameraPose& pose) {
     return r * 9.0 / 16.0;
 }
 
+std::optional<std::array<double, 3>> viewRay(const CameraPose& pose, double aspect, double x, double y) {
+    const double half = halfHeight(pose), px = x * aspect * half, py = y * half, wide = pose.wide;
+    if (wide > 1) {
+        const double n = std::sqrt(px * px + (wide + 1) * (wide + 1) + py * py);
+        const double ray[3] = {px / n, (wide + 1) / n, py / n};
+        const double along = wide * ray[1], inside = along * along - (wide * wide - 1);
+        if (inside < 0) return {};
+        const double far = along + std::sqrt(inside);
+        return std::array{far * ray[0], far * ray[1] - wide, far * ray[2]};
+    }
+    const double r = std::hypot(px, py), theta = (1 - wide) * std::atan(r) + wide * 2 * std::atan(r / 2);
+    if (r < 1e-9) return std::array{0.0, 1.0, 0.0};
+    return std::array{px / r * std::sin(theta), std::cos(theta), py / r * std::sin(theta)};
+}
+
 std::array<double, 9> poseMatrix(const CameraPose& p) {
     const double cy = std::cos(p.yaw * kDeg), sy = std::sin(p.yaw * kDeg);
     const double cp = std::cos(p.pitch * kDeg), sp = std::sin(p.pitch * kDeg);

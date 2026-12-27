@@ -8,3 +8,4 @@ CMakeUserPresets.json
 .vs/
 .vscode/
 __pycache__/
+tracker

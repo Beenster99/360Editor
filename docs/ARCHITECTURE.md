@@ -7,6 +7,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), and `Project`, which links them to the player with undo | `Player`, `render` |
+| `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project` |
 | `src/app` | `Player` (decode thread, clock, sound), `Help`, QML | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -43,6 +44,29 @@ header is 17% off in slow motion, so only the calibration is used. 6K modes have
 `Stabilizer` reads a clip's motion once and never changes, so threads can share it. For each picture,
 pass `stabilizer->bodyFromView(frame.time, settings)` to `makeUniforms`. An export copies `Player::stabilizer()` (may be null)
 and `Player::stabilizeSettings()` when it starts, and `Project` saves and undoes the settings. The view angles are relative to the stabilised view.
+
+## Tracking
+
+`SubjectTracker` keeps a window of 512 x 512 pixels pointed at where the subject should be, drawn from both lenses, so the join
+between them doesn't matter. The model outlines the subject in it, and the outline becomes a direction. It works in a world that
+stands still while the camera turns, and stores directions in body axes, so a path survives changes to the stabilisation.
+
+A click usually means a whole person, but the model is often sure only of their shirt. `start` therefore asks again with a box round
+each of its answers, largest first, and takes the first it is then sure of.
+
+The path is `ProjectState::follow`. `FollowCamera` turns it into a view: pan and tilt from the subject, the rest from the keyframes.
+`Project::camera()` hands export the same thing. A project with a followed subject is written as format 2.
+
+The model is SAM 2.1 small, split into four ONNX files by `tools/export_tracker.py`, at half the usual picture size: four times
+quicker, and the window is already close in. Make the files once, before building: they are too big for the repository.
+
+```
+pip install -r tools/tracker-requirements.txt
+python tools/get_tracker.py tracker
+```
+
+Windows runs it with DirectML on any graphics card and falls back to the processor. The app looks in `tracker` beside the program, or in
+`E360_TRACKER_DIR`. `360Editor-v… clip.osv --track-test report.txt --at 20,0` follows what is 20 degrees right of the front and reports the speed.
 
 ## Export
 

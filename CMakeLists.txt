@@ -10,6 +10,7 @@ if(MSVC)
 endif()
 
 option(E360_BUILD_TESTS "Build the tests" ON)
+set(E360_TRACKER_DIR "${CMAKE_SOURCE_DIR}/tracker" CACHE PATH "The sam2-*.onnx files made by tools/get_tracker.py")
 
 include(cmake/Dependencies.cmake)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Multimedia ShaderTools Test)
@@ -19,6 +20,7 @@ add_subdirectory(third_party/openosv)
 add_subdirectory(src/media)
 add_subdirectory(src/render)
 add_subdirectory(src/project)
+add_subdirectory(src/track)
 add_subdirectory(src/app)
 add_subdirectory(src/export)
 

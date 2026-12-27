@@ -2,6 +2,10 @@
 
 ## Next version
 
+**New**
+
+- Track a subject: click a person or an object and the view follows it, also from one lens to the other. If it is lost, pick it again and tracking carries on from there. Turn the result into keyframes to edit it by hand. It runs on your own computer; nothing is sent anywhere
+
 **Improved**
 
 - Exports keep the video on the graphics card until each frame is drawn, to make 8K clips export faster

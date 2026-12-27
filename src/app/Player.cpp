@@ -323,6 +323,10 @@ void Player::step(int frames) {
     seek(m_position + frames / m_clip->fps);
 }
 
+void Player::show(const FrameSet& frames) {
+    if (m_clip && !m_playing && !m_loading && !m_waitingFrame) present(frames);
+}
+
 void Player::startClock(double from) {
     m_health.sound = m_clip->hasAudio && m_audio.start(from);
     m_clock.start(from, wall(), m_health.sound);

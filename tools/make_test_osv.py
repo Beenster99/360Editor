@@ -57,7 +57,28 @@ def scene(d):
     return np.where(grid[..., None], 1.0, base)
 
 
-def fisheye(size, lens, times=None):
+def subject_at(t):
+    """World direction of the --subject ball: from the front, over the join between the lenses, to the back."""
+    lon, lat = math.radians(20 + 45 * t), math.radians(8 * math.sin(1.5 * t))
+    return np.array([math.sin(lon) * math.cos(lat), math.cos(lon) * math.cos(lat), math.sin(lat)])
+
+
+def with_subject(d, t):
+    """The scene with a striped red ball in it, a blue one that it passes, and a post that it goes behind."""
+    img = scene(d) * 0.6
+    lon = np.degrees(np.arctan2(d[..., 0], d[..., 1]))
+    still = np.array([math.sin(1.2) * 0.96, math.cos(1.2) * 0.96, -0.28])
+    for at, colour in ((still, (0.1, 0.2, 0.9)), (subject_at(t), (0.9, 0.1, 0.1))):
+        off = np.degrees(np.arccos(np.clip(d @ at, -1, 1)))
+        stripe = np.abs(np.degrees(np.arcsin(np.clip(d[..., 2] - at[2], -1, 1)))) < 1.5
+        img[off < 8] = 0.05
+        img[off < 7.4] = colour
+        img[(off < 7.4) & stripe] = (0.95, 0.9, 0.3)
+    img[(np.abs(lon - 140) < 11) & (np.abs(d[..., 2]) < 0.6)] = 0.45
+    return img
+
+
+def fisheye(size, lens, times=None, subject=False):
     """Yields the picture for each time, or one still picture without times."""
     scale = size / SENSOR  # this camera never crops
     cx, cy = (size / 2 + (c - SENSOR / 2) * scale for c in CENTRES[lens])
@@ -72,8 +93,9 @@ def fisheye(size, lens, times=None):
     front = np.stack([lx, lz, -ly], -1)
     d = front if lens == "front" else front * [-1, -1, 1]
     outside = theta > MAX_THETA + 0.01
-    for turn in [np.eye(3)] if times is None else (attitude(t) for t in times):
-        img = scene(d @ turn.T)
+    for t in [None] if times is None else times:
+        world = d if t is None else d @ attitude(t).T
+        img = with_subject(world, t) if subject else scene(world)
         img[outside] = 0
         yield (img * 255 + 0.5).astype(np.uint8)
 
@@ -164,7 +186,10 @@ def main():
     ap.add_argument("--seconds", type=float, default=3)
     ap.add_argument("--fps", type=float, default=30)
     ap.add_argument("--motion", action="store_true", help="a moving camera, with its motion data")
+    ap.add_argument("--subject", action="store_true",
+                    help="--motion, and a ball to track. Its direction in body axes goes in <out>.txt: time, x, y, z, hidden")
     a = ap.parse_args()
+    a.motion |= a.subject
     frames = round(a.seconds * a.fps)
     times = [i / a.fps + READOUT / 2 for i in range(frames)] if a.motion else None
     with tempfile.TemporaryDirectory() as tmp:
@@ -172,7 +197,7 @@ def main():
         for lens in ("front", "rear"):
             raw = os.path.join(tmp, lens + ".rgb")
             with open(raw, "wb") as f:
-                for img in fisheye(a.size, lens, times): img.tofile(f)
+                for img in fisheye(a.size, lens, times, a.subject): img.tofile(f)
             inputs += [*([] if a.motion else ["-stream_loop", "-1"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{a.size}x{a.size}",
                        "-framerate", str(a.fps), "-i", raw]
         subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-f", "lavfi", "-i",
@@ -183,6 +208,11 @@ def main():
                         "-x265-params", f"log-level=error:keyint={int(a.fps)}:bframes=0:colorprim=bt709:transfer=bt709:colormatrix=bt709",
                         "-tag:v", "hvc1", "-c:a", "aac", "-ac", "2", "-f", "mp4", a.out], check=True)
     add_metadata(a.out, frames, a.fps, a.motion, a.size)
+    if a.subject:
+        with open(a.out + ".txt", "w") as f:
+            for i, t in enumerate(times):
+                x, y, z = subject_at(t) @ attitude(t)
+                print(i / a.fps, x, y, z, int(abs(20 + 45 * t - 140) < 11 + 4), file=f)
 
 
 if __name__ == "__main__":

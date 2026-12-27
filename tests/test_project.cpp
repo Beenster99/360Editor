@@ -83,6 +83,115 @@ static void testZoom() {
             }
 }
 
+static std::array<double, 3> direction(double yaw, double pitch) {
+    const double y = yaw * M_PI / 180, p = pitch * M_PI / 180;
+    return {std::sin(y) * std::cos(p), std::cos(y) * std::cos(p), std::sin(p)};
+}
+static double apart(const CameraPose& a, const std::array<double, 3>& d) {
+    const auto v = direction(a.yaw, a.pitch);
+    return std::acos(std::clamp(v[0] * d[0] + v[1] * d[1] + v[2] * d[2], -1.0, 1.0)) * 180 / M_PI;
+}
+
+static void testFollow() {
+    // A subject that goes from 150 round past 180, unseen from 3 s to 4 s, with a little shake in its outline.
+    const auto where = [](double t) { return direction(150 + 10 * t, 5 * t - 10); };
+    auto path = std::make_shared<SubjectPath>();
+    for (int i = 30; i <= 180; ++i) {
+        const double t = i / 30.0;
+        if (t > 3 && t < 4) continue;
+        path->points.push_back({t, direction(150 + 10 * t + (i % 2 ? 0.5 : -0.5), 5 * t - 10), 8});
+    }
+    path->end = 6;
+    Follow f;
+    f.path = path;
+    CameraTrack still;
+    still.still = {0, 0, 5, 70, 0.2};
+    auto trail = makeTrail(*path, nullptr, {});
+    const FollowCamera camera(still, f, trail, path->end);
+    double worst = 0, jump = 0;
+    for (double t = 1; t <= 6; t += 0.01) {
+        worst = std::max(worst, apart(camera.at(t), where(t)));
+        const auto next = camera.at(t + 0.01);
+        jump = std::max(jump, apart(camera.at(t), direction(next.yaw, next.pitch)));
+    }
+    check(worst < 0.8, QString("follows the subject: %1").arg(worst));
+    check(jump < 0.15, QString("follows without shaking: %1").arg(jump));
+    near(camera.at(3).fov, 70, 0, "zoom stays the person's");
+    near(camera.at(3).roll, 5, 0, "roll stays the person's");
+    check(apart(camera.at(0), where(1)) < 0.8 && apart(camera.at(9), where(6)) < 0.8, "waits before and stays after");
+
+    // Framing: what the person sees when they turn the view is what they get back.
+    CameraPose turned = camera.at(2);
+    turned.yaw += 12;
+    turned.pitch -= 9;
+    camera.frame(turned, 2, f.pan, f.tilt);
+    const FollowCamera framed(still, f, trail, path->end);
+    check(apart(framed.at(2), direction(turned.yaw, turned.pitch)) < 1e-6, "framing");
+    near(apart(framed.at(5), where(5)), 15, 1, "framing holds as the subject moves");
+    f.pan = f.tilt = 0;
+
+    // With keyframes, they rule before and after, and nothing jumps.
+    CameraTrack keys;
+    keys.insert({0, {-170, 0, 0, 90, 0}, Ease::Smooth});
+    keys.insert({9, {20, 30, 0, 50, 0}, Ease::Smooth});
+    const FollowCamera mixed(keys, f, trail, path->end);
+    check(mixed.at(0) == keys.at(0) && mixed.at(7.5) == keys.at(7.5), "keyframes rule elsewhere");
+    check(apart(mixed.at(3), where(3)) < 0.8, "the subject rules in between");
+    near(mixed.at(5).fov, keys.at(5).fov, 1e-9, "zoom keyframes work while following");
+    jump = 0;
+    for (double t = 0; t < 9; t += 0.01) {
+        const auto next = mixed.at(t + 0.01);
+        jump = std::max(jump, apart(mixed.at(t), direction(next.yaw, next.pitch)));
+    }
+    check(jump < 2.5, QString("hands over gently: %1").arg(jump));
+
+    // As keyframes: the same moves, few of them, and the person's own kept.
+    for (const auto* c : {&camera, &mixed}) {
+        const CameraTrack& from = c == &camera ? still : keys;
+        const CameraTrack made = keyframesFor(*c, from, 1, 6, 10, 1 / 30.0);
+        worst = 0;
+        for (double t = 0; t < 9; t += 0.01) {
+            const auto a = c->at(t);
+            worst = std::max(worst, apart(made.at(t), direction(a.yaw, a.pitch)));
+        }
+        std::printf("follow as %d keyframes, %.2f degrees off at worst\n", int(made.keys.size()), worst);
+        check(worst < 2 && made.keys.size() < 40, "keyframes move the same way");
+        if (c == &mixed) check(made.keys.front() == keys.keys.front() && made.keys.back() == keys.keys.back(), "keeps the person's keyframes");
+    }
+
+    // Straight overhead, pan turns half round in no time. The view must turn at a speed one can watch,
+    // and still have the subject in it.
+    auto over = std::make_shared<SubjectPath>();
+    for (int i = 0; i <= 180; ++i) {
+        const double a = (i - 90) * 1.0;  // from the front horizon, over the top, to the back
+        const double c = std::cos(a * M_PI / 180);
+        over->points.push_back({i / 30.0, {0.02 * c, -std::sin(a * M_PI / 180), c}, 8});
+        auto& d = over->points.back().direction;
+        const double n = std::hypot(d[0], d[1], d[2]);
+        for (double& v : d) v /= n;
+    }
+    over->end = 6;
+    Follow g;
+    g.path = over;
+    g.calm = 0;
+    const FollowCamera above({}, g, makeTrail(*over, nullptr, {}), 6);
+    double spin = 0;
+    worst = 0;
+    for (int i = 0; i < 600; ++i) {
+        const double t = i * 0.01;
+        spin = std::max(spin, std::abs(std::remainder(above.at(t + 0.01).yaw - above.at(t).yaw, 360.0)) / 0.01);
+        worst = std::max(worst, apart(above.at(t), over->points[size_t(std::min(180.0, std::round(t * 30)))].direction));
+    }
+    std::printf("overhead: pans at most %.0f degrees a second, subject at most %.1f degrees off\n", spin, worst);
+    check(spin < 260 && worst < 25, "a subject passing overhead");
+
+    auto one = std::make_shared<SubjectPath>();
+    one->points.push_back({2, direction(40, 10), 5});
+    one->end = 2;
+    f.path = one;
+    check(apart(FollowCamera(still, f, makeTrail(*one, nullptr, {}), 2).at(2), direction(40, 10)) < 1e-6, "a single sighting");
+}
+
 static void testFile() {
     QTemporaryDir dir;
     QFile clip(dir.filePath("clip.osv"));
@@ -104,6 +213,21 @@ static void testFile() {
     check(saveProject(file, s, error), "saves: " + error);
     auto back = loadProject(file, error);
     check(back && *back == s, "comes back the same");
+    QFile written(file);
+    check(written.open(QIODevice::ReadOnly) && written.readAll().contains("\"format\": 1"), "older versions can open it");
+    written.close();
+    ProjectState tracked = s;
+    auto path = std::make_shared<SubjectPath>();
+    path->points = {{0.5, {0, 1, 0}, 8}, {0.533333, {0.6, 0.8, 0}, 9.5}};
+    path->end = 0.7;
+    tracked.follow = Follow{path, 3, -4.5, 0.75};
+    const QString other = dir.filePath("tracked.360project");
+    check(saveProject(other, tracked, error), "saves a tracked subject");
+    back = loadProject(other, error);
+    check(back && *back == tracked && !(*back == s), "a tracked subject comes back the same");
+    written.setFileName(other);
+    check(written.open(QIODevice::ReadOnly) && written.readAll().contains("\"format\":2"), "older versions know they can't open it");
+    written.close();
 
     // Both files moved together.
     check(QDir(dir.path()).mkdir("new") && QFile::rename(s.clip, dir.filePath("new/clip.osv")) &&
@@ -223,6 +347,46 @@ static void testEditing(const QString& clip) {
     project.redo();
     check(project.keyCount() == 2 && project.canRedo(), "redo");
 
+    // Following a subject: the same edit seen from the preview, from export and after undo.
+    {
+        const int steps = project.keyCount();
+        const CameraPose before = view->pose();
+        auto path = std::make_shared<SubjectPath>();
+        for (int i = 0; i <= 60; ++i) path->points.push_back({0.5 + i / 30.0, direction(i, i / 6.0), 10});
+        path->end = 2.5;
+        project.setPath(path);
+        check(project.following() && project.keyCount() == steps, "follows without touching keyframes");
+        check(apart(view->pose(), direction(15, 2.5)) < 1, "the view goes to the subject");
+        check(view->pose() == project.camera()(player.position()), "export sees what the preview shows");
+        view->drag(40, 20);
+        check(project.keyCount() == steps && !project.subjectCentred(), "turning the view frames the subject");
+        const CameraPose framed = view->pose();
+        player.seek(1.2);
+        check(settle(player, 1.2), "seek");
+        check(view->pose() == project.camera()(player.position()) && view->yaw() > framed.yaw, "the framing follows");
+        const double under = project.state().track.at(player.position()).yaw;
+        view->setFov(50);
+        check(project.keyCount() == steps + 1 && project.currentKey() >= 0, "zooming makes a keyframe");
+        near(project.state().track.keys[size_t(project.currentKey())].pose.yaw, under, 1e-6, "which keeps its own direction");
+        near(view->fov(), 50, 1e-9, "and zooms");
+        check(view->pose() == project.camera()(project.keyTimes()[project.currentKey()].toDouble()), "still following");
+        project.applyPreset(int(ViewPreset::TinyPlanet));
+        check(view->wide() > 0.5 && view->pitch() > -40, "a ready-made view keeps the subject");
+        project.undo();
+        project.undo();
+        project.resetView();
+        check(project.subjectCentred() && project.following(), "reset centres the subject");
+        project.followToKeyframes();
+        check(!project.following() && project.keyCount() > steps, "into keyframes");
+        check(apart(view->pose(), direction(21, 3.5)) < 2, "keyframes show the same view");
+        project.undo();
+        check(project.following() && project.keyCount() == steps, "in one undo");
+        while (project.following() && project.canUndo()) project.undo();
+        player.seek(1.0);
+        check(settle(player, 1.0), "seek");
+        check(project.keyCount() == steps && view->pose() == before, "undo following");
+    }
+
     // Export's copy does not change with later edits, and can be used from another thread.
     const CameraFunction camera = project.camera();
     project.moveKeyframe(1, 99);
@@ -307,6 +471,7 @@ int main(int argc, char** argv) {
     if (argc < 2) return 2;
     testTrack();
     testZoom();
+    testFollow();
     testFile();
     testEditing(argv[1]);
     std::printf("%s\n", failures ? "FAILED" : "OK");

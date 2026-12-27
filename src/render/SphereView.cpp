@@ -169,6 +169,18 @@ void SphereView::drag(double dx, double dy) {
     setPose(p);
 }
 
+std::optional<std::array<double, 3>> SphereView::directionAt(double x, double y) const {
+    if (width() <= 0 || height() <= 0) return {};
+    const auto ray = viewRay(m_pose, width() / height(), 2 * x / width() - 1, 1 - 2 * y / height());
+    if (!ray) return {};
+    std::array<double, 3> d = *ray;
+    for (const Rotation& m : {Rotation(poseMatrix(m_pose)), m_bodyFromView}) {
+        const auto v = d;
+        for (size_t i = 0; i < 3; ++i) d[i] = m[i * 3] * v[0] + m[i * 3 + 1] * v[1] + m[i * 3 + 2] * v[2];
+    }
+    return d;
+}
+
 void SphereView::resetView() { setPose({}); }
 
 void SphereView::setBodyFromView(const Rotation& r) {

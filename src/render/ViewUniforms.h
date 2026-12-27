@@ -22,6 +22,10 @@ double maxFov(double wide);
 // Half the height of the picture on the image plane, where 1 is one radian at its centre.
 double halfHeight(const CameraPose& pose);
 
+// The direction, in camera axes, seen at a point of the picture: x and y run from -1 to 1, right and up.
+// The same sum as viewRay in view.frag. Nullopt on the black round a crystal ball.
+std::optional<std::array<double, 3>> viewRay(const CameraPose& pose, double aspect, double x, double y);
+
 // Mirrors the std140 block in view.frag.
 struct ViewUniforms {
     float viewToBody[16];

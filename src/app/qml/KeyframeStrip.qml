@@ -91,6 +91,13 @@ Rectangle {
                 x: root.xOf(project.trimStart); width: root.xOf(project.trimEnd) - x; height: parent.height
                 color: Theme.raised
             }
+            Rectangle {
+                visible: project.following && player.is360
+                x: root.xOf(project.followStart); width: Math.max(3, root.xOf(project.followEnd) - x)
+                y: parent.height - height; height: 5; radius: 2
+                color: Theme.accent
+                Accessible.name: qsTr("The view follows the subject here")
+            }
             Rectangle { x: root.xOf(player.position) - 1; width: 2; height: parent.height; color: Theme.quiet }
             MouseArea {
                 anchors.fill: parent

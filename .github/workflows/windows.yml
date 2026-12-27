@@ -16,7 +16,34 @@ env:
   QT_VERSION: 6.8.3
   FFMPEG_BUILD: ffmpeg-n8.1-latest-win64-lgpl-shared-8.1
 jobs:
+  # The tracker's model, made from Meta's checkpoint. The same every time, so it is kept.
+  tracker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: kept
+        with:
+          path: tracker
+          key: tracker-${{ hashFiles('tools/get_tracker.py', 'tools/export_tracker.py', 'tools/tracker-requirements.txt') }}
+      - uses: actions/setup-python@v5
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.13"
+      - name: Make the tracker's model
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          pip install -q -r tools/tracker-requirements.txt
+          python tools/get_tracker.py tracker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tracker
+          path: tracker
+          compression-level: 0
+          retention-days: 3
   build:
+    needs: tracker
     runs-on: windows-2022
     timeout-minutes: 60
     defaults:
@@ -24,6 +51,10 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tracker
+          path: tracker
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -59,13 +90,17 @@ jobs:
           if ($LASTEXITCODE) { throw 'test clip failed' }
           python tools/make_test_osv.py "$env:RUNNER_TEMP\motion.osv" --motion --size 480 --seconds 2
           if ($LASTEXITCODE) { throw 'motion test clip failed' }
+          python tools/make_test_osv.py "$env:RUNNER_TEMP\subject.osv" --subject --size 640 --seconds 4 --fps 12
+          if ($LASTEXITCODE) { throw 'subject test clip failed' }
+          python tools/make_test_osv.py "$env:RUNNER_TEMP\short.osv" --subject --size 640 --seconds 0.5 --fps 12
+          if ($LASTEXITCODE) { throw 'short test clip failed' }
       - name: Package
         run: ./packaging/package.ps1 -Build build -Ffmpeg $env:FFMPEG_ROOT
       - name: Test
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
           foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {
-            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv"
+            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv" "$env:RUNNER_TEMP\subject.osv" "$pwd\tracker"
             if ($LASTEXITCODE) { throw "$($t.Name) failed ($LASTEXITCODE)" }
           }
       # Runs the zip's own contents with nothing else on the PATH, to catch missing files.
@@ -77,6 +112,11 @@ jobs:
           $p = Start-Process $exe.FullName -ArgumentList "`"$env:RUNNER_TEMP\synthetic.osv`" --screenshot `"$pwd\dist\screenshot.png`" --after 6" -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'The packaged app hung' }
           if ($p.ExitCode -or -not (Test-Path dist\screenshot.png)) { throw "The packaged app failed ($($p.ExitCode))" }
+          # The tracker's files are all there, and whatever stands in for a graphics card here can run them.
+          $p = Start-Process $exe.FullName -ArgumentList "`"$env:RUNNER_TEMP\short.osv`" --track-test `"$pwd\dist\track.txt`" --at 34,0" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'Tracking in the packaged app hung' }
+          Get-Content dist\track.txt
+          if ($p.ExitCode) { throw "Tracking in the packaged app failed ($($p.ExitCode))" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

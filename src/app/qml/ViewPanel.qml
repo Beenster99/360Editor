@@ -13,6 +13,7 @@ Rectangle {
         ColumnLayout {
             width: parent.width
             spacing: Theme.gap
+            TrackPanel { visible: player.is360; Layout.fillWidth: true; Layout.margins: Theme.gap }
             ColumnLayout {
                 visible: player.is360
                 Layout.fillWidth: true
@@ -25,7 +26,7 @@ Rectangle {
                 LabelledSlider { label: qsTr("Roll"); from: -180; to: 180; value: root.view.roll; onMoved: v => root.view.roll = v; Layout.fillWidth: true }
                 LabelledSlider { label: qsTr("Field of view"); from: 20; to: root.view.maxFov; value: root.view.fov; onMoved: v => root.view.fov = v; Layout.fillWidth: true }
                 LabelledSlider { label: qsTr("Soften edges"); unit: "%"; from: 0; to: 100; value: Math.min(100, root.view.wide * 100); onMoved: v => root.view.wide = v / 100; Layout.fillWidth: true }
-                Button { text: qsTr("Reset view"); onClicked: root.view.resetView(); Layout.fillWidth: true }
+                Button { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
             }
             StabilizePanel { visible: player.is360; Layout.fillWidth: true; Layout.margins: Theme.gap }
             ColumnLayout {

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "project/CameraTrack.h"
+#include "project/Follow.h"
 
 #include <QString>
 #include <QVariantMap>
@@ -16,6 +17,7 @@ struct ProjectState {
     double trimEnd = -1;  // the first moment left out, or -1 for the end of the clip
     QString shape = "16:9";
     CameraTrack track;
+    std::optional<Follow> follow;  // the subject the view follows, if any
     StabilizeSettings stabilize;
     QVariantMap settings;  // for other features; see Project::setSetting
     bool operator==(const ProjectState&) const = default;

@@ -25,3 +25,38 @@ else()
     libavformat libavcodec libswscale libswresample libavutil)
   target_link_libraries(ffmpeg INTERFACE PkgConfig::FFMPEG_PC)
 endif()
+
+# ONNX Runtime runs the tracker's model. Windows uses the DirectML build, which works on any graphics card.
+# FetchContent only unpacks these: there is nothing in them to build.
+if(WIN32)
+  set(ORT_URL https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg)
+  set(ORT_HASH 57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681)
+  FetchContent_Declare(directml
+    URL https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg
+    URL_HASH SHA256=4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9 DOWNLOAD_NAME directml.zip)
+  FetchContent_MakeAvailable(directml)
+else()
+  set(ORT_URL https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.24.4/microsoft.ml.onnxruntime.1.24.4.nupkg)
+  set(ORT_HASH 4b978d5065b85e7004b6c6f60ca494bd978fbe6836cbf0a0b52d82b61ab99638)
+endif()
+FetchContent_Declare(onnxruntime_files URL ${ORT_URL} URL_HASH SHA256=${ORT_HASH} DOWNLOAD_NAME onnxruntime.zip)
+FetchContent_MakeAvailable(onnxruntime_files)
+add_library(onnxruntime SHARED IMPORTED GLOBAL)
+target_include_directories(onnxruntime SYSTEM INTERFACE "${onnxruntime_files_SOURCE_DIR}/build/native/include")
+if(WIN32)
+  set(ORT_DIR "${onnxruntime_files_SOURCE_DIR}/runtimes/win-x64/native")
+  set_target_properties(onnxruntime PROPERTIES
+    IMPORTED_LOCATION "${ORT_DIR}/onnxruntime.dll" IMPORTED_IMPLIB "${ORT_DIR}/onnxruntime.lib")
+  set(E360_TRACKER_DLLS "${ORT_DIR}/onnxruntime.dll" "${directml_SOURCE_DIR}/bin/x64-win/DirectML.dll")
+else()
+  set(ORT_DIR "${onnxruntime_files_SOURCE_DIR}/runtimes/linux-x64/native")
+  file(CREATE_LINK libonnxruntime.so "${ORT_DIR}/libonnxruntime.so.1" SYMBOLIC)  # the name programs look for
+  set_target_properties(onnxruntime PROPERTIES IMPORTED_LOCATION "${ORT_DIR}/libonnxruntime.so.1")
+endif()
+# Windows has an old onnxruntime.dll of its own, which it would load if ours were not beside the program.
+function(e360_needs_tracker target)
+  if(WIN32)
+    add_custom_command(TARGET ${target} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      ${E360_TRACKER_DLLS} "$<TARGET_FILE_DIR:${target}>")
+  endif()
+endfunction()

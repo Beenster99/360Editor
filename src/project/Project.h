@@ -30,6 +30,12 @@ class Project : public QObject {
     // The keyframe that starts the move the playhead is in, or -1 outside any move.
     Q_PROPERTY(int moveKey READ moveKey NOTIFY placeChanged)
     Q_PROPERTY(int ease READ ease WRITE setEase NOTIFY placeChanged)
+    // Following a tracked subject. While it does, turning the view changes where in the picture the subject is.
+    Q_PROPERTY(bool following READ following NOTIFY changed)
+    Q_PROPERTY(double followStart READ followStart NOTIFY changed)
+    Q_PROPERTY(double followEnd READ followEnd NOTIFY changed)
+    Q_PROPERTY(double followCalm READ followCalm WRITE setFollowCalm NOTIFY changed)
+    Q_PROPERTY(bool subjectCentred READ subjectCentred NOTIFY changed)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed)
     Q_PROPERTY(bool canSave READ canSave NOTIFY changed)
@@ -87,6 +93,22 @@ public:
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
 
+    bool following() const { return m_state.follow.has_value(); }
+    double followStart() const { return following() ? m_state.follow->path->points.front().time : 0; }
+    double followEnd() const { return following() ? m_state.follow->path->end : 0; }
+    double followCalm() const { return following() ? m_state.follow->calm : Follow{}.calm; }
+    void setFollowCalm(double calm);
+    bool subjectCentred() const { return !following() || (m_state.follow->pan == 0 && m_state.follow->tilt == 0); }
+    // Follows a new path. Framing and calmness carry over from the one before.
+    void setPath(std::shared_ptr<const SubjectPath> path);
+    // While tracking runs: turns the view to the subject without changing the project. Call endLive when done.
+    void showLive(const std::array<double, 3>& bodyDirection);
+    void endLive();
+    Q_INVOKABLE void centreSubject();
+    Q_INVOKABLE void resetView();          // or centres the subject, while following
+    Q_INVOKABLE void stopFollowing();      // forgets the path
+    Q_INVOKABLE void followToKeyframes();  // the same moves as keyframes, to edit by hand
+
     // Per-clip settings of other features, saved and undone with everything else.
     // Watch `changed` to follow them. Values must be ones JSON can hold.
     Q_INVOKABLE QVariant setting(const QString& name, const QVariant& fallback = {}) const {
@@ -111,6 +133,9 @@ private:
     void viewMoved();
     void onPosition();
     void onClip();
+    // The camera while following, made when first needed after a change. Null when not following.
+    std::shared_ptr<const FollowCamera> followCamera() const;
+    CameraPose poseAt(double time, int key) const;
     void takePlayerSettings();  // lens order and stabilisation, which the person changes on the player
     void givePlayerSettings();
     void stateChanged();
@@ -122,6 +147,17 @@ private:
     QString m_file, m_missingFile, m_lastEdit;
     std::optional<ProjectState> m_missing;  // loaded, but waiting for its footage to be found
     QElapsedTimer m_sinceEdit;
+    // What the following camera was made from, to know when it is out of date.
+    mutable struct {
+        std::shared_ptr<const Stabilizer> stabilizer;
+        StabilizeSettings settings;
+        std::shared_ptr<const SubjectPath> path;
+        std::shared_ptr<const SubjectTrail> trail;
+        Follow follow;
+        CameraTrack track;
+        std::shared_ptr<const FollowCamera> camera;
+    } m_made;
+    bool m_live = false;  // tracking is running and turns the view
     bool m_applying = false;   // we are moving the view or player ourselves
     bool m_goToStart = false;  // jump to the trimmed start once the clip is open
 };

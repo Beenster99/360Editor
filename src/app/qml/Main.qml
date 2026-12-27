@@ -20,7 +20,7 @@ ApplicationWindow {
     palette.text: Theme.text
     palette.placeholderText: Theme.quiet
 
-    function showHelp() { helpWindow.open(player.loaded ? (project.keyCount > 0 ? "07-keyframes" : player.is360 ? "02-look-around" : "03-playback") : "01-start") }
+    function showHelp() { helpWindow.open(player.loaded ? (project.following || tracker.picking || tracker.running ? "09-track" : project.keyCount > 0 ? "07-keyframes" : player.is360 ? "02-look-around" : "03-playback") : "01-start") }
 
     ProjectDialogs { id: files }
     property bool leaving: false
@@ -41,7 +41,9 @@ ApplicationWindow {
     Shortcut { sequence: "Right"; onActivated: player.step(1) }
     Shortcut { sequence: "Home"; onActivated: player.seek(0) }
     Shortcut { sequence: "End"; onActivated: player.seek(player.duration) }
-    Shortcut { sequence: "R"; onActivated: sphere.resetView() }
+    Shortcut { sequence: "R"; onActivated: project.resetView() }
+    Shortcut { sequence: "T"; enabled: tracker.ready && !tracker.running; onActivated: tracker.picking = !tracker.picking }
+    Shortcut { sequence: "Escape"; enabled: tracker.picking || tracker.running; onActivated: tracker.running ? tracker.stop() : tracker.picking = false }
 
     ColumnLayout {
         anchors.fill: parent
@@ -88,8 +90,9 @@ ApplicationWindow {
                     onPressed: mouse => last = Qt.point(mouse.x, mouse.y)
                     onPositionChanged: mouse => { sphere.drag(mouse.x - last.x, mouse.y - last.y); last = Qt.point(mouse.x, mouse.y) }
                     onWheel: wheel => sphere.fov *= Math.pow(0.999, wheel.angleDelta.y)
-                    onDoubleClicked: sphere.resetView()
+                    onDoubleClicked: project.resetView()
                 }
+                TrackOverlay { view: sphere; anchors.fill: sphere }
                 DropArea {
                     anchors.fill: parent
                     onDropped: drop => { if (drop.hasUrls) files.openFile(drop.urls[0]) }

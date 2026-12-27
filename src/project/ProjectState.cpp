@@ -8,11 +8,13 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <algorithm>
+#include <cmath>
 
 namespace e360 {
 namespace {
 
-constexpr int kFormat = 1;
+// 2 added the followed subject. Projects without one are still written as 1, which older versions open.
+constexpr int kFormat = 2;
 constexpr const char* kEaseNames[kEaseCount] = {"smooth", "linear", "easeIn", "easeOut", "hold"};
 
 QString tr(const char* text) { return QCoreApplication::translate("Project", text); }
@@ -29,6 +31,35 @@ CameraPose readPose(const QJsonObject& o) {
     p.wide = std::clamp(o["wide"].toDouble(), 0.0, 2.0);
     p.fov = std::clamp(o["fov"].toDouble(90), 1.0, maxFov(p.wide));
     return p;
+}
+
+// The path is long, so it is kept as rows of numbers: time, direction, size.
+QJsonObject writeFollow(const Follow& f) {
+    QJsonArray path;
+    const auto digits = [](double v, double scale) { return std::round(v * scale) / scale; };
+    for (const auto& p : f.path->points)
+        path.append(QJsonArray{digits(p.time, 1e6), digits(p.direction[0], 1e6), digits(p.direction[1], 1e6),
+                               digits(p.direction[2], 1e6), digits(p.size, 1e3)});
+    return {{"pan", f.pan}, {"tilt", f.tilt}, {"calm", f.calm}, {"end", f.path->end}, {"path", path}};
+}
+
+std::optional<Follow> readFollow(const QJsonObject& o) {
+    auto path = std::make_shared<SubjectPath>();
+    for (const auto& v : o["path"].toArray()) {
+        const QJsonArray a = v.toArray();
+        SubjectPath::Point p{a[0].toDouble(-1), {a[1].toDouble(), a[2].toDouble(), a[3].toDouble()}, a[4].toDouble()};
+        const double length = std::hypot(p.direction[0], p.direction[1], p.direction[2]);
+        if (p.time < 0 || std::abs(length - 1) > 0.01 || (!path->points.empty() && p.time <= path->points.back().time)) continue;
+        path->points.push_back(p);
+    }
+    if (path->points.empty()) return {};
+    path->end = std::max(o["end"].toDouble(), path->points.back().time);
+    Follow f;
+    f.path = std::move(path);
+    f.pan = std::clamp(o["pan"].toDouble(), -180.0, 180.0);
+    f.tilt = std::clamp(o["tilt"].toDouble(), -90.0, 90.0);
+    f.calm = std::clamp(o["calm"].toDouble(f.calm), 0.0, 1.0);
+    return f;
 }
 
 }  // namespace
@@ -50,9 +81,9 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     }
     QJsonObject trim{{"start", s.trimStart}};
     if (s.trimEnd >= 0) trim["end"] = s.trimEnd;
-    const QJsonObject root{
+    QJsonObject root{
         {"app", "360Editor"},
-        {"format", kFormat},
+        {"format", s.follow ? kFormat : 1},
         {"clip", QJsonObject{{"path", s.clip}, {"relative", QFileInfo(file).absoluteDir().relativeFilePath(s.clip)}}},
         {"lensSwapped", s.lensSwapped},
         {"trim", trim},
@@ -61,9 +92,10 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         {"stabilise", QJsonObject{{"steady", s.stabilize.steady}, {"level", s.stabilize.level},
                                   {"lockDirection", s.stabilize.lockDirection}, {"smoothness", s.stabilize.smoothness}}},
         {"settings", QJsonObject::fromVariantMap(s.settings)}};
+    if (s.follow) root["follow"] = writeFollow(*s.follow);
     // Written to one side and then swapped in, so a failed save never damages the last good one.
     QSaveFile out(file);
-    const QByteArray json = QJsonDocument(root).toJson();
+    const QByteArray json = QJsonDocument(root).toJson(s.follow ? QJsonDocument::Compact : QJsonDocument::Indented);
     if (out.open(QIODevice::WriteOnly) && out.write(json) == json.size() && out.commit()) return true;
     error = tr("The project could not be saved: %1").arg(out.errorString());
     return false;
@@ -111,6 +143,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
             if (o["ease"].toString() == QLatin1String(kEaseNames[e])) k.ease = Ease(e);
         s.track.insert(k);
     }
+    if (root["follow"].isObject()) s.follow = readFollow(root["follow"].toObject());
     const QJsonObject st = root["stabilise"].toObject();
     s.stabilize.steady = st["steady"].toBool(s.stabilize.steady);
     s.stabilize.level = st["level"].toBool(s.stabilize.level);
