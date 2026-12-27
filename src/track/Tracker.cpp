@@ -123,13 +123,14 @@ void Tracker::stop() {
 Tracker::Result Tracker::work(const Job& job) {
     Result r;
     if (!m_model || (job.processor && m_model->device() != "Processor")) {
-        std::string why;
         m_model.reset();
-        if (!job.processor) m_model = SubjectModel::load(job.folder, true, why);
+        m_cardProblem.clear();
+        if (!job.processor) m_model = SubjectModel::load(job.folder, true, m_cardProblem);
         if (!m_model) m_model = SubjectModel::load(job.folder, false, r.error);
         if (!m_model) return r;
     }
     r.device = m_model->device();
+    r.cardProblem = m_cardProblem;
     auto reader = ClipReader::open(job.clip, job.reader, r.error);
     if (!reader) return r;
     const auto clip = std::make_shared<ClipInfo>(reader->info());

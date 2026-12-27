@@ -28,6 +28,7 @@ void runTrackTest(Player& player, Tracker& tracker, double pan, double tilt, con
         out << player.title() << "\n" << player.summary() << "\n";
         if (!r.error.empty()) out << "Error: " << QString::fromStdString(r.error) << "\n";
         out << "Ran on: " << QString::fromStdString(r.device) << "\n";
+        if (!r.cardProblem.empty()) out << "Graphics card not used: " << QString::fromStdString(r.cardProblem) << "\n";
         out << "Looks: " << r.looks << ", seen in " << r.points.size() << "\n";
         out << "Speed: " << (r.seconds > 0 ? r.looks / r.seconds : 0) << " looks a second\n";
         out << (r.lost ? "Lost at " : "Followed to ") << r.end << " s of " << player.duration() << "\n";

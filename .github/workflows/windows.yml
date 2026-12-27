@@ -113,7 +113,7 @@ jobs:
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'The packaged app hung' }
           if ($p.ExitCode -or -not (Test-Path dist\screenshot.png)) { throw "The packaged app failed ($($p.ExitCode))" }
           # The tracker's files are all there, and whatever stands in for a graphics card here can run them.
-          $p = Start-Process $exe.FullName -ArgumentList "`"$env:RUNNER_TEMP\short.osv`" --track-test `"$pwd\dist\track.txt`" --at 20,0" -PassThru
+          $p = Start-Process $exe.FullName -ArgumentList "`"$env:RUNNER_TEMP\short.osv`" --track-test `"$pwd\dist\track.txt`" --at 34,0" -PassThru
           if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'Tracking in the packaged app hung' }
           Get-Content dist\track.txt
           if ($p.ExitCode) { throw "Tracking in the packaged app failed ($($p.ExitCode))" }

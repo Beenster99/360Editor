@@ -57,6 +57,7 @@ public:
 
     struct Result {
         std::string error, device;
+        std::string cardProblem;  // why the graphics card was not used
         bool cancelled = false, lost = false;
         std::vector<SubjectPath::Point> points;
         double end = 0;
@@ -97,7 +98,7 @@ private:
     std::optional<News> m_news;  // the latest, if the window has not shown it yet
     QElapsedTimer m_elapsed;
     Result m_result;
-    std::string m_device;
+    std::string m_device, m_cardProblem;
     QString m_message;
     double m_start = 0, m_end = 0, m_progress = 0, m_secondsLeft = -1, m_subjectHeight = 0;
     bool m_picking = false, m_running = false, m_hidden = false, m_failed = false, m_forceProcessor = false;
