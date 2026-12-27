@@ -4,6 +4,7 @@
 #include "color/Cube.h"
 #include "media/ClipReader.h"
 #include "render/Blend.h"
+#include "render/Effects.h"
 #include "render/Overlay.h"
 #include "render/ViewUniforms.h"
 
@@ -32,6 +33,7 @@ struct Beside {
     Rotation bodyFromView = kNoRotation;
     JoinSettings join;
     std::shared_ptr<const Cube> look;
+    EffectSettings effects;
 };
 
 class SphereView : public QQuickRhiItem {
@@ -71,6 +73,8 @@ public:
     const JoinSettings& join() const { return m_join; }
     void setLook(std::shared_ptr<const Cube> cube);  // null for the clip's own colours
     const std::shared_ptr<const Cube>& look() const { return m_look; }
+    void setEffects(const EffectSettings& s);
+    const EffectSettings& effects() const { return m_effects; }
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
     // How the picture is mixed with that of a neighbouring section. `beside` is only used where the mix asks for it.
     void setMix(const Mix& mix, const Beside& beside);
@@ -99,6 +103,7 @@ private:
     Rotation m_bodyFromView = kNoRotation;
     JoinSettings m_join;
     std::shared_ptr<const Cube> m_look;
+    EffectSettings m_effects;
     std::shared_ptr<const Shown> m_shown;
     Mix m_mix;
     Beside m_beside;

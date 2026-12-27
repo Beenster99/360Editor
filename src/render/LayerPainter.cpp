@@ -14,7 +14,7 @@ QShader loadShader(const char* name) {
 
 }  // namespace
 
-LayerPainter::LayerPainter(QRhi* rhi) : m_rhi(rhi), m_join(rhi), m_look(rhi) {
+LayerPainter::LayerPainter(QRhi* rhi) : m_rhi(rhi), m_join(rhi), m_look(rhi), m_effects(rhi) {
     for (auto& t : m_source) t = std::make_unique<PictureTextures>(rhi);
     const auto linear = QRhiSampler::Linear;
     const auto clamp = QRhiSampler::ClampToEdge;
@@ -86,10 +86,23 @@ void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* 
     batch->updateDynamicBuffer(m_correction.get(), 0, 64, correction.constData());
 }
 
-std::unique_ptr<QRhiGraphicsPipeline> LayerPainter::pipeline(QRhi* rhi, LayerPainter& any, QRhiRenderPassDescriptor* target, int samples) {
+bool LayerPainter::applyEffects(const Layer& layer, QSize size, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
+    m_changed = layer.effects.any() && m_effects.prepare(layer.effects, size, layer.frames.time, batch);
+    if (m_changed && !m_first) m_first = pipeline(m_rhi, m_bindings.get(), ":/e360/view.frag.qsb", m_effects.target(), 1);
+    if (m_changed && !m_first) m_changed = false;
+    if (!m_changed) {
+        if (layer.effects.any()) qWarning("no room for the effects");
+        return false;
+    }
+    m_effects.run(cb, batch, [&] { draw(cb, m_first.get(), m_bindings.get(), size, 1, 1); });
+    return true;
+}
+
+std::unique_ptr<QRhiGraphicsPipeline> LayerPainter::pipeline(QRhi* rhi, QRhiShaderResourceBindings* bindings, const char* fragment,
+                                                             QRhiRenderPassDescriptor* target, int samples) {
     std::unique_ptr<QRhiGraphicsPipeline> p(rhi->newGraphicsPipeline());
     p->setShaderStages({{QRhiShaderStage::Vertex, loadShader(":/e360/view.vert.qsb")},
-                        {QRhiShaderStage::Fragment, loadShader(":/e360/view.frag.qsb")}});
+                        {QRhiShaderStage::Fragment, loadShader(fragment)}});
     p->setVertexInputLayout({});
     p->setSampleCount(samples);
     p->setFlags(QRhiGraphicsPipeline::UsesBlendConstants | QRhiGraphicsPipeline::UsesScissor);
@@ -98,31 +111,44 @@ std::unique_ptr<QRhiGraphicsPipeline> LayerPainter::pipeline(QRhi* rhi, LayerPai
     over.srcColor = over.srcAlpha = QRhiGraphicsPipeline::ConstantColor;
     over.dstColor = over.dstAlpha = QRhiGraphicsPipeline::OneMinusConstantColor;
     p->setTargetBlends({over});
-    p->setShaderResourceBindings(any.m_bindings.get());
+    p->setShaderResourceBindings(bindings);
     p->setRenderPassDescriptor(target);
     if (!p->create()) return nullptr;
     return p;
 }
 
-void LayerPainter::draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QSize size, double strength, double part) {
+LayerPipelines LayerPainter::pipelines(QRhi* rhi, LayerPainter& any, QRhiRenderPassDescriptor* target, int samples) {
+    LayerPipelines p{pipeline(rhi, any.m_bindings.get(), ":/e360/view.frag.qsb", target, samples),
+                     pipeline(rhi, any.m_effects.result(), ":/e360/effects.frag.qsb", target, samples)};
+    if (!p) return {};
+    return p;
+}
+
+void LayerPainter::draw(QRhiCommandBuffer* cb, const LayerPipelines& p, QSize size, double strength, double part) {
+    if (m_changed) draw(cb, p.effects.get(), m_effects.result(), size, strength, part);
+    else draw(cb, p.plain.get(), m_bindings.get(), size, strength, part);
+}
+
+void LayerPainter::draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QRhiShaderResourceBindings* bindings, QSize size,
+                        double strength, double part) {
     const int width = int(std::lround(part * size.width()));
     if (strength <= 0 || width <= 0) return;
     cb->setGraphicsPipeline(pipeline);
     cb->setViewport({0, 0, float(size.width()), float(size.height())});
     cb->setScissor({0, 0, width, size.height()});
     cb->setBlendConstants(QColor::fromRgbF(float(strength), float(strength), float(strength), float(strength)));
-    cb->setShaderResources(m_bindings.get());
+    cb->setShaderResources(bindings);
     cb->draw(3);
 }
 
-void LayerPair::draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QSize size, int own, bool two, const Mix& mix) {
+void LayerPair::draw(QRhiCommandBuffer* cb, const LayerPipelines& p, QSize size, int own, bool two, const Mix& mix) {
     LayerPainter &mine = m_painter[own], &other = m_painter[1 - own];
     if (mix.ownOnTop) {
-        if (two) other.draw(cb, pipeline, size, mix.other, 1);
-        mine.draw(cb, pipeline, size, mix.own, mix.wiping && two ? mix.wipe : 1);
+        if (two) other.draw(cb, p, size, mix.other, 1);
+        mine.draw(cb, p, size, mix.own, mix.wiping && two ? mix.wipe : 1);
     } else {
-        mine.draw(cb, pipeline, size, mix.own, 1);
-        if (two) other.draw(cb, pipeline, size, mix.other, mix.wiping ? mix.wipe : 1);
+        mine.draw(cb, p, size, mix.own, 1);
+        if (two) other.draw(cb, p, size, mix.other, mix.wiping ? mix.wipe : 1);
     }
 }
 
