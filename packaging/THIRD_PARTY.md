@@ -7,6 +7,7 @@
 | Qt 6.8.3 | Interface | LGPL 3.0 | https://download.qt.io/official_releases/qt/6.8/6.8.3/ |
 | SAM 2.1 small, by Meta | Tracking a subject | Apache 2.0 | https://github.com/facebookresearch/sam2 |
 | D-FINE small, by Peng and others | Finding people, vehicles and animals | Apache 2.0 | https://github.com/Peterande/D-FINE |
+| RIFE 4.26, by Huang and others | Making frames for slow motion | MIT | https://github.com/hzwer/Practical-RIFE |
 | Silero VAD 6.3 | Finding speech | MIT | https://github.com/snakers4/silero-vad |
 | DPDFNet 2 at 48 kHz, by Ceva | Telling voices from noise | Apache 2.0 | https://github.com/ceva-ip/DPDFNet |
 | ONNX Runtime 1.24.4 | Running these models | MIT | https://github.com/microsoft/onnxruntime |
