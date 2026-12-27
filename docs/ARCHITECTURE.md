@@ -48,6 +48,7 @@ the picture into NV12 on the graphics card, encode. It has its own `ClipReader` 
 system memory. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is 8-bit BT.709.
 
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
+Add `--export-h264` for H.264.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
 
 ## Build

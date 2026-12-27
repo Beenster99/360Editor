@@ -183,6 +183,33 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ---- sound that runs on past the last picture must not add pictures ----
+    {
+        WriterOptions o;
+        o.codec = use;
+        o.encoder = encoder;
+        o.width = 640;
+        o.height = 360;
+        ExportSettings s;
+        s.clip = file(u"long sound.mp4");
+        s.output = file(u"long sound out.mp4");
+        s.width = 640;
+        s.height = 360;
+        s.codec = use;
+        s.encoder = encoder;
+        std::string error;
+        std::thread([&] {
+            auto w = VideoWriter::open(s.clip, o, error);
+            const std::vector<uint8_t> grey(640 * 360 * 3 / 2, 128);
+            const std::vector<int16_t> tone(ClipReader::kAudioRate * 13 / 30 * 2, 1000);
+            bool ok = w != nullptr;
+            for (int i = 0; ok && i < 10; ++i) ok = w->writePicture(grey.data(), error);
+            ok = ok && w->writeSound(tone.data(), tone.size() / 2, error) && w->finish(error);
+        }).join();
+        const ExportResult r = exportNow(s, quiet);
+        CHECK(r.ok && r.frames == 10, "%d frames, expected 10 %s%s", int(r.frames), error.c_str(), r.error.c_str());
+    }
+
     // ---- things that go wrong ----
     {
         ExportSettings s;
