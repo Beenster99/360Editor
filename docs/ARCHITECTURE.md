@@ -143,6 +143,8 @@ match, LUT, adjustments, filter. `Colors` keeps the choices as project settings 
 
 Matching (`Match.h`) compares two sets of pictures by brightness curve, the colour of nearly grey things and overall
 colourfulness, and stores those few numbers, so a project doesn't need the other clip again.
+`Colors::evenOut` does this for every clip of the project at once, against one of them. It works on clips, not sections: the match goes
+to the entry in the media list and to every section of that clip, through `Project::editSettings`.
 `src/color/dlogm.bin` comes from OpenOSV's D-Log M to Rec.709 LUT through `tools/make_log_table.py`. The camera's
 own colour mode (`SphereModel::filmedInLog`) decides whether it is used. No D-Log M clip from a 360 II has been tried.
 
