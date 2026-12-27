@@ -42,8 +42,8 @@ struct CameraTrack {
 // What export needs: the camera at any time in the clip.
 using CameraFunction = std::function<CameraPose(double)>;
 
-enum class ViewPreset { Linear, UltraWide, TinyPlanet, CrystalBall };
-inline constexpr int kPresetCount = 4;
+enum class ViewPreset { Linear, Dewarp, UltraWide, TinyPlanet, CrystalBall };
+inline constexpr int kPresetCount = 5;
 
 // Keeps the direction you are looking in where the preset allows. `aspect` is picture width over height.
 CameraPose presetPose(ViewPreset preset, const CameraPose& from, double aspect);

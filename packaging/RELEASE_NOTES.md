@@ -6,7 +6,7 @@
 
 - Export to 4K, 1440p or 1080p video in H.265 or H.264, with sound, using the graphics card
 - Keyframes for pan, tilt, roll and field of view, with five ways to travel between them
-- Ready-made views: linear, ultra wide, tiny planet and crystal ball
+- Ready-made views: linear, dewarp, ultra wide, tiny planet and crystal ball
 - 16:9, 9:16 and 1:1 picture shapes
 - Trim the start and end of a clip
 - Save your work as a project, with undo and redo

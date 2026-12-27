@@ -33,7 +33,7 @@ The view always turns the short way round. To turn further than half a circle, a
 
 ## Ready-made views
 
-**Linear** keeps straight lines straight. **Ultra wide** shows more. **Tiny planet** looks down from above, and **Crystal ball** puts the scene inside a ball. Each one becomes a keyframe if the clip already has some, so you can fly from a tiny planet down to a normal view.
+**Linear** keeps straight lines straight. **Dewarp** does too, but shows more of the scene, so things near the edges look stretched. **Ultra wide** shows even more and lets lines curve. **Tiny planet** looks down from above, and **Crystal ball** puts the scene inside a ball. Each one becomes a keyframe if the clip already has some, so you can fly from a tiny planet down to a normal view.
 
 ## Picture shape
 

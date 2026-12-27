@@ -93,9 +93,10 @@ CameraPose presetPose(ViewPreset preset, const CameraPose& from, double aspect) 
     CameraPose p;
     p.yaw = from.yaw;
     // Coming from a planet, look at the horizon again instead of at the ground.
-    if (preset == ViewPreset::Linear || preset == ViewPreset::UltraWide) p.pitch = std::abs(from.pitch) > 60 ? 0 : from.pitch;
+    if (preset != ViewPreset::TinyPlanet && preset != ViewPreset::CrystalBall) p.pitch = std::abs(from.pitch) > 60 ? 0 : from.pitch;
     switch (preset) {
         case ViewPreset::Linear: p.fov = 90; break;
+        case ViewPreset::Dewarp: p.fov = 110; break;  // wider than Linear, and lines still straight
         case ViewPreset::UltraWide: p.fov = 150; p.wide = 0.6; break;
         case ViewPreset::TinyPlanet: p.pitch = -90; p.fov = 290; p.wide = 1; break;
         case ViewPreset::CrystalBall: p.fov = 246; p.wide = 2; break;
