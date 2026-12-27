@@ -17,6 +17,7 @@ struct CameraPose {
     bool operator==(const CameraPose&) const = default;
 };
 
+inline constexpr double kNarrowestFov = 20;
 // The widest field of view that makes sense for a value of CameraPose::wide.
 double maxFov(double wide);
 

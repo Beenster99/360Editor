@@ -661,8 +661,7 @@ void Project::viewMoved() {
     const int key = currentKey();
     const double time = key >= 0 ? here().track.keys[size_t(key)].time : m_player->position();
     edit(QString("view %1").arg(time), [&](Section& s) {
-        const int from = s.track.before(time);
-        s.track.insert({time, pose, from >= 0 ? s.track.keys[size_t(from)].ease : Ease::Smooth});
+        s.track.insert(time, pose);
     });
     if (following()) showCamera();
 }
@@ -832,24 +831,55 @@ int Project::ease() const {
     return i < 0 ? int(Ease::Smooth) : int(here().track.keys[size_t(i)].ease);
 }
 
-void Project::setEase(int ease) {
-    const int i = moveKey();
-    if (i < 0 || ease < 0 || ease >= kEaseCount) return;
-    if (edit({}, [&](Section& s) { s.track.keys[size_t(i)].ease = Ease(ease); })) showCamera();
+void Project::setEase(int ease) { setMove(moveKey(), ease); }
+
+QVariantList Project::moves() const {
+    QVariantList out;
+    const auto& keys = here().track.keys;
+    for (size_t i = 0; i + 1 < keys.size(); ++i) {
+        const MoveCurve c = keys[i].ease == Ease::Curve ? keys[i].curve : curveOf(keys[i].ease);
+        out << QVariantMap{{"ease", int(keys[i].ease)}, {"curve", QVariantList(c.begin(), c.end())}, {"from", keys[i].time}, {"to", keys[i + 1].time}};
+    }
+    return out;
+}
+
+void Project::setMove(int i, int ease, const QVariantList& handles) {
+    if (i < 0 || i + 1 >= keyCount() || ease < 0 || ease >= kEaseCount) return;
+    const bool drawn = Ease(ease) == Ease::Curve && handles.size() == 4;
+    const auto change = [&](Section& s) {
+        Keyframe& key = s.track.keys[size_t(i)];
+        // A curve starts out as what the move was before.
+        if (Ease(ease) == Ease::Curve && key.ease != Ease::Curve) key.curve = curveOf(key.ease);
+        if (drawn) key.curve = tidy({handles[0].toDouble(), handles[1].toDouble(), handles[2].toDouble(), handles[3].toDouble()});
+        key.ease = Ease(ease);
+        if (key.ease != Ease::Curve) key.curve = Keyframe{}.curve;
+    };
+    if (edit(drawn ? QString("curve %1").arg(i) : QString(), change)) showCamera();
+}
+
+void Project::setAllMoves(int from) {
+    if (from < 0 || from >= keyCount()) return;
+    const Keyframe like = here().track.keys[size_t(from)];
+    const bool done = edit({}, [&](Section& s) {
+        for (Keyframe& k : s.track.keys) {
+            k.ease = like.ease;
+            k.curve = like.curve;
+        }
+    });
+    if (done) showCamera();
 }
 
 void Project::addKeyframe() {
     if (!m_view || !m_player->is360() || currentKey() >= 0) return;
     const double time = m_player->position();
     edit({}, [&](Section& s) {
-        const int from = s.track.before(time);
         // While following, the view's direction is the subject's doing and not the keyframe's.
         CameraPose pose = m_view->pose();
         if (s.follow) {
             pose.yaw = s.track.at(time).yaw;
             pose.pitch = s.track.at(time).pitch;
         }
-        s.track.insert({time, pose, from >= 0 ? s.track.keys[size_t(from)].ease : Ease::Smooth});
+        s.track.insert(time, pose);
     });
 }
 

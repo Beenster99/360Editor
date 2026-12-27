@@ -73,6 +73,9 @@ class Project : public QObject {
     // The keyframe that starts the move the playhead is in, or -1 outside any move.
     Q_PROPERTY(int moveKey READ moveKey NOTIFY placeChanged)
     Q_PROPERTY(int ease READ ease WRITE setEase NOTIFY placeChanged)
+    // The moves between keyframes, one fewer than there are keyframes. Each has: ease, curve (its handles, see MoveCurve),
+    // from and to (clip times).
+    Q_PROPERTY(QVariantList moves READ moves NOTIFY changed)
     // Following a tracked subject. While it does, turning the view changes where in the picture the subject is.
     Q_PROPERTY(bool following READ following NOTIFY changed)
     Q_PROPERTY(double followStart READ followStart NOTIFY changed)
@@ -110,6 +113,7 @@ public:
     int moveKey() const;
     int ease() const;
     void setEase(int ease);
+    QVariantList moves() const;
     bool canUndo() const { return !m_undo.empty(); }
     bool canRedo() const { return !m_redo.empty(); }
     bool canSave() const { return !m_state.media.empty() && (m_player->loaded() || mediaCount() > 1 || hasFile()); }
@@ -203,6 +207,9 @@ public:
     Q_INVOKABLE void addKeyframe();
     Q_INVOKABLE void removeKeyframe(int index);
     Q_INVOKABLE void moveKeyframe(int index, double seconds);  // never past its neighbours
+    // How the view travels from keyframe `index` to the next. `ease` is an Ease; with Ease::Curve goes a MoveCurve.
+    Q_INVOKABLE void setMove(int index, int ease, const QVariantList& curve = {});
+    Q_INVOKABLE void setAllMoves(int from);  // makes every move like this one
     Q_INVOKABLE void goToKeyframe(int direction);              // -1 the one before, 1 the one after
     Q_INVOKABLE void applyPreset(int preset);                  // a ViewPreset
 

@@ -57,6 +57,7 @@ ApplicationWindow {
                 onExportWanted: exportDialog.open()
                 onMusicWanted: files.addMusic()
                 onChangeWanted: timeline.editNearestCut()
+                onMoveWanted: timeline.editMove(project.moveKey)
                 onHelpWanted: page => window.showHelp(page)
                 onQuitWanted: window.close()
             }

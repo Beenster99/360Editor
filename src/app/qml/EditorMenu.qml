@@ -12,6 +12,7 @@ MenuBar {
     signal exportWanted()
     signal musicWanted()
     signal changeWanted()
+    signal moveWanted()
     signal helpWanted(string page)
     signal quitWanted()
 
@@ -62,6 +63,7 @@ MenuBar {
         Line {}
         Action { text: qsTr("Add keyframe"); enabled: player.is360 && project.currentKey < 0; onTriggered: project.addKeyframe() }
         Action { text: qsTr("Remove keyframe"); shortcut: "Delete"; enabled: project.currentKey >= 0; onTriggered: project.removeKeyframe(project.currentKey) }
+        Action { text: qsTr("Change this move…"); enabled: player.is360 && project.moveKey >= 0; onTriggered: root.moveWanted() }
         Line {}
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
         Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: project.addTitle() }

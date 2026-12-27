@@ -18,7 +18,7 @@ namespace {
 constexpr int kFormat = 3;
 constexpr const char* kBlendNames[kBlendCount] = {"none", "dissolve", "black", "white", "wipe"};
 constexpr double kLongestBlend = 10;
-constexpr const char* kEaseNames[kEaseCount] = {"smooth", "linear", "easeIn", "easeOut", "hold"};
+constexpr const char* kEaseNames[kEaseCount] = {"smooth", "linear", "easeIn", "easeOut", "hold", "curve"};
 
 QString tr(const char* text) { return QCoreApplication::translate("Project", text); }
 
@@ -82,6 +82,7 @@ QJsonObject writeSection(const Section& s, const QDir& folder) {
         QJsonObject o = writePose(k.pose);
         o["time"] = k.time;
         o["ease"] = kEaseNames[int(k.ease)];
+        if (k.ease == Ease::Curve) o["curve"] = QJsonArray{k.curve[0], k.curve[1], k.curve[2], k.curve[3]};
         keys.append(o);
     }
     QJsonObject trim{{"start", s.trimStart}};
@@ -116,6 +117,8 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
         Keyframe key{k["time"].toDouble(), readPose(k), Ease::Smooth};
         for (int e = 0; e < kEaseCount; ++e)
             if (k["ease"].toString() == QLatin1String(kEaseNames[e])) key.ease = Ease(e);
+        if (const QJsonArray c = k["curve"].toArray(); key.ease == Ease::Curve && c.size() == 4)
+            key.curve = tidy({c[0].toDouble(), c[1].toDouble(), c[2].toDouble(), c[3].toDouble()});
         s.track.insert(key);
     }
     if (o["follow"].isObject()) s.follow = readFollow(o["follow"].toObject());
@@ -177,6 +180,11 @@ Title readTitle(const QJsonObject& o) {
     return t;
 }
 
+// Versions that only know formats 1 and 2 would quietly turn a drawn curve into a smooth move.
+bool hasCurves(const Section& s) {
+    return std::any_of(s.track.keys.begin(), s.track.keys.end(), [](const Keyframe& k) { return k.ease == Ease::Curve; });
+}
+
 // A clip nobody has set anything on.
 Section untouched(const QString& clip) {
     Section s;
@@ -196,7 +204,7 @@ double shapeAspect(const QString& shape) {
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.sections[0].speed.plain();
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
     int format = kFormat;
     if (single) {

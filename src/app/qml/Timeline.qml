@@ -83,6 +83,17 @@ Rectangle {
     }
     ChangePopup { id: change; y: -height + 40; onAboutToShow: player.pause() }
 
+    // How the view travels between two keyframes: a marker on every move.
+    function editMove(index) {
+        const keys = blocks[current]?.keys ?? []
+        if (index < 0 || index + 1 >= keys.length) return
+        move.index = index
+        const x = view.x + xOf((keys[index] + keys[index + 1]) / 2) - view.contentX
+        move.x = Math.max(8, Math.min(width - move.width - 8, x - move.width / 2))
+        move.open()
+    }
+    MovePopup { id: move; y: -height + 40; onAboutToShow: player.pause() }
+
     // While the start of a section is dragged, the rest of the timeline stays still and only closes up afterwards.
     QtObject {
         id: edges
@@ -257,15 +268,13 @@ Rectangle {
             }
             IconButton { visible: player.is360; enabled: project.keyCount > 0; symbol: "previous"; tip: qsTr("Previous keyframe"); onClicked: project.goToKeyframe(-1) }
             IconButton { visible: player.is360; enabled: project.keyCount > 0; symbol: "next"; tip: qsTr("Next keyframe"); onClicked: project.goToKeyframe(1) }
-            Label { visible: ease.visible && root.width >= 1440; text: qsTr("Move to next"); color: Theme.quiet; font.pixelSize: 13; Layout.leftMargin: 8; Layout.rightMargin: 4 }
-            ComboBox {
-                id: ease
-                visible: player.is360 && project.moveKey >= 0
-                Accessible.name: qsTr("How the view moves to the next keyframe")
-                model: [qsTr("Smooth"), qsTr("Constant speed"), qsTr("Gentle start"), qsTr("Gentle stop"), qsTr("Jump")]
-                currentIndex: project.ease
-                onActivated: index => { project.ease = index; currentIndex = Qt.binding(() => project.ease) }
-                Layout.preferredWidth: 150; Layout.preferredHeight: 32
+            IconButton {
+                visible: player.is360
+                enabled: project.moveKey >= 0
+                symbol: "curve"
+                text: root.width < 1180 ? "" : enabled ? move.nameOf(project.moves[project.moveKey]) : qsTr("Move")
+                tip: qsTr("How the view moves to the next keyframe")
+                onClicked: root.editMove(project.moveKey)
             }
             Item { Layout.fillWidth: true }
             IconButton { symbol: "zoomOut"; tip: qsTr("Show more of the timeline"); enabled: root.scaleX > root.fitScale; onClicked: root.zoomBy(1 / 1.5) }
@@ -529,6 +538,30 @@ Rectangle {
                                     visible: moves.seen.length > 1
                                     x: root.xOf(moves.seen[0] ?? 0); width: ((moves.seen[moves.seen.length - 1] ?? 0) - (moves.seen[0] ?? 0)) * root.scaleX
                                     y: (parent.height - height) / 2; height: 2; color: Theme.quiet; opacity: moves.mine ? 1 : 0.5
+                                }
+                                Repeater {
+                                    model: moves.mine ? project.moves.length : 0
+                                    AbstractButton {
+                                        id: travel
+                                        required property int index
+                                        readonly property var way: project.moves[index] ?? null
+                                        readonly property real from: moves.part.keys[index] ?? 0
+                                        readonly property real to: moves.part.keys[index + 1] ?? 0
+                                        readonly property bool lit: hovered || (move.visible && move.index === index)
+                                        property string label: qsTr("Move from keyframe %1 to %2: %3").arg(index + 1).arg(index + 2).arg(move.nameOf(way))
+                                        visible: from >= moves.from && to < moves.to && (to - from) * root.scaleX >= 56
+                                        x: root.xOf((from + to) / 2) - width / 2; y: (parent.height - height) / 2
+                                        width: 22; height: 22
+                                        Accessible.name: label
+                                        onClicked: root.editMove(index)
+                                        ToolTip.text: label
+                                        ToolTip.visible: hovered && !move.visible
+                                        ToolTip.delay: 500
+                                        background: Rectangle { radius: 11; color: travel.lit ? "white" : Theme.raised; border { width: 1.5; color: Theme.quiet } }
+                                        contentItem: Item {
+                                            CurveShape { anchors.centerIn: parent; width: 11; height: 10; way: travel.way; color: travel.lit ? "#0b1a2b" : Theme.text; thickness: 1.6 }
+                                        }
+                                    }
                                 }
                                 Repeater {
                                     model: moves.part.keys.length

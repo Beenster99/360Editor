@@ -134,6 +134,49 @@ int main(int argc, char** argv) {
     click("Clear trim");
     check(!project.trimmed(), "Clear trim");
 
+    // How the view travels between keyframes: the marker on a move, ready-made ways, and a curve pulled into shape.
+    project.goTo(0.5);
+    QTest::qWaitFor([&] { return std::abs(player.position() - 0.5) < 0.05; }, 3000);
+    click("Add keyframe");
+    project.goTo(2);
+    QTest::qWaitFor([&] { return std::abs(player.position() - 2) < 0.05; }, 3000);
+    player.view()->setYaw(90);
+    check(project.keyCount() == 2 && project.moves().size() == 1, "two keyframes, one move");
+    project.goTo(1);
+    QTest::qWaitFor([&] { return std::abs(player.position() - 1) < 0.05; }, 3000);
+    QTest::qWait(100);
+    const double smoothYaw = player.view()->yaw();
+    const auto move = [&] { return project.moves().value(0).toMap(); };
+    click("Move from keyframe 1 to 2: Smooth");
+    const QRectF room(0, 0, window->width(), window->height());
+    QQuickItem* pull = need("Drag to change how the move starts");
+    check(room.contains(middle(need("Play it"))) && room.contains(middle(need("Jump"))), "the ways to move fit in the window");
+    click("Gentle start");
+    check(move()["ease"].toInt() == int(Ease::EaseIn), "a ready-made way");
+    check(player.view()->yaw() < smoothYaw - 1, "shows at once in the picture");
+    pull = need("Drag to change how the move starts");
+    const QPoint grip = middle(pull);
+    drag(grip, grip - QPoint(0, 50));
+    check(move()["ease"].toInt() == int(Ease::Curve) && move()["curve"].toList()[1].toDouble() > 0.3, "dragging a handle draws a curve");
+    check((middle(need("Drag to change how the move starts")) - (grip - QPoint(0, 50))).manhattanLength() < 5, "the handle stays under the mouse");
+    project.undo();
+    check(move()["ease"].toInt() == int(Ease::EaseIn), "one drag is one undo");
+    click("Overshoot");
+    check(find("Goes a little too far and comes back.") != nullptr, "says what it does");
+    click("Play it");
+    check(player.playing(), "plays the move");
+    player.pause();
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(300);
+    check(!find("Snap") && move()["ease"].toInt() == int(Ease::Curve), "Escape closes it and keeps the change");
+    project.goTo(1);
+    QTest::qWaitFor([&] { return std::abs(player.position() - 1) < 0.05; }, 3000);
+    click("How the view moves to the next keyframe");
+    check(find("Snap") != nullptr, "the button above the timeline opens it too");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(300);
+    while (project.keyCount() > 0) project.undo();  // the steps before are needed further down
+
     // Zooming in keeps the playhead where the person can see it.
     click("Show the timeline in more detail");
     check(startHandle->mapToScene({0, 0}).x() < left - 20, "zooming in stretches the timeline");
