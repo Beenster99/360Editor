@@ -36,6 +36,7 @@ public:
 private:
     void describe();  // the timeline to the exporter
     void showLensAndEffects();
+    void showBlur();
     void showTitles();  // and the gauges, which lie under them
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();

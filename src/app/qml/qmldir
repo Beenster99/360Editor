@@ -29,6 +29,7 @@ GpsPanel 1.0 GpsPanel.qml
 GaugeOverlay 1.0 GaugeOverlay.qml
 SoundPanel 1.0 SoundPanel.qml
 MusicPanel 1.0 MusicPanel.qml
+MotionBlurPanel 1.0 MotionBlurPanel.qml
 SpeedPanel 1.0 SpeedPanel.qml
 CurveShape 1.0 CurveShape.qml
 CurveEditor 1.0 CurveEditor.qml

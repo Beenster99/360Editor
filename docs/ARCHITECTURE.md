@@ -188,6 +188,13 @@ clip from a 360 II has been tried. The other profiles (`Profile.h`) are the make
 light, convert to BT.709, then hold back what is brighter than white. `ClipInfo::filmed` is what the file says (HLG and PQ from
 its colour tags, .osv from the camera's colour mode); the setting `color.profile` overrides it for all sections of a clip.
 
+## Motion blur
+
+The setting `motionBlur` is the part of each frame's time that the shutter is open. `CameraTrack::sweep` says how the view moves in that time, without
+looking past a jump; `FollowCamera::sweep` leaves out the turning that comes from the subject. The `Sweep` travels in the `Layer`, and `view.frag` adds
+up as many moments between its two ends as the move is long in pixels. Only the view moves: all moments show the same picture of the clip.
+Frame time is that of the finished video, so `Session::showBlur` asks the project for its rate.
+
 ## Effects
 
 A section's effects are settings named `effect.…`, from 0 to 1; one that isn't there is off. `Session` turns them into `EffectSettings`,

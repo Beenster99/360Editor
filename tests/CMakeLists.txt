@@ -117,6 +117,13 @@ e360_needs_tracker(test_effects)
 add_test(NAME effects COMMAND test_effects "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(effects PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# What moving the view does to the picture. Needs a display.
+qt_add_executable(test_moves test_moves.cpp)
+target_link_libraries(test_moves PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_moves)
+add_test(NAME moves COMMAND test_moves "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(moves PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
 # Rides from GPS files, lining them up with clips, and the gauges in the preview and an export. Needs a display.
 qt_add_executable(test_gps test_gps.cpp)
 target_link_libraries(test_gps PRIVATE e360_session Qt6::Test)
