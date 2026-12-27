@@ -8,6 +8,7 @@ import "."
 Item {
     id: root
     signal importWanted()
+    signal highlightsWanted()
     property bool roomy: true
     property bool open: roomy
     onRoomyChanged: open = roomy
@@ -114,6 +115,7 @@ Item {
                     text: project.mediaCount > 0 ? qsTr("Import more clips, or drop them here") : qsTr("Import clips, or drop them here")
                 }
             }
+            PushButton { visible: root.open && project.mediaCount > 0; enabled: highlights.ready || highlights.running; text: qsTr("Find highlights…"); onClicked: root.highlightsWanted(); Layout.fillWidth: true; Layout.margins: 8 }
             Item { visible: !root.open; Layout.fillHeight: true }
             ColumnLayout {
                 visible: root.open && light.making

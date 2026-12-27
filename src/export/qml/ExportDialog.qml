@@ -4,36 +4,32 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import "."
 
-// Three states: choosing, exporting, finished. `exporter` holds the settings and does the work.
+// Choosing what to export. `exporter` holds the choices and makes the files, which ExportQueue shows.
 Dialog {
     id: root
     signal helpWanted()
+    signal queueWanted()
+    property bool forEditor: false  // how it opens
+    function openForEditor() { forEditor = true; open() }
     property url file
-    readonly property bool done: exporter.result.toString() !== ""
-    readonly property real room: exporter.freeMegabytes(file)
+    // Worked out again whenever a choice or the queue changes.
+    readonly property var files: { exporter.handoff; exporter.shapes; exporter.size; exporter.rate; exporter.format; exporter.queue; return visible ? exporter.filesFor(file) : [] }
+    readonly property real room: visible ? exporter.freeMegabytes(file) : -1
 
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: 480
+    width: 500
     modal: true
-    closePolicy: exporter.running ? Popup.NoAutoClose : Popup.CloseOnEscape
     padding: 20
     background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 6 }
-    onAboutToShow: { if (!exporter.running) { exporter.clearResult(); exporter.matchProject(); file = exporter.suggestedFile() } }
+    onAboutToShow: { exporter.matchProject(); exporter.handoff = forEditor; forEditor = false; file = exporter.suggestedFile() }
 
     function sizeText(mb) { return mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : Math.max(1, Math.round(mb)) + " MB" }
     function lengthText(s) { return Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0") }
-    function leftText(s) {
-        if (s < 0) return qsTr("Working out how long this will take…")
-        if (s < 60) return qsTr("Less than a minute left")
-        return s < 5400 ? qsTr("About %1 min left").arg(Math.round(s / 60)) : qsTr("About %1 hours left").arg((s / 3600).toFixed(1))
-    }
     function localPath(url) { return decodeURIComponent(url.toString().replace(/^file:\/\/(\/(?=[A-Za-z]:))?/, "")) }
+    function folderOf(url) { return localPath(url).replace(/[\/\\][^\/\\]*$/, "") }
 
-    // Also asked when the window is closed, which would throw the export away.
-    function askToStop() { stopQuestion.open() }
-
-    Shortcut { sequence: "F1"; onActivated: root.helpWanted() }
+    Shortcut { sequence: "F1"; enabled: root.visible; onActivated: root.helpWanted() }
     FileDialog {
         id: saver
         title: qsTr("Save the export as")
@@ -42,28 +38,14 @@ Dialog {
         nameFilters: [exporter.suffix === ".mov" ? qsTr("QuickTime video (*.mov)") : qsTr("MP4 video (*.mp4)")]
         onAccepted: root.file = selectedFile
     }
-    Dialog {
-        id: stopQuestion
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        padding: 20
-        background: Rectangle { color: Theme.raised; border.color: Theme.line; radius: 6 }
-        contentItem: ColumnLayout {
-            spacing: Theme.gap
-            Label { text: qsTr("Stop the export? The unfinished file will be deleted."); color: Theme.text }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                PushButton { text: qsTr("Keep exporting"); onClicked: stopQuestion.close() }
-                PushButton { text: qsTr("Stop"); onClicked: { exporter.cancel(); stopQuestion.close() } }
-            }
-        }
-    }
-    Connections {
-        target: exporter
-        function onRunningChanged() { if (!exporter.running) stopQuestion.close() }
+
+    FolderDialog {
+        id: folderPicker
+        title: qsTr("Choose where to put the folder")
+        onAccepted: root.file = selectedFolder.toString().replace(/\/$/, "") + "/" + root.file.toString().split("/").pop()
     }
 
+    component Name: Label { color: Theme.quiet; Layout.alignment: Qt.AlignTop; Layout.topMargin: 7 }
     component Choice: ComboBox {
         Layout.fillWidth: true
         palette.dark: Theme.quiet
@@ -73,25 +55,48 @@ Dialog {
         palette.light: Theme.line
         palette.midlight: Theme.line
     }
+    component Shape: Tick {
+        required property string shape
+        checked: exporter.shapes.includes(shape)
+        onToggled: { exporter.setShape(shape, checked); checked = Qt.binding(() => exporter.shapes.includes(shape)) }
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+    }
 
     contentItem: ColumnLayout {
         spacing: Theme.gap
-        Label {
-            text: root.done ? qsTr("Export finished") : exporter.running ? qsTr("Exporting") : qsTr("Export video")
-            color: Theme.text
-            font.pixelSize: 18
-            font.bold: true
+        RowLayout {
+            spacing: 8
+            Label { text: qsTr("Export video"); color: Theme.text; font { pixelSize: 18; bold: true } Layout.fillWidth: true }
+            PushButton { text: qsTr("Finished video"); highlighted: !exporter.handoff; onClicked: exporter.handoff = false }
+            PushButton { text: qsTr("For another editor"); highlighted: exporter.handoff; onClicked: exporter.handoff = true }
         }
-
+        Label {
+            visible: exporter.handoff
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.quiet
+            text: qsTr("Makes a folder with a video of each section, your titles and music, and a timeline that DaVinci Resolve and Premiere Pro can import.")
+        }
         GridLayout {
-            visible: !exporter.running && !root.done
             Layout.fillWidth: true
             columns: 2
             columnSpacing: Theme.gap
             rowSpacing: 8
-            Label { text: qsTr("Size"); color: Theme.quiet }
+            Name { visible: !exporter.handoff; text: qsTr("Shapes") }
+            GridLayout {
+                visible: !exporter.handoff
+                columns: 2
+                rowSpacing: 0
+                Layout.fillWidth: true
+                Shape { shape: "16:9"; text: qsTr("16:9 wide") }
+                Shape { shape: "9:16"; text: qsTr("9:16 phone") }
+                Shape { shape: "1:1"; text: qsTr("1:1 square") }
+                Shape { shape: "360"; text: qsTr("360 video"); enabled: exporter.canSphere }
+            }
+            Name { text: qsTr("Size") }
             Choice { Accessible.name: qsTr("Size"); model: exporter.sizes; currentIndex: exporter.size; onActivated: i => exporter.size = i }
-            Label { text: qsTr("Format"); color: Theme.quiet }
+            Name { text: qsTr("Format") }
             Choice {
                 Accessible.name: qsTr("Format")
                 model: exporter.formats
@@ -99,7 +104,7 @@ Dialog {
                 // The file keeps its name and place, but each format has its own ending.
                 onActivated: i => { exporter.format = i; root.file = root.file.toString().replace(/\.(mp4|mov)$/i, "") + exporter.suffix }
             }
-            Label { visible: exporter.hasQuality; text: qsTr("Quality"); color: Theme.quiet }
+            Name { visible: exporter.hasQuality; text: qsTr("Quality") }
             Choice {
                 visible: exporter.hasQuality
                 Accessible.name: qsTr("Quality")
@@ -107,19 +112,39 @@ Dialog {
                 currentIndex: exporter.quality
                 onActivated: i => exporter.quality = i
             }
-            Label { text: qsTr("Frame rate"); color: Theme.quiet }
+            Name { text: qsTr("Frame rate") }
             Choice { Accessible.name: qsTr("Frame rate"); model: exporter.rates; currentIndex: exporter.rate; onActivated: i => exporter.rate = i }
-            Label { text: qsTr("Sound"); color: Theme.quiet }
-            Tick { text: qsTr("Include the clip's sound"); checked: exporter.sound; onToggled: exporter.sound = checked }
-            Label { text: qsTr("Save to"); color: Theme.quiet }
+            Name { text: qsTr("Sound") }
+            Tick { text: qsTr("Include the sound"); checked: exporter.sound; onToggled: exporter.sound = checked }
+            Name { text: qsTr("Save to") }
             RowLayout {
-                Label { text: root.localPath(root.file); color: Theme.text; elide: Text.ElideMiddle; Layout.fillWidth: true }
-                PushButton { text: qsTr("Change"); onClicked: { saver.selectedFile = root.file; saver.open() } }
+                Label { text: root.folderOf(root.file); color: Theme.text; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                PushButton { text: qsTr("Change"); onClicked: { if (exporter.handoff) folderPicker.open(); else { saver.selectedFile = root.file; saver.open() } } }
+            }
+        }
+        // What will be made, by name.
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: made.implicitHeight + 16
+            radius: 6
+            color: Theme.window
+            ColumnLayout {
+                id: made
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                spacing: 4
+                Repeater {
+                    model: root.files
+                    RowLayout {
+                        required property var modelData
+                        spacing: 12
+                        Label { text: parent.modelData.name; color: Theme.text; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                        Label { text: parent.modelData.detail; color: Theme.quiet; font.pixelSize: 12 }
+                    }
+                }
             }
         }
         Label {
             readonly property bool tight: root.room >= 0 && root.room < exporter.megabytes * 1.1
-            visible: !exporter.running && !root.done
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: tight ? Theme.warning : Theme.quiet
@@ -127,34 +152,18 @@ Dialog {
                 : tight ? qsTr("%1 of video needs about %2, but this disk has only %3 free.").arg(root.lengthText(exporter.seconds)).arg(root.sizeText(exporter.megabytes)).arg(root.sizeText(root.room))
                 : qsTr("%1 of video, about %2").arg(root.lengthText(exporter.seconds)).arg(root.sizeText(exporter.megabytes))
         }
-
-        ProgressBar { visible: exporter.running; Layout.fillWidth: true; value: exporter.progress; palette.dark: Theme.accent; palette.midlight: Theme.line }
-        Label {
-            visible: exporter.running
-            color: Theme.text
-            text: Math.floor(exporter.progress * 100) + "% · " + root.leftText(exporter.secondsLeft)
-        }
-        Label { visible: exporter.running && exporter.encoder; color: Theme.quiet; text: qsTr("Encoding with: %1").arg(exporter.encoder) }
-
-        Label { visible: root.done; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.text; text: root.localPath(exporter.result) }
-        Label {
-            visible: text !== "" && !exporter.running
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            color: Theme.warning
-            text: exporter.error || exporter.warning
-        }
-
         RowLayout {
-            Layout.alignment: Qt.AlignRight
-            PushButton { visible: exporter.running; text: qsTr("Stop"); onClicked: root.askToStop() }
+            spacing: 8
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            PushButton { text: qsTr("Cancel"); onClicked: root.close() }
             PushButton {
-                visible: root.done
-                text: qsTr("Open folder")
-                onClicked: Qt.openUrlExternally(exporter.result.toString().replace(/\/[^\/]*$/, ""))
+                text: qsTr("Add to queue")
+                enabled: exporter.ready
+                ToolTip { text: exporter.running ? qsTr("It is made after the others") : qsTr("It waits there until you start the queue"); visible: parent.hovered; delay: 500 }
+                onClicked: { exporter.add(root.file); root.close(); root.queueWanted() }
             }
-            PushButton { visible: !exporter.running; text: root.done ? qsTr("Close") : qsTr("Cancel"); onClicked: root.close() }
-            PushButton { visible: !exporter.running && !root.done; text: qsTr("Export"); enabled: exporter.ready; opacity: enabled ? 1 : 0.4; highlighted: true; palette.dark: Theme.accent; onClicked: exporter.run(root.file) }
+            PushButton { visible: !exporter.running; text: exporter.waiting > 0 ? qsTr("Export all") : qsTr("Export"); enabled: exporter.ready; highlighted: true; onClicked: { exporter.run(root.file); root.close(); root.queueWanted() } }
         }
     }
 }

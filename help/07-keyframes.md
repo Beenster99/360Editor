@@ -79,6 +79,6 @@ A film camera blurs the picture while it turns, which makes quick moves look smo
 
 ## Picture shape
 
-Choose it under the picture: **16:9** to go with ordinary video, **9:16** for phones or **1:1** for a square. The preview takes the same shape.
+Choose it under the picture: **16:9** to go with ordinary video, **9:16** for phones or **1:1** for a square. The preview takes the same shape. One edit can be [exported in several shapes](06-export#several-shapes-from-one-edit), each with its own framing.
 
 Next: [tracking a subject](09-track)

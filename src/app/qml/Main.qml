@@ -26,14 +26,16 @@ ApplicationWindow {
     ProjectDialogs { id: files; onHelpWanted: helpWindow.open("08-projects") }
     property bool leaving: false
     onClosing: close => {
-        if (exporter.running) { close.accepted = false; exportDialog.askToStop(); return }
+        if (exporter.running || exporter.waiting > 0) { close.accepted = false; exportQueue.askToLeave(); return }
         if (leaving || !project.dirty) return
         close.accepted = false
         files.ifSafe(() => { leaving = true; Qt.quit() })
     }
     HelpWindow { id: helpWindow; palette: window.palette }
     EvenColorsDialog { id: evenDialog; onHelpWanted: helpWindow.open("11-colour") }
-    ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export") }
+    HighlightsDialog { id: highlightsDialog; onHelpWanted: helpWindow.open("25-highlights") }
+    ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export"); onQueueWanted: exportQueue.open() }
+    ExportQueue { id: exportQueue; onHelpWanted: helpWindow.open("06-export#the-queue"); onQuitWanted: window.close() }
 
     Shortcut { sequence: "Escape"; enabled: tracker.picking || tracker.running; onActivated: tracker.running ? tracker.stop() : tracker.picking = false }
 
@@ -59,9 +61,12 @@ ApplicationWindow {
                 onSaveWanted: files.save()
                 onSaveAsWanted: files.saveAs()
                 onExportWanted: exportDialog.open()
+                onHandoffWanted: exportDialog.openForEditor()
+                onQueueWanted: exportQueue.open()
                 onMusicWanted: files.addMusic()
                 onChangeWanted: timeline.editNearestCut()
                 onEvenColorsWanted: evenDialog.open()
+                onHighlightsWanted: highlightsDialog.open()
                 onMoveWanted: timeline.editMove(project.moveKey)
                 onHelpWanted: page => window.showHelp(page)
                 onQuitWanted: window.close()
@@ -78,6 +83,13 @@ ApplicationWindow {
                 id: actions
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 spacing: 6
+                IconButton {
+                    visible: exporter.queue.length > 0
+                    symbol: "queue"
+                    text: exporter.running ? Math.floor(exporter.progress * 100) + "%" : exporter.waiting > 0 ? exporter.waiting : ""
+                    tip: qsTr("Show the export queue")
+                    onClicked: exportQueue.open()
+                }
                 IconButton { symbol: "open"; text: qsTr("Open"); tip: qsTr("Open clips or a project"); onClicked: files.open() }
                 IconButton { symbol: "save"; text: qsTr("Save"); tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }
                 IconButton { symbol: "export"; text: qsTr("Export"); tip: qsTr("Make the finished video"); strong: true; enabled: project.sectionCount > 0; onClicked: exportDialog.open() }
@@ -95,7 +107,7 @@ ApplicationWindow {
                 spacing: 0
                 SplitView.fillHeight: true
                 SplitView.minimumHeight: 260
-                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips() }
+                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open() }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true

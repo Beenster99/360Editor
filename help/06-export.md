@@ -1,5 +1,5 @@
 # Exporting a video
-<!-- also: render save video output mp4 codec bitrate share youtube hevc 4k prores -->
+<!-- also: render save video output mp4 codec bitrate share youtube hevc 4k prores queue batch several vertical tall wide shorts reels vr headset spherical equirectangular panorama davinci resolve premiere pro xml timeline handoff hand over edit elsewhere -->
 
 Exporting turns the view you have chosen into an ordinary video that any editor can open. Your original clip is not changed.
 
@@ -7,12 +7,13 @@ Exporting turns the view you have chosen into an ordinary video that any editor 
 2. Choose **Export**, at the top right.
 3. Check the settings, then choose **Export**. Size and frame rate start as they are in your [project settings](08-projects).
 
-The video goes to your Videos folder unless you choose **Change**.
+The video goes to your Videos folder unless you choose **Change**. It is made while you [go on editing](06-export#the-queue).
 
 ![The export window](pictures/export.jpg)
 
 | Setting | What to choose |
 | --- | --- |
+| Shapes | One video for each tick, all from the same edit. [More](06-export#several-shapes-from-one-edit) |
 | Size | **4K** to cut together with other 4K footage. The numbers follow the picture shape. |
 | Format | **H.265** gives smaller files. Choose **H.264** if another program can't open them. The other two are explained below. |
 | Quality | **Best** if you will edit the video again. **Smaller file** for sharing. |
@@ -30,9 +31,55 @@ Your camera records finer steps of colour than ordinary video keeps. Two formats
 
 If you only want to watch or share the video, ordinary **H.265** looks the same.
 
+## Several shapes from one edit
+
+Tick more than one shape to get a wide video and a tall one, for example, from the same edit. Each becomes a file with the shape in its name.
+
+A tall picture shows less at the sides. To check what is left, choose the other shape under the picture and play the video. If something important is cut off, open the **View** tab and use **Framing for 9:16 only**: it moves the picture for that shape and leaves the others as they are. For ordinary video this is in the **Clip** tab, where **Fill the picture, without bars** makes it fill the shape. **Same framing for all sections** copies the framing to the whole timeline. Choose your main shape again when you are done.
+
+## 360 video
+
+Tick **360 video** to make a video in which the viewer looks around, in a headset or on websites such as YouTube. It shows everything the camera saw.
+
+- It faces the way your view points at the start of each section. Later camera moves are left out, because a scene that turns by itself makes people ill.
+- Steadying, colours, transitions, music and titles are kept. Titles and ordinary video hang in front of the viewer like a screen. The effects that work from the edges or blur the picture are left out.
+- Choose **8K** or **5.7K** with **H.265**. A viewer sees only a small part at a time, so a small size looks soft. **H.264** goes no further than 4K.
+- The file says that it is a 360 video, so players and websites should recognise it. YouTube needs some time after the upload before you can look around.
+
+## For another editor
+
+To finish a film in DaVinci Resolve or Premiere Pro, choose **For another editor** at the top of the export window, or **Export for another editor** in the **File** menu. It makes a folder with:
+
+- a video of each section, numbered in the order of the timeline, with your view, colours, effects, speed and volume in it
+- your titles as see-through pictures, and your music as sound files
+- a timeline, a file that ends in **timeline.xml**, that puts them all in their places
+
+**In DaVinci Resolve**, choose **File**, **Import**, **Timeline**, and then the timeline file. **In Premiere Pro**, choose **File**, **Import**. Keep the folder where it is afterwards, because the other editor reads the videos from it.
+
+- Each video has up to a second more at both ends than your edit uses, so that you can still move a cut. There is no more where the clip itself ends, beside a fade through black or white, or in a section that changes speed on the way.
+- A dissolve stays a dissolve that you can change. A wipe becomes a dissolve. Where a clip has too little left beyond the cut the dissolve gets shorter, and the queue tells you.
+- Titles can be moved and trimmed, but their words can't be changed there. Do that here first.
+- For the format, **ProRes 422 HQ** keeps the most and is quick to edit. If the other editor can't open the videos, try **H.264**.
+
+## The queue
+
+Every export joins a queue, and they are made one after the other. **Export** starts straight away. **Add to queue** only lines a video up, so that you can add more, even from other projects, and start them together, for example overnight. The computer stays awake until the queue is done.
+
+Close the window and go on editing if you like. Each video is made the way your edit was when you added it, and later changes don't affect it. The number beside **Open** shows how far it is: click it to see the queue again, or choose **Export queue** in the **File** menu.
+
+| Button | What it does |
+| --- | --- |
+| **Start** | Makes everything that waits |
+| **Stop** | Stops the one being made, and holds the others |
+| The cross | Takes a video out. If it is being made, the queue goes on with the next |
+| **Try again** | Makes one that failed or was stopped |
+| **Clear finished** | Tidies the list. Your files stay where they are |
+
+If one fails, the queue goes on with the next. Closing the program empties the queue, and it asks first.
+
 ## While it runs
 
-The window shows how much is left and what is doing the encoding. If it says **Windows, without the graphics card**, the export is much slower: update your graphics driver.
+The queue shows how much is left and what is doing the encoding. If it says **Windows, without the graphics card**, the export is much slower: update your graphics driver. Playing 8K footage at the same time slows an export down.
 
 **Stop** deletes the unfinished file. A file that ends in .part is an export that was cut short, for example by a power cut. You can delete it.
 

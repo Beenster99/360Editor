@@ -99,6 +99,7 @@ Rectangle {
                     PushButton { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
                     ReadyMovesPanel { Layout.fillWidth: true; Layout.topMargin: 4 }
                     MotionBlurPanel { Layout.fillWidth: true; Layout.topMargin: 4 }
+                    FramingPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
                 Page { page: "music"; MusicPanel { Layout.fillWidth: true } }
@@ -115,6 +116,7 @@ Rectangle {
                 Page {
                     page: "clip"
                     SpeedPanel { Layout.fillWidth: true }
+                    FramingPanel { visible: !player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
                     ClipPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
                     LightPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
                     JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }

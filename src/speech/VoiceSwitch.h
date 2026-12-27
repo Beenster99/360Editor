@@ -67,6 +67,7 @@ public:
         std::vector<Aim> views;       // for silences, at least one
     };
     Plan plan() const;
+    static std::optional<Aim> speakerOf(const Section& s);  // the same for any section
 
 signals:
     void changed();
