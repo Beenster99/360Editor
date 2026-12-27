@@ -41,6 +41,7 @@ private:
     void describe();  // the timeline to the exporter
     void showLensAndEffects();
     void showTitles();
+    void showBlur();
     void showMix();  // the neighbouring section's picture, while one turns into the other
     ExportPart part(SectionJob job, const QString& shape);
 

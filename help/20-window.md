@@ -55,7 +55,7 @@ They belong to the section under the playhead, or to the clip you are looking at
 
 | Tab | What is there |
 | --- | --- |
-| **View** | [Where the camera looks](02-look-around), ready-made views, and [framing for one shape](06-export#several-shapes-from-one-edit) |
+| **View** | [Where the camera looks](02-look-around), ready-made views, [framing for one shape](06-export#several-shapes-from-one-edit) and [motion blur](07-keyframes#motion-blur) |
 | **Track** | [Following a subject](09-track), [turning to you when you speak](17-speech) and [suggested moves](18-suggest) |
 | **Steady** | [Shake and horizon](05-stabilise) |
 | **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |

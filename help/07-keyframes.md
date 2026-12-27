@@ -1,5 +1,5 @@
 # Moving the camera with keyframes
-<!-- also: animate animation camera move ease easing curve pan reframe aspect ratio vertical portrait -->
+<!-- also: motion blur shutter animate animation camera move ease easing curve pan reframe aspect ratio vertical portrait -->
 
 A keyframe remembers where the view points at one moment. Between two keyframes the view travels from one to the other by itself.
 
@@ -40,6 +40,15 @@ To make your own, drag the two round handles on the curve. Time runs to the righ
 **Play it** plays the move. **Use for every move** gives all the moves of this clip the same curve. If the marker is missing, zoom in: it hides when two keyframes are very close.
 
 The view always turns the short way round. To turn further than half a circle, add a keyframe on the way.
+
+## Motion blur
+
+A film camera blurs the picture while it turns, which makes quick moves look smooth. 360 footage has no such blur, because the camera itself did not turn. Add it with **Blur while the view moves**, at the bottom of the **View** tab.
+
+- 50% looks like a film camera. More gives longer streaks, 0% turns it off.
+- Only the moves you make are blurred. A view that stands still stays sharp, and so does a cut made with **Jump**.
+- While the view [follows a subject](09-track), its turning adds no blur, so the subject stays sharp. After **Turn into keyframes** it is a move like any other.
+- Each section of the timeline has its own.
 
 ## Ready-made views
 

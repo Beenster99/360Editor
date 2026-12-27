@@ -261,10 +261,16 @@ struct PartReader {
     void show(double t, double limit, SoundMixer& mixer, const std::atomic<bool>& cancel) {
         while (!cancel && (!now || (next && next->time <= t + 0.4 / info->fps && next->time < limit - 0.25 / info->fps))) advance(mixer);
     }
-    Layer layer(double t) const {
+    // `frame` is how long one frame of the export lasts.
+    Layer layer(double t, double frame) const {
+        std::optional<Sweep> sweep;
+        if (part.sweep && part.shutter > 0) {
+            const double w = pace.watched(t), half = part.shutter * frame / 2;
+            sweep = part.sweep(t, pace.clip(w - half), pace.clip(w + half));
+        }
         // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
         return {info, *now, part.camera ? part.camera(t) : CameraPose{},
-                part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation, part.join, part.look, part.effects, part.framing};
+                part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation, part.join, part.look, part.effects, part.framing, sweep};
     }
 
 private:
@@ -417,8 +423,8 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             }
             // The last picture has had its time. A clip's stated length also covers its sound, which often runs on.
             if (own->ended && t > own->now->time + 0.75 / info.fps) break;
-            const Layer mine = own->layer(t);
-            const std::optional<Layer> other = neighbour ? std::optional(neighbour->layer(at)) : std::nullopt;
+            const Layer mine = own->layer(t, 1 / fps);
+            const std::optional<Layer> other = neighbour ? std::optional(neighbour->layer(at, 1 / fps)) : std::nullopt;
             if (!renderer->draw(mine, other ? &*other : nullptr, mix.other > 0 && !other ? Mix{} : mix, s.overlays ? s.overlays(double(result.frames) / fps, {s.width, s.height}) : std::vector<Overlay>{}, picture, result.error)) return;
             if (!encoder->picture(std::move(picture))) return encoderFailed();
             progress(++result.frames, std::max(all, result.frames), result.encoder);

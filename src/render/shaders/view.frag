@@ -16,6 +16,8 @@ layout(std140, binding = 1) uniform View {
     ivec4 mode;               // x: 0 flat, 1 fisheye pair, 2 equirect, 3 the strip JoinFinder reads
                               // y: 1 when lens 1 has its own textures; z: 1 to use `join`; w: the lens that faces +y
     vec4 join[128];           // JoinFix::step
+    mat4 endToBody;           // motion blur: viewToBody when the shutter closes; viewToBody is when it opens
+    vec4 end;                 // frame.x and frame.z when it closes; z: how many moments to add up, 0 for a sharp picture
 };
 layout(binding = 2) uniform sampler2D luma0;
 layout(binding = 3) uniform sampler2D chroma0;
@@ -60,64 +62,38 @@ vec3 evened(vec3 c, vec3 gain) {
     return c * mix(gain, max(gain, vec3(1.0)), smoothstep(0.88, 0.99, top));
 }
 
-float shownPart = 1.0;  // 0 outside the ball when frame.z is above 1
+// How far inside the ball the ray passes when `wide` is above 1; it misses it below 0.
+float insideBall(vec2 p, float wide) {
+    float along = wide * (wide + 1.0) / length(vec3(p.x, wide + 1.0, p.y));
+    return along * along - (wide * wide - 1.0);
+}
 
-vec3 viewRay() {
-    if (frame.z < 0.0) {
-        vec2 a = ndc * vec2(PI, 0.5 * PI);
-        return vec3(sin(a.x) * cos(a.y), cos(a.x) * cos(a.y), sin(a.y));
-    }
-    vec2 p = vec2(ndc.x * frame.y, ndc.y) * frame.x;
-    // Rectilinear keeps lines straight; stereographic copes with very wide views. frame.z mixes them.
+// The whole scene as a panorama, for frame.z below 0.
+vec3 sphereRay() {
+    vec2 a = ndc * vec2(PI, 0.5 * PI);
+    return vec3(sin(a.x) * cos(a.y), cos(a.x) * cos(a.y), sin(a.y));
+}
+
+vec3 viewRay(vec2 p, float wide) {
+    // Rectilinear keeps lines straight; stereographic copes with very wide views. `wide` mixes them.
     vec3 straight = normalize(vec3(p.x, 1.0, p.y));
-    if (frame.z <= 0.0) return straight;
-    if (frame.z > 1.0) {
-        // The eye has backed out of the sphere, by frame.z - 1 radii, and looks through it at the far side.
-        float eye = frame.z;
-        vec3 ray = normalize(vec3(p.x, eye + 1.0, p.y));
-        float along = eye * ray.y, inside = along * along - (eye * eye - 1.0);
-        shownPart = clamp(inside / max(fwidth(inside), 1e-6), 0.0, 1.0);
-        return (along + sqrt(max(inside, 0.0))) * ray - vec3(0.0, eye, 0.0);
+    if (wide <= 0.0) return straight;
+    if (wide > 1.0) {
+        // The eye has backed out of the sphere, by wide - 1 radii, and looks through it at the far side.
+        vec3 ray = normalize(vec3(p.x, wide + 1.0, p.y));
+        return (wide * ray.y + sqrt(max(insideBall(p, wide), 0.0))) * ray - vec3(0.0, wide, 0.0);
     }
     float r = length(p);
-    float theta = mix(atan(r), 2.0 * atan(r * 0.5), frame.z);
+    float theta = mix(atan(r), 2.0 * atan(r * 0.5), wide);
     vec2 dir = r > 1e-7 ? p / r : vec2(0.0);
     return vec3(dir.x * sin(theta), cos(theta), dir.y * sin(theta));
 }
 
-void main() {
-    if (mode.x == 0) {
-        vec2 at = ndc;
-        if (frame.z < 0.0) {
-            vec3 ray = viewRay();
-            if (ray.y < 0.01) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-            at = ray.xz / (ray.y * vec2(frame.x * frame.y, frame.x));
-            if (abs(at.x) > 1.0 || abs(at.y) > 1.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-        }
-        vec2 p = at * flatMap.xy + lensFocalCentre[0].zw;
-        if (abs(p.x) > 1.0 || abs(p.y) > 1.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-        // Undo the clockwise turn the player applies.
-        int q = int(flatMap.z + 0.5);
-        if (q == 1) p = vec2(-p.y, p.x); else if (q == 2) p = -p; else if (q == 3) p = vec2(p.y, -p.x);
-        outColor = vec4(looked(fetch0(vec2(p.x, -p.y) * 0.5 + 0.5)), 1.0);
-        return;
-    }
-    if (mode.x == 3) {
-        // The front lens on the left, the rear one on the right. Averaged across, as the strip is narrow.
-        int side = ndc.x < 0.0 ? 0 : 1;
-        vec3 sum = vec3(0.0);
-        for (int i = 0; i < 8; ++i) {
-            float x = fract(ndc.x + 1.0) + ((float(i) + 0.5) / 8.0 - 0.5) / 512.0;
-            sum += sampleLens(side == 0 ? mode.w : 1 - mode.w, fromJoin(vec2(2.0 * PI * x, ndc.y * frame.w)));
-        }
-        outColor = vec4(sum / 8.0, 1.0);
-        return;
-    }
-    vec3 body = mat3(viewToBody) * viewRay();
+// What lies in a direction, with the clip's look.
+vec3 scene(vec3 body) {
     if (mode.x == 2) {
         vec2 uv = vec2(atan(body.x, body.y) / (2.0 * PI) + 0.5, acos(clamp(body.z, -1.0, 1.0)) / PI);
-        outColor = vec4(looked(fetch0(uv)) * shownPart, 1.0);
-        return;
+        return looked(fetch0(uv));
     }
     // Each lens is trusted more the closer the direction is to its own axis.
     float t0 = lensTheta(0, body), t1 = lensTheta(1, body);
@@ -141,5 +117,59 @@ void main() {
     vec3 c = vec3(0.0);
     if (w1 < 1.0) c += (1.0 - w1) * evened(sampleLens(0, ray[0]), gain[0]);
     if (w1 > 0.0) c += w1 * evened(sampleLens(1, ray[1]), gain[1]);
-    outColor = vec4(looked(clamp(c, 0.0, 1.0)) * shownPart, 1.0);
+    return looked(clamp(c, 0.0, 1.0));
+}
+
+void main() {
+    if (mode.x == 0) {
+        vec2 at = ndc;
+        if (frame.z < 0.0) {
+            vec3 ray = sphereRay();
+            if (ray.y < 0.01) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+            at = ray.xz / (ray.y * vec2(frame.x * frame.y, frame.x));
+            if (abs(at.x) > 1.0 || abs(at.y) > 1.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        }
+        vec2 p = at * flatMap.xy + lensFocalCentre[0].zw;
+        if (abs(p.x) > 1.0 || abs(p.y) > 1.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        // Undo the clockwise turn the player applies.
+        int q = int(flatMap.z + 0.5);
+        if (q == 1) p = vec2(-p.y, p.x); else if (q == 2) p = -p; else if (q == 3) p = vec2(p.y, -p.x);
+        outColor = vec4(looked(fetch0(vec2(p.x, -p.y) * 0.5 + 0.5)), 1.0);
+        return;
+    }
+    if (mode.x == 3) {
+        // The front lens on the left, the rear one on the right. Averaged across, as the strip is narrow.
+        int side = ndc.x < 0.0 ? 0 : 1;
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < 8; ++i) {
+            float x = fract(ndc.x + 1.0) + ((float(i) + 0.5) / 8.0 - 0.5) / 512.0;
+            sum += sampleLens(side == 0 ? mode.w : 1 - mode.w, fromJoin(vec2(2.0 * PI * x, ndc.y * frame.w)));
+        }
+        outColor = vec4(sum / 8.0, 1.0);
+        return;
+    }
+    if (frame.z < 0.0) {
+        outColor = vec4(scene(mat3(viewToBody) * sphereRay()), 1.0);
+        return;
+    }
+    vec2 p = vec2(ndc.x * frame.y, ndc.y);
+    // The edge of the ball is softened over a pixel. Worked out here, as it can't be inside the loop.
+    float inside = insideBall(p * frame.x, frame.z), pixel = max(fwidth(inside), 1e-6);
+    int moments = int(end.z + 0.5);
+    if (moments < 2) {
+        float shownPart = frame.z > 1.0 ? clamp(inside / pixel, 0.0, 1.0) : 1.0;
+        outColor = vec4(scene(mat3(viewToBody) * viewRay(p * frame.x, frame.z)) * shownPart, 1.0);
+        return;
+    }
+    // Light adds up while the shutter is open. Squaring comes close enough to turning colours into light.
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < moments; ++i) {
+        float at = (float(i) + 0.5) / float(moments);
+        float tall = mix(frame.x, end.x, at), wide = mix(frame.z, end.y, at);
+        vec3 ray = viewRay(p * tall, wide);
+        vec3 c = scene(normalize(mix(mat3(viewToBody) * ray, mat3(endToBody) * ray, at)));
+        if (wide > 1.0) c *= clamp(insideBall(p * tall, wide) / pixel, 0.0, 1.0);
+        sum += c * c;
+    }
+    outColor = vec4(sqrt(sum / float(moments)), 1.0);
 }

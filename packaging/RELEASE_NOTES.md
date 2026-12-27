@@ -7,6 +7,7 @@
 - Export queue: line up several videos, from one project or many, and go on editing while they are made
 - Export 16:9, 9:16 and 1:1 from one edit at once, and adjust the framing for one shape without changing the others
 - Export a 360 video, up to 8K, for headsets and for websites such as YouTube
+- Motion blur for view moves: quick turns look as smooth as from a film camera. It is in the **View** tab, for each section
 - A much larger help, with pictures: a first video step by step, every button explained, short answers to "how do I…?", what to do when something goes wrong, all keys, and a list of words. Find a topic in the contents or by searching with everyday words, and go back to where you were
 - **Help with this**, below the settings, opens the page about what you are doing
 - Suggest camera moves: the app looks all the way round your clip for riders, people and animals, and turns the view to them in between looking ahead. The result is ordinary keyframes. It runs on your own computer

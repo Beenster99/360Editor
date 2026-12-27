@@ -44,6 +44,8 @@ struct CameraTrack {
     bool operator==(const CameraTrack&) const = default;
 
     CameraPose at(double time) const;
+    // How the view moves between two times either side of `time`. A jump is a cut: nothing from beyond it counts.
+    Sweep sweep(double time, double from, double to) const;
     // The keyframe nearest to `time` and no further than `within` seconds, or -1.
     int find(double time, double within) const;
     // The last keyframe at or before `time`, or -1.
@@ -56,6 +58,9 @@ struct CameraTrack {
 
 // What export needs: the camera at any time in the clip.
 using CameraFunction = std::function<CameraPose(double)>;
+
+// And for motion blur: `time`, and when the shutter opens and closes.
+using SweepFunction = std::function<Sweep(double, double, double)>;
 
 enum class ViewPreset { Linear, Dewarp, UltraWide, TinyPlanet, CrystalBall };
 inline constexpr int kPresetCount = 5;

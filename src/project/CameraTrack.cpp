@@ -130,6 +130,16 @@ CameraPose CameraTrack::at(double time) const {
     return p;
 }
 
+Sweep CameraTrack::sweep(double time, double from, double to) const {
+    for (size_t i = 0; i + 1 < keys.size(); ++i) {
+        if (keys[i].ease != Ease::Hold) continue;
+        const double jump = keys[i + 1].time;
+        if (jump <= time) from = std::max(from, jump);
+        else to = std::min(to, std::nextafter(jump, time));
+    }
+    return {at(from), at(to)};
+}
+
 CameraPose presetPose(ViewPreset preset, const CameraPose& from, double aspect) {
     CameraPose p;
     p.yaw = from.yaw;

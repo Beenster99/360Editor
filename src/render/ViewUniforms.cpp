@@ -177,6 +177,42 @@ ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const Ca
     return u;
 }
 
+void addSweep(ViewUniforms& u, const Sweep& camera, int outWidth, int outHeight, const Rotation& bodyFromView, const Framing& framing) {
+    const Sweep sweep{framed(camera.open, framing), framed(camera.close, framing)};
+    if (u.mode[0] == 0 || sweep.open == sweep.close || outWidth < 1 || outHeight < 1) return;
+    const Rotation open = multiply(bodyFromView, poseMatrix(sweep.open)), close = multiply(bodyFromView, poseMatrix(sweep.close));
+    const auto turned = [](const Rotation& m, const std::array<double, 3>& v) {
+        std::array<double, 3> d{};
+        for (size_t i = 0; i < 3; ++i) d[i] = m[i * 3] * v[0] + m[i * 3 + 1] * v[1] + m[i * 3 + 2] * v[2];
+        return d;
+    };
+    const auto angle = [](const std::array<double, 3>& a, const std::array<double, 3>& b) {
+        const double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+        return 2 * std::asin(std::min(1.0, std::sqrt(x * x + y * y + z * z) / 2));
+    };
+    // How far things move across the picture, in pixels, at a few places.
+    const double aspect = double(outWidth) / outHeight;
+    double pixels = 0, widest = 0;
+    for (const double y : {-1.0, 0.0, 1.0})
+        for (const double x : {-1.0, 0.0, 1.0}) {
+            const auto a = viewRay(sweep.open, aspect, x, y), b = viewRay(sweep.close, aspect, x, y);
+            const auto next = viewRay(sweep.open, aspect, x + (x > 0 ? -2.0 : 2.0) / outWidth, y);
+            if (!a || !b || !next) continue;
+            const double moved = angle(turned(open, *a), turned(close, *b));
+            widest = std::max(widest, moved);
+            pixels = std::max(pixels, moved / std::max(angle(*a, *next), 1e-6));
+        }
+    // Half round in one picture has no direction any more.
+    if (pixels < 1 || widest > 2.5) return;
+    put(u.viewToBody, open);
+    put(u.endToBody, close);
+    u.frame[0] = float(halfHeight(sweep.open));
+    u.frame[2] = float(sweep.open.wide);
+    u.end[0] = float(halfHeight(sweep.close));
+    u.end[1] = float(sweep.close.wide);
+    u.end[2] = float(std::clamp(std::ceil(pixels / 2) + 1, 2.0, 64.0));
+}
+
 double joinReach(const ClipInfo& clip) {
     if (clip.projection != Projection::DualFisheye || !clip.sphere) return 0;
     const double edge = std::min(clip.sphere->lens[0].maxTheta, clip.sphere->lens[1].maxTheta) - 90.5 * kDeg;

@@ -29,6 +29,9 @@ EffectSettings onSphere(EffectSettings s) {
     return s;
 }
 
+// How much of a frame's time the shutter is open.
+double shutterOf(const QVariantMap& settings) { return std::clamp(settings.value("motionBlur").toDouble(), 0.0, 1.0); }
+
 }  // namespace
 
 Framing framingOf(const QVariantMap& settings, const QString& shape) {
@@ -52,10 +55,13 @@ Session::Session() {
     connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
     for (auto signal : {&Project::changed, &Project::placeChanged}) connect(&project, signal, this, &Session::showTitles);
     connect(&player, &Player::presented, this, &Session::showTitles);
+    connect(&player, &Player::positionChanged, this, &Session::showBlur);
+    connect(&project, &Project::changed, this, &Session::showBlur);
     connect(&player, &Player::playingChanged, this, &Session::showTitles);
     connect(&player, &Player::viewChanged, this, [this] {
         if (SphereView* view = player.view())
             for (auto signal : {&QQuickItem::widthChanged, &QQuickItem::heightChanged}) connect(view, signal, this, &Session::showTitles);
+        if (SphereView* view = player.view()) connect(view, &SphereView::poseChanged, this, &Session::showBlur);
     });
     connect(&project, &Project::changed, this, [this] { player.setMusic(project.soundBed()); });
     exporter.setMusic([this](std::string& warning) {
@@ -107,6 +113,12 @@ void Session::showTitles() {
     view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title()));
 }
 
+void Session::showBlur() {
+    SphereView* view = player.view();
+    if (!view || (view->shown() && view->shown()->clip != player.clip())) return;
+    view->setSweep(project.sweepNow(shutterOf(project.here().settings)));
+}
+
 void Session::showMix() {
     SphereView* view = player.view();
     if (!view) return;
@@ -122,7 +134,12 @@ void Session::showMix() {
     const double now = own.watched(player.position());
     const double t = pace.clip(neighbour < project.sectionIndex() ? pace.watched(p.end) + now - project.trimStart() : p.start + now - own.watched(project.trimEnd()));
     const FrameSet& frames = player.beside()->frames;
-    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects, p.framing});
+    std::optional<Sweep> sweep;
+    if (p.shutter > 0 && project.outputFps() > 0) {
+        const double w = pace.watched(t), half = p.shutter / project.outputFps() / 2;
+        sweep = p.sweep(t, pace.clip(w - half), pace.clip(w + half));
+    }
+    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects, p.framing, sweep});
 }
 
 ExportPart Session::part(SectionJob job, const QString& shape) {
@@ -130,6 +147,8 @@ ExportPart Session::part(SectionJob job, const QString& shape) {
     p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // never the small preview file
     p.reader.sphere.swapLenses = job.section.lensSwapped;
     p.camera = std::move(job.camera);
+    p.sweep = std::move(job.sweep);
+    p.shutter = shutterOf(job.section.settings);
     p.stabilizer = std::move(job.stabilizer);
     p.stabilize = job.section.stabilize;
     p.join = joinOf(job.section.settings);
@@ -138,6 +157,7 @@ ExportPart Session::part(SectionJob job, const QString& shape) {
     if (shape == kSphere) {
         // It faces the way the section's view begins, and stays so: a scene that turns by itself makes people in a headset ill.
         p.camera = [pan = p.camera(job.section.trimStart).yaw](double) { return CameraPose{pan, 0, 0, 90, kWholeSphere}; };
+        p.sweep = {};  // so there is no motion blur either
         p.effects = onSphere(p.effects);
     } else p.framing = framingOf(job.section.settings, shape);
     p.speed = job.section.speed;
