@@ -14,7 +14,7 @@ public:
     virtual bool write(const QString& name, const QString& value) = 0;  // an empty value removes it
 };
 
-// Forgets everything when the program ends. For tests, and for systems without a vault we know.
+// Forgets everything when the program ends. For tests.
 class ShortMemory : public KeyStore {
 public:
     QString read(const QString& name) const override;
@@ -24,6 +24,6 @@ private:
     std::map<QString, QString> m_values;
 };
 
-std::unique_ptr<KeyStore> systemKeys();
+std::unique_ptr<KeyStore> systemKeys();  // those of src/keys
 
 }  // namespace e360

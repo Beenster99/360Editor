@@ -35,7 +35,7 @@ For a backup, copy the project together with its clips, music, GPS recordings an
 
 ## Your privacy
 
-Editing happens on your own computer: playing, tracking, listening for speech, writing down what is said, suggesting moves and exporting. No footage or sound is sent anywhere. 360Editor works without an internet connection. It goes online for two things, and only when you ask: to download the [speech reader](25-transcript), once, and for [help from AI](27-ai), which sends small still pictures and text to the service you connected.
+Editing happens on your own computer: playing, tracking, listening for speech, writing down what is said, suggesting moves and exporting. 360Editor works without an internet connection. It goes online for three things only, and only when you ask: to download the [speech reader](25-transcript), once, to [upload to your YouTube channel](27-upload), and for [help from AI](27-ai), which sends small still pictures and text to the service you connected. Apart from that and what you upload, no footage or sound is sent anywhere.
 
 ## Who made the parts
 

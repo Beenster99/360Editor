@@ -22,14 +22,15 @@ bool write(const std::filesystem::path& file, const QByteArray& bytes) {
 
 }  // namespace
 
-Publisher::Publisher(Project* project, Exporter* exporter, ThumbnailMaker* thumbnail, Transcript* transcript, QObject* parent)
-    : QObject(parent), m_project(project), m_exporter(exporter), m_thumbnail(thumbnail), m_transcript(transcript) {
+Publisher::Publisher(Project* project, Exporter* exporter, ThumbnailMaker* thumbnail, Transcript* transcript, Uploader* uploader, QObject* parent)
+    : QObject(parent), m_project(project), m_exporter(exporter), m_thumbnail(thumbnail), m_transcript(transcript), m_uploader(uploader) {
 #ifndef Q_OS_WIN
     m_surface = std::make_shared<QOffscreenSurface>();
     m_surface->create();
 #endif
     connect(project, &Project::changed, this, &Publisher::changed);
     connect(transcript, &Transcript::changed, this, &Publisher::changed);
+    connect(exporter, &Exporter::finished, this, [this](bool ok) { if (ok) m_uploader->videoMade(m_exporter->result().toLocalFile()); });
 }
 
 void Publisher::edit(const char* name, QString Publish::*what, const QString& v) {
@@ -135,6 +136,26 @@ QUrl Publisher::makeFolder() {
             return r;
         };
     });
+}
+
+QUrl Publisher::upload(const QString& privacy, const QDateTime& publishAt, bool forChildren) {
+    const QUrl folder = makeFolder();
+    if (folder.isEmpty()) return {};
+    const QString in = folder.toLocalFile() + '/';
+    Upload u;
+    u.state = Upload::State::Making;
+    u.video = in + fileNameOf(title()) + m_exporter->suffix();
+    if (hasThumbnail()) u.thumbnail = in + "thumbnail.jpg";
+    if (hasCaptions()) u.captions = in + "captions.srt";
+    u.title = title().trimmed();
+    u.description = wholeDescription();
+    u.tags = tagList(tags());
+    u.playlist = playlist().trimmed();
+    u.privacy = privacy;
+    u.publishAt = publishAt;
+    u.forChildren = forChildren;
+    m_uploader->add(u);
+    return folder;
 }
 
 }  // namespace e360

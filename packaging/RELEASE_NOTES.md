@@ -4,10 +4,13 @@
 
 **New**
 
+- Clean up the sound of a clip: take out wind and keep voices and the engine, or keep only voices. In the **Sound** tab. It runs on your own computer
+- Take the noise out of clips filmed in poor light. In the **Effects** tab
 - Transcript: the app writes down what is said in your clips, in English. Click a word to go there, choose words and cut them from the video, and correct what it misheard. It runs on your own computer, after a one-time download of 661 MB
 - Captions made from the transcript. They follow every edit, in the look you choose, and can be saved as an .srt subtitle file for YouTube
 - Make a thumbnail for YouTube: choose a moment, or one that the app suggests, turn the 360 view to its best angle, add bold words and stronger colours, and save it at 3840 × 2160. Keep your looks as a style for the next video
 - Publish to YouTube: write the title, description, tags and chapters, start from your own templates, and see what YouTube would refuse before you upload. You get a folder with the video, thumbnail, captions and details
+- Upload to YouTube from the app: private, unlisted, public or on a day you choose, with the thumbnail, captions and playlist. An upload that breaks off carries on where it was, even after you turn the computer off. You need a free key of your own from Google; the help shows how to make it
 - Chapters: name the parts of your video on the timeline. They go into the YouTube description by themselves
 - Export for YouTube with one click: the size, format and quality that YouTube asks for. The app remembers it for your next video
 - Help from AI, if you want it, with a Claude account of your own: say what the video should be and get an ordinary edit, or three to compare; search your clips in words; and have titles, a description, tags and chapters written for the Publish screen. You see the price before you ask, and only small still pictures and text are sent. Everything else works without it. It is in the new **AI** menu
@@ -29,6 +32,7 @@
 - Suggest camera moves: the app looks all the way round your clip for riders, people and animals, and turns the view to them in between looking ahead. The result is ordinary keyframes. It runs on your own computer
 - Turn to me when I speak: finds your voice in the clip, also in wind and engine noise, turns the view to you and sweeps back to the road, or to other views you choose, when you stop. The result is ordinary keyframes
 - Find highlights: the app looks and listens through your clips for bends, riders, people, animals, speech, sudden sounds and new scenery, and picks the best moments. Keep the ones you like and put them on the timeline in one go. It runs on your own computer
+- Cut to the beat: the app hears the beat of your music and marks it on the timeline. Move all cuts to the beat or the bar, make every section equally long, or put keyframes on the beat, each in one click. What you drag holds on to the beat too. It runs on your own computer
 - Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
 - HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
 

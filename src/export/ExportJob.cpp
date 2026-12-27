@@ -164,16 +164,22 @@ public:
         int64_t to = 0;               // and here it has to be silent again
         int64_t reached = 0;
         SectionSound sound;
+        std::unique_ptr<SoundCleaner> cleaner;  // when its sound is cleaned up
         std::optional<SoundPacer> pacer;  // when it doesn't play at its own speed
         bool fresh = true;
         int64_t missing() const { return std::max<int64_t>(0, to - reached); }
     };
 
     void add(Line& line, const DecodeAhead::Item& item) {
-        if ((item.sound.empty() && !line.pacer) || line.to <= 0) return;
+        if ((item.sound.empty() && !line.pacer && !line.cleaner) || line.to <= 0) return;
         constexpr int64_t kSlack = ClipReader::kAudioRate / 50;  // rounding in the file's time stamps, not a gap
         std::vector<int16_t> samples = item.sound;
         double time = item.soundTime;
+        if (line.cleaner) {
+            line.cleaner->push(samples, time);
+            if (!item.frame) line.cleaner->finish();
+            samples = line.cleaner->take(time, item.frame ? 0.3 : 0);
+        }
         if (line.pacer) samples = line.pacer->pace(std::move(samples), time, !item.frame);
         if (samples.empty()) return;
         line.sound.shape(samples, time);
@@ -244,6 +250,7 @@ struct PartReader {
         line.start = watched;
         line.at = at;
         line.to = to;
+        if (part.clean.any()) line.cleaner = std::make_unique<SoundCleaner>(part.clean);
         if (!pace.plain()) line.pacer.emplace(pace);
         line.sound = {start, watchedEnd, part.in, part.out, part.volume};
         mixer.add(line, first);

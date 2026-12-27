@@ -43,7 +43,9 @@ ApplicationWindow {
         onAiWanted: inspector.openAi("write")
         onChapterWanted: index => timeline.editChapter(index)
         onQueueWanted: exportQueue.open()
+        onUploadWanted: uploadDialog.offer()
     }
+    UploadDialog { id: uploadDialog; onHelpWanted: page => helpWindow.open(page); onStarted: publishDialog.close() }
     PhotoDialog { id: photoDialog; onHelpWanted: helpWindow.open("25-photos") }
     HighlightsDialog { id: highlightsDialog; onHelpWanted: helpWindow.open("25-highlights") }
     ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export"); onQueueWanted: exportQueue.open() }
@@ -79,6 +81,7 @@ ApplicationWindow {
                 onPhotosWanted: photoDialog.open()
                 onHandoffWanted: exportDialog.openForEditor()
                 onQueueWanted: exportQueue.open()
+                onUploadsWanted: uploadDialog.look()
                 onMusicWanted: files.addMusic()
                 onTranscriptWanted: inspector.openTranscript()
                 onAiWanted: page => inspector.openAi(page)
@@ -108,6 +111,13 @@ ApplicationWindow {
                     text: exporter.running ? Math.floor(exporter.progress * 100) + "%" : exporter.waiting > 0 ? exporter.waiting : ""
                     tip: qsTr("Show the export queue")
                     onClicked: exportQueue.open()
+                }
+                IconButton {
+                    visible: uploader.uploads.length > 0
+                    symbol: "publish"
+                    text: uploader.running ? Math.floor(uploader.progress * 100) + "%" : ""
+                    tip: qsTr("Show the uploads to YouTube")
+                    onClicked: uploadDialog.look()
                 }
                 IconButton { symbol: "open"; text: qsTr("Open"); tip: qsTr("Open clips or a project"); onClicked: files.open() }
                 IconButton { symbol: "save"; text: qsTr("Save"); tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }

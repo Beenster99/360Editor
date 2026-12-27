@@ -49,6 +49,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Get my video ready for YouTube, with its title and description.** Choose **Publish** at the top of the window. [More](26-publish)
 
+**Upload to YouTube from here.** Choose **Publish**, then **Upload…**. You need a free key from Google first. [More](27-upload)
+
 **Add chapters.** Go to where a part begins and choose **Add a chapter** in the **Edit** menu. [More](26-publish#chapters)
 
 **Make a video that people can look around in.** Tick **360 video** when you export. [More](06-export#360-video)
@@ -71,7 +73,11 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Add a spoken voice.** Choose **Make a voice-over** in the **AI** menu. [More](27-ai#a-voice-over)
 
-**Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.
+**Cut on the beat of the music.** Click the music on the timeline, choose **Beat**, then **Find the beat** and **To the beat**. [More](26-beat)
+
+**Make a dark, grainy clip look better.** Open the **Effects** tab and move **Take out picture noise** to about 50%. [More](16-effects#take-out-picture-noise)
+
+**Get rid of wind noise.** Open the **Sound** tab and move **Take out wind** to 100%. If you can't hear the voice well enough, move **Keep only voices** up too. [More](14-sound#clean-up-wind-and-noise)
 
 **Make the music quieter while I speak.** One piece of music has one volume. Lower it with **Volume**, or shorten it, add the same file again for the next part, and give each its own volume. **Skip the first part of the music** makes the second one carry on where the first stopped.
 
@@ -95,5 +101,4 @@ Short answers to common wishes, with a link to the page that says more.
 
 - Two pictures at the same time, such as a small one in the corner
 - Playing backwards, or freezing one picture
-- Taking wind or engine noise out of the sound
 - Exporting in HDR

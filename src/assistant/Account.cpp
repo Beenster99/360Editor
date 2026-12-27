@@ -53,7 +53,7 @@ void Account::useKey(const QString& typed) {
 
 void Account::forgetKey() {
     m_check.stop();
-    m_problem = m_keys->write(kName, {}) ? QString() : tr("Windows could not remove the key. You can do it in the Credential Manager, where it is called 360Editor/claude.");
+    m_problem = m_keys->write(kName, {}) ? QString() : tr("Windows could not remove the key. You can do it in the Credential Manager, where it is called 360Editor/360Editor/claude.");
     m_key.clear();
     emit changed();
 }

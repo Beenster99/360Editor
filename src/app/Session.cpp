@@ -23,6 +23,8 @@ EffectSettings effectsOf(const QVariantMap& settings) {
         const double v = settings.value(QStringLiteral("effect.") + kEffectNames[i]).toDouble();
         s.amount[i] = v > 0 ? std::min(v, 1.0) : 0;  // also when a file says something that isn't a number
     }
+    const double noise = settings.value("clean.picture").toDouble();
+    s.noise = noise > 0 ? std::min(noise, 1.0) : 0;
     return s;
 }
 
@@ -97,6 +99,9 @@ Session::Session() {
     sceneSearch.setPart([this](int media) { return clipPart(media); });
     writer.setPart([this](int section) { return stillPart(project.job(section)); });
     wordEdit.setMoments([this] { return highlights.moments(); });
+    // The model comes with the tracker's files.
+    const QString models = qEnvironmentVariable("E360_TRACKER_DIR", QCoreApplication::applicationDirPath() + "/tracker");
+    setVoiceModel(std::filesystem::path((models + "/voice.onnx").toStdU16String()));
     describe();
 }
 
@@ -126,10 +131,13 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
     context->setContextProperty("highlights", &highlights);
+    context->setContextProperty("rhythm", &rhythm);
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
     context->setContextProperty("transcript", &transcript);
     context->setContextProperty("publish", &publish);
+    context->setContextProperty("youtube", &youtube);
+    context->setContextProperty("uploader", &uploader);
     context->setContextProperty("light", &light);
     context->setContextProperty("ai", &ai);
     context->setContextProperty("wordEdit", &wordEdit);
@@ -249,6 +257,7 @@ ExportPart Session::part(SectionJob job, const QString& shape, double pop) {
     if (job.section.settings.value("extraFrames").toBool()) p.extraFrames = extraFrames();
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
+    p.clean = Project::cleaningOf(job.section);
     p.start = job.section.trimStart;
     p.end = job.section.trimEnd;
     p.in = job.in;

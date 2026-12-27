@@ -8,6 +8,7 @@ StabilizePanel 1.0 StabilizePanel.qml
 JoinPanel 1.0 JoinPanel.qml
 ColorPanel 1.0 ColorPanel.qml
 EvenColorsDialog 1.0 EvenColorsDialog.qml
+BeatPanel 1.0 BeatPanel.qml
 HighlightsDialog 1.0 HighlightsDialog.qml
 EffectsPanel 1.0 EffectsPanel.qml
 TrackPanel 1.0 TrackPanel.qml
@@ -42,4 +43,5 @@ CurveEditor 1.0 CurveEditor.qml
 MovePopup 1.0 MovePopup.qml
 ProjectSettings 1.0 ProjectSettings.qml
 Welcome 1.0 Welcome.qml
+CleanPanel 1.0 CleanPanel.qml
 ThumbnailDialog 1.0 ThumbnailDialog.qml

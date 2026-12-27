@@ -2,11 +2,13 @@
 #include "app/Help.h"
 #include "app/Session.h"
 #include "Hands.h"
+#include "keys/KeyStore.h"
 
 #include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
 #include <QImage>
+#include <QLocale>
 #include <QPainter>
 #include <QPalette>
 #include <QQmlApplicationEngine>
@@ -15,6 +17,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTimeZone>
+#include <QTcpServer>
 
 using namespace e360;
 
@@ -35,6 +38,7 @@ static QRectF box(const QString& words) {
 }
 
 int main(int argc, char** argv) {
+    QLocale::setDefault(QLocale("en_GB"));
     QGuiApplication app(argc, argv);
     if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv] [360 photos]"), 2;
     before = qInstallMessageHandler(listen);
@@ -47,7 +51,14 @@ int main(int argc, char** argv) {
     palette.setColor(QPalette::Link, QColor("#4c9ffe"));
     app.setPalette(palette);
     qmlRegisterType<SphereView>("E360", 1, 0, "SphereView");
+    // Signed in to a channel, at an address that never answers.
+    keepKey("youtube", R"({"id":"test","secret":"test","refresh":"test","channel":"Coast rides"})");
+    const auto forget = qScopeGuard([] { forgetKey("youtube"); });
+    QTcpServer silent;
+    silent.listen(QHostAddress::LocalHost);
+    const QUrl nowhere(QString("http://127.0.0.1:%1").arg(silent.serverPort()));
     Session session;
+    session.youtube.setPlaces({nowhere, nowhere, nowhere, nowhere.toString()});
     Player& player = session.player;
     Project& project = session.project;
     Help pages;
@@ -164,7 +175,17 @@ int main(int argc, char** argv) {
         while (!session.gps.files().isEmpty()) project.undo();
     }
     project.addMusic({QUrl::fromLocalFile(argv[3])});
-    QTest::qWait(2500);
+    QTest::qWait(1000);
+    click("Beat");
+    click("Find the beat");
+    QTest::qWaitFor([&] { return session.rhythm.found(); }, 60000);
+    click("To the bar");
+    settle();
+    save(grab(), "beat");
+    click("Undo");
+    click("Music 1");
+    project.setMusic(0, {{"beat", false}});
+    QTest::qWait(1500);
     click("Back to the settings of the clip");
     at(4);
 
@@ -251,6 +272,15 @@ int main(int argc, char** argv) {
     click("Publish");
     QTest::qWait(2500);
     save(grab(), "publish");
+    click("Upload…");
+    QTest::qWait(500);
+    click("Who can watch the video");
+    click("Everyone, from a day I choose");
+    QTest::qWait(500);
+    const QRectF upload = box("Upload to YouTube");
+    save(grab({upload.left() - 40, upload.top() - 40, 680, 470}), "upload");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(300);
     click("Close");
     QTest::qWait(300);
 

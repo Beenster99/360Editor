@@ -113,7 +113,7 @@ void Voice::forgetKey() {
     const bool gone = m_account->keys().write(kName, {});
     m_key.clear();
     m_voices.clear();
-    say(gone ? QString() : tr("Windows could not remove the key. You can do it in the Credential Manager, where it is called 360Editor/elevenlabs."), !gone);
+    say(gone ? QString() : tr("Windows could not remove the key. You can do it in the Credential Manager, where it is called 360Editor/360Editor/elevenlabs."), !gone);
 }
 
 void Voice::load() {

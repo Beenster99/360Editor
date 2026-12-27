@@ -7,6 +7,7 @@
 #include "assistant/Voice.h"
 #include "assistant/WordEdit.h"
 #include "assistant/Writer.h"
+#include "beat/Rhythm.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "export/PhotoExporter.h"
@@ -49,10 +50,13 @@ public:
     ThumbnailMaker thumbnail{&project};
     LightCopies light{&player, &project};
     Highlights highlights{&player, &project};
+    Rhythm rhythm{&project};
     TravelView travel{&player, &project};
 
     Transcript transcript{&player, &project};
-    Publisher publish{&project, &exporter, &thumbnail, &transcript};
+    YouTubeAccount youtube;
+    Uploader uploader{&youtube};
+    Publisher publish{&project, &exporter, &thumbnail, &transcript, &uploader};
     Account ai;
     WordEdit wordEdit{&ai, &project};
     SceneSearch sceneSearch{&ai, &project};
