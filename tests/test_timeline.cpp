@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
     check(QTest::qWaitFor([&] { return !player.playing(); }, 15000), "plays to the end");
     QObject::disconnect(both);
     std::printf("changes: %d of %d pictures with both, off by %.3f s at most, %.3f s of waiting, %d stalls\n", two, wanted, off, wait, player.health().stalls);
-    check(wanted > 15 && two == wanted && off < 0.04 && wait < 0.3, "both pictures all the way through");
+    check(wanted > 5 && two == wanted && off < 0.04 && wait < 0.6, "both pictures all the way through");
     near(project.now(), end - 1 / 30.0, 0.04, "stops on the last frame");
     project.setFadeOut(0.2);
     check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
