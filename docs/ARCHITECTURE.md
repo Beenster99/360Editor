@@ -25,7 +25,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/youtube` | `YouTubeAccount` (signing in with the person's own key), `Uploader` (the list of uploads, which survives a restart), and its dialog | `keys`, Qt Network |
 | `src/keys` | `KeyStore`: secrets, in Windows' Credential Manager | |
 | `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
-| `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
+| `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, `Journal`, `FirstSteps`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
 
@@ -78,6 +78,18 @@ would lose it. Change moves with `Project::setMove`.
 the first clips imported into it keep its settings and its file. `Recent` lists the last projects, in the program's own settings.
 `Recovery` writes unsaved work to a copy in the program's data folder a few seconds after a change, never to the person's own file, and offers it
 after a run that ended badly. A lock file tells it which copies belong to windows that are still open.
+
+The lists that QML reads from `Project` (`sections`, `titles`, `keyTimes` and so on) are kept and have signals of their own, sent only when a list is
+different (`renewLists`). In QML, put such a list in a property of the panel and index that: `project.sections[i]` reads the whole list each time, which
+made long edits slow. `test_stress ... --large` prints how long a change takes with 150 sections.
+
+A clip that is gone keeps its place in an open project. `Project::openWithout` and `findClip` deal with it, and `unreadableClip` names it for the export.
+
+`Journal` writes down each run in the program's data folder, and after a crash where it was: a file and a place in it for each step of the stack. Nothing
+is sent; the person can save it as a report. The Windows build keeps `360Editor-v….pdb` as the artifact `symbols`: `llvm-symbolizer --obj=360Editor-v….exe
+--relative-address 0x…`, with the .pdb beside it, turns a place into a line. Never put keys, sign-ins or what somebody typed into a message or a `Journal::note`.
+
+`FirstSteps` is the card for someone's first video. The app begins it; tests that don't are left alone by it.
 
 ## Titles
 
@@ -418,6 +430,9 @@ A page is a Markdown file in `help/`; `contents.txt` gives the order and the gro
 `<!-- also: … -->` lists other words people may search for. Link to a page as `06-export`, or to a heading in it as
 `06-export#while-it-runs`. A line with only `![what it shows](pictures/name.jpg)` is a picture. `test_window` checks that every page
 is in the contents and every link and picture is there. Put the words on buttons in bold, exactly as the window shows them.
+
+`test_stress` does random things in the real window and checks that the project still makes sense, saves, opens and undoes. A failure prints its seed:
+`--seed N` repeats it, `--steps N` makes it longer and `--tell` prints every step. Add new commands to its list.
 
 `help_pictures` takes the pictures by using the real window. Run it again when the window changes:
 
