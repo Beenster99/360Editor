@@ -4,16 +4,25 @@ qt_add_library(e360_player STATIC Player.h Player.cpp DecodeThread.h DecodeThrea
 target_include_directories(e360_player PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(e360_player PUBLIC e360_media e360_clean e360_render Qt6::Core Qt6::Multimedia)
 
+# What happened in each run, for when something goes wrong.
+qt_add_library(e360_journal STATIC Journal.h Journal.cpp)
+target_include_directories(e360_journal PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(e360_journal PUBLIC Qt6::Core PRIVATE ${CMAKE_DL_LIBS})
+
 # Everything behind the window, for the app and for the tests of the whole.
-qt_add_library(e360_session STATIC Session.h Session.cpp Handoff.cpp ShadowMarker.h ShadowMarker.cpp)
+qt_add_library(e360_session STATIC Session.h Session.cpp Handoff.cpp FirstSteps.h FirstSteps.cpp ShadowMarker.h ShadowMarker.cpp)
 target_link_libraries(e360_session PUBLIC e360_player e360_project e360_render e360_track e360_speech e360_reframe e360_words e360_slow e360_highlights e360_beat e360_color e360_export e360_thumbnail e360_publish e360_light Qt6::Quick)
-target_link_libraries(e360_session PUBLIC e360_assistant e360_gps_overlay)
+target_link_libraries(e360_session PUBLIC e360_assistant e360_gps_overlay e360_journal PRIVATE Qt6::GuiPrivate)
 
 qt_add_executable(360Editor WIN32 main.cpp Help.h Help.cpp)
 target_compile_definitions(360Editor PRIVATE E360_VERSION="${PROJECT_VERSION}")
 # Each release's program carries its version in its name.
 set_target_properties(360Editor PROPERTIES OUTPUT_NAME "360Editor-v${PROJECT_VERSION}")
 target_link_libraries(360Editor PRIVATE e360_session Qt6::Quick Qt6::QuickControls2)
+if(MSVC)
+  # Symbols of their own, kept with each build, turn the places in a crash report into lines of code.
+  target_link_options(360Editor PRIVATE /DEBUG /OPT:REF /OPT:ICF)
+endif()
 
 e360_needs_tracker(360Editor)
 

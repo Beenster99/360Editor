@@ -10,12 +10,14 @@
 #include "project/Library.h"
 #include "project/ProjectState.h"
 
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QUrl>
 #include <QVariantMap>
 #include <QVariantList>
+#include <utility>
 #include <vector>
 
 namespace e360 {
@@ -51,11 +53,11 @@ class Project : public QObject {
     Q_PROPERTY(double speed READ speed NOTIFY changed)
     Q_PROPERTY(double speedAtEnd READ speedAtEnd NOTIFY changed)
     // Each has: clip, name, picture, length, fps, is360, photo, high (picture lines), used (on the timeline), current, problem.
-    Q_PROPERTY(QVariantList media READ media NOTIFY changed)
+    Q_PROPERTY(QVariantList media READ media NOTIFY mediaChanged)
     // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
     // left where they would be), speed, speedAtEnd,
     // following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
-    Q_PROPERTY(QVariantList sections READ sections NOTIFY changed)
+    Q_PROPERTY(QVariantList sections READ sections NOTIFY sectionsChanged)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
     Q_PROPERTY(int photoCount READ photoCount NOTIFY changed)  // those among the media
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
@@ -65,24 +67,24 @@ class Project : public QObject {
     Q_PROPERTY(double fadeHalf READ fadeHalf NOTIFY changed)  // as long as it fits
     // Each has what e360::Title has, by the same names, and: end, lane (its row, from 0), box (where it lies, in parts of
     // the picture).
-    Q_PROPERTY(QVariantList titles READ titles NOTIFY changed)
+    Q_PROPERTY(QVariantList titles READ titles NOTIFY titlesChanged)
     Q_PROPERTY(int titleLanes READ titleLanes NOTIFY changed)
     Q_PROPERTY(int title READ title WRITE selectTitle NOTIFY changed)  // the one whose settings show, or -1
     // Each has what e360::Music has, by the same names (seconds is how long it really plays), and: name, whole (seconds
     // of the file), problem, reading.
-    Q_PROPERTY(QVariantList musics READ musics NOTIFY changed)
+    Q_PROPERTY(QVariantList musics READ musics NOTIFY musicsChanged)
     Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
     // What e360::CaptionStyle has, by the same names.
     Q_PROPERTY(QVariantMap captions READ captions NOTIFY changed)
     // Each has: start, seconds (until the next one), name.
-    Q_PROPERTY(QVariantList chapters READ chapters NOTIFY changed)
+    Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
     Q_PROPERTY(double trimStart READ trimStart WRITE setTrimStart NOTIFY changed)
     Q_PROPERTY(double trimEnd READ trimEnd WRITE setTrimEnd NOTIFY changed)
     Q_PROPERTY(bool trimmed READ trimmed NOTIFY changed)
-    Q_PROPERTY(QVariantList keyTimes READ keyTimes NOTIFY changed)
+    Q_PROPERTY(QVariantList keyTimes READ keyTimes NOTIFY keyTimesChanged)
     Q_PROPERTY(int keyCount READ keyCount NOTIFY changed)
     // The keyframe under the playhead, or -1.
     Q_PROPERTY(int currentKey READ currentKey NOTIFY placeChanged)
@@ -91,7 +93,7 @@ class Project : public QObject {
     Q_PROPERTY(int ease READ ease WRITE setEase NOTIFY placeChanged)
     // The moves between keyframes, one fewer than there are keyframes. Each has: ease, curve (its handles, see MoveCurve),
     // from and to (clip times).
-    Q_PROPERTY(QVariantList moves READ moves NOTIFY changed)
+    Q_PROPERTY(QVariantList moves READ moves NOTIFY movesChanged)
     // Following a tracked subject. While it does, turning the view changes where in the picture the subject is.
     Q_PROPERTY(bool following READ following NOTIFY changed)
     Q_PROPERTY(double followStart READ followStart NOTIFY changed)
@@ -105,6 +107,7 @@ class Project : public QObject {
     Q_PROPERTY(bool hasFile READ hasFile NOTIFY changed)
     Q_PROPERTY(QString name READ name NOTIFY changed)
     Q_PROPERTY(QString file READ file NOTIFY changed)
+    Q_PROPERTY(QString clip READ clip NOTIFY placeChanged)  // the file that shows, or empty
     // Made with New project, or a file. Clips opened on their own are not a project until they are saved.
     Q_PROPERTY(bool begun READ begun NOTIFY changed)
     // Mention this in a binding that calls setting(), so that it follows undo and opening another project.
@@ -133,13 +136,13 @@ public:
     double trimEnd() const;
     void setTrimEnd(double seconds);
     bool trimmed() const { return here().trimStart > 0 || here().trimEnd >= 0; }
-    QVariantList keyTimes() const;
+    QVariantList keyTimes() const { return kept(m_lists.keyTimes); }
     int keyCount() const { return int(here().track.keys.size()); }
     int currentKey() const;
     int moveKey() const;
     int ease() const;
     void setEase(int ease);
-    QVariantList moves() const;
+    QVariantList moves() const { return kept(m_lists.moves); }
     bool canUndo() const { return !m_undo.empty(); }
     bool canRedo() const { return !m_redo.empty(); }
     bool canSave() const { return m_begun || (!m_state.media.empty() && (m_player->loaded() || mediaCount() > 1)); }
@@ -147,6 +150,7 @@ public:
     bool hasFile() const { return !m_file.isEmpty(); }
     QString name() const;
     QString file() const { return m_file; }
+    QString clip() const { return here().clip; }
     bool begun() const { return m_begun; }
 
     double now() const;
@@ -162,8 +166,8 @@ public:
     // Changes the trim and the keyframes of any sections, as one change. It may not add, remove or reorder them. True when something changed.
     bool changeSections(const std::function<void(std::vector<Section>&)>& change);
     Pace pace() const { return previewing() ? Pace() : paceOf(here()); }
-    QVariantList media() const;
-    QVariantList sections() const;
+    QVariantList media() const { return kept(m_lists.media); }
+    QVariantList sections() const { return kept(m_lists.sections); }
     int mediaCount() const { return int(m_state.media.size()); }
     int photoCount() const;
     int sectionCount() const { return int(m_state.sections.size()); }
@@ -195,6 +199,7 @@ public:
 
     // For export: every section in order. Ready once all their lengths and motion are known.
     bool timelineReady() const;
+    QString unreadableClip() const;  // the name of the first on the timeline that can't be opened, or empty
     std::vector<SectionJob> jobs() const;
     SectionJob job(int section) const;
     double mainFps() const;  // the rate most of the timeline has
@@ -206,21 +211,21 @@ public:
     double fadeOut() const { return m_state.fadeOut; }
     void setFadeOut(double seconds);
     double fadeHalf() const { return joint(sectionCount()).half; }
-    QVariantList titles() const;
+    QVariantList titles() const { return kept(m_lists.titles); }
     int titleLanes() const;
     int title() const { return m_title; }
     void selectTitle(int index);
     Q_INVOKABLE void addTitle();  // at the playhead
     Q_INVOKABLE void removeTitle(int index);
     Q_INVOKABLE void setTitle(int index, const QVariantMap& values);  // only the ones that are named
-    QVariantList musics() const;
+    QVariantList musics() const { return kept(m_lists.musics); }
     int music() const { return m_music; }
     void selectMusic(int index);
     Q_INVOKABLE void addMusic(const QList<QUrl>& files);
     void addSound(const Music& sound);  // as it is given, and chooses it
     Q_INVOKABLE void removeMusic(int index);
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
-    QVariantList chapters() const;
+    QVariantList chapters() const { return kept(m_lists.chapters); }
     Q_INVOKABLE int addChapter();  // at the playhead. Returns its number, or that of one that is there already
     Q_INVOKABLE void removeChapter(int index);
     Q_INVOKABLE void clearChapters();
@@ -261,6 +266,10 @@ public:
     Q_INVOKABLE void openAll(const QList<QUrl>& files);
     // Answers clipMissing with the footage's new place.
     Q_INVOKABLE void locateClip(const QUrl& file);
+    Q_INVOKABLE void openWithout();  // or opens without the footage that is gone, which stays in its place and can be found later
+    Q_INVOKABLE void findClip(const QString& clip, const QUrl& file);  // in the open project; others in the same folder come along
+    // Someone else has written the project's file since it was opened or saved here: another window, or another computer.
+    Q_INVOKABLE bool changedElsewhere() const;
     Q_INVOKABLE bool save();
     Q_INVOKABLE bool saveAs(const QUrl& file);
     Q_INVOKABLE QUrl suggestedFile() const;
@@ -322,6 +331,14 @@ public:
 
 signals:
     void changed();
+    // Before `changed`, for those of the lists that are different.
+    void mediaChanged();
+    void sectionsChanged();
+    void titlesChanged();
+    void musicsChanged();
+    void chaptersChanged();
+    void movesChanged();
+    void keyTimesChanged();
     void placeChanged();
     void failed(const QString& message);
     void clipMissing(const QString& path);
@@ -329,6 +346,32 @@ signals:
     void fileUsed(const QString& path);  // a project was opened or saved
 
 private:
+    // What the window reads as lists. Every look at one item of a list reads the whole property again, so each is made
+    // once and then handed out. After a change, only the lists that are different now say so: with a long timeline it
+    // takes the window a while to go through one.
+    struct KeptList {
+        QVariantList (Project::*make)() const;
+        void (Project::*different)();
+        std::optional<QVariantList> list = {};
+    };
+    const QVariantList& kept(KeptList& k) const { return k.list ? *k.list : k.list.emplace((this->*k.make)()); }
+    void renewLists();
+    mutable struct {
+        KeptList media{&Project::makeMedia, &Project::mediaChanged};
+        KeptList sections{&Project::makeSections, &Project::sectionsChanged};
+        KeptList titles{&Project::makeTitles, &Project::titlesChanged};
+        KeptList musics{&Project::makeMusics, &Project::musicsChanged};
+        KeptList chapters{&Project::makeChapters, &Project::chaptersChanged};
+        KeptList moves{&Project::makeMoves, &Project::movesChanged};
+        KeptList keyTimes{&Project::makeKeyTimes, &Project::keyTimesChanged};
+    } m_lists;
+    QVariantList makeMedia() const;
+    QVariantList makeSections() const;
+    QVariantList makeTitles() const;
+    QVariantList makeMusics() const;
+    QVariantList makeChapters() const;
+    QVariantList makeMoves() const;
+    QVariantList makeKeyTimes() const;
     // Where the person is: section or clip number `index`.
     struct Place {
         bool media = false;
@@ -364,6 +407,9 @@ private:
     bool editAll(const QString& name, const std::function<void(ProjectState&)>& change);  // to anything
     void start(ProjectState state, const QString& file);
     ProjectState withPlace() const;  // the state, marked with where the person is now
+    void openMissing();
+    using Stamp = std::pair<QDateTime, qint64>;  // when a file was written, and how long it is
+    static Stamp stampOf(const QString& file);
     void openUnsaved(ProjectState state, const QString& file, const ProjectState& asSaved);
     void restore(std::vector<Step>& from, std::vector<Step>& to);
     void showCamera();
@@ -387,6 +433,7 @@ private:
     double m_back = 0;  // where on the timeline the playhead was before looking at a clip
     std::vector<Step> m_undo, m_redo;
     QString m_file, m_missingFile, m_missingCopy, m_missingClip, m_lastEdit;
+    Stamp m_stamp;  // of m_file, as it was when last read or written here
     std::optional<ProjectState> m_missing;  // loaded, but waiting for its footage to be found
     ProjectState m_missingAsSaved;
     QElapsedTimer m_sinceEdit;

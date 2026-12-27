@@ -28,6 +28,7 @@ MenuBar {
     signal evenColorsWanted()
     signal highlightsWanted()
     signal helpWanted(string page)
+    signal reportWanted()
     signal quitWanted()
 
     background: null
@@ -99,32 +100,47 @@ MenuBar {
     Drop {
         id: editing
         title: qsTr("Edit")
+        readonly property bool titled: project.title >= 0 && !project.previewing
+        readonly property bool musical: project.music >= 0 && !project.previewing
         Action { text: qsTr("Undo"); shortcut: "Ctrl+Z"; enabled: project.canUndo; onTriggered: project.undo() }
         Action { text: qsTr("Redo"); shortcut: "Ctrl+Y"; enabled: project.canRedo; onTriggered: project.redo() }
         Line {}
-        Action { text: qsTr("Add keyframe"); enabled: player.is360 && project.currentKey < 0; onTriggered: project.addKeyframe() }
-        Action { text: qsTr("Remove keyframe"); shortcut: "Delete"; enabled: project.currentKey >= 0; onTriggered: project.removeKeyframe(project.currentKey) }
-        Action { text: qsTr("Change this move…"); enabled: player.is360 && project.moveKey >= 0; onTriggered: editing.afterwards = () => root.moveWanted() }
-        Line {}
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
-        Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => project.addTitle() }
-        Action { text: qsTr("Add a chapter"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.chapterWanted() }
-        Action { text: qsTr("Add music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
-        Action { text: qsTr("Transcript and captions"); enabled: player.loaded; onTriggered: root.transcriptWanted() }
-        Action { text: qsTr("Speed and route from GPS"); enabled: project.section >= 0; onTriggered: gps.open = true }
-        Action { text: qsTr("Remove this title"); enabled: project.title >= 0 && !project.previewing; onTriggered: project.removeTitle(project.title) }
-        Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
-        Line {}
-        Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.changeWanted() }
-        Action { text: qsTr("Use this view for all photos"); enabled: project.previewing && player.photo && player.is360 && project.photoCount > 1; onTriggered: project.photosLikeThis(true, false) }
-        Action { text: qsTr("Use these colours and effects for all photos"); enabled: project.previewing && player.photo && project.photoCount > 1; onTriggered: project.photosLikeThis(false, true) }
-        Action { text: qsTr("Even out colour across clips…"); enabled: colors.clipCount > 1; onTriggered: editing.afterwards = () => root.evenColorsWanted() }
-        Action { text: qsTr("Find highlights…"); enabled: highlights.ready || highlights.running; onTriggered: editing.afterwards = () => root.highlightsWanted() }
-        Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
-        Line {}
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
         Action { text: qsTr("End here"); enabled: player.loaded; onTriggered: project.trimEndHere() }
         Action { text: qsTr("Clear trim"); enabled: project.trimmed; onTriggered: project.clearTrim() }
+        Line {}
+        Action { text: qsTr("Change this move…"); enabled: player.is360 && project.moveKey >= 0; onTriggered: editing.afterwards = () => root.moveWanted() }
+        Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.changeWanted() }
+        Line {}
+        // What is chosen on the timeline goes before the keyframe under the playhead.
+        Action {
+            text: editing.titled ? qsTr("Remove this title") : editing.musical ? qsTr("Remove this music") : qsTr("Remove keyframe")
+            shortcut: "Delete"
+            enabled: editing.titled || editing.musical || project.currentKey >= 0
+            onTriggered: editing.titled ? project.removeTitle(project.title) : editing.musical ? project.removeMusic(project.music) : project.removeKeyframe(project.currentKey)
+        }
+        Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
+    }
+    Drop {
+        id: adding
+        title: qsTr("Add")
+        Action { text: qsTr("Keyframe"); enabled: player.is360 && project.currentKey < 0; onTriggered: project.addKeyframe() }
+        Action { text: qsTr("Title"); enabled: project.section >= 0; onTriggered: adding.afterwards = () => project.addTitle() }
+        Action { text: qsTr("Music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
+        Action { text: qsTr("Transcript and captions"); enabled: player.loaded; onTriggered: root.transcriptWanted() }
+        Action { text: qsTr("Speed and route from GPS"); enabled: project.section >= 0; onTriggered: gps.open = true }
+        Action { text: qsTr("Chapter"); enabled: project.section >= 0; onTriggered: adding.afterwards = () => root.chapterWanted() }
+    }
+    Drop {
+        id: tools
+        title: qsTr("Tools")
+        Action { text: qsTr("Find highlights…"); enabled: highlights.ready || highlights.running; onTriggered: tools.afterwards = () => root.highlightsWanted() }
+        Action { text: qsTr("Even out colour across clips…"); enabled: colors.clipCount > 1; onTriggered: tools.afterwards = () => root.evenColorsWanted() }
+        Action { text: light.making ? qsTr("Stop making light copies") : qsTr("Make light copies"); enabled: light.making || (light.large > light.ready && !light.deleting); onTriggered: light.making ? light.stop() : light.make() }
+        Line {}
+        Action { text: qsTr("Use this view for all photos"); enabled: project.previewing && player.photo && player.is360 && project.photoCount > 1; onTriggered: project.photosLikeThis(true, false) }
+        Action { text: qsTr("Use these colours and effects for all photos"); enabled: project.previewing && player.photo && project.photoCount > 1; onTriggered: project.photosLikeThis(false, true) }
     }
     Drop {
         title: qsTr("View")
@@ -145,8 +161,6 @@ MenuBar {
         Action { text: qsTr("Forward one frame"); shortcut: "Right"; enabled: player.loaded; onTriggered: project.step(1) }
         Action { text: qsTr("Go to the start"); shortcut: "Home"; enabled: player.loaded; onTriggered: project.goTo(0) }
         Action { text: qsTr("Go to the end"); shortcut: "End"; enabled: player.loaded; onTriggered: project.goTo(project.length) }
-        Line {}
-        Action { text: light.making ? qsTr("Stop making light copies") : qsTr("Make light copies"); enabled: light.making || (light.large > light.ready && !light.deleting); onTriggered: light.making ? light.stop() : light.make() }
     }
     Drop {
         id: helping
@@ -162,12 +176,14 @@ MenuBar {
         title: qsTr("Help")
         Action { text: qsTr("Help"); shortcut: "F1"; onTriggered: root.helpWanted("") }
         Line {}
+        Action { text: qsTr("First steps"); enabled: player.loaded; onTriggered: steps.again() }
         Action { text: qsTr("Your first video"); onTriggered: root.helpWanted("19-first-video") }
         Action { text: qsTr("The window, button by button"); onTriggered: root.helpWanted("20-window") }
         Action { text: qsTr("How do I…?"); onTriggered: root.helpWanted("21-how-do-i") }
         Action { text: qsTr("Keys and mouse"); onTriggered: root.helpWanted("22-keys") }
         Action { text: qsTr("When something looks wrong"); onTriggered: root.helpWanted("04-problems") }
         Line {}
+        Action { text: qsTr("Save a problem report…"); onTriggered: root.reportWanted() }
         Action { text: qsTr("What is new"); onTriggered: root.helpWanted("RELEASE_NOTES") }
         Line {}
         Action { text: qsTr("Version %1").arg(appVersion); enabled: false }

@@ -4,7 +4,7 @@
 ## Add music
 
 1. Put at least one clip on the timeline.
-2. Choose **Music** above the timeline, then choose a file. In a small window the button shows only two notes. You can also drop the file on the window, or use the **Edit** menu.
+2. Choose **Music** above the timeline, then choose a file. In a small window the button shows only two notes. You can also drop the file on the window, or use the **Add** menu.
 
 MP3, WAV, M4A, FLAC and most other sound files work. The first one starts with the video. It plays until the video ends and fades out over the last two seconds.
 

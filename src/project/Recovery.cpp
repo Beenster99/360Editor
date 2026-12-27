@@ -6,6 +6,7 @@
 #include <QLocale>
 #include <QSaveFile>
 #include <QUuid>
+#include <utility>
 
 namespace e360 {
 
@@ -27,7 +28,9 @@ std::unique_ptr<QLockFile> Recovery::take(const QString& base) {
 
 Recovery::Recovery(Project* project, QObject* parent) : QObject(parent), m_project(project) {
     m_soon.setSingleShot(true);
-    connect(&m_soon, &QTimer::timeout, this, &Recovery::keep);
+    connect(&m_soon, &QTimer::timeout, this, [this] {
+        if (!keep() && !std::exchange(m_told, true)) emit failed();
+    });
     connect(project, &Project::changed, this, [this] {
         // Not put off by further changes, so long work without a pause is kept too.
         if (m_mine.lock && !m_soon.isActive()) m_soon.start();

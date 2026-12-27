@@ -237,3 +237,16 @@ set_tests_properties(ai_window PROPERTIES FIXTURES_REQUIRED "clip;motion")
 qt_add_executable(test_youtube test_youtube.cpp)
 target_link_libraries(test_youtube PRIVATE e360_youtube Qt6::Test)
 add_test(NAME youtube COMMAND test_youtube)
+
+# What is left of a run that crashed.
+qt_add_executable(test_journal test_journal.cpp)
+target_link_libraries(test_journal PRIVATE e360_journal)
+add_test(NAME journal COMMAND test_journal)
+
+# Everything at once in no particular order, in the real window. See the top of the file for how to repeat a run. Needs a display.
+qt_add_executable(test_stress test_stress.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_stress PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_stress)
+e360_add_window(test_stress)
+add_test(NAME stress COMMAND test_stress "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(stress PROPERTIES FIXTURES_REQUIRED "clip;motion")

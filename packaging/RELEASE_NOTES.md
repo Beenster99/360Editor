@@ -37,6 +37,19 @@
 - Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
 - HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
 
+- First steps: a small card says what to do next with your first clip, and ticks it off when you have done it. Put it away when you know the way; the **Help** menu brings it back
+- Projects with a missing clip can be opened without it. The clip keeps its place, and you can show where it is later, from its card in the list
+- After a crash, 360Editor offers to save a report of what went wrong. It is a text file that stays on your computer until you pass it on. **Save a problem report** in the **Help** menu makes one at any time
+
+**Improved**
+
+- Long edits stay quick. With 150 sections on the timeline, a change now shows about 25 times sooner
+- The long **Edit** menu is now three: **Edit**, **Add** and **Tools**
+- **Delete** removes the title or music you clicked. Before, it only removed keyframes
+- Saving asks first when the project was changed somewhere else, such as in a second window
+- The export window says which clip can't be opened, instead of waiting for it
+- In a small window the buttons at the top no longer run into the menus
+
 **Fixed**
 
 - Opening a 360 clip no longer closes the app when its name or folder has letters from another script, such as Japanese or Greek

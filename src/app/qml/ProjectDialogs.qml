@@ -26,6 +26,7 @@ Item {
         subtitles.selectedFile = transcript.suggestedFile()
         subtitles.open()
     }
+    function findClip(clip) { finder.lost = clip; finder.open() }
     function addRides() { rides.open() }
     function isRide(file) { return /\.(gpx|fit|tcx)$/i.test(file) }
     // Clips join the project that is open. A project replaces it.
@@ -44,6 +45,7 @@ Item {
     function save() {
         if (!project.canSave) return
         if (!project.hasFile) { saveAs(); return }
+        if (project.changedElsewhere()) { overwrite.open(); return }
         if (project.save()) finish()
     }
     function saveAs() {
@@ -110,74 +112,106 @@ Item {
     }
     FileDialog {
         id: finder
+        property string lost  // a clip of the open project, or empty while a project waits to be opened
         title: qsTr("Find the clip")
         nameFilters: [root.bothFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
-        onAccepted: project.locateClip(selectedFile)
+        onAccepted: lost ? project.findClip(lost, selectedFile) : project.locateClip(selectedFile)
     }
 
+    // A question with its answers in its lower right corner, the usual one last. Escape is always the harmless answer.
     component Question: Dialog {
+        id: question
+        property string heading
         property alias text: words.text
+        default property alias answers: row.data
         parent: Overlay.overlay
         anchors.centerIn: parent
-        modal: true
-        width: 420
-        Label { id: words; width: parent.width; wrapMode: Text.Wrap; color: Theme.text }
-    }
-    Question {
-        id: unsaved
-        title: qsTr("Save your changes?")
-        text: qsTr("If you don't save, your keyframes, trim and other changes will be lost. Your footage is not affected.")
-        standardButtons: Dialog.Save | Dialog.Discard | Dialog.Cancel
-        onAccepted: root.save()
-        onDiscarded: { close(); root.finish() }
-        onRejected: root.afterSaving = null
-    }
-    // Work that a crash or a power cut left behind. Closing the question keeps it for the next start.
-    Dialog {
-        id: leftBehind
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: 460
+        width: Math.min(460, parent ? parent.width - 40 : 460)
         modal: true
         padding: 20
         background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 6 }
         contentItem: ColumnLayout {
             spacing: Theme.gap
-            Label { text: qsTr("Carry on with your unsaved work?"); color: Theme.text; font.pixelSize: 18; font.bold: true }
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                color: Theme.text
-                text: qsTr("360Editor closed before “%1” was saved. This is your work as it was at %2. Your own project file has not been changed.").arg(recovery.found).arg(recovery.foundWhen)
-            }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                PushButton { text: qsTr("Delete it"); onClicked: { recovery.forget(); leftBehind.close() } }
-                PushButton { text: qsTr("Not now"); onClicked: leftBehind.close() }
-                PushButton { text: qsTr("Open unsaved work"); highlighted: true; onClicked: { leftBehind.close(); root.ifSafe(() => recovery.open()) } }
-            }
+            Label { text: question.heading; color: Theme.text; font.pixelSize: 18; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Label { id: words; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.text }
+            RowLayout { id: row; spacing: 8; Layout.alignment: Qt.AlignRight; Layout.topMargin: 4 }
         }
+    }
+    Question {
+        id: unsaved
+        heading: qsTr("Save your changes?")
+        text: qsTr("If you don't save, your keyframes, trim and other changes will be lost. Your footage is not affected.")
+        onRejected: root.afterSaving = null
+        PushButton { text: qsTr("Cancel"); onClicked: unsaved.reject() }
+        PushButton { text: qsTr("Don't save"); onClicked: { unsaved.close(); root.finish() } }
+        PushButton { text: qsTr("Save"); highlighted: true; onClicked: { unsaved.accept(); root.save() } }
+    }
+    // Work that a crash or a power cut left behind. Closing the question keeps it for the next start.
+    Question {
+        id: leftBehind
+        heading: qsTr("Carry on with your unsaved work?")
+        text: qsTr("360Editor closed before “%1” was saved. This is your work as it was at %2. Your own project file has not been changed.").arg(recovery.found).arg(recovery.foundWhen)
+        onClosed: root.tellCrash()
+        PushButton { text: qsTr("Delete it"); onClicked: { recovery.forget(); leftBehind.close() } }
+        PushButton { text: qsTr("Not now"); onClicked: leftBehind.close() }
+        PushButton { text: qsTr("Open unsaved work"); highlighted: true; onClicked: { leftBehind.close(); root.ifSafe(() => recovery.open()) } }
+    }
+    // Said once, after the question above, because that work matters more.
+    function tellCrash() { if (journal.crashed && !leftBehind.visible) crashed.open() }
+    function saveReport() { reporter.selectedFile = journal.suggestedFile(); reporter.open() }
+    Component.onCompleted: Qt.callLater(tellCrash)  // once it is known whether there is unsaved work
+    Question {
+        id: crashed
+        heading: qsTr("360Editor crashed last time")
+        text: qsTr("Sorry about that. A report says what the program was doing. It is a text file that stays on this computer until you pass it on. It names your clips and folders, but holds none of your footage.")
+        onClosed: journal.told()
+        PushButton { text: qsTr("Close"); onClicked: crashed.reject() }
+        PushButton { text: qsTr("Save the report…"); highlighted: true; onClicked: { crashed.accept(); root.saveReport() } }
+    }
+    FileDialog {
+        id: reporter
+        title: qsTr("Save a problem report")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "txt"
+        nameFilters: [qsTr("Text (*.txt)")]
+        onAccepted: if (!journal.save(selectedFile)) { problem.text = qsTr("The report could not be saved there. Try another folder."); problem.open() }
     }
     Connections {
         target: recovery
         function onChanged() { if (recovery.found) leftBehind.open() }
+        function onFailed() {
+            problem.text = qsTr("The copy of your unsaved work, for after a crash, can't be written. The disk may be full. Save your project now and then until there is room again.")
+            problem.open()
+        }
     }
     Question {
         id: problem
-        title: qsTr("That didn't work")
-        standardButtons: Dialog.Ok
+        heading: qsTr("That didn't work")
+        PushButton { text: qsTr("OK"); highlighted: true; onClicked: problem.accept() }
+    }
+    Question {
+        id: overwrite
+        heading: qsTr("Replace the newer project?")
+        text: qsTr("“%1” was saved somewhere else since you opened it here, perhaps in another window. Replacing it loses what was changed there.").arg(project.name)
+        onRejected: root.afterSaving = null
+        PushButton { text: qsTr("Cancel"); onClicked: overwrite.reject() }
+        PushButton { text: qsTr("Replace it"); onClicked: { overwrite.accept(); if (project.save()) root.finish() } }
+        PushButton { text: qsTr("Save as another"); highlighted: true; onClicked: { overwrite.accept(); root.saveAs() } }
     }
     Question {
         id: missing
-        title: qsTr("A clip has moved")
-        standardButtons: Dialog.Open | Dialog.Cancel
-        onAccepted: finder.open()
+        property string path
+        heading: qsTr("A clip has moved")
+        text: qsTr("This project uses a clip that is no longer here:\n%1\n\nShow where it is now. Others that moved to the same folder are then found too. Or open the project without it: its place on the timeline is kept, and you can find it later.").arg(path)
+        PushButton { text: qsTr("Cancel"); onClicked: missing.reject() }
+        PushButton { text: qsTr("Open without it"); onClicked: { missing.accept(); project.openWithout() } }
+        PushButton { text: qsTr("Find the clip"); highlighted: true; onClicked: { missing.accept(); finder.lost = ""; finder.open() } }
     }
     Connections {
         target: project
         function onFailed(message) { root.afterSaving = null; problem.text = message; problem.open() }
         function onClipMissing(path) {
-            missing.text = qsTr("This project uses a clip that is no longer at\n%1\n\nChoose Open to show where it is now.").arg(path)
+            missing.path = path
             missing.open()
         }
     }

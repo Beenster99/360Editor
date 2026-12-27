@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
-  add_compile_options(/utf-8 /W3 /permissive- /Zc:__cplusplus /MP)
+  add_compile_options(/utf-8 /W3 /permissive- /Zc:__cplusplus /MP /Z7)
   add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES)
 endif()
 

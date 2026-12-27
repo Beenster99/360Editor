@@ -7,9 +7,13 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 **An .osv file won't open.** The message says why. Files copied only part of the way are the usual cause, so try copying the clip from the camera again.
 
-**"A clip has moved."** The project remembers where its clips are, and one is no longer there. Choose **Open** and show where it is now. It happens when a drive has another letter, or a card is not in the computer.
+**"A clip has moved."** The project remembers where its clips are, and one is no longer there. Choose **Find the clip** and show where it is now, or **Open without it** to go on with the rest. It happens when a drive has another letter, or a card is not in the computer. [More](08-projects#when-a-clip-is-gone)
 
-**A clip in the list says "Can't be opened".** Rest the mouse on it to read why. If the file was moved, put it back.
+**A clip in the list says "Can't be opened".** Rest the mouse on it to read why. If the file was moved, choose the folder on its card and show where it is now.
+
+**"Replace the newer project?"** The project file was saved somewhere else since you opened it, for example in a second window. Choose **Save as another** if you are not sure which one you want.
+
+**"The copy of your unsaved work can't be written."** The drive that holds your personal folder may be full. Your project is fine, but save it now and then until there is room.
 
 **"This project was saved by a newer version."** Open it with the version that saved it, or a later one.
 
@@ -53,7 +57,8 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 | Button | What it needs |
 | --- | --- |
-| **Export**, **Music** | Something on the timeline |
+| **Music** | Something on the timeline |
+| **Export** | Something on the timeline, and every clip on it can be opened |
 | **Split** | The playhead inside a section, not right at its edge |
 | **Save** | Something that is not saved yet |
 | **Remove shake** | A clip with motion data, and **Keep facing one way** off |
@@ -61,4 +66,8 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 ## Reporting a problem
 
-Turn on **Show technical details** in the **Clip** tab and include that text, the version at the bottom of the **Help** menu, and what you did just before.
+Choose **Save a problem report** in the **Help** menu and choose a place for the file. Pass it on together with what you did just before. If the fault is about one clip, open that clip first, so that the report says how it was read.
+
+The report is a text file. It holds what 360Editor wrote down in its last six runs: the version, your graphics card, the names and folders of your clips and projects, messages, and where the program was if it crashed. It holds none of your footage and no passwords or keys. Nothing is ever sent by itself: the file stays on your computer until you pass it on, and you can read it first.
+
+After a crash, 360Editor offers to save the report the next time you start.

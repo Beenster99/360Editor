@@ -84,6 +84,10 @@ int main(int argc, char** argv) {
     // The ready-made views, side by side.
     project.open(QUrl::fromLocalFile(argv[1]));
     settle();
+    session.steps.begin();
+    QTest::qWait(300);
+    save(grab(player.view()->mapRectToScene({0, 0, player.view()->width(), player.view()->height()})), "first-steps");
+    session.steps.close();
     const QStringList views{"Linear", "Dewarp", "Ultra wide", "Tiny planet", "Crystal ball"};
     const QSize cell(400, 225);
     QImage sheet(cell.width() * 3 + 16, (cell.height() + 26) * 2, QImage::Format_RGB32);
@@ -199,7 +203,7 @@ int main(int argc, char** argv) {
         font.setBold(true);
         p.setFont(font);
         const QList<QPointF> places{{window->width() * 0.30, 23}, {112, box("Import").bottom() + 330}, {window->width() * 0.42, 180}, {box("Go to the start").left() - 40, box("Go to the start").center().y()},
-                                    {window->width() - 30.0, box("Track").top() - 12}, {box("Fit the whole timeline").left() - 130, box("Fit the whole timeline").center().y()}, {window->width() * 0.62, window->height() - 60.0}};
+                                    {window->width() - 30.0, box("Track").top() - 12}, {box("Start here").left() - 22, box("Start here").center().y()}, {window->width() * 0.62, window->height() - 60.0}};
         for (int i = 0; i < places.size(); ++i) {
             const QRectF spot(places[i] - QPointF(15, 15), QSizeF(30, 30));
             p.setPen(QPen(QColor("#121417"), 2));
@@ -237,8 +241,8 @@ int main(int argc, char** argv) {
     project.editSettings({}, [&](const Section& s, QVariantMap& settings) { settings["words.said"] = s.clip == project.here().clip ? QString::fromStdString(said) : QString(); });
     project.setCaptions({{"show", true}});
     project.removeTitle(0);
-    click("Sound");
-    click("Open the transcript");
+    click("Add");
+    click("Transcript and captions");
     at(5.2);
     QQuickItem* text = need("What is said");
     const auto from = session.transcript.text().indexOf("Um,"), to = session.transcript.text().indexOf("No,") - 1;

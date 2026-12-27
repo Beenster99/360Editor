@@ -25,9 +25,20 @@ Open a project with **Open**, or drop it on the window. **Open recent**, in the 
 
 Projects from older versions open as before. A project with several clips can't be opened in version 0.2 or older.
 
+If somebody else saved the project since you opened it, perhaps you yourself in a second window, **Save** asks before it replaces that version. **Save as another** keeps both.
+
+## When a clip is gone
+
+A project needs its clips. If one is no longer where it was, for example on a drive that is not connected, 360Editor asks when you open the project:
+
+- **Find the clip** lets you show where it is now. Other missing clips in the same folder are then found too.
+- **Open without it** opens the project all the same. The clip keeps its place on the timeline, with everything you did to it, and says **Can't be opened**. You can edit the rest.
+
+To find it later, choose the folder on its card in the **Clips** list, or **Find this clip** where the picture should be. If you connected the drive again, choose the same file. Playing stops where the clip should be, and you can export once every clip on the timeline is there.
+
 ## If 360Editor closes unexpectedly
 
-While you edit, 360Editor keeps a separate copy of work you have not saved yet. After a crash or a power cut it offers that copy the next time you start. Choose **Open unsaved work** to carry on, then **Save**. **Not now** keeps the copy for the next time, and **Delete it** throws it away. At most the last few seconds are lost.
+While you edit, 360Editor keeps a separate copy of work you have not saved yet. After a crash or a power cut it offers that copy the next time you start. Choose **Open unsaved work** to carry on, then **Save**. **Not now** keeps the copy for the next time, and **Delete it** throws it away. At most the last few seconds are lost. You can also [save a report](04-problems#reporting-a-problem) of what went wrong.
 
 Your own project file only changes when you choose **Save**. If you close 360Editor yourself and choose not to save, the copy is deleted.
 

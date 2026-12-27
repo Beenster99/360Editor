@@ -31,7 +31,7 @@ YouTube says that a verified account is needed for your own thumbnail and for vi
 Chapters split the bar under a YouTube video into parts with names, so that people can jump to the one they want.
 
 1. On the timeline, go to where a part begins.
-2. Choose **Add a chapter** in the **Edit** menu. In a wide window there is a button with a flag above the timeline too.
+2. Choose **Chapter** in the **Add** menu. In a wide window there is a button with a flag above the timeline too.
 3. Type its name and press Enter.
 
 The first time, a chapter called **Start** is added at the beginning, because YouTube needs one there. Chapters have a row of their own above the video. Drag one to move where it begins, or click it to change its name or remove it. They stay with their picture when you move or cut sections.

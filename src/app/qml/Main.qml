@@ -24,6 +24,7 @@ ApplicationWindow {
     function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? (player.photo ? "25-photos" : "12-timeline") : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.riding ? "25-gps" : inspector.reading ? "25-transcript" : inspector.aided ? "27-ai" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
 
     ProjectDialogs { id: files; onHelpWanted: helpWindow.open("08-projects") }
+    readonly property alias dialogs: files
     property bool leaving: false
     onClosing: close => {
         if (photos.running) { close.accepted = false; return }  // its window shows how far it is, and has Stop
@@ -91,6 +92,7 @@ ApplicationWindow {
                 onHighlightsWanted: highlightsDialog.open()
                 onMoveWanted: timeline.editMove(project.moveKey)
                 onHelpWanted: page => window.showHelp(page)
+                onReportWanted: files.saveReport()
                 onQuitWanted: window.close()
             }
             IconButton {
@@ -105,7 +107,8 @@ ApplicationWindow {
             RowLayout {
                 id: actions
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                spacing: 6
+                spacing: roomy ? 6 : 2
+                readonly property bool roomy: window.width >= 1160  // otherwise only the main one keeps its word
                 IconButton {
                     visible: exporter.queue.length > 0
                     symbol: "queue"
@@ -120,10 +123,10 @@ ApplicationWindow {
                     tip: qsTr("Show the uploads to YouTube")
                     onClicked: uploadDialog.look()
                 }
-                IconButton { symbol: "open"; text: qsTr("Open"); tip: qsTr("Open clips or a project"); onClicked: files.open() }
-                IconButton { symbol: "save"; text: qsTr("Save"); tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }
-                IconButton { symbol: "thumbnail"; text: qsTr("Thumbnail"); tip: qsTr("Make the picture people see before they play your video"); enabled: project.sectionCount > 0 && exporter.ready; onClicked: thumbnailDialog.open() }
-                IconButton { symbol: "publish"; text: qsTr("Publish"); tip: qsTr("Get everything ready for YouTube"); enabled: project.sectionCount > 0; onClicked: publishDialog.open() }
+                IconButton { symbol: "open"; text: actions.roomy ? qsTr("Open") : ""; tip: qsTr("Open clips or a project"); onClicked: files.open() }
+                IconButton { symbol: "save"; text: actions.roomy ? qsTr("Save") : ""; tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }
+                IconButton { symbol: "thumbnail"; text: actions.roomy ? qsTr("Thumbnail") : ""; tip: qsTr("Make the picture people see before they play your video"); enabled: project.sectionCount > 0 && exporter.ready; onClicked: thumbnailDialog.open() }
+                IconButton { symbol: "publish"; text: actions.roomy ? qsTr("Publish") : ""; tip: qsTr("Get everything ready for YouTube"); enabled: project.sectionCount > 0; onClicked: publishDialog.open() }
                 IconButton { symbol: "export"; text: qsTr("Export"); tip: project.sectionCount > 0 ? qsTr("Make the finished video") : qsTr("Save your photos"); strong: true; enabled: project.sectionCount > 0 || project.photoCount > 0; onClicked: project.sectionCount > 0 ? exportDialog.open() : photoDialog.open() }
             }
         }
@@ -139,7 +142,7 @@ ApplicationWindow {
                 spacing: 0
                 SplitView.fillHeight: true
                 SplitView.minimumHeight: 260
-                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open() }
+                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open(); onFindWanted: clip => files.findClip(clip) }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true
@@ -164,7 +167,7 @@ ApplicationWindow {
                             cursorShape: !enabled ? Qt.ArrowCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                             property point last
                             onPressed: mouse => { sphere.forceActiveFocus(); last = Qt.point(mouse.x, mouse.y) }
-                            onPositionChanged: mouse => { sphere.drag(mouse.x - last.x, mouse.y - last.y); last = Qt.point(mouse.x, mouse.y) }
+                            onPositionChanged: mouse => { sphere.drag(mouse.x - last.x, mouse.y - last.y); last = Qt.point(mouse.x, mouse.y); steps.did("look") }
                             onWheel: wheel => sphere.fov *= Math.pow(0.999, wheel.angleDelta.y)
                             onDoubleClicked: project.resetView()
                         }
@@ -172,6 +175,7 @@ ApplicationWindow {
                         TitleOverlay { anchors.fill: sphere }
                         TrackOverlay { view: sphere; anchors.fill: sphere }
                         BoxPicker { visible: shadow.picking; view: sphere; anchors.fill: sphere; onPicked: (x0, y0, x1, y1) => shadow.pick(x0, y0, x1, y1) }
+                        FirstStepsCard { anchors { left: parent.left; bottom: parent.bottom; margins: 12 } onHelpWanted: page => window.showHelp(page) }
                         Welcome {
                             anchors.centerIn: parent
                             width: Math.min(parent.width - 48, 460)
@@ -180,6 +184,7 @@ ApplicationWindow {
                             onNewWanted: files.newProject()
                             onHelpWanted: page => window.showHelp(page)
                             onImportWanted: files.importClips()
+                            onFindWanted: files.findClip(project.clip)
                             onRecentWanted: file => files.openFiles([file])
                         }
                     }

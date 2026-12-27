@@ -29,6 +29,7 @@ public:
 
 signals:
     void changed();
+    void failed();  // unsaved work can't be kept: said once
 
 private:
     struct Copy {
@@ -45,6 +46,7 @@ private:
     Copy m_mine;
     std::optional<Copy> m_found;
     QTimer m_soon;
+    bool m_told = false;
 };
 
 }  // namespace e360

@@ -20,11 +20,13 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | Button | What it does |
 | --- | --- |
 | **File** | Projects, importing and [exporting](06-export) |
-| **Edit** | Every editing command by name |
+| **Edit** | Undo, cutting, trimming and removing |
+| **Add** | A keyframe, a title, music, captions, GPS gauges or a chapter |
+| **Tools** | [Finding highlights](25-highlights), [evening out colour](11-colour#even-out-all-clips), making [light copies](03-playback#light-copies), and giving all photos the same look |
 | **View** | The [ready-made views](02-look-around#ready-made-views) |
-| **Playback** | Playing, moving frame by frame, and making [light copies](03-playback#light-copies) |
+| **Playback** | Playing, and moving frame by frame |
 | **AI** | [Editing by describing, searching, writing and a voice](27-ai), with an account of your own |
-| **Help** | This help |
+| **Help** | This help, the [first steps](01-start#first-steps), and a [report](04-problems#reporting-a-problem) for when something goes wrong |
 | The project's name | Opens the [project settings](08-projects) |
 | The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
 | The arrow out of a tray | Shows the [uploads to YouTube](27-upload), when there are any |
@@ -33,6 +35,8 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | **Thumbnail** | Makes the [picture people see](25-thumbnail) before they play your video |
 | **Publish** | Gets [everything for YouTube](26-publish) ready and uploads it |
 | **Export** | Makes the finished video. With only photos in the project, it saves [those](25-photos#saving-them) |
+
+In a small window the buttons before **Export** show only their pictures.
 
 ## The clips
 
@@ -44,6 +48,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |
 | The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
+| The folder on a clip | [Finds the clip](08-projects#when-a-clip-is-gone) when its file is gone. It shows on clips that can't be opened |
 
 ## Above the picture
 

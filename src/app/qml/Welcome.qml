@@ -9,8 +9,11 @@ ColumnLayout {
     signal openWanted()
     signal newWanted()
     signal importWanted()
+    signal findWanted()
     signal recentWanted(url file)
     signal helpWanted(string page)
+
+    readonly property bool gone: player.error !== "" && project.clip !== ""  // one of the project's clips can't be shown
 
     spacing: Theme.gap
     Label {
@@ -33,7 +36,8 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: 8
         spacing: 8
-        PushButton { visible: project.begun; highlighted: true; text: qsTr("Import clips"); onClicked: root.importWanted() }
+        PushButton { visible: root.gone; highlighted: true; text: qsTr("Find this clip"); onClicked: root.findWanted() }
+        PushButton { visible: project.begun; highlighted: !root.gone; text: qsTr("Import clips"); onClicked: root.importWanted() }
         PushButton { visible: !project.begun; text: qsTr("New project"); onClicked: root.newWanted() }
         PushButton { visible: !project.begun; highlighted: true; text: qsTr("Open clips or a project"); onClicked: root.openWanted() }
     }

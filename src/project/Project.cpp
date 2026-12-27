@@ -19,6 +19,7 @@ constexpr double kPhotoOnTimeline = 5;  // seconds, until the person drags its e
 static bool isPhoto(const QString& clip) { return isPhotoFile(std::filesystem::path(clip.toStdU16String())); }
 
 Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(player) {
+    connect(this, &Project::changed, this, &Project::renewLists);  // before anyone else hears of it
     const auto watchView = [this] {
         if (m_view) m_view->disconnect(this);
         m_view = m_player->view();
@@ -76,6 +77,21 @@ void Project::stateChanged() {
     ++m_settingsVersion;
     emit changed();
     emit placeChanged();
+}
+
+void Project::renewLists() {
+    auto& l = m_lists;
+    KeptList* const all[] = {&l.media, &l.sections, &l.titles, &l.musics, &l.chapters, &l.moves, &l.keyTimes};
+    // All are renewed before anyone hears of one, because they are read together.
+    std::vector<KeptList*> different;
+    for (KeptList* k : all) {
+        if (!k->list) continue;  // nobody has asked
+        QVariantList now = (this->*k->make)();
+        if (now == *k->list) continue;
+        k->list = std::move(now);
+        different.push_back(k);
+    }
+    for (KeptList* k : different) emit (this->*k->different)();
 }
 
 void Project::restore(std::vector<Step>& from, std::vector<Step>& to) {
@@ -178,8 +194,31 @@ void Project::locateClip(const QUrl& file) {
         emit clipMissing(m_missingClip);
         return;
     }
-    openUnsaved(ProjectState(*m_missing), m_missingFile, ProjectState(m_missingAsSaved));  // the new place still has to be saved
-    if (!m_missingCopy.isEmpty()) emit recovered(m_missingCopy);
+    openMissing();
+}
+
+void Project::openWithout() {
+    if (m_missing) openMissing();
+}
+
+void Project::openMissing() {
+    const QString copy = m_missingCopy;
+    openUnsaved(ProjectState(*m_missing), m_missingFile, ProjectState(m_missingAsSaved));  // a new place still has to be saved
+    if (!copy.isEmpty()) emit recovered(copy);
+}
+
+void Project::findClip(const QString& clip, const QUrl& file) {
+    if (m_player->loading() || !QFileInfo::exists(file.toLocalFile())) return;
+    // It may be where it was, on a disk that is back.
+    for (const Section& m : m_state.media)
+        if (!m_library.facts(m.clip).error.isEmpty()) m_library.forget(m.clip);
+    editAll({}, [&](ProjectState& s) {
+        moveClip(s, clip, file.toLocalFile());
+        // Two that turned out to be one leave a shorter list.
+        if (m_place.media) m_place.index = std::clamp(m_place.index, 0, int(s.media.size()) - 1);
+    });
+    if (!m_player->loaded()) arrive(here().trimStart);
+    stateChanged();
 }
 
 void Project::openUnsaved(ProjectState state, const QString& file, const ProjectState& asSaved) {
@@ -240,10 +279,15 @@ void Project::start(ProjectState state, const QString& file) {
     const auto& list = mark.media ? m_state.media : m_state.sections;
     const bool marked = mark.time >= 0 && mark.index < int(list.size());
     if (marked) m_place = {mark.media, mark.index};
+    // Begins where there is something to see, when some of the footage is gone.
+    const auto there = [](const Section& s) { return QFileInfo::exists(s.clip); };
+    if (const auto& own = m_place.media ? m_state.media : m_state.sections; !own.empty() && !there(own[size_t(m_place.index)]))
+        if (const auto first = std::find_if(own.begin(), own.end(), there); first != own.end()) m_place.index = int(first - own.begin());
     m_begun = !file.isEmpty();
     m_title = m_music = -1;
     m_back = 0;
     m_file = file;
+    m_stamp = stampOf(file);
     m_undo.clear();
     m_redo.clear();
     m_lastEdit.clear();
@@ -253,7 +297,7 @@ void Project::start(ProjectState state, const QString& file) {
         if (s.clip.isEmpty()) {
             m_player->close();
         } else {
-            m_player->open(QUrl::fromLocalFile(s.clip), s.lensSwapped, marked && inside(s, mark.time) ? mark.time : s.trimStart);
+            m_player->open(QUrl::fromLocalFile(s.clip), s.lensSwapped, marked && m_place.index == mark.index && inside(s, mark.time) ? mark.time : s.trimStart);
             m_player->setStabilizeSettings(s.stabilize);
             setCourse();
         }
@@ -261,6 +305,13 @@ void Project::start(ProjectState state, const QString& file) {
     stateChanged();
     if (hasFile()) emit fileUsed(m_file);
 }
+
+Project::Stamp Project::stampOf(const QString& file) {
+    const QFileInfo f(file);
+    return {f.lastModified(), f.size()};
+}
+
+bool Project::changedElsewhere() const { return hasFile() && QFileInfo::exists(m_file) && stampOf(m_file) != m_stamp; }
 
 bool Project::save() { return hasFile() && saveAs(QUrl::fromLocalFile(m_file)); }
 
@@ -273,6 +324,7 @@ bool Project::saveAs(const QUrl& url) {
         return false;
     }
     m_file = file;
+    m_stamp = stampOf(file);
     m_begun = true;
     m_saved = m_state;
     m_lastEdit.clear();
@@ -483,7 +535,7 @@ void Project::step(int frames) {
     goTo(std::max(0.0, to));
 }
 
-QVariantList Project::media() const {
+QVariantList Project::makeMedia() const {
     QVariantList out;
     for (int i = 0; i < mediaCount(); ++i) {
         const Section& m = m_state.media[size_t(i)];
@@ -496,7 +548,7 @@ QVariantList Project::media() const {
     return out;
 }
 
-QVariantList Project::sections() const {
+QVariantList Project::makeSections() const {
     QVariantList out;
     double start = 0;
     for (int i = 0; i < sectionCount(); ++i) {
@@ -702,6 +754,12 @@ bool Project::timelineReady() const {
         const ClipFacts& f = m_library.facts(s.clip);
         return f.usable() && (!f.camera || m_player->motionRead(std::filesystem::path(s.clip.toStdU16String())));
     });
+}
+
+QString Project::unreadableClip() const {
+    for (const Section& s : m_state.sections)
+        if (!m_library.facts(s.clip).error.isEmpty()) return QFileInfo(s.clip).fileName();
+    return {};
 }
 
 SectionJob Project::job(int i) const {
@@ -1004,7 +1062,7 @@ void Project::clearSettings(const QString& prefix) {
 
 // ---- Keyframes
 
-QVariantList Project::keyTimes() const {
+QVariantList Project::makeKeyTimes() const {
     QVariantList out;
     for (const auto& k : here().track.keys) out << k.time;
     return out;
@@ -1025,7 +1083,7 @@ int Project::ease() const {
 
 void Project::setEase(int ease) { setMove(moveKey(), ease); }
 
-QVariantList Project::moves() const {
+QVariantList Project::makeMoves() const {
     QVariantList out;
     const auto& keys = here().track.keys;
     for (size_t i = 0; i + 1 < keys.size(); ++i) {

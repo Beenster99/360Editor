@@ -7,6 +7,8 @@
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QQmlContext>
+#include <QQuickWindow>
+#include <rhi/qrhi.h>
 #include <algorithm>
 #include <cmath>
 
@@ -117,10 +119,33 @@ ExportPart Session::stillPart(SectionJob job, double pop) {
     return part(std::move(job), "16:9", pop);
 }
 
+void Session::keepJournal(const QString& folder, const QString& about) {
+    journal.start(folder, about);
+    connect(&player, &Player::clipChanged, this, [this] {
+        if (player.loading()) return;
+        if (!player.error().isEmpty()) Journal::note("Can't open a clip: " + player.error());
+        else if (player.loaded()) Journal::note(QString("Shows %1 (%2)").arg(player.title(), player.details().join("; ")));
+    });
+    connect(&project, &Project::fileUsed, this, [](const QString& file) { Journal::note("Project " + file); });
+    connect(&project, &Project::failed, this, [](const QString& why) { Journal::note("Said: " + why); });
+    connect(&exporter, &Exporter::runningChanged, this, [this] {
+        if (exporter.running()) Journal::note("Exports");
+    });
+    connect(&exporter, &Exporter::finished, this, [this](bool ok) { Journal::note(ok ? "Export done. " + exporter.warning() : "Export ended: " + exporter.error()); });
+    connect(&player, &Player::viewChanged, this, [this] {
+        const QQuickWindow* window = player.view() ? player.view()->window() : nullptr;
+        if (window) connect(window, &QQuickWindow::sceneGraphInitialized, this, [window] {
+            if (const QRhi* rhi = window->rhi()) Journal::note(QString("Draws with %1 (%2)").arg(QString::fromUtf8(rhi->driverInfo().deviceName), QString::fromLatin1(rhi->backendName())));
+        }, Qt::DirectConnection);  // on the thread that draws
+    });
+}
+
 void Session::give(QQmlContext* context) {
     qmlRegisterType<PictureItem>("E360", 1, 0, "PictureItem");
     context->setContextProperty("thumbnail", &thumbnail);
     context->setContextProperty("player", &player);
+    context->setContextProperty("journal", &journal);
+    context->setContextProperty("steps", &steps);
     context->setContextProperty("project", &project);
     context->setContextProperty("exporter", &exporter);
     context->setContextProperty("photos", &photos);
@@ -151,7 +176,7 @@ void Session::describe() {
     const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
     const auto& sections = project.state().sections;
     const bool sphere = std::any_of(sections.begin(), sections.end(), [&](const Section& s) { return project.facts(s.clip).is360; });
-    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount()});
+    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount(), project.unreadableClip()});
     PhotoExporter::Subject p;
     p.aspect = project.aspect();
     for (const Section& m : project.state().media) {

@@ -46,3 +46,4 @@ ProjectSettings 1.0 ProjectSettings.qml
 Welcome 1.0 Welcome.qml
 CleanPanel 1.0 CleanPanel.qml
 ThumbnailDialog 1.0 ThumbnailDialog.qml
+FirstStepsCard 1.0 FirstStepsCard.qml

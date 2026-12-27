@@ -8,7 +8,7 @@ namespace e360 {
 
 constexpr double kBetweenChapters = 0.5;  // seconds, so that each can still be got hold of
 
-QVariantList Project::chapters() const {
+QVariantList Project::makeChapters() const {
     QVariantList out;
     const auto& all = m_state.chapters;
     for (size_t i = 0; i < all.size(); ++i) {

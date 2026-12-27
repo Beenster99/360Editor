@@ -157,8 +157,9 @@ Dialog {
             readonly property bool tight: root.room >= 0 && root.room < exporter.megabytes * 1.1
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            color: tight ? Theme.warning : Theme.quiet
-            text: !exporter.ready ? qsTr("Reading the clip's motion data…")
+            color: tight || exporter.missing ? Theme.warning : Theme.quiet
+            text: exporter.missing ? qsTr("“%1” can't be opened. Choose Find this clip on its card under Clips, or take it off the timeline.").arg(exporter.missing)
+                : !exporter.ready ? qsTr("Reading the clip's motion data…")
                 : tight ? qsTr("%1 of video needs about %2, but this disk has only %3 free.").arg(root.lengthText(exporter.seconds)).arg(root.sizeText(exporter.megabytes)).arg(root.sizeText(root.room))
                 : qsTr("%1 of video, about %2").arg(root.lengthText(exporter.seconds)).arg(root.sizeText(exporter.megabytes))
         }
