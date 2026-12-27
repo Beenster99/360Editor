@@ -47,8 +47,9 @@ and `Player::stabilizeSettings()` when it starts, and `Project` saves and undoes
 ## Export
 
 `Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn
-the picture into NV12 on the graphics card, encode. It has its own `ClipReader` and graphics device, and reads `Picture` planes from
-system memory. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is 8-bit BT.709.
+the picture into NV12 on the graphics card, encode. It has its own `ClipReader` and graphics device. Pictures stay on the
+card until they are drawn (see `PictureTextures`); finished frames come back through system memory to the encoder. Decoding,
+drawing and encoding each have a thread. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is 8-bit BT.709.
 
 `360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
 Add `--export-h264` for H.264.

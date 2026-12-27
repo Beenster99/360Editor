@@ -1,5 +1,7 @@
 #include "export/FrameRenderer.h"
 
+#include "render/PictureTextures.h"
+
 #include <QFile>
 #include <QMatrix4x4>
 #include <QOffscreenSurface>
@@ -31,10 +33,11 @@ struct FrameRenderer::Impl {
     QSize size;
     std::unique_ptr<QRhiBuffer> clip;
     std::unique_ptr<QRhiSampler> smooth, wrap, exact;
-    std::unique_ptr<QRhiTexture> source[4];  // luma and chroma of picture 0, then of picture 1
+    std::unique_ptr<PictureTextures> source[2];  // one for each lens
     Pass view, nv12;
-    const Picture* uploaded[2] = {};
+    std::shared_ptr<const Picture> loaded[2];  // held, so that a new picture can't turn up at the same address
     bool prepared = false;
+    int64_t direct = 0;
 
     bool makeTarget(Pass& p, QRhiTexture::Format format, QSize s, quint32 uniformSize) {
         p.texture.reset(rhi->newTexture(format, s, 1, QRhiTexture::RenderTarget | QRhiTexture::UsedAsTransferSource));
@@ -57,24 +60,16 @@ struct FrameRenderer::Impl {
         return p.pipeline->create();
     }
 
-    bool ensureSource(int i, QRhiTexture::Format format, QSize s, bool& changed) {
-        auto& t = source[i];
-        if (t && t->pixelSize() == s && t->format() == format) return true;
-        t.reset(rhi->newTexture(format, s));
-        changed = true;
-        return t->create();
-    }
-
     bool bindView(bool panorama) {
         const auto fragment = QRhiShaderResourceBinding::FragmentStage;
         QRhiSampler* s = panorama ? wrap.get() : smooth.get();
         view.bindings->setBindings({
             QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, clip.get()),
             QRhiShaderResourceBinding::uniformBuffer(1, fragment, view.uniforms.get()),
-            QRhiShaderResourceBinding::sampledTexture(2, fragment, source[0].get(), s),
-            QRhiShaderResourceBinding::sampledTexture(3, fragment, source[1].get(), s),
-            QRhiShaderResourceBinding::sampledTexture(4, fragment, source[2].get(), s),
-            QRhiShaderResourceBinding::sampledTexture(5, fragment, source[3].get(), s),
+            QRhiShaderResourceBinding::sampledTexture(2, fragment, source[0]->luma(), s),
+            QRhiShaderResourceBinding::sampledTexture(3, fragment, source[0]->chroma(), s),
+            QRhiShaderResourceBinding::sampledTexture(4, fragment, source[1]->luma(), s),
+            QRhiShaderResourceBinding::sampledTexture(5, fragment, source[1]->chroma(), s),
         });
         return view.bindings->create();
     }
@@ -98,9 +93,7 @@ struct FrameRenderer::Impl {
         exact.reset(rhi->newSampler(nearest, nearest, QRhiSampler::None, clamp, clamp));
         clip.reset(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 64));
         if (!smooth->create() || !wrap->create() || !exact->create() || !clip->create()) return false;
-        bool changed = false;
-        for (int i = 0; i < 4; ++i)
-            if (!ensureSource(i, i % 2 ? QRhiTexture::RG8 : QRhiTexture::R8, QSize(16, 16), changed)) return false;
+        for (auto& t : source) t = std::make_unique<PictureTextures>(rhi.get());
 
         // More than 8 bits in between, so 10-bit footage is rounded only once.
         const auto deep = QRhiTexture::RGBA16F;
@@ -111,25 +104,16 @@ struct FrameRenderer::Impl {
                makePipeline(nv12, ":/e360/nv12.frag.qsb");
     }
 
-    bool upload(QRhiResourceUpdateBatch* batch, const ClipInfo& info, const FrameSet& frames) {
-        bool changed = !prepared;
+    bool load(QRhiResourceUpdateBatch* batch, const ClipInfo& info, const FrameSet& frames) {
+        bool replaced = !prepared;
         for (int p = 0; p < 2; ++p) {
-            const Picture* pic = frames.picture[p].get();
-            if (!pic) continue;
-            const QSize full(pic->width(), pic->height());
-            const QSize sizes[2] = {full, {(full.width() + 1) / 2, (full.height() + 1) / 2}};
-            const QRhiTexture::Format formats[2] = {pic->tenBit() ? QRhiTexture::R16 : QRhiTexture::R8,
-                                                    pic->tenBit() ? QRhiTexture::RG16 : QRhiTexture::RG8};
-            for (int i = 0; i < 2; ++i) {
-                if (!ensureSource(p * 2 + i, formats[i], sizes[i], changed)) return false;
-                const auto stride = quint32(pic->stride(i));
-                QRhiTextureSubresourceUploadDescription desc(pic->plane(i), stride * quint32(sizes[i].height()));
-                desc.setDataStride(stride);
-                desc.setSourceSize(sizes[i]);
-                batch->uploadTexture(source[p * 2 + i].get(), QRhiTextureUploadDescription({0, 0, desc}));
-            }
+            if (!frames.picture[p] || loaded[p] == frames.picture[p]) continue;
+            const auto route = source[p]->load(*frames.picture[p], batch, replaced);
+            if (route == PictureTextures::Route::Failed) return false;
+            if (route == PictureTextures::Route::Direct) ++direct;
+            loaded[p] = frames.picture[p];
         }
-        return !changed || bindView(info.projection == Projection::Equirect);
+        return !replaced || bindView(info.projection == Projection::Equirect);
     }
 
     void run(QRhiCommandBuffer* cb, Pass& p, QRhiResourceUpdateBatch* batch) {
@@ -145,6 +129,7 @@ struct FrameRenderer::Impl {
 
 FrameRenderer::FrameRenderer() : d(std::make_unique<Impl>()) {}
 FrameRenderer::~FrameRenderer() = default;
+int64_t FrameRenderer::directPictures() const { return d->direct; }
 
 std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, QOffscreenSurface* surface,
                                                      std::string& error) {
@@ -182,15 +167,11 @@ bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const Cam
     }
     QRhiResourceUpdateBatch* batch = rhi->nextResourceUpdateBatch();
     // The same source frame can be drawn again when the export has more frames per second than the clip.
-    if (d->uploaded[0] != frames.picture[0].get() || d->uploaded[1] != frames.picture[1].get()) {
-        if (!d->upload(batch, clip, frames)) {
-            batch->release();
-            rhi->endOffscreenFrame();
-            error = "The graphics card ran out of room for this clip.";
-            return false;
-        }
-        d->uploaded[0] = frames.picture[0].get();
-        d->uploaded[1] = frames.picture[1].get();
+    if (!d->load(batch, clip, frames)) {
+        batch->release();
+        rhi->endOffscreenFrame();
+        error = "The graphics card ran out of room for this clip.";
+        return false;
     }
     const auto u = makeUniforms(clip, *frames.picture[0], pose, d->size.width(), d->size.height(), bodyFromView);
     batch->updateDynamicBuffer(d->view.uniforms.get(), 0, sizeof u, &u);
