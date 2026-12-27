@@ -36,6 +36,7 @@ Item {
         highlight: "M12 4 L14.4 9.2 L20 9.9 L15.9 13.8 L17 19.4 L12 16.6 L7 19.4 L8.1 13.8 L4 9.9 L9.6 9.2 Z",
         clip: "M4 5 H20 V19 H4 Z M8 5 V19 M16 5 V19 M4 9.7 H8 M4 14.3 H8 M16 9.7 H20 M16 14.3 H20",
         "export": "M12 15 V4 M8 8 L12 4 L16 8 M5 14 V20 H19 V14",
+        thumbnail: "M3 5 H21 V19 H3 Z M3 16 L8.5 10.5 L13 15 L15.5 12.5 L21 17.5 M16 8 A1.2 1.2 0 1 1 15.99 8 Z",
         queue: "M4 6 H20 M4 12 H20 M4 18 H11 M15 15 L20 18 L15 21 Z",
         save: "M5 4 H16 L20 8 V20 H4 V4 Z M8 4 V9 H15 V4 M8 20 V14 H16 V20",
         same: "M4 4 H15 V15 H4 Z M19 9 V20 H8",

@@ -99,11 +99,7 @@ void SphereView::changed() {
 }
 
 void SphereView::setPose(CameraPose p) {
-    p.yaw = std::remainder(p.yaw, 360.0);
-    p.pitch = std::clamp(p.pitch, -90.0, 90.0);
-    p.roll = std::remainder(p.roll, 360.0);
-    p.wide = std::clamp(p.wide, 0.0, 2.0);
-    p.fov = std::clamp(p.fov, kMinFov, e360::maxFov(p.wide));
+    p = tidyPose(p);
     if (p == m_pose) return;
     m_pose = p;
     m_sweep.reset();
@@ -118,15 +114,9 @@ void SphereView::setWide(double v) { auto p = m_pose; p.wide = v; setPose(p); }
 
 void SphereView::drag(double dx, double dy) {
     if (height() <= 0) return;
-    // At the centre of the view the picture follows the pointer exactly.
-    const double perPixel = 2 * halfHeight(framedPose()) / height() * 180 / M_PI;
-    const double r = m_pose.roll * M_PI / 180;
-    const double x = dx * std::cos(r) - dy * std::sin(r), y = dx * std::sin(r) + dy * std::cos(r);
-    const double squeeze = std::max(0.2, std::cos(m_pose.pitch * M_PI / 180));
-    auto p = m_pose;
-    p.yaw -= x * perPixel / squeeze;
-    p.pitch += y * perPixel;
-    setPose(p);
+    // The picture follows the pointer as it is framed, which may be closer than the camera's own view.
+    const double part = halfHeight(framedPose()) / halfHeight(m_pose) / height();
+    setPose(dragPose(m_pose, dx * part, dy * part));
 }
 
 std::optional<std::array<double, 3>> SphereView::directionAt(double x, double y) const {

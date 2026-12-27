@@ -203,6 +203,18 @@ int main(int argc, char** argv) {
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::qWait(300);
 
+    click("Thumbnail");
+    QTest::qWaitFor([&] { return session.thumbnail.searched() == 1; }, 60000);
+    session.thumbnail.setTime(3);
+    session.thumbnail.turn(-0.3, 0.1);
+    click("Adventure");
+    session.thumbnail.setWords(0, {{"text", "THE COAST ROAD"}, {"size", 17}});
+    session.thumbnail.setWords(1, {{"text", "Day one"}});
+    QTest::qWait(1500);
+    save(grab(), "thumbnail");
+    click("Close");
+    QTest::qWait(300);
+
     click("Export");
     QTest::qWait(500);
     const QRectF name = box("Export video");

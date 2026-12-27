@@ -51,6 +51,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Show a photo in my video.** Import it and choose the plus on it. [More](25-photos#a-photo-in-your-video)
 
+**Make a picture for YouTube, or save a photo from my video.** Choose **Thumbnail** at the top of the window. [More](25-thumbnail)
+
 ## Sound
 
 **Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.

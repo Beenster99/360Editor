@@ -37,6 +37,10 @@ double maxFov(double wide);
 // Half the height of the picture on the image plane, where 1 is one radian at its centre.
 double halfHeight(const CameraPose& pose);
 
+// The nearest pose that can be shown.
+CameraPose tidyPose(CameraPose pose);
+// Turned as if the picture had been dragged by this much, in parts of its height. Its centre follows exactly.
+CameraPose dragPose(CameraPose pose, double dx, double dy);
 // The camera with a shape's framing on top. Only for 360 footage; makeUniforms does this itself.
 CameraPose framed(const CameraPose& pose, const Framing& framing);
 

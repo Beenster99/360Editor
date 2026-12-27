@@ -34,6 +34,7 @@ ApplicationWindow {
     }
     HelpWindow { id: helpWindow; palette: window.palette }
     EvenColorsDialog { id: evenDialog; onHelpWanted: helpWindow.open("11-colour") }
+    ThumbnailDialog { id: thumbnailDialog; onHelpWanted: helpWindow.open("25-thumbnail") }
     PhotoDialog { id: photoDialog; onHelpWanted: helpWindow.open("25-photos") }
     HighlightsDialog { id: highlightsDialog; onHelpWanted: helpWindow.open("25-highlights") }
     ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export"); onQueueWanted: exportQueue.open() }
@@ -63,6 +64,7 @@ ApplicationWindow {
                 onSaveWanted: files.save()
                 onSaveAsWanted: files.saveAs()
                 onExportWanted: exportDialog.open()
+                onThumbnailWanted: thumbnailDialog.open()
                 onPhotosWanted: photoDialog.open()
                 onHandoffWanted: exportDialog.openForEditor()
                 onQueueWanted: exportQueue.open()
@@ -95,6 +97,7 @@ ApplicationWindow {
                 }
                 IconButton { symbol: "open"; text: qsTr("Open"); tip: qsTr("Open clips or a project"); onClicked: files.open() }
                 IconButton { symbol: "save"; text: qsTr("Save"); tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }
+                IconButton { symbol: "thumbnail"; text: qsTr("Thumbnail"); tip: qsTr("Make the picture people see before they play your video"); enabled: project.sectionCount > 0 && exporter.ready; onClicked: thumbnailDialog.open() }
                 IconButton { symbol: "export"; text: qsTr("Export"); tip: project.sectionCount > 0 ? qsTr("Make the finished video") : qsTr("Save your photos"); strong: true; enabled: project.sectionCount > 0 || project.photoCount > 0; onClicked: project.sectionCount > 0 ? exportDialog.open() : photoDialog.open() }
             }
         }

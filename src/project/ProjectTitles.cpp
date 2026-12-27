@@ -33,9 +33,9 @@ QVariantList Project::titles() const {
     const auto lanes = lanesOf(m_state.titles);
     for (size_t i = 0; i < m_state.titles.size(); ++i) {
         const Title& t = m_state.titles[i];
-        out << QVariantMap{{"start", t.start}, {"seconds", t.seconds}, {"end", t.end()}, {"fade", t.fade}, {"text", t.text}, {"font", t.font},
-                           {"size", t.size}, {"bold", t.bold}, {"italic", t.italic}, {"color", t.color}, {"align", t.align},
-                           {"back", int(t.back)}, {"x", t.x}, {"y", t.y}, {"lane", lanes[i]}, {"box", titleBox(t, aspect())}};
+        QVariantMap m = titleLooks(t, aspect());
+        m.insert(QVariantMap{{"start", t.start}, {"seconds", t.seconds}, {"end", t.end()}, {"fade", t.fade}, {"lane", lanes[i]}});
+        out << m;
     }
     return out;
 }
@@ -81,20 +81,7 @@ void Project::setTitle(int i, const QVariantMap& v) {
         t.start = number("start", t.start, 0, std::max(0.0, timelineLength() - kShortestTitle));
         t.seconds = number("seconds", t.seconds, kShortestTitle, 3600);
         t.fade = number("fade", t.fade, 0, 5);
-        t.size = number("size", t.size, 1, 50);
-        t.x = number("x", t.x, 0, 1);
-        t.y = number("y", t.y, 0, 1);
-        // Setting its lines another way leaves the title where it is.
-        const QRectF box = titleBox(t, aspect());
-        const int align = t.align;
-        t.align = std::clamp(v.value("align", t.align).toInt(), -1, 1);
-        if (t.align != align && !v.contains("x")) t.x = std::clamp(box.left() + box.width() * (t.align + 1) / 2, 0.0, 1.0);
-        t.back = TitleBack(std::clamp(v.value("back", int(t.back)).toInt(), 0, kTitleBackCount - 1));
-        t.text = v.value("text", t.text).toString();
-        t.font = v.value("font", t.font).toString();
-        t.bold = v.value("bold", t.bold).toBool();
-        t.italic = v.value("italic", t.italic).toBool();
-        if (const auto c = v.value("color", t.color).value<QColor>(); c.isValid()) t.color = c;
+        setTitleLooks(t, v, aspect());
     });
 }
 

@@ -16,6 +16,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
+| `src/thumbnail` | `StillPainter` (one moment of a clip as an image), `FrameScore` (which moments look good), `ThumbnailMaker` (what the person sees) | `project`, `export` |
 | `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -266,6 +267,14 @@ For `360` every camera gives `kWholeSphere`, and `view.frag` draws the scene as 
 Add `--export-format` with `h265`, `h264`, `h265-10bit` or `prores`, and `--export-shape` with one of the shapes above.
 `--hand-over <folder>` instead of `--export` makes the folder for another editor inside that one.
 `test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
+
+## Thumbnail
+
+`ProjectState::thumbnail` is one moment of a clip with a view, words (`Title`) and effects of its own; nothing in it touches the video. It names the clip
+and the clip's time, so it stays with its picture when sections move. `ThumbnailMaker` draws it on its own thread with
+`FrameRenderer::drawStill`, which reads the picture back in full colour before it is turned into an encoder's layout. The window shows
+exactly what is saved, only smaller. Suggestions come from the .LRF where there is one: up to 48 moments, scored by detail, colour,
+contrast and light, each compared with the others of the same video. Styles are kept in the program's settings, not in the project.
 
 ## Light copies
 

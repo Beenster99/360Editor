@@ -219,6 +219,9 @@ public:
     QStringList unreadableMusic() const;
     double volumeOf(const Section& s) const;
     Q_INVOKABLE void soundEverywhere();  // gives every section the volume of this one
+    // The picture for the finished video. Changes with the same name in quick succession undo together.
+    void setThumbnail(const QString& name, const Thumbnail& thumbnail) { editAll("thumbnail " + name, [&](ProjectState& s) { s.thumbnail = thumbnail; }); }
+    double startOfSection(int section) const { return startOf(section); }  // on the timeline
     // The change between section - 1 and section, as far as the sections are long enough for it.
     Joint joint(int section) const;
     // How the picture at the playhead is mixed, and with which section's (-1 for none).

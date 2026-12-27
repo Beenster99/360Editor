@@ -13,6 +13,7 @@ MenuBar {
     signal saveWanted()
     signal saveAsWanted()
     signal exportWanted()
+    signal thumbnailWanted()
     signal photosWanted()
     signal queueWanted()
     signal handoffWanted()
@@ -81,6 +82,7 @@ MenuBar {
         Action { text: qsTr("Project settings…"); onTriggered: filing.afterwards = () => root.settingsWanted() }
         Line {}
         Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
+        Action { text: qsTr("Make a thumbnail…"); enabled: project.sectionCount > 0 && exporter.ready; onTriggered: filing.afterwards = () => root.thumbnailWanted() }
         Action { text: qsTr("Export photos…"); enabled: project.photoCount > 0; onTriggered: filing.afterwards = () => root.photosWanted() }
         Action { text: qsTr("Export for another editor…"); enabled: project.sectionCount > 0; onTriggered: filing.afterwards = () => root.handoffWanted() }
         Action { text: qsTr("Export queue…"); onTriggered: filing.afterwards = () => root.queueWanted() }

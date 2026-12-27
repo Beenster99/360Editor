@@ -593,6 +593,41 @@ int main(int argc, char** argv) {
         }
     }
 
+    // The thumbnail, made with the mouse.
+    {
+        ThumbnailMaker& maker = session.thumbnail;
+        if (project.previewing()) project.backToTimeline();
+        QTest::qWaitFor([&] { return project.timelineReady() && player.settled(); }, 20000);
+        const int before_ = project.keyCount();
+        click("Thumbnail");
+        need("Make a thumbnail");
+        check(QTest::qWaitFor([&] { return !maker.picture().isNull() && maker.searched() == 1; }, 60000), "draws the picture and suggests moments");
+        click("Good moment 1");
+        check(std::abs(maker.time() - maker.suggestions()[0].toMap()["time"].toDouble()) < 0.05, "a suggestion can be clicked");
+        click("Add words");
+        check(maker.words().size() == 1 && find("Words 1 in the picture"), "words can be added");
+        QTest::qWait(100);
+        for (char c : std::string("Go")) QTest::keyClick(window, c);
+        check(maker.words()[0].toMap()["text"] == "Go", "and typed over: " + maker.words()[0].toMap()["text"].toString());
+        const double x = maker.words()[0].toMap()["x"].toDouble();
+        drag(middle(need("Words 1 in the picture")), middle(need("Words 1 in the picture")) + QPoint(90, -60));
+        check(maker.words()[0].toMap()["x"].toDouble() > x + 0.05, "and dragged");
+        click("Bold");
+        const double yaw = maker.now().pose.yaw;
+        QQuickItem* slider = need("Moment of the video");
+        const QPoint sky = slider->mapToScene({slider->width() * 0.6, -120}).toPoint();
+        drag(sky, sky + QPoint(-80, 0));
+        check(!maker.canTurn() || maker.now().pose.yaw != yaw, "the picture can be turned");
+        check(project.keyCount() == before_, "without touching the video");
+        for (const char* words : {"Close", "Save picture…", "Moment of the video", "Styles"}) {
+            QQuickItem* item = find(words);
+            check(item && QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})), QString("\"%1\" fits in a small window").arg(words));
+        }
+        click("Close");
+        QTest::qWait(300);
+        check(!maker.active() && !find("Make a thumbnail"), "closes");
+    }
+
     // Exporting: several shapes at once, waiting in the queue, then made while the window can be used.
     {
         project.goTo(0);

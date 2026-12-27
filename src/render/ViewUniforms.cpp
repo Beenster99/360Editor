@@ -53,6 +53,23 @@ void putYuv(float (&out)[3][4], const Picture& p) {
 
 double maxFov(double wide) { return 150 + 180 * std::clamp(wide, 0.0, 1.0); }
 
+CameraPose tidyPose(CameraPose p) {
+    p.yaw = std::remainder(p.yaw, 360.0);
+    p.pitch = std::clamp(p.pitch, -90.0, 90.0);
+    p.roll = std::remainder(p.roll, 360.0);
+    p.wide = std::clamp(p.wide, 0.0, 2.0);
+    p.fov = std::clamp(p.fov, kNarrowestFov, maxFov(p.wide));
+    return p;
+}
+
+CameraPose dragPose(CameraPose p, double dx, double dy) {
+    const double degrees = 2 * halfHeight(p) / kDeg, r = p.roll * kDeg;
+    const double x = dx * std::cos(r) - dy * std::sin(r), y = dx * std::sin(r) + dy * std::cos(r);
+    p.yaw -= x * degrees / std::max(0.2, std::cos(p.pitch * kDeg));
+    p.pitch += y * degrees;
+    return tidyPose(p);
+}
+
 double halfHeight(const CameraPose& pose) {
     const double w = std::max(0.0, pose.wide), half = 0.5 * std::clamp(pose.fov, 1.0, maxFov(w)) * kDeg;
     double r = std::tan(std::min(half, 1.5));

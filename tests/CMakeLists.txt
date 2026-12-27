@@ -164,6 +164,13 @@ e360_needs_tracker(test_highlights)
 add_test(NAME highlights COMMAND test_highlights "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(highlights PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# The thumbnail: its picture, words, styles and file. Needs a display.
+qt_add_executable(test_thumbnail test_thumbnail.cpp)
+target_link_libraries(test_thumbnail PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_thumbnail)
+add_test(NAME thumbnail COMMAND test_thumbnail "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(thumbnail PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
 # Frames made for slow motion, with the real model from tools/get_tracker.py: against real ones, and in an export.
 qt_add_executable(test_slow test_slow.cpp)
 target_link_libraries(test_slow PRIVATE e360_slow e360_export Qt6::GuiPrivate Qt6::Test)

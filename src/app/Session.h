@@ -14,6 +14,7 @@
 #include "reframe/AutoReframe.h"
 #include "reframe/TravelView.h"
 #include "speech/VoiceSwitch.h"
+#include "thumbnail/ThumbnailMaker.h"
 #include "track/Tracker.h"
 
 class QQmlContext;
@@ -38,6 +39,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    ThumbnailMaker thumbnail{&project};
     LightCopies light{&player, &project};
     Highlights highlights{&player, &project};
     TravelView travel{&player, &project};
@@ -56,7 +58,7 @@ private:
     void showTitles();  // and the gauges, which lie under them
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<PhotoPart> photoParts(bool onlyCurrent, bool onlySpheres);
-    ExportPart part(SectionJob job, const QString& shape);
+    ExportPart part(SectionJob job, const QString& shape, double pop = 0);  // `pop` makes its colours stronger
     std::shared_ptr<MotionFinder> extraFrames();
 
     std::shared_ptr<const TitleSet> m_titles;

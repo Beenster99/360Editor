@@ -5,7 +5,7 @@
 
 | Number | What it is |
 | --- | --- |
-| 1 | The menus, the name of your project, and **Open**, **Save** and **Export** |
+| 1 | The menus, the name of your project, and **Open**, **Save**, **Thumbnail** and **Export** |
 | 2 | Your clips |
 | 3 | The picture |
 | 4 | The buttons that play it |
@@ -28,6 +28,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
+| **Thumbnail** | Makes the [picture people see](25-thumbnail) before they play your video |
 | **Export** | Makes the finished video. With only photos in the project, it saves [those](25-photos#saving-them) |
 
 ## The clips

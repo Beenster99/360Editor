@@ -6,6 +6,7 @@
 #include "project/CameraTrack.h"
 #include "project/Follow.h"
 #include "project/Music.h"
+#include "project/Thumbnail.h"
 #include "render/Blend.h"
 #include "titles/Title.h"
 
@@ -66,6 +67,7 @@ struct ProjectState {
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
+    std::optional<Thumbnail> thumbnail;
     Gps gps;                        // recorded rides, and the gauges that show them
     Bookmark place;
     bool operator==(const ProjectState&) const = default;
