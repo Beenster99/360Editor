@@ -7,6 +7,7 @@
 | Qt 6.8.3 | Interface | LGPL 3.0 | https://download.qt.io/official_releases/qt/6.8/6.8.3/ |
 | SAM 2.1 small, by Meta | Tracking a subject | Apache 2.0 | https://github.com/facebookresearch/sam2 |
 | D-FINE small, by Peng and others | Finding people, vehicles and animals | Apache 2.0 | https://github.com/Peterande/D-FINE |
+| RIFE 4.26, by Huang and others | Making frames for slow motion | MIT | https://github.com/hzwer/Practical-RIFE |
 | Silero VAD 6.3 | Finding speech | MIT | https://github.com/snakers4/silero-vad |
 | Parakeet TDT 0.6B v2, by NVIDIA, converted by the sherpa-onnx project. Not in this folder: downloaded when you ask for it | Writing down what is said | CC BY 4.0 | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2, https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 |
 | ONNX Runtime 1.24.4 | Running these models | MIT | https://github.com/microsoft/onnxruntime |

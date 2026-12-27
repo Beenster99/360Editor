@@ -8,6 +8,7 @@
 #include "project/Recent.h"
 #include "project/Recovery.h"
 #include "reframe/AutoReframe.h"
+#include "reframe/TravelView.h"
 #include "speech/VoiceSwitch.h"
 #include "track/Tracker.h"
 #include "words/Transcript.h"
@@ -29,6 +30,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    TravelView travel{&player, &project};
 
     Transcript transcript{&player, &project};
 
@@ -42,11 +44,13 @@ private:
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();
     ExportPart part(SectionJob job);
+    std::shared_ptr<MotionFinder> extraFrames();
 
     std::vector<Title> lettering() const;  // captions, and the titles over them
 
     std::shared_ptr<const TitleSet> m_titles;
     int m_titlesVersion = -1;
+    std::weak_ptr<MotionFinder> m_extraFrames;  // goes, with the memory it takes, when no export needs it
     // The neighbour as it was when last needed.
     struct {
         ExportPart part;

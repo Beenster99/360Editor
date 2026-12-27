@@ -26,6 +26,7 @@ add_subdirectory(src/track)
 add_subdirectory(src/speech)
 add_subdirectory(src/words)
 add_subdirectory(src/reframe)
+add_subdirectory(src/slow)
 add_subdirectory(src/app)
 add_subdirectory(src/export)
 

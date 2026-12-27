@@ -92,6 +92,32 @@ def with_subject(d, t):
     return img
 
 
+def travel(t):
+    """World direction in which the --ride camera travels: along a road, weaving."""
+    turn = 0.3 * math.sin(1.5 * t)
+    return np.array([math.sin(turn), math.cos(turn), 0])
+
+
+def with_road(d, t):
+    """What the --ride camera passes at 9 m/s: a road between two walls, both of coloured blocks, under an empty sky."""
+    steps = np.linspace(0, t, 64)
+    eye = 9 * np.trapezoid([travel(s) for s in steps], steps, axis=0) if t > 0 else np.zeros(3)
+    with np.errstate(divide="ignore"):
+        ground, wall = np.where(d[..., 2] < 0, -1.5 / d[..., 2], np.inf), 12 / np.abs(d[..., 0] + 1e-12)
+        side = np.where(d[..., 0] > 0, (12 - eye[0]) / 12, (12 + eye[0]) / 12)
+    far = np.minimum(ground, wall * side)
+    at = eye + d * np.minimum(far, 1e3)[..., None]
+    grey = np.zeros(d.shape[:-1])
+    for size in (0.4, 1.6, 6.4):  # finer blocks fade out before they get too small to film
+        n = np.floor(at / size + 1e-6).astype(np.int64)
+        n = (n[..., 0] * 73856093) ^ (n[..., 1] * 19349663) ^ (n[..., 2] * 83492791)
+        value = ((n * 2654435761) >> 7 & 1023) / 1023 - 0.5
+        grey += value * np.clip(1.5 - far * 0.04 / size, 0, 1)
+    img = np.clip(0.45 + 0.35 * grey[..., None] + 0.05 * d, 0, 1)
+    img[(far > 200) | (at[..., 2] > 7)] = (0.6, 0.7, 0.85)
+    return img
+
+
 def from_photo(photo, d):
     """The colour a 360 photo (twice as wide as high, its middle ahead) has in each direction."""
     high, wide = photo.shape[:2]
@@ -100,7 +126,7 @@ def from_photo(photo, d):
     return photo[np.clip(y.astype(int), 0, high - 1), x.astype(int) % wide] / 255
 
 
-def fisheye(size, lens, times=None, subject=False, room=False, photo=None):
+def fisheye(size, lens, times=None, subject=False, room=False, photo=None, ride=False):
     """Yields the picture for each time, or one still picture without times."""
     scale = size / SENSOR  # this camera never crops
     cx, cy = (size / 2 + (c - SENSOR / 2) * scale for c in CENTRES[lens])
@@ -117,7 +143,7 @@ def fisheye(size, lens, times=None, subject=False, room=False, photo=None):
     outside = theta > MAX_THETA + 0.01
     for t in [None] if times is None else times:
         world = d if t is None else d @ attitude(t).T
-        img = with_subject(world, t) if subject else from_photo(photo, world) if photo is not None else with_room(world, lens) if room else scene(world)
+        img = with_subject(world, t) if subject else with_road(world, t) if ride else from_photo(photo, world) if photo is not None else with_room(world, lens) if room else scene(world)
         img[outside] = 0
         yield (img * 255 + 0.5).astype(np.uint8)
 
@@ -210,11 +236,13 @@ def main():
     ap.add_argument("--motion", action="store_true", help="a moving camera, with its motion data")
     ap.add_argument("--subject", action="store_true",
                     help="--motion, and a ball to track. Its direction in body axes goes in <out>.txt: time, x, y, z, hidden")
+    ap.add_argument("--ride", action="store_true",
+                    help="--motion along a road. The direction of travel in body axes goes in <out>.txt: time, x, y, z")
     ap.add_argument("--room", action="store_true", help="a still scene close enough for the lenses to disagree about it")
     ap.add_argument("--photo", help="a 360 photo to film, for pictures of the window")
     ap.add_argument("--sound", help="a sound file to use instead of a tone")
     a = ap.parse_args()
-    a.motion |= a.subject
+    a.motion |= a.subject or a.ride
     photo = None
     if a.photo:
         from PIL import Image
@@ -227,7 +255,7 @@ def main():
         for lens in ("front", "rear"):
             raw = os.path.join(tmp, lens + ".rgb")
             with open(raw, "wb") as f:
-                for img in fisheye(a.size, lens, times, a.subject, a.room, photo): img.tofile(f)
+                for img in fisheye(a.size, lens, times, a.subject, a.room, photo, a.ride): img.tofile(f)
             inputs += [*([] if a.motion else ["-stream_loop", "-1"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{a.size}x{a.size}",
                        "-framerate", str(a.fps), "-i", raw]
         subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs,
@@ -238,6 +266,9 @@ def main():
                         "-x265-params", f"log-level=error:keyint={int(a.fps)}:bframes=0:colorprim=bt709:transfer=bt709:colormatrix=bt709",
                         "-tag:v", "hvc1", "-c:a", "aac", "-ac", "2", "-f", "mp4", a.out], check=True)
     add_metadata(a.out, frames, a.fps, a.motion, a.size)
+    if a.ride:
+        with open(a.out + ".txt", "w") as f:
+            for i, t in enumerate(times): print(i / a.fps, *(travel(t) @ attitude(t)), file=f)
     if a.subject:
         with open(a.out + ".txt", "w") as f:
             for i, t in enumerate(times):
