@@ -113,17 +113,20 @@ std::optional<SphereModel> readDjiSphereModel(const std::filesystem::path& path,
 
     const double dfl = meta.value().clip().digitalFocalLength;
     const double fxMean = 0.5 * (double(cal.slave.fx) + double(cal.master.fx));
-    // The Osmo 360 II's small preview file shows the whole lens picture, where the Osmo 360's is cropped.
-    // Compared with the full-size file of the same clip.
+    // The Osmo 360 II always shows the whole lens picture, only smaller, where the Osmo 360 crops some modes.
+    // The focal length it writes beside the calibration belongs to something else, so it must not be used.
+    const bool wholePicture = model.camera == CameraModel::Osmo360II;
     std::optional<double> scale;
-    if (model.camera == CameraModel::Osmo360II && model.sideBySide) scale = double(model.lensWidth) / cal.slave.width;
+    if (wholePicture) scale = double(model.lensWidth) / cal.slave.width;
     auto scaling = geom::StreamScaling::derive(model.lensWidth, model.lensHeight, int(cal.slave.width),
                                                int(cal.slave.height), dfl, fxMean, scale, &warnings);
     if (!scaling.ok()) {
         error = scaling.error().toString();
         return std::nullopt;
     }
-    auto rig = geom::LensRig::build(cal, scaling.value(), geom::FocalSource::DigitalFocalLength, dfl, {});
+    auto rig = geom::LensRig::build(
+        cal, scaling.value(),
+        wholePicture ? geom::FocalSource::ScaledCalibration : geom::FocalSource::DigitalFocalLength, dfl, {});
     if (!rig.ok()) {
         error = rig.error().toString();
         return std::nullopt;

@@ -59,7 +59,7 @@ def scene(d):
 
 def fisheye(size, lens, times=None):
     """Yields the picture for each time, or one still picture without times."""
-    scale = 1.0 if size == SENSOR else size / 3776.0  # same rule as the reader
+    scale = size / SENSOR  # this camera never crops
     cx, cy = (size / 2 + (c - SENSOR / 2) * scale for c in CENTRES[lens])
     y, x = np.mgrid[0:size, 0:size].astype(np.float64) + 0.5
     x, y = (x - cx) / (FX * scale), (y - cy) / (FX * scale)
@@ -97,10 +97,11 @@ def dewarp(lens):
     return b + f32(15, K[4]) + f32(24, 8.0)
 
 
-def metadata(frames, fps, motion):
+def metadata(frames, fps, motion, size):
     header = b"".join(msg(n, s.encode()) for n, s in
                       [(1, "dvtm_OQ102.proto"), (2, "02.01.20"), (5, "SYNTHETIC"), (10, "Synthetic Osmo 360 II")])
-    clip = msg(1, header) + msg(8, u64(1, IMU_RATE))
+    # Real slow-motion clips write a focal length that is 17% off their own lenses. A reader must ignore it.
+    clip = msg(1, header) + msg(6, f32(1, 1.17 * FX * size / SENSOR)) + msg(8, u64(1, IMU_RATE))
     if motion: clip += msg(11, u64(1, LINE_NS)) + msg(12, u64(1, SENSOR) + u64(2, SENSOR))
     stream = msg(5, msg(3, dewarp("rear")) + msg(4, dewarp("front")))
     for i in range(frames):
@@ -125,7 +126,7 @@ def box(kind, *parts):
 def full(kind, flags, *parts): return box(kind, struct.pack(">I", flags), *parts)
 
 
-def add_metadata(path, frames, fps, motion):
+def add_metadata(path, frames, fps, motion, lens_size):
     data = open(path, "rb").read()
     pos, boxes = 0, []
     while pos < len(data):
@@ -135,7 +136,7 @@ def add_metadata(path, frames, fps, motion):
     kind, at, size = boxes[-1]
     assert kind == b"moov", "expected the index last"
     moov = data[at + 8:at + size]
-    samples = list(metadata(frames, fps, motion))
+    samples = list(metadata(frames, fps, motion, lens_size))
     first = at + 8
     offsets = np.cumsum([first] + [len(s) for s in samples[:-1]]).tolist()
     delta = round(90000 / fps); total = delta * frames
@@ -181,7 +182,7 @@ def main():
                         "-c:v", "libx265", "-preset", "ultrafast", "-crf", "12",
                         "-x265-params", f"log-level=error:keyint={int(a.fps)}:bframes=0:colorprim=bt709:transfer=bt709:colormatrix=bt709",
                         "-tag:v", "hvc1", "-c:a", "aac", "-ac", "2", "-f", "mp4", a.out], check=True)
-    add_metadata(a.out, frames, a.fps, a.motion)
+    add_metadata(a.out, frames, a.fps, a.motion, a.size)
 
 
 if __name__ == "__main__":
