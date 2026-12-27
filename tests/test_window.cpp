@@ -359,13 +359,15 @@ int main(int argc, char** argv) {
         QTest::keyClick(window, Qt::Key_Escape);
         QTest::qWait(300);
         for (int i = 0; i < 2; ++i) project.undo();
-        click("View");
 
         // Highlights of all clips, from the menu and from below the list of clips.
+        if (!folded) click("Fold the clips away");  // the button there has the same words
         click("Edit");
         click("Find highlights…");
         check(find("New scenery") && find("Look through all 2 clips"), "the menu opens it");
         click("Close");
+        QTest::qWait(300);
+        click("Show the clips");
         QTest::qWait(300);
         click("Find highlights…");
         check(QRectF(0, 0, window->width(), window->height()).contains(box(need("Find the best moments"))), "it fits in the window");
@@ -396,6 +398,8 @@ int main(int argc, char** argv) {
         } else {
             click("Close");
         }
+        QTest::qWait(300);
+        if (folded) click("Fold the clips away");
         QTest::qWait(300);
 
         click("Section 2");
