@@ -189,6 +189,13 @@ e360_needs_tracker(test_highlights)
 add_test(NAME highlights COMMAND test_highlights "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(highlights PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# The beat of music, and cuts and camera moves that land on it. Needs a display.
+qt_add_executable(test_beat test_beat.cpp)
+target_link_libraries(test_beat PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_beat)
+add_test(NAME beat COMMAND test_beat "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(beat PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
 # The thumbnail: its picture, words, styles and file. Needs a display.
 qt_add_executable(test_thumbnail test_thumbnail.cpp)
 target_link_libraries(test_thumbnail PRIVATE e360_session Qt6::Test)

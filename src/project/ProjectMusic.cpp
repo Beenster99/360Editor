@@ -23,7 +23,7 @@ QVariantList Project::musics() const {
         const double length = musicLength(m);
         out << QVariantMap{{"name", QFileInfo(m.file).completeBaseName()}, {"start", m.start}, {"seconds", std::max(length, kShortestMusic)}, {"from", m.from},
                            {"whole", e.sound ? e.sound->seconds() : 0.0}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut},
-                           {"problem", e.error}, {"reading", !e.known}};
+                           {"problem", e.error}, {"reading", !e.known}, {"beat", m.beat}, {"beatRate", m.beatRate}, {"beatShift", m.beatShift}};
     }
     return out;
 }
@@ -88,7 +88,14 @@ void Project::setMusic(int i, const QVariantMap& v) {
         m.volume = number("volume", m.volume, 0, kLoudest);
         m.fadeIn = number("fadeIn", m.fadeIn, 0, 10);
         m.fadeOut = number("fadeOut", m.fadeOut, 0, 10);
+        m.beat = v.value("beat", m.beat).toBool();
+        m.beatRate = std::clamp(v.value("beatRate", m.beatRate).toInt(), -1, 1);
+        m.beatShift = std::clamp(v.value("beatShift", m.beatShift).toInt(), 0, 15);
     });
+}
+
+std::shared_ptr<const SoundFile> Project::soundOf(int i) const {
+    return i < 0 || i >= int(m_state.music.size()) ? nullptr : m_sounds.entry(m_state.music[size_t(i)].file).sound;
 }
 
 std::vector<MusicPiece> Project::musicPieces() const {

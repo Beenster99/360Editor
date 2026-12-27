@@ -3,6 +3,7 @@
 
 #include "app/Player.h"
 #include "app/ShadowMarker.h"
+#include "beat/Rhythm.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "export/PhotoExporter.h"
@@ -45,6 +46,7 @@ public:
     ThumbnailMaker thumbnail{&project};
     LightCopies light{&player, &project};
     Highlights highlights{&player, &project};
+    Rhythm rhythm{&project};
     TravelView travel{&player, &project};
 
     Transcript transcript{&player, &project};

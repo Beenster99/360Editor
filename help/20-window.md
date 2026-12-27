@@ -110,6 +110,6 @@ In a small window these buttons show only their pictures.
 | **Camera** | Diamonds are keyframes. The round markers between them choose [how the view travels](07-keyframes#how-the-view-travels) |
 | **Tracking** | A green bar where the view follows a subject |
 | **Speech** | Where [someone speaks](17-speech) |
-| **Music** | A block for each piece of music |
+| **Music** | A block for each piece of music, with its [beat](26-beat) if you asked for it |
 
 Rows appear when there is something in them.

@@ -1,7 +1,9 @@
 // Uses the real window the way a person does: with the mouse on what is on screen, and the few usual keys.
 #include "app/Help.h"
 #include "app/Session.h"
+#include "Band.h"
 #include "Hands.h"
+#include "Wav.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -601,6 +603,46 @@ int main(int argc, char** argv) {
         check(title()["text"].toString() == "A", "and typing replaces its words: " + title()["text"].toString());
         click("Edit");
         click("Remove this title");
+
+        // The beat of the music: found, and held on to by what is dragged.
+        {
+            const QString tune = folder.filePath("tune.wav");
+            writeWav(tune.toStdU16String(), 48000 * 16, [](int64_t i) { return int16_t(std::clamp(band(double(i) / 48000, 0.2, 0.5), -1.0, 1.0) * 28000); });
+            const ProjectState as = project.state();
+            project.addMusic({QUrl::fromLocalFile(tune)});
+            click("Beat");
+            click("Find the beat");
+            check(QTest::qWaitFor([&] { return session.rhythm.found(); }, 60000), "finds the beat: " + session.rhythm.problem());
+            QTest::qWait(100);
+            check(find("120 beats a minute, 4 in a bar") != nullptr, "says how fast it is");
+            project.setMusic(0, {{"beatRate", -1}});
+            check(QTest::qWaitFor([&] { return find("60 beats a minute, 2 in a bar") != nullptr; }, 3000), "half as many");
+            project.setMusic(0, {{"beatRate", 0}});
+            const auto cut = [&](int i) { return project.onTimelineOf(i, project.endOfSection(i)); };
+            const auto off = [&](double t) { return std::abs(session.rhythm.snap(t, 0.3) - t); };
+            const double first = cut(0);
+            click("To the beat");
+            check(off(cut(0)) < 1e-3, QString("the cut at %1 goes to a beat, and lies at %2").arg(first).arg(cut(0)));
+            click("Undo");
+            check(std::abs(cut(0) - first) < 1e-6, "one undo takes it back");
+            project.goTo(0.5);
+            check(shows(one), "in the first section");
+            QTest::qWait(300);
+            const double wide = need("Music 1")->width() / project.musics()[0].toMap()["seconds"].toDouble();
+            QQuickItem* handle = need("Drag to trim the end");
+            const double to = session.rhythm.snap(first - 0.6, 0.3);
+            drag(middle(handle), middle(handle) + QPoint(int((to - first) * wide) + 4, 0));
+            check(off(cut(0)) < 1e-3 && std::abs(cut(0) - to) < 1e-3, QString("the end that is dragged holds on to the beat at %1, not %2").arg(to).arg(cut(0)));
+            for (int i = 0; i < 9 && !(project.state().sections == as.sections); ++i) project.undo();  // a slow drag is more than one
+            click("Music 1");
+            click("120 beats a minute, 4 in a bar");
+            check(find("Find the beat") != nullptr && session.rhythm.snap(first, 1) == first, "and is put away");
+            click("Volume and fades");
+            check(find("Remove music") != nullptr, "back to its other settings");
+            project.removeMusic(0);
+            QTest::qWait(300);
+            check(project.state().sections == as.sections && project.state().music.empty(), "all as it was");
+        }
 
         // A ride from a GPS file: a button, the settings, and gauges to drag in the picture.
         click("Show speed, route and elevation from a GPS file");

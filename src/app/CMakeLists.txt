@@ -6,7 +6,7 @@ target_link_libraries(e360_player PUBLIC e360_media e360_clean e360_render Qt6::
 
 # Everything behind the window, for the app and for the tests of the whole.
 qt_add_library(e360_session STATIC Session.h Session.cpp Handoff.cpp ShadowMarker.h ShadowMarker.cpp)
-target_link_libraries(e360_session PUBLIC e360_player e360_project e360_render e360_track e360_speech e360_reframe e360_words e360_slow e360_highlights e360_color e360_export e360_thumbnail e360_light Qt6::Quick)
+target_link_libraries(e360_session PUBLIC e360_player e360_project e360_render e360_track e360_speech e360_reframe e360_words e360_slow e360_highlights e360_beat e360_color e360_export e360_thumbnail e360_light Qt6::Quick)
 target_link_libraries(e360_session PUBLIC e360_gps_overlay)
 
 qt_add_executable(360Editor WIN32 main.cpp Help.h Help.cpp)
