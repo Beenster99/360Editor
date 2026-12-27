@@ -4,6 +4,11 @@
 
 **New**
 
+- Keyframes for pan, tilt, roll and field of view, with five ways to travel between them
+- Ready-made views: linear, ultra wide, tiny planet and crystal ball
+- 16:9, 9:16 and 1:1 picture shapes
+- Trim the start and end of a clip
+- Save your work as a project, with undo and redo
 - Stabilisation: remove shake, keep the horizon level, or keep facing one way. The Osmo 360 II's motion data has not been checked on a real clip yet
 
 ## Version 0.1.0

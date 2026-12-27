@@ -12,8 +12,15 @@ struct CameraPose {
     double pitch = 0;  // up is positive
     double roll = 0;   // clockwise is positive
     double fov = 90;   // horizontal at 16:9
-    double wide = 0;   // 0 rectilinear .. 1 stereographic
+    double wide = 0;   // 0 rectilinear .. 1 stereographic .. 2 the whole scene inside a ball on black
+    bool operator==(const CameraPose&) const = default;
 };
+
+// The widest field of view that makes sense for a value of CameraPose::wide.
+double maxFov(double wide);
+
+// Half the height of the picture on the image plane, where 1 is one radian at its centre.
+double halfHeight(const CameraPose& pose);
 
 // Mirrors the std140 block in view.frag.
 struct ViewUniforms {

@@ -25,3 +25,9 @@ qt_add_executable(test_app test_app.cpp)
 target_link_libraries(test_app PRIVATE e360_player e360_render Qt6::Test)
 add_test(NAME app COMMAND test_app "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(app PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
+# Keyframes, trim, undo and project files, on their own and with the real player. Needs a display too.
+qt_add_executable(test_project test_project.cpp)
+target_link_libraries(test_project PRIVATE e360_project Qt6::Test)
+add_test(NAME project COMMAND test_project "${E360_TEST_CLIP}")
+set_tests_properties(project PROPERTIES FIXTURES_REQUIRED clip)

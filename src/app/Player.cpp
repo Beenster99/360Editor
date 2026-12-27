@@ -184,6 +184,7 @@ void Player::open(const QUrl& file) {
     m_proxy = findProxy(m_path);
     m_usingProxy = false;
     m_lensSwapped = false;
+    m_position = 0;
     m_motionPath.clear();
     m_stabilizer.reset();
     m_motionNote.clear();

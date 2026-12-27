@@ -18,6 +18,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 add_subdirectory(third_party/openosv)
 add_subdirectory(src/media)
 add_subdirectory(src/render)
+add_subdirectory(src/project)
 add_subdirectory(src/app)
 
 if(E360_BUILD_TESTS)

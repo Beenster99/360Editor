@@ -9,4 +9,4 @@
 
 **Soften edges** bends the picture a little so that very wide views don't stretch at the sides. Straight lines near the edge start to curve, so leave it at 0% for buildings.
 
-The view you choose is not saved yet. Saved views and keyframes come in version 0.2.
+Next: [moving the camera with keyframes](07-keyframes)
