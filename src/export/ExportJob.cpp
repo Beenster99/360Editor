@@ -274,7 +274,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
         const CameraPose pose = s.camera ? s.camera(t) : CameraPose{};
         // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
         const Rotation steady = s.stabilizer ? s.stabilizer->bodyFromView(now->time, s.stabilize) : kNoRotation;
-        if (!renderer->draw(info, *now, pose, steady, picture, result.error)) return;
+        if (!renderer->draw(info, *now, pose, steady, s.join, picture, result.error)) return;
         if (!encoder.picture(std::move(picture))) return encoderFailed();
         progress(++result.frames, total, result.encoder);
     }

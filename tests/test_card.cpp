@@ -90,6 +90,7 @@ int main(int argc, char** argv) {
     auto* view = new SphereView(window.contentItem());
     view->setSize({800, 450});
     view->setYaw(70);  // both lenses in view
+    view->setJoin({false, false});  // it settles over a few pictures, and this compares exact pixels
     window.show();
     if (!QTest::qWaitForWindowExposed(&window)) return 2;
 

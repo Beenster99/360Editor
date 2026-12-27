@@ -69,7 +69,11 @@ Rectangle {
                 }
                 Page { page: "track"; TrackPanel { Layout.fillWidth: true } }
                 Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
-                Page { page: "clip"; ClipPanel { Layout.fillWidth: true } }
+                Page {
+                    page: "clip"
+                    ClipPanel { Layout.fillWidth: true }
+                    JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
+                }
             }
         }
     }

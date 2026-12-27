@@ -99,7 +99,7 @@ std::array<double, 9> poseMatrix(const CameraPose& p) {
 }
 
 ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
-                          int outHeight, const Rotation& bodyFromView) {
+                          int outHeight, const Rotation& bodyFromView, const JoinFix* join) {
     ViewUniforms u{};
     putYuv(u.yuv, picture);
     put(u.viewToBody, multiply(bodyFromView, poseMatrix(pose)));
@@ -126,6 +126,11 @@ ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const Ca
     const SphereModel& s = *clip.sphere;
     u.mode[0] = 1;
     u.mode[1] = s.sideBySide ? 0 : 1;
+    u.mode[3] = s.lens[0].bodyToLens[7] > 0 ? 0 : 1;
+    if (join) {
+        u.mode[2] = 1;
+        std::memcpy(u.join, join->step, sizeof u.join);
+    }
     for (int i = 0; i < 2; ++i) {
         const Lens& l = s.lens[size_t(i)];
         put(u.bodyToLens[i], l.bodyToLens);
@@ -139,6 +144,19 @@ ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const Ca
         u.lensK4Theta[i][2] = s.sideBySide && i == 1 ? 0.5f : 0.0f;
         u.lensK4Theta[i][3] = s.sideBySide ? 0.5f : 1.0f;
     }
+    return u;
+}
+
+double joinReach(const ClipInfo& clip) {
+    if (clip.projection != Projection::DualFisheye || !clip.sphere) return 0;
+    const double edge = std::min(clip.sphere->lens[0].maxTheta, clip.sphere->lens[1].maxTheta) - 90.5 * kDeg;
+    return edge < 4 * kDeg ? 0 : std::min(edge, 7 * kDeg);
+}
+
+ViewUniforms makeJoinUniforms(const ClipInfo& clip, const Picture& picture) {
+    ViewUniforms u = makeUniforms(clip, picture, {}, 16, 9);
+    u.mode[0] = 3;
+    u.frame[3] = float(joinReach(clip));
     return u;
 }
 

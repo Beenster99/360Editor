@@ -20,6 +20,7 @@ struct ExportSettings {
     CameraPath camera;
     std::shared_ptr<const Stabilizer> stabilizer;  // may be null
     StabilizeSettings stabilize;
+    JoinSettings join;
     double start = 0, end = 0;  // seconds of the clip; end 0 means to the end
     int width = 3840, height = 2160;
     double fps = 0;             // 0 keeps the clip's own

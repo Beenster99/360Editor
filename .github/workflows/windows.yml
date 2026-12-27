@@ -92,6 +92,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'motion test clip failed' }
           python tools/make_test_osv.py "$env:RUNNER_TEMP\subject.osv" --subject --size 640 --seconds 4 --fps 12
           if ($LASTEXITCODE) { throw 'subject test clip failed' }
+          python tools/make_test_osv.py "$env:RUNNER_TEMP\room.osv" --room --size 1280 --seconds 0.5
+          if ($LASTEXITCODE) { throw 'room test clip failed' }
           python tools/make_test_osv.py "$env:RUNNER_TEMP\short.osv" --subject --size 640 --seconds 0.5 --fps 12
           if ($LASTEXITCODE) { throw 'short test clip failed' }
       - name: Package
@@ -100,7 +102,7 @@ jobs:
         run: |
           $env:PATH = "$env:FFMPEG_ROOT\bin;$env:PATH"
           foreach ($t in Get-ChildItem build -Recurse -Filter 'test_*.exe') {
-            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv" "$env:RUNNER_TEMP\subject.osv" "$pwd\tracker"
+            & $t.FullName "$env:RUNNER_TEMP\synthetic.osv" "$env:RUNNER_TEMP\motion.osv" "$env:RUNNER_TEMP\subject.osv" "$pwd\tracker" "$env:RUNNER_TEMP\room.osv"
             if ($LASTEXITCODE) { throw "$($t.Name) failed ($LASTEXITCODE)" }
           }
       # Runs the zip's own contents with nothing else on the PATH, to catch missing files.

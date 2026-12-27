@@ -55,6 +55,8 @@ public:
     // The stabiliser's answer for the picture being shown.
     void setBodyFromView(const Rotation& r);
     const Rotation& bodyFromView() const { return m_bodyFromView; }
+    void setJoin(const JoinSettings& s);
+    const JoinSettings& join() const { return m_join; }
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
     // The body direction under a point of the item, in pixels.
     std::optional<std::array<double, 3>> directionAt(double x, double y) const;
@@ -72,6 +74,7 @@ private:
     void changed();
     CameraPose m_pose;
     Rotation m_bodyFromView = kNoRotation;
+    JoinSettings m_join;
     std::shared_ptr<const Shown> m_shown;
     std::shared_ptr<PictureRoutes> m_routes = std::make_shared<PictureRoutes>();
 };

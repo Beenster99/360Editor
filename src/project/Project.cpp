@@ -48,6 +48,7 @@ template <class F> bool Project::edit(const QString& name, F&& change) {
 }
 
 void Project::stateChanged() {
+    ++m_settingsVersion;
     emit changed();
     emit placeChanged();
 }

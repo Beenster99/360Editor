@@ -62,6 +62,13 @@ int main(int argc, char** argv) {
         syncExport();
         exporter.setCamera(project.camera());
     });
+    // The preview holds the look, and the exporter copies it from there.
+    const auto syncLook = [&] {
+        if (auto* view = player.view())
+            view->setJoin({project.setting("alignJoin", true).toBool(), project.setting("evenJoin", true).toBool()});
+    };
+    QObject::connect(&project, &e360::Project::changed, &app, syncLook);
+    QObject::connect(&player, &e360::Player::viewChanged, &app, syncLook);
     e360::Tracker tracker(&player, &project);
     tracker.useProcessor(args.isSet(processor));
     e360::Help pages;

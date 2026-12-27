@@ -3,6 +3,7 @@
 
 #include "media/ClipReader.h"
 #include "media/Stabilizer.h"
+#include "render/LensJoin.h"
 
 namespace e360 {
 
@@ -37,12 +38,20 @@ struct ViewUniforms {
     float frame[4];
     float flatMap[4];
     int32_t mode[4];
+    float join[JoinFix::kSteps][4];
 };
-static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3);
+static_assert(sizeof(ViewUniforms) == 64 * 3 + 16 * 6 + 16 * 3 + 16 * 3 + sizeof(JoinFix));
 
 // `bodyFromView` is Stabilizer::bodyFromView at the picture's time; leave it out for no stabilisation.
+// `join` is what JoinPass found for these pictures; null leaves the join alone.
 ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
-                          int outHeight, const Rotation& bodyFromView = kNoRotation);
+                          int outHeight, const Rotation& bodyFromView = kNoRotation,
+                          const JoinFix* join = nullptr);
+
+// How far either side of the join both lenses still see clearly, in radians. 0 when that is too little to compare.
+double joinReach(const ClipInfo& clip);
+// Draws the strip that JoinFinder reads instead of a view. Only when joinReach is not 0.
+ViewUniforms makeJoinUniforms(const ClipInfo& clip, const Picture& picture);
 
 // Row-major rotation taking camera axes to body axes.
 std::array<double, 9> poseMatrix(const CameraPose& pose);

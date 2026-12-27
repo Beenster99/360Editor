@@ -11,6 +11,7 @@
 
 **Improved**
 
+- The join between the lenses is much harder to see: close objects line up, and brightness is evened out. Both can be turned off for a clip
 - Exports keep the video on the graphics card until each frame is drawn, to make 8K clips export faster
 
 ## Version 0.2.0

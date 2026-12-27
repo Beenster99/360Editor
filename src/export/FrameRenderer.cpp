@@ -1,5 +1,6 @@
 #include "export/FrameRenderer.h"
 
+#include "render/JoinPass.h"
 #include "render/PictureTextures.h"
 
 #include <QFile>
@@ -35,6 +36,7 @@ struct FrameRenderer::Impl {
     std::unique_ptr<QRhiSampler> smooth, wrap, exact;
     std::unique_ptr<PictureTextures> source[2];  // one for each lens
     Pass view, nv12;
+    std::unique_ptr<JoinPass> join;
     std::shared_ptr<const Picture> loaded[2];  // held, so that a new picture can't turn up at the same address
     bool prepared = false;
     int64_t direct = 0;
@@ -94,6 +96,7 @@ struct FrameRenderer::Impl {
         clip.reset(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 64));
         if (!smooth->create() || !wrap->create() || !exact->create() || !clip->create()) return false;
         for (auto& t : source) t = std::make_unique<PictureTextures>(rhi.get());
+        join = std::make_unique<JoinPass>(rhi.get());
 
         // More than 8 bits in between, so 10-bit footage is rounded only once.
         const auto deep = QRhiTexture::RGBA16F;
@@ -104,8 +107,8 @@ struct FrameRenderer::Impl {
                makePipeline(nv12, ":/e360/nv12.frag.qsb");
     }
 
-    bool load(QRhiResourceUpdateBatch* batch, const ClipInfo& info, const FrameSet& frames) {
-        bool replaced = !prepared;
+    bool load(QRhiResourceUpdateBatch* batch, const ClipInfo& info, const FrameSet& frames, bool& replaced) {
+        replaced = !prepared;
         for (int p = 0; p < 2; ++p) {
             if (!frames.picture[p] || loaded[p] == frames.picture[p]) continue;
             const auto route = source[p]->load(*frames.picture[p], batch, replaced);
@@ -158,7 +161,8 @@ std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, QOff
 }
 
 bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const CameraPose& pose,
-                         const Rotation& bodyFromView, QByteArray& nv12, std::string& error) {
+                         const Rotation& bodyFromView, const JoinSettings& join, QByteArray& nv12,
+                         std::string& error) {
     QRhi* rhi = d->rhi.get();
     QRhiCommandBuffer* cb = nullptr;
     if (rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess) {
@@ -167,13 +171,22 @@ bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const Cam
     }
     QRhiResourceUpdateBatch* batch = rhi->nextResourceUpdateBatch();
     // The same source frame can be drawn again when the export has more frames per second than the clip.
-    if (!d->load(batch, clip, frames)) {
+    bool replaced = false;
+    if (!d->load(batch, clip, frames, replaced)) {
         batch->release();
         rhi->endOffscreenFrame();
         error = "The graphics card ran out of room for this clip.";
         return false;
     }
-    const auto u = makeUniforms(clip, *frames.picture[0], pose, d->size.width(), d->size.height(), bodyFromView);
+    if (d->join->draw(cb, batch, d->source, replaced, clip, frames, join)) {
+        // Ending the frame waits for the graphics card, so this picture is drawn with its own answer.
+        if (rhi->endOffscreenFrame() != QRhi::FrameOpSuccess || rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess) {
+            error = "The graphics card stopped responding during the export.";
+            return false;
+        }
+        batch = rhi->nextResourceUpdateBatch();
+    }
+    const auto u = makeUniforms(clip, *frames.picture[0], pose, d->size.width(), d->size.height(), bodyFromView, d->join->fix());
     batch->updateDynamicBuffer(d->view.uniforms.get(), 0, sizeof u, &u);
     if (!d->prepared) {
         const QMatrix4x4 correction = rhi->clipSpaceCorrMatrix();
