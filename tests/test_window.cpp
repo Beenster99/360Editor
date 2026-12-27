@@ -124,7 +124,11 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
     click("File");
     check(need("Open recent")->isEnabled(), "the menu has recent projects");
+    click("Project settings…");
+    need("Use these settings");
+    QTest::qWait(300);
     QTest::keyClick(window, Qt::Key_Escape);
+    check(QTest::qWaitFor([] { return !find("Use these settings"); }, 3000), "Escape closes the settings the menu opened");
     QTest::qWait(300);
 
     project.open(QUrl::fromLocalFile(argv[1]));

@@ -27,6 +27,7 @@ Dialog {
     anchors.centerIn: parent
     width: 460
     modal: true
+    focus: true
     padding: 20
     background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 6 }
 

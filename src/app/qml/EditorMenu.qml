@@ -53,8 +53,9 @@ MenuBar {
     component Line: MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: Theme.line } }
 
     Drop {
+        id: filing
         title: qsTr("File")
-        Action { text: qsTr("New project…"); shortcut: "Ctrl+N"; onTriggered: root.newWanted() }
+        Action { text: qsTr("New project…"); shortcut: "Ctrl+N"; onTriggered: filing.afterwards = () => root.newWanted() }
         Action { text: qsTr("Open…"); shortcut: "Ctrl+O"; onTriggered: root.openWanted() }
         Drop {
             id: recents
@@ -72,7 +73,7 @@ MenuBar {
         Action { text: qsTr("Import clips…"); shortcut: "Ctrl+I"; onTriggered: root.importWanted() }
         Action { text: qsTr("Save project"); shortcut: "Ctrl+S"; enabled: project.canSave; onTriggered: root.saveWanted() }
         Action { text: qsTr("Save project as…"); enabled: project.canSave; onTriggered: root.saveAsWanted() }
-        Action { text: qsTr("Project settings…"); onTriggered: root.settingsWanted() }
+        Action { text: qsTr("Project settings…"); onTriggered: filing.afterwards = () => root.settingsWanted() }
         Line {}
         Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
         Line {}
