@@ -195,6 +195,7 @@ int main(int argc, char** argv) {
     check(!player.view()->effects().any() && !find("Strength"), "all can go at once");
 
     // A shadow: a button, then a box dragged in the picture.
+    reveal("Take out a shadow");
     click("Take out a shadow");
     const auto inPicture = [&](double x, double y) { return player.view()->mapToScene({player.view()->width() * x, player.view()->height() * y}).toPoint(); };
     const double yawBefore = player.view()->yaw();
