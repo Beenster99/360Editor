@@ -22,7 +22,7 @@ function(e360_add_window target)
   qt_add_resources(${target} "ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/app/qml"
     FILES ${ui} "${CMAKE_SOURCE_DIR}/src/app/qml/qmldir")
   qt_add_resources(${target} "export_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/export/qml"
-    FILES "${CMAKE_SOURCE_DIR}/src/export/qml/ExportDialog.qml")
+    FILES "${CMAKE_SOURCE_DIR}/src/export/qml/ExportDialog.qml" "${CMAKE_SOURCE_DIR}/src/export/qml/PhotoDialog.qml")
   file(GLOB pages CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/help/*.md" "${CMAKE_SOURCE_DIR}/help/pictures/*")
   qt_add_resources(${target} "help" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/help"
     FILES ${pages} "${CMAKE_SOURCE_DIR}/help/contents.txt")

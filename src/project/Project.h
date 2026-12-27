@@ -42,13 +42,14 @@ class Project : public QObject {
     // How fast the section at the playhead plays at its start and its end.
     Q_PROPERTY(double speed READ speed NOTIFY changed)
     Q_PROPERTY(double speedAtEnd READ speedAtEnd NOTIFY changed)
-    // Each has: clip, name, picture, length, fps, is360, high (picture lines), used (on the timeline), current, problem.
+    // Each has: clip, name, picture, length, fps, is360, photo, high (picture lines), used (on the timeline), current, problem.
     Q_PROPERTY(QVariantList media READ media NOTIFY changed)
     // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
     // left where they would be), speed, speedAtEnd,
     // following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY changed)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
+    Q_PROPERTY(int photoCount READ photoCount NOTIFY changed)  // those among the media
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
     Q_PROPERTY(int section READ sectionIndex NOTIFY changed)  // where the playhead is, or -1 while looking at a clip
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
@@ -146,6 +147,7 @@ public:
     QVariantList media() const;
     QVariantList sections() const;
     int mediaCount() const { return int(m_state.media.size()); }
+    int photoCount() const;
     int sectionCount() const { return int(m_state.sections.size()); }
     bool previewing() const { return m_place.media && !m_state.media.empty(); }
     int sectionIndex() const { return m_place.media || m_state.sections.empty() ? -1 : m_place.index; }
@@ -161,6 +163,8 @@ public:
     Q_INVOKABLE void lookAt(int media);        // shows one clip on its own, to choose a part of it
     Q_INVOKABLE void backToTimeline(int section = -1);  // to where the playhead was, or to the start of a section
     Q_INVOKABLE void addToTimeline(int media);  // the part between its trim marks, at the end
+    // Gives every photo of the project the view of the one being looked at, or its colours and effects, or both.
+    Q_INVOKABLE void photosLikeThis(bool view, bool look);
     Q_INVOKABLE void removeMedia(int media);    // only when it isn't used
     Q_INVOKABLE void moveSection(int from, int to);  // `to` counts places after the move
     Q_INVOKABLE void removeSection(int index);

@@ -34,7 +34,7 @@ static QRectF box(const QString& words) {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures"), 2;
+    if (argc < 5) return std::puts("help_pictures ride.osv other.mp4 music.wav help/pictures [360 photos]"), 2;
     before = qInstallMessageHandler(listen);
     out = QDir(argv[4]);
     app.setOrganizationName("360Editor-test");
@@ -180,6 +180,20 @@ int main(int argc, char** argv) {
     QTest::qWait(500);
     const QRectF name = box("Export video");
     save(grab({name.left() - 40, name.top() - 40, 520, 440}), "export");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(300);
+
+    // A batch of photos, the first as a tiny planet.
+    if (argc > 5) {
+        QList<QUrl> files;
+        for (int i = 5; i < argc; ++i) files << QUrl::fromLocalFile(QFileInfo(argv[i]).absoluteFilePath());
+        project.openAll(files);
+        QTest::qWaitFor([&] { return session.photos.ready(); }, 60000);
+        settle();
+        click("View");
+        click("Tiny planet");
+        save(grab({0, 0, double(window->width()), box("Go to the start").bottom() + 10}), "photos");
+    }
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;
 }

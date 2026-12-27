@@ -488,6 +488,52 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Photos: a batch of them, from the button that makes them alike to the files.
+    {
+        window->resize(1360, 820);
+        QImage photo(1024, 512, QImage::Format_RGB888);
+        photo.fill(QColor(90, 140, 60));
+        QList<QUrl> files;
+        for (const char* name : {"one.jpg", "two.jpg"}) {
+            check(photo.save(folder.filePath(name)), "writes a photo");
+            files << QUrl::fromLocalFile(folder.filePath(name));
+        }
+        project.openAll(files);
+        check(QTest::qWaitFor([&] { return player.loaded() && player.settled() && player.photo() && session.photos.ready(); }, 10000), "photos open");
+        QTest::qWait(300);
+        check(!find("Track") && !find("Steady") && !find("Sound") && find("View") && find("Colour"), "only the tabs that make sense for a photo");
+        click("View");
+        click("Tiny planet");
+        const double fov = player.view()->fov();
+        click("Same for all");
+        QTest::qWait(300);
+        click("Use this view for all photos");
+        QTest::qWait(300);
+        click("two.jpg");
+        check(QTest::qWaitFor([&] { return player.settled() && player.title() == "two.jpg"; }, 5000) && std::abs(player.view()->fov() - fov) < 1e-6, "the other photo is a tiny planet too");
+        session.photos.setFolder(QUrl::fromLocalFile(folder.filePath("photos")));
+        click("Export photos");
+        need("Which photos");
+        QTest::qWait(300);
+        click("Size of the photos");
+        click("1080p (1920 × 1080)");
+        click("What to save");
+        click("The whole 360 photo, with your colours");
+        check(!find("Size of the photos") && session.photos.sphere(), "a whole photo keeps its size");
+        click("What to save");
+        click("The view you chose for each");
+        QQuickItem* go = nullptr;  // the button in the dialog, not the one at the top of the window
+        for (auto* item : window->findChildren<QQuickItem*>())
+            if (item->isVisible() && item->property("text").toString() == "Export" && item->property("highlighted").toBool()) go = item;
+        check(go != nullptr, "the dialog can export");
+        if (go) QTest::mouseClick(window, Qt::LeftButton, {}, middle(go));
+        check(QTest::qWaitFor([&] { return session.photos.finished(); }, 30000), "and does");
+        QTest::qWait(200);
+        check(session.photos.written() == 2 && find("Export finished") && QImage(folder.filePath("photos/two reframed.jpg")).size() == QSize(1920, 1080), "both photos are there");
+        click("Close");
+        QTest::qWait(300);
+    }
+
     // Work left behind by a run that ended badly.
     check(QDir(folder.path()).mkdir("left") && project.saveCopy(folder.filePath("left/unsaved.360project")), "a copy");
     session.recovery.start(folder.filePath("left"), 50);

@@ -27,7 +27,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | The project's name | Opens the [project settings](08-projects) |
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
-| **Export** | Makes the finished video |
+| **Export** | Makes the finished video. With only photos in the project, it saves [those](25-photos#saving-them) |
 
 ## The clips
 
@@ -38,6 +38,17 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |
 | The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
+
+## Above the picture
+
+This bar shows while you look at a clip or a photo on its own.
+
+| Button | What it does |
+| --- | --- |
+| **Add to timeline** | Puts the marked part, or the photo, at the end of the timeline |
+| **Back to timeline** | Goes back to the finished video |
+| **Same for all** | Gives the other photos [this view or these colours](25-photos#the-same-for-all-photos). Only for photos |
+| **Export photos** | [Saves](25-photos#saving-them) this photo, or all of them |
 
 ## Under the picture
 
@@ -50,7 +61,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 
 ## The settings
 
-They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs.
+They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs, and photos have no **Track**, **Steady** or **Sound**.
 
 | Tab | What is there |
 | --- | --- |

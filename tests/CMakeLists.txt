@@ -124,3 +124,10 @@ target_link_libraries(test_reframe PRIVATE e360_reframe Qt6::Test)
 e360_needs_tracker(test_reframe)
 add_test(NAME reframe COMMAND test_reframe "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(reframe PROPERTIES FIXTURES_REQUIRED clip)
+
+# Photos, from reading them to a batch of files. Needs a display.
+qt_add_executable(test_photos test_photos.cpp)
+target_link_libraries(test_photos PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_photos)
+add_test(NAME photos COMMAND test_photos "${E360_TEST_CLIP}")
+set_tests_properties(photos PROPERTIES FIXTURES_REQUIRED clip)

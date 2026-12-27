@@ -31,6 +31,14 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. The shape is the same for the whole video. To keep a wide version too, first use **Save project as…** in the **File** menu.
 
+## Photos
+
+**Turn a folder of 360 photos into ordinary ones.** Open them all, choose a view for each and choose **Export photos**. [More](25-photos)
+
+**Give all my photos the same look.** Set up one, then choose **Same for all**. [More](25-photos#the-same-for-all-photos)
+
+**Show a photo in my video.** Import it and choose the plus on it. [More](25-photos#a-photo-in-your-video)
+
 ## Sound
 
 **Get rid of wind noise.** Open the **Sound** tab and lower the volume or choose **Mute**, and add music. 360Editor can't take wind out from under a voice.

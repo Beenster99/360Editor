@@ -13,6 +13,7 @@ MenuBar {
     signal saveWanted()
     signal saveAsWanted()
     signal exportWanted()
+    signal photosWanted()
     signal musicWanted()
     signal changeWanted()
     signal moveWanted()
@@ -77,6 +78,7 @@ MenuBar {
         Action { text: qsTr("Project settings…"); onTriggered: filing.afterwards = () => root.settingsWanted() }
         Line {}
         Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
+        Action { text: qsTr("Export photos…"); enabled: project.photoCount > 0; onTriggered: filing.afterwards = () => root.photosWanted() }
         Line {}
         Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
     }
@@ -97,6 +99,8 @@ MenuBar {
         Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
         Line {}
         Action { text: qsTr("Transition at the nearest cut…"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => root.changeWanted() }
+        Action { text: qsTr("Use this view for all photos"); enabled: project.previewing && player.photo && player.is360 && project.photoCount > 1; onTriggered: project.photosLikeThis(true, false) }
+        Action { text: qsTr("Use these colours and effects for all photos"); enabled: project.previewing && player.photo && project.photoCount > 1; onTriggered: project.photosLikeThis(false, true) }
         Action { text: qsTr("Even out colour across clips…"); enabled: colors.clipCount > 1; onTriggered: editing.afterwards = () => root.evenColorsWanted() }
         Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
         Line {}

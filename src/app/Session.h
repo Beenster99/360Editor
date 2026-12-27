@@ -4,6 +4,7 @@
 #include "app/Player.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
+#include "export/PhotoExporter.h"
 #include "project/Project.h"
 #include "project/Recent.h"
 #include "project/Recovery.h"
@@ -22,6 +23,7 @@ public:
     Player player;
     Project project{&player};
     Exporter exporter;
+    PhotoExporter photos;
     Recent recent;
     Recovery recovery{&project};  // idle until started
     Colors colors{&player, &project};
@@ -38,6 +40,7 @@ private:
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();
     ExportPart part(SectionJob job);
+    std::vector<PhotoPart> photoParts(bool onlyCurrent, bool onlySpheres);
 
     std::shared_ptr<const TitleSet> m_titles;
     // The neighbour as it was when last needed.

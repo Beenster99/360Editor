@@ -14,6 +14,8 @@ constexpr int kWide = 192, kHigh = 108;
 
 std::filesystem::path toPath(const QString& s) { return std::filesystem::path(s.toStdU16String()); }
 
+QString drawPicture(ClipReader* reader);
+
 ClipFacts look(const QString& clip) {
     ClipFacts f;
     f.known = true;
@@ -34,6 +36,8 @@ ClipFacts look(const QString& clip) {
     f.hasAudio = c.hasAudio;
     if (c.sphere) f.camera = c.sphere->camera;
     f.filmed = c.filmed;
+    // Opening a photo reads all of it, which is too slow to do twice.
+    if (c.photo) f.picture = drawPicture(reader.get());
     return f;
 }
 
@@ -45,6 +49,10 @@ QString drawPicture(const QString& clip) {
     std::unique_ptr<ClipReader> reader;
     if (const auto proxy = findProxy(toPath(clip))) reader = ClipReader::open(*proxy, options, unused);
     if (!reader) reader = ClipReader::open(toPath(clip), options, unused);
+    return drawPicture(reader.get());
+}
+
+QString drawPicture(ClipReader* reader) {
     if (!reader || !reader->seek(reader->info().duration * 0.1, false)) return {};
     const auto frames = reader->next();
     std::vector<uint8_t> rgb;
@@ -101,7 +109,7 @@ void Library::read(const QString& clip) {
             if (it == m_facts.end() || it->second.known) return;
             it->second = found;
             emit changed();
-            if (!found.error.isEmpty()) return;
+            if (!found.error.isEmpty() || !found.picture.isEmpty()) return;
             m_pool.start([this, clip] {
                 const QString picture = drawPicture(clip);
                 QMetaObject::invokeMethod(this, [this, clip, picture] {

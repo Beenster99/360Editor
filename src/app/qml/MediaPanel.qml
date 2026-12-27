@@ -60,7 +60,7 @@ Item {
                     Accessible.role: Accessible.ListItem
                     Accessible.name: label
                     HoverHandler { id: hover }
-                    ToolTip.text: bad ? clip_.problem : qsTr("%1\nClick to look at it and choose a part").arg(label)
+                    ToolTip.text: bad ? clip_.problem : (clip_.photo ? qsTr("%1\nClick to choose its view and colours") : qsTr("%1\nClick to look at it and choose a part")).arg(label)
                     ToolTip.visible: hover.hovered && !add.hovered && !remove.hovered
                     ToolTip.delay: 700
                     MouseArea { anchors.fill: parent; enabled: !card.bad; cursorShape: Qt.PointingHandCursor; onClicked: { project.lookAt(card.index); if (!root.roomy) root.open = false } }
@@ -70,7 +70,7 @@ Item {
                         width: 78; height: 44; radius: 3; color: "black"; clip: true
                         Image { anchors.fill: parent; source: card.clip_.picture ?? ""; fillMode: Image.PreserveAspectCrop }
                         Rectangle {
-                            visible: card.clip_.length > 0
+                            visible: card.clip_.length > 0 && !card.clip_.photo
                             anchors { right: parent.right; bottom: parent.bottom; margins: 2 }
                             width: time.width + 6; height: time.height + 2; radius: 2; color: "#c0000000"
                             Label { id: time; anchors.centerIn: parent; text: root.lengthText(card.clip_.length ?? 0); color: "white"; font.pixelSize: 10 }
@@ -82,7 +82,7 @@ Item {
                     }
                     Label {
                         anchors { left: picture.right; leftMargin: 8; bottom: parent.bottom; bottomMargin: 11 }
-                        text: card.bad ? qsTr("Can't be opened") : !card.clip_.length ? qsTr("Reading…") : (card.clip_.is360 ? "360" : qsTr("Video")) + (card.clip_.used ? " · " + qsTr("used") : "")
+                        text: card.bad ? qsTr("Can't be opened") : !card.clip_.length ? qsTr("Reading…") : (card.clip_.photo ? (card.clip_.is360 ? qsTr("360 photo") : qsTr("Photo")) : card.clip_.is360 ? "360" : qsTr("Video")) + (card.clip_.used ? " · " + qsTr("used") : "")
                         color: card.bad ? Theme.warning : Theme.quiet; font.pixelSize: 11
                     }
                     IconButton {

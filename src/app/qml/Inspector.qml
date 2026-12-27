@@ -13,14 +13,14 @@ Rectangle {
     signal helpWanted()
     readonly property var tabs: [
         { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
-        { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
-        { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true },
+        { id: "track", name: qsTr("Track"), help: "09-track", only360: true, moving: true },
+        { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true, moving: true },
         { id: "color", name: qsTr("Colour"), help: "11-colour", only360: false },
         { id: "effects", name: qsTr("Effects"), help: "16-effects", only360: false },
-        { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false },
+        { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false, moving: true },
         { id: "clip", name: qsTr("Clip"), help: "15-speed", only360: false }
     ]
-    readonly property var shown: tabs.filter(t => player.is360 || !t.only360)
+    readonly property var shown: tabs.filter(t => (player.is360 || !t.only360) && !(player.photo && t.moving))
     property string chosen: "view"
     readonly property var tab: shown.find(t => t.id === chosen) ?? shown[0]
 
@@ -109,9 +109,9 @@ Rectangle {
                 Page { page: "effects"; EffectsPanel { Layout.fillWidth: true } }
                 Page {
                     page: "clip"
-                    SpeedPanel { Layout.fillWidth: true }
+                    SpeedPanel { visible: !player.photo; Layout.fillWidth: true }
                     ClipPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
-                    JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
+                    JoinPanel { visible: player.is360 && !player.photo; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
             }
         }

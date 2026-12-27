@@ -41,6 +41,7 @@ QString Player::title() const { return QFileInfo(toQString(m_path)).fileName(); 
 QString Player::summary() const {
     if (!m_clip) return {};
     const ClipInfo& c = *m_clip;
+    if (c.photo) return tr("%1 · %2 × %3").arg(is360() ? tr("360 photo") : tr("Photo")).arg(c.width).arg(c.height);
     QString kind = tr("Video");
     if (c.projection == Projection::Equirect) kind = tr("360 panorama");
     if (c.sphere) kind = QString::fromUtf8(cameraModelName(c.sphere->camera));

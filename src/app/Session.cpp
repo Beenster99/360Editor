@@ -1,5 +1,7 @@
 #include "app/Session.h"
 
+#include "media/PhotoFile.h"
+
 #include <QFileInfo>
 #include <QQmlContext>
 
@@ -48,6 +50,7 @@ Session::Session() {
         if (project.state().titles.empty()) return {};
         return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
     });
+    photos.setPhotos([this](bool onlyCurrent, bool onlySpheres) { return photoParts(onlyCurrent, onlySpheres); });
     describe();
 }
 
@@ -55,6 +58,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("player", &player);
     context->setContextProperty("project", &project);
     context->setContextProperty("exporter", &exporter);
+    context->setContextProperty("photos", &photos);
     context->setContextProperty("recent", &recent);
     context->setContextProperty("recovery", &recovery);
     context->setContextProperty("tracker", &tracker);
@@ -66,6 +70,22 @@ void Session::give(QQmlContext* context) {
 void Session::describe() {
     const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
     exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps()});
+    PhotoExporter::Subject p;
+    p.aspect = project.aspect();
+    for (const Section& m : project.state().media) {
+        const std::filesystem::path file(m.clip.toStdU16String());
+        if (!isPhotoFile(file)) continue;
+        const ClipFacts& facts = project.facts(m.clip);
+        p.ready = p.ready && facts.known;
+        const bool sphere = facts.is360 || !facts.error.isEmpty();  // one that can't be read is tried, so that the person hears why
+        ++p.all;
+        p.spheres += sphere;
+        if (project.previewing() && m.clip == project.here().clip) {
+            p.current = QFileInfo(m.clip).fileName();
+            p.currentSphere = sphere;
+        }
+    }
+    photos.setSubject(p);
 }
 
 void Session::showLensAndEffects() {
@@ -120,6 +140,28 @@ ExportPart Session::part(SectionJob job) {
     p.in = job.in;
     p.out = job.out;
     return p;
+}
+
+std::vector<PhotoPart> Session::photoParts(bool onlyCurrent, bool onlySpheres) {
+    player.pause();
+    std::vector<PhotoPart> out;
+    // Photos of one batch mostly share their colours, and a table takes a moment to make.
+    std::optional<LookSettings> last;
+    std::shared_ptr<const Cube> cube;
+    for (const Section& m : project.state().media) {
+        PhotoPart p;
+        p.file = std::filesystem::path(m.clip.toStdU16String());
+        const ClipFacts& facts = project.facts(m.clip);
+        if (!isPhotoFile(p.file) || (onlySpheres && !facts.is360 && facts.error.isEmpty()) || (onlyCurrent && m.clip != project.here().clip)) continue;
+        const LookSettings look = colors.lookOf(m.settings, facts.filmed);
+        if (!last || !(*last == look)) cube = bakeLook(look);
+        last = look;
+        p.look = cube;
+        p.pose = m.track.at(m.trimStart);
+        p.effects = effectsOf(m.settings);
+        out.push_back(std::move(p));
+    }
+    return out;
 }
 
 std::vector<ExportPart> Session::parts() {
