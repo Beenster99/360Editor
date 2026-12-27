@@ -46,6 +46,11 @@ moves the project on. The clip before stays open too, so two are held in memory.
 
 `Exporter` gets the sections as a list of `ExportPart`. The sound is one line across all of them (`SoundLine`), so rounding at the cuts never adds up.
 
+How a section takes over from the one before is its `entrance` (`src/render/Blend.h`). The change is centred on the cut and moves nothing:
+`Project::joint()` says how long it can be, `mixAt()` how the pictures mix at a moment, `soundAt()` how loud each sound is. A dissolve or
+wipe needs both clips at once, so `DecodeThread` reads a second one alongside (`Frame::beside`), and `PartReader` does the same for export.
+Both draw through `LayerPair`, so the preview is what you get. Sounds are separate lines that `SoundQueue` and `SoundMixer` add together.
+
 A project with several clips is written as format 3. One clip used once is still written as 1 or 2, which older versions can open.
 `test_timeline` measures the pauses at the cuts.
 

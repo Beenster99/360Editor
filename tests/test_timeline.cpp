@@ -137,6 +137,73 @@ int main(int argc, char** argv) {
     check(QTest::qWaitFor([&] { return player.playing() && project.sectionIndex() == 0; }, 5000), "playing again starts at the beginning");
     player.pause();
 
+    // ---- one section turning into another ----
+    project.setEntrance(1, int(Blend::Dissolve), 0.6);
+    project.setEntrance(2, int(Blend::Dissolve), 9);
+    near(project.joint(2).half, 13 / 60.0, 0.01, "a change never takes more than half of a section");
+    project.setEntrance(2, int(Blend::Dissolve), 0.3);
+    near(project.timelineLength(), end, 0.01, "changes don't move anything");
+    // The scene is still, so the picture that belongs to a moment can be told by its time.
+    const auto mixed = [&](double now, double other, double strength, const QString& what) {
+        check(QTest::qWaitFor([&] { return player.settled(); }, 5000), what + ": arrives");
+        const auto& b = view->beside();
+        check(b.shown != nullptr, what + ": has both pictures");
+        if (b.shown) near(b.shown->frames.time, other, 0.02, what + ": time of the other");
+        near(project.now(), now, 0.02, what + ": place");
+        const Mix& m = view->mix();
+        near(m.ownOnTop ? m.own : m.other, strength, 0.04, what + ": strength of the new one");
+    };
+    project.goTo(first - 0.15);
+    mixed(first - 0.15, 0, 0.25, "before the cut");  // nothing before its first picture, so that one is held
+    near(view->beside().pose.yaw, -70, 1e-6, "the other section has its own view");
+    check(view->join() == view->beside().join, "and join");
+    project.goTo(first + 0.15);
+    mixed(first + 0.15, 1.5333 + 0.15, 0.75, "after the cut");
+    near(view->beside().pose.yaw, 40, 1e-6, "the one before keeps its view");
+    project.goTo(first + 0.25, true);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives while dragging");
+    mixed(project.now(), view->beside().shown ? view->beside().shown->frames.time : 0, 0.5 + (project.now() - first) / 0.6, "while dragging");
+    project.goTo(first + 0.5);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000) && view->mix().plain() && !view->beside().shown, "nothing beside it further on");
+    project.goTo(0);
+    settled(still, 0.5);
+    int two = 0, wanted = 0;
+    double off = 0, wait = 0;
+    wall.start();
+    const auto both = QObject::connect(&player, &Player::presented, [&] {
+        if (!player.playing()) return;
+        wait = std::max(wait, double(wall.restart()) / 1000);
+        const double t = project.now(), a = t - first, b = t - second;
+        if (std::abs(a) > 0.29 && std::abs(b) > 0.14) return;
+        if (std::abs(std::abs(a) - 0.3) < 0.02 || std::abs(std::abs(b) - 0.15) < 0.02) return;
+        ++wanted;
+        const auto& s = view->beside().shown;
+        two += s != nullptr;
+        if (!s) return;
+        // What the other clip shows at this moment, or the end of it that is nearest.
+        const double other = std::abs(a) < 0.3 ? (a < 0 ? std::max(0.0, a) : 1.5333 + a) : b < 0 ? 2 + b : std::min(b + 2, 59 / 30.0);
+        off = std::max(off, std::abs(s->frames.time - other));
+    });
+    project.togglePlay();
+    check(QTest::qWaitFor([&] { return !player.playing(); }, 15000), "plays to the end");
+    QObject::disconnect(both);
+    std::printf("changes: %d of %d pictures with both, off by %.3f s at most, %.3f s of waiting, %d stalls\n", two, wanted, off, wait, player.health().stalls);
+    check(wanted > 5 && two == wanted && off < 0.04 && wait < 0.6, "both pictures all the way through");
+    near(project.now(), end - 1 / 30.0, 0.04, "stops on the last frame");
+    project.setFadeOut(0.2);
+    check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
+    near(view->mix().own, 1 / 6.0, 0.05, "fades out");
+    project.setEntrance(0, int(Blend::Dissolve), 1);
+    near(project.joint(0).half, 0, 0, "the first section has nothing to turn from");
+    project.setEntrance(0, int(Blend::Black), 0.4);
+    near(project.joint(0).half, 0.4, 1e-6, "but can come out of black");
+    project.setAllEntrances(0, 1);
+    check(project.joint(1).half == 0 && project.joint(2).half == 0 && project.joint(0).half > 0, "all cuts at once");
+    project.undo();
+    check(project.joint(2).both(), "undo");
+    for (int i = 0; i < 3; ++i) project.setEntrance(i, 0, 1);
+    project.setFadeOut(0);
+
     // ---- cutting and arranging ----
     project.goTo(first + 1);
     settled(moving, 1);
@@ -178,6 +245,9 @@ int main(int argc, char** argv) {
     check(project.mediaCount() == 2, "a clip in use can't be removed");
 
     // ---- saved and opened again ----
+    project.setEntrance(1, int(Blend::Dissolve), 0.4);
+    project.setEntrance(2, int(Blend::Wipe), 0.3);
+    project.setFadeOut(0.2);
     QTemporaryDir dir;
     check(project.saveAs(QUrl::fromLocalFile(dir.filePath("several"))) && !project.dirty(), "saves");
     const ProjectState saved = project.state();

@@ -22,7 +22,11 @@ Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(pl
     connect(player, &Player::positionChanged, this, &Project::onPosition);
     connect(player, &Player::clipChanged, this, &Project::onClip);
     connect(player, &Player::crossed, this, &Project::onCrossed);
-    connect(&m_library, &Library::changed, this, &Project::stateChanged);
+    connect(&m_library, &Library::changed, this, [this] {
+        const QScopedValueRollback guard(m_applying, true);
+        setCourse();  // lengths decide how much room there is for a change between two sections
+        stateChanged();
+    });
     connect(player, &Player::stabilizeChanged, this, [this] {
         takePlayerSettings();
         if (following()) showCamera();  // the motion data has arrived, or the view it is relative to has changed
@@ -246,14 +250,71 @@ void Project::keepFacts() {
             m_player->readMotion(std::filesystem::path(s.clip.toStdU16String()), *camera);
 }
 
-// Tells the player where to stop and what comes next.
-void Project::setCourse() {
-    std::optional<Player::Part> next;
-    if (const int i = sectionIndex() + 1; i > 0 && i < sectionCount()) {
+Joint Project::joint(int i) const {
+    const int n = sectionCount();
+    if (i < 0 || i > n || n == 0) return {};
+    const double after = i < n ? lengthOf(m_state.sections[size_t(i)]) : 0, before = i > 0 ? lengthOf(m_state.sections[size_t(i - 1)]) : 0;
+    Joint j;
+    if (i == n) {
+        j = {Blend::Black, std::min(m_state.fadeOut, before / 2)};
+    } else {
         const Section& s = m_state.sections[size_t(i)];
-        next = Player::Part{s.clip, s.lensSwapped, s.trimStart, s.trimEnd};
+        j.kind = s.entrance;
+        if (i > 0) j.half = std::min({s.entranceSeconds / 2, before / 2, after / 2});
+        else if (j.kind == Blend::Black || j.kind == Blend::White) j.half = std::min(s.entranceSeconds, after / 2);
     }
-    m_player->setCourse(here().trimEnd, next);
+    if (j.kind == Blend::None || j.half < 0.01) return {};
+    return j;
+}
+
+Player::Part Project::part(int i) const {
+    const Section& s = m_state.sections[size_t(i)];
+    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, joint(i), joint(i + 1)};
+    if (p.out.half > 0) p.to = endOf(s);
+    return p;
+}
+
+// Tells the player what to play and what lies on either side.
+void Project::setCourse() {
+    const int i = sectionIndex();
+    if (i < 0) return m_player->setCourse({here().clip, here().lensSwapped, 0, here().trimEnd, {}, {}}, {}, {});
+    std::optional<Player::Part> before, next;
+    if (i > 0) before = part(i - 1);
+    if (i + 1 < sectionCount()) next = part(i + 1);
+    m_player->setCourse(part(i), before, next);
+}
+
+Mix Project::mixNow(int& neighbour) const {
+    neighbour = -1;
+    const int i = sectionIndex();
+    if (i < 0 || !ready()) return {};
+    const Joint in = joint(i), out = joint(i + 1);
+    const double at = m_player->position();
+    const Mix mix = mixAt(in, out, at - here().trimStart, endOf(here()) - at);
+    if (mix.other > 0) neighbour = mix.ownOnTop ? i - 1 : i + 1;
+    return mix;
+}
+
+void Project::setEntrance(int i, int kind, double seconds) {
+    if (i < 0 || i >= sectionCount() || kind < 0 || kind >= kBlendCount) return;
+    editAll(QString("entrance %1 %2").arg(i).arg(kind), [&](ProjectState& s) {
+        s.sections[size_t(i)].entrance = Blend(kind);
+        s.sections[size_t(i)].entranceSeconds = std::clamp(seconds, 0.1, 5.0);
+    });
+}
+
+void Project::setAllEntrances(int kind, double seconds) {
+    if (kind < 0 || kind >= kBlendCount) return;
+    editAll({}, [&](ProjectState& s) {
+        for (size_t i = 1; i < s.sections.size(); ++i) {
+            s.sections[i].entrance = Blend(kind);
+            s.sections[i].entranceSeconds = std::clamp(seconds, 0.1, 5.0);
+        }
+    });
+}
+
+void Project::setFadeOut(double seconds) {
+    editAll("fade out", [&](ProjectState& s) { s.fadeOut = std::clamp(seconds, 0.0, 5.0); });
 }
 
 void Project::goThere(Place place, double clipTime, bool scrubbing) {
@@ -322,7 +383,8 @@ QVariantList Project::media() const {
 QVariantList Project::sections() const {
     QVariantList out;
     double start = 0;
-    for (const Section& s : m_state.sections) {
+    for (int i = 0; i < sectionCount(); ++i) {
+        const Section& s = m_state.sections[size_t(i)];
         const ClipFacts& f = m_library.facts(s.clip);
         QVariantList keys;
         for (const Keyframe& k : s.track.keys) keys << k.time;
@@ -331,7 +393,8 @@ QVariantList Project::sections() const {
                            {"shift", start - s.trimStart}, {"keys", keys}, {"from", s.trimStart}, {"to", endOf(s)},
                            {"following", s.follow.has_value()},
                            {"followStart", s.follow ? s.follow->path->points.front().time : 0.0},
-                           {"followEnd", s.follow ? s.follow->path->end : 0.0}, {"problem", f.error}};
+                           {"followEnd", s.follow ? s.follow->path->end : 0.0}, {"problem", f.error},
+                           {"entrance", int(s.entrance)}, {"entranceSeconds", s.entranceSeconds}, {"half", joint(i).half}};
         start = end;
     }
     return out;
@@ -434,7 +497,9 @@ void Project::split() {
         // Both halves keep every keyframe, so the camera moves just as before.
         const Section whole = s.sections[i];
         s.sections[i].trimEnd = at;
-        s.sections.insert(s.sections.begin() + ptrdiff_t(i) + 1, whole)->trimStart = at;
+        Section& rest = *s.sections.insert(s.sections.begin() + ptrdiff_t(i) + 1, whole);
+        rest.trimStart = at;
+        rest.entrance = Blend::None;
         ++m_place.index;
     });
 }
@@ -446,20 +511,23 @@ bool Project::timelineReady() const {
     });
 }
 
+SectionJob Project::job(int i) const {
+    const Section& s = m_state.sections[size_t(i)];
+    SectionJob j{s, {}, m_player->stabilizerFor(std::filesystem::path(s.clip.toStdU16String())), m_library.facts(s.clip).filmedInLog, joint(i), joint(i + 1)};
+    j.section.trimEnd = endOf(s);
+    if (s.follow) {
+        const auto trail = makeTrail(*s.follow->path, j.stabilizer.get(), s.stabilize);
+        const auto follow = std::make_shared<FollowCamera>(s.track, *s.follow, trail, s.follow->path->end);
+        j.camera = [follow](double seconds) { return follow->at(seconds); };
+    } else {
+        j.camera = [track = s.track](double seconds) { return track.at(seconds); };
+    }
+    return j;
+}
+
 std::vector<SectionJob> Project::jobs() const {
     std::vector<SectionJob> out;
-    for (const Section& s : m_state.sections) {
-        SectionJob j{s, {}, m_player->stabilizerFor(std::filesystem::path(s.clip.toStdU16String())), m_library.facts(s.clip).filmedInLog};
-        j.section.trimEnd = endOf(s);
-        if (s.follow) {
-            const auto trail = makeTrail(*s.follow->path, j.stabilizer.get(), s.stabilize);
-            const auto follow = std::make_shared<FollowCamera>(s.track, *s.follow, trail, s.follow->path->end);
-            j.camera = [follow](double seconds) { return follow->at(seconds); };
-        } else {
-            j.camera = [track = s.track](double seconds) { return track.at(seconds); };
-        }
-        out.push_back(std::move(j));
-    }
+    for (int i = 0; i < sectionCount(); ++i) out.push_back(job(i));
     return out;
 }
 

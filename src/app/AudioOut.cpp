@@ -16,26 +16,35 @@ constexpr int64_t kRate = ClipReader::kAudioRate;
 constexpr int64_t kJitter = kRate / 50;  // timestamps are rounded; closer than this counts as unbroken
 }
 
-void SoundQueue::append(int64_t at, std::vector<int16_t> s) {
+void SoundQueue::append(int64_t at, std::vector<int16_t> s, int line) {
     QMutexLocker lock(&m_mutex);
     // Forget what was played, but keep the last second in case playback steps back a little.
     if (const int64_t old = std::min(m_next - kRate - m_first, int64_t(m_samples.size() / 2)); old > 10 * kRate) {
         m_samples.erase(m_samples.begin(), m_samples.begin() + ptrdiff_t(old * 2));
         m_first += old;
     }
-    if (m_samples.empty()) m_first = at;
-    const int64_t gap = at - (m_first + int64_t(m_samples.size() / 2));
-    if (gap > kJitter) {
-        m_samples.insert(m_samples.end(), size_t(gap * 2), 0);
-    } else if (gap < -kJitter) {
-        s.erase(s.begin(), s.begin() + ptrdiff_t(std::min(-gap * 2, int64_t(s.size()))));
+    if (const auto known = m_lines.find(line); known != m_lines.end()) {
+        const int64_t gap = at - known->second;
+        if (gap <= kJitter) at = known->second;
+        if (gap < -kJitter) s.erase(s.begin(), s.begin() + ptrdiff_t(std::min(-gap * 2, int64_t(s.size()))));
     }
-    m_samples.insert(m_samples.end(), s.begin(), s.end());
+    if (s.empty()) return;
+    const int64_t end = at + int64_t(s.size() / 2);
+    m_lines[line] = end;
+    if (m_samples.empty()) m_first = at;
+    if (at < m_first) {
+        m_samples.insert(m_samples.begin(), size_t((m_first - at) * 2), 0);
+        m_first = at;
+    }
+    if (const auto need = size_t((end - m_first) * 2); m_samples.size() < need) m_samples.resize(need);
+    int16_t* out = m_samples.data() + (at - m_first) * 2;
+    for (size_t i = 0; i < s.size(); ++i) out[i] = int16_t(std::clamp(int(out[i]) + s[i], -32768, 32767));
 }
 
 void SoundQueue::drop() {
     QMutexLocker lock(&m_mutex);
     m_samples.clear();
+    m_lines.clear();
 }
 
 void SoundQueue::moveTo(int64_t at) {
@@ -65,8 +74,8 @@ qint64 SoundQueue::readData(char* data, qint64 max) {
 
 AudioOut::AudioOut(QObject* parent) : QObject(parent) { m_queue.open(QIODevice::ReadOnly); }
 
-void AudioOut::append(double time, std::vector<int16_t> samples) {
-    m_queue.append(std::llround(time * kRate), std::move(samples));
+void AudioOut::append(double time, std::vector<int16_t> samples, int line) {
+    m_queue.append(std::llround(time * kRate), std::move(samples), line);
 }
 
 bool AudioOut::start(double time) {

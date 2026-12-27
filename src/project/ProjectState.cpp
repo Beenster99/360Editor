@@ -16,6 +16,8 @@ namespace {
 // 2 added the followed subject, 3 several clips. A project is written as the lowest that holds it, so that older
 // versions can open what they understand.
 constexpr int kFormat = 3;
+constexpr const char* kBlendNames[kBlendCount] = {"none", "dissolve", "black", "white", "wipe"};
+constexpr double kLongestBlend = 10;
 constexpr const char* kEaseNames[kEaseCount] = {"smooth", "linear", "easeIn", "easeOut", "hold"};
 
 QString tr(const char* text) { return QCoreApplication::translate("Project", text); }
@@ -82,6 +84,7 @@ QJsonObject writeSection(const Section& s, const QDir& folder) {
                                   {"lockDirection", s.stabilize.lockDirection}, {"smoothness", s.stabilize.smoothness}}},
         {"settings", QJsonObject::fromVariantMap(s.settings)}};
     if (s.follow) o["follow"] = writeFollow(*s.follow);
+    if (s.entrance != Blend::None) o["entrance"] = QJsonObject{{"kind", kBlendNames[int(s.entrance)]}, {"seconds", s.entranceSeconds}};
     return o;
 }
 
@@ -118,6 +121,10 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
     s.stabilize.lockDirection = st["lockDirection"].toBool(s.stabilize.lockDirection);
     s.stabilize.smoothness = std::clamp(st["smoothness"].toDouble(s.stabilize.smoothness), 0.0, 1.0);
     s.settings = o["settings"].toObject().toVariantMap();
+    const QJsonObject entrance = o["entrance"].toObject();
+    for (int b = 0; b < kBlendCount; ++b)
+        if (entrance["kind"].toString() == QLatin1String(kBlendNames[b])) s.entrance = Blend(b);
+    s.entranceSeconds = std::clamp(entrance["seconds"].toDouble(s.entranceSeconds), 0.0, kLongestBlend);
     return s;
 }
 
@@ -139,7 +146,8 @@ double shapeAspect(const QString& shape) {
 
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
-    const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip);
+    const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0;
     QJsonObject root;
     int format = kFormat;
     if (single) {
@@ -151,6 +159,7 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         for (const Section& x : s.sections) sections.append(writeSection(x, folder));
         root["media"] = media;
         root["sections"] = sections;
+        if (s.fadeOut > 0) root["fadeOut"] = s.fadeOut;
         root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
     }
     root["app"] = "360Editor";
@@ -200,6 +209,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
         if (!has(x.clip)) s.media.push_back(untouched(x.clip));
         s.sections.push_back(std::move(x));
     }
+    s.fadeOut = std::clamp(root["fadeOut"].toDouble(), 0.0, kLongestBlend);
     if (s.media.empty()) {
         error = damaged;
         return {};

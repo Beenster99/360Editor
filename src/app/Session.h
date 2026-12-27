@@ -26,7 +26,15 @@ public:
 private:
     void describe();  // the timeline to the exporter
     void showJoin();
+    void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();
+    ExportPart part(SectionJob job);
+
+    // The neighbour as it was when last needed.
+    struct {
+        ExportPart part;
+        int section = -1, version = -1;
+    } m_beside;
 };
 
 }  // namespace e360

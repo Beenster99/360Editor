@@ -1,6 +1,7 @@
 // Decodes for the player on its own thread: one stretch of a clip, and then the next one without a pause.
 #pragma once
 
+#include "app/SectionSound.h"
 #include "media/ClipReader.h"
 
 #include <QString>
@@ -20,8 +21,16 @@ struct Stretch {
     std::filesystem::path file;  // what is read: the original, or the small preview file beside it
     bool lensSwapped = false;
     double from = 0;
-    double to = -1;  // the first moment left out, or -1 for the end of the clip
-    bool samePart(const Stretch& o) const { return file == o.file && lensSwapped == o.lensSwapped && from == o.from && to == o.to; }
+    double to = -1;  // the first moment left out, or -1 for the end of the clip. A real time when `out` is used.
+    Joint in, out;   // how it takes over from the stretch before, and the next one from it
+    bool samePart(const Stretch& o) const {
+        return file == o.file && lensSwapped == o.lensSwapped && from == o.from && to == o.to && in == o.in && out == o.out;
+    }
+};
+
+struct Course {
+    Stretch now;
+    std::optional<Stretch> before, next;
 };
 
 // Owns the readers. Keeps a short queue of decoded frames ahead of the player and answers only the newest seek, so
@@ -38,11 +47,15 @@ public:
         double shift = 0;
         int stretch = 0;
         std::shared_ptr<const ClipInfo> clip;
+        // The picture of the stretch before or after, while one turns into the other.
+        std::optional<FrameSet> beside;
+        std::shared_ptr<const ClipInfo> besideClip;
         double due() const { return set.time + shift; }
     };
     struct Sound {
         double due;
         std::vector<int16_t> samples;
+        int line;  // see SoundQueue
     };
 
     using Opened = std::function<void(int, std::shared_ptr<const ClipInfo>, QString)>;
@@ -51,10 +64,10 @@ public:
 
     // Answers through Opened. Nothing is decoded until the first seek.
     void open(int job, Stretch stretch);
-    void seek(Stretch stretch, std::optional<Stretch> next, double seconds, bool exact);
-    // Changes where the stretch that is playing ends and what follows, while it plays. False if frames that are
-    // already waiting are wrong now, and only a seek can help.
-    bool change(const Stretch& stretch, const std::optional<Stretch>& next);
+    void seek(Course course, double seconds, bool exact);
+    // Changes what follows the stretch that is playing, while it plays. False if frames that are already waiting are
+    // wrong now, and only a seek can help.
+    bool change(const Course& course);
 
     // The newest frame due at `now`, dropping any older ones and counting them in `skipped`.
     std::optional<Frame> take(double now, int& skipped);
@@ -67,7 +80,7 @@ protected:
 
 private:
     struct OpenRequest { int job; Stretch stretch; };
-    struct SeekRequest { Stretch stretch; std::optional<Stretch> next; double seconds; bool exact; };
+    struct SeekRequest { Course course; double seconds; bool exact; };
     struct Source {
         std::filesystem::path file;
         bool lensSwapped = false;
@@ -75,27 +88,41 @@ private:
         std::shared_ptr<const ClipInfo> info;
         bool fits(const Stretch& s) const { return reader && file == s.file && lensSwapped == s.lensSwapped; }
     };
-    // A stretch opened early, with its first frame decoded.
-    struct Prepared {
+    // A source being read for a stretch.
+    struct Feed {
+        int id = 0;  // of the stretch, 0 for none
+        int line = 0;
         Source source;
-        std::optional<FrameSet> frame;
-        std::vector<int16_t> samples;
-        double soundTime = 0;
+        std::optional<FrameSet> held, ahead;
+        std::vector<int16_t> early;  // sound taken before anyone asked
+        double earlyTime = 0;
+        double soundTo = 0;   // how far into the clip the sound has been read
+        double skipTo = -1;   // frames before this have been shown already
+        bool over = false;
+
+        std::optional<FrameSet> next();
+        // The frame shown at `t`, or the nearest there is. Only goes forward.
+        const std::optional<FrameSet>& at(double t);
+        std::vector<int16_t> takeSound(double& time);
     };
 
     static Source openSource(const Stretch& s, std::string& error);
-    static Prepared prepare(const Stretch& s);
-    static void cutSound(std::vector<int16_t>& samples, double time, double end);
-    bool use(const Stretch& s, std::string& error);
+    static Feed prepare(const Stretch& s, int line);
+    static SectionSound soundOf(const Stretch& s);
+    Source obtain(const Stretch& s, std::string& error);
+    void rest(Feed& feed);
     void prepareSoon(const Stretch& next);
+    // Makes m_side show this stretch from `t` on.
+    void bringSide(const Stretch& s, double t, bool exact);
+    void hear(Feed& feed, const Stretch& s, double shift, std::vector<Sound>& out);
     void discard();
     bool ended() const { return m_done && !(m_next && m_exact); }
 
     // Only for this thread's own use.
-    Source m_source, m_spare;
-    std::future<Prepared> m_coming;
-    int m_comingId = 0;
-    double m_soundTo = 0;  // how far into the clip the sound has been read
+    Feed m_main, m_side;  // the stretch that is playing, and the one that shows beside it
+    std::vector<Source> m_idle;  // open, but not in use
+    std::future<Feed> m_coming;
+    int m_comingId = 0, m_lines = 0;
 
     Opened m_opened;
     std::mutex m_mutex;  // guards everything below
@@ -103,7 +130,7 @@ private:
     std::optional<OpenRequest> m_open;
     std::optional<SeekRequest> m_seek;
     Stretch m_now;
-    std::optional<Stretch> m_next;
+    std::optional<Stretch> m_before, m_next;
     double m_shift = 0;
     bool m_exact = false;
     bool m_done = true;  // everything of m_now has been decoded

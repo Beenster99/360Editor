@@ -3,6 +3,7 @@
 
 #include "color/Cube.h"
 #include "media/ClipReader.h"
+#include "render/Blend.h"
 #include "render/ViewUniforms.h"
 
 #include <QQuickRhiItem>
@@ -21,6 +22,15 @@ struct Shown {
 struct PictureRoutes {
     std::atomic<int> direct{0};  // never left the graphics card
     std::atomic<int> memory{0};  // copied through system memory
+};
+
+// The picture of a neighbouring section, while one takes over from the other.
+struct Beside {
+    std::shared_ptr<const Shown> shown;
+    CameraPose pose;
+    Rotation bodyFromView = kNoRotation;
+    JoinSettings join;
+    std::shared_ptr<const Cube> look;
 };
 
 class SphereView : public QQuickRhiItem {
@@ -61,6 +71,10 @@ public:
     void setLook(std::shared_ptr<const Cube> cube);  // null for the clip's own colours
     const std::shared_ptr<const Cube>& look() const { return m_look; }
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
+    // How the picture is mixed with that of a neighbouring section. `beside` is only used where the mix asks for it.
+    void setMix(const Mix& mix, const Beside& beside);
+    const Mix& mix() const { return m_mix; }
+    const Beside& beside() const { return m_beside; }
     // The body direction under a point of the item, in pixels.
     std::optional<std::array<double, 3>> directionAt(double x, double y) const;
     const CameraPose& pose() const { return m_pose; }
@@ -80,6 +94,8 @@ private:
     JoinSettings m_join;
     std::shared_ptr<const Cube> m_look;
     std::shared_ptr<const Shown> m_shown;
+    Mix m_mix;
+    Beside m_beside;
     std::shared_ptr<PictureRoutes> m_routes = std::make_shared<PictureRoutes>();
 };
 

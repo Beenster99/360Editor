@@ -1,0 +1,23 @@
+// One clip's pictures and how to draw them.
+#pragma once
+
+#include "color/Cube.h"
+#include "media/ClipReader.h"
+#include "render/Blend.h"
+#include "render/ViewUniforms.h"
+
+#include <memory>
+
+namespace e360 {
+
+// Everything that decides what a clip looks like at one moment.
+struct Layer {
+    std::shared_ptr<const ClipInfo> clip;
+    FrameSet frames;
+    CameraPose pose;
+    Rotation bodyFromView = kNoRotation;
+    JoinSettings join;
+    std::shared_ptr<const Cube> look;  // null for the clip's own colours
+};
+
+}  // namespace e360

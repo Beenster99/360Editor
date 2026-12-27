@@ -26,6 +26,7 @@ struct SectionJob {
     CameraFunction camera;
     std::shared_ptr<const Stabilizer> stabilizer;  // may be null
     bool filmedInLog = false;
+    Joint in, out;
 };
 
 class Project : public QObject {
@@ -40,12 +41,14 @@ class Project : public QObject {
     // Each has: clip, name, picture, length, fps, is360, high (picture lines), used (on the timeline), current, problem.
     Q_PROPERTY(QVariantList media READ media NOTIFY changed)
     // Each has: name, picture, start and end (on the timeline), shift, keys (clip times), from and to (clip times),
-    // following, followStart, followEnd, problem.
+    // following, followStart, followEnd, problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY changed)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
     Q_PROPERTY(int section READ sectionIndex NOTIFY changed)  // where the playhead is, or -1 while looking at a clip
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
+    Q_PROPERTY(double fadeOut READ fadeOut WRITE setFadeOut NOTIFY changed)
+    Q_PROPERTY(double fadeHalf READ fadeHalf NOTIFY changed)  // as long as it fits
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
@@ -132,7 +135,19 @@ public:
     // For export: every section in order. Ready once all their lengths and motion are known.
     bool timelineReady() const;
     std::vector<SectionJob> jobs() const;
+    SectionJob job(int section) const;
     double mainFps() const;  // the rate most of the timeline has
+
+    // How one section takes over from the one before, or from black or white at the very start. `kind` is a Blend.
+    Q_INVOKABLE void setEntrance(int section, int kind, double seconds);
+    Q_INVOKABLE void setAllEntrances(int kind, double seconds);  // at every cut
+    double fadeOut() const { return m_state.fadeOut; }
+    void setFadeOut(double seconds);
+    double fadeHalf() const { return joint(sectionCount()).half; }
+    // The change between section - 1 and section, as far as the sections are long enough for it.
+    Joint joint(int section) const;
+    // How the picture at the playhead is mixed, and with which section's (-1 for none).
+    Mix mixNow(int& neighbour) const;
 
     // Opens a project or clips. Clips start a new project; one alone goes straight on its timeline.
     Q_INVOKABLE void open(const QUrl& file) { openAll({file}); }
@@ -214,6 +229,7 @@ private:
     void arrive(double clipTime, bool scrubbing = false);
     void goToTimeline(double seconds, bool scrubbing);
     void setCourse();
+    Player::Part part(int section) const;
     void clampToTrim();
     // Makes one undoable change. Changes with the same name in quick succession undo together.
     template <class F> bool edit(const QString& name, F&& change);         // to the place the person is

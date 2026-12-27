@@ -1,0 +1,129 @@
+#include "render/LayerPainter.h"
+
+#include <QFile>
+#include <QMatrix4x4>
+
+namespace e360 {
+namespace {
+
+QShader loadShader(const char* name) {
+    QFile f(QString::fromLatin1(name));
+    if (!f.open(QIODevice::ReadOnly)) qFatal("missing shader %s", name);
+    return QShader::fromSerialized(f.readAll());
+}
+
+}  // namespace
+
+LayerPainter::LayerPainter(QRhi* rhi) : m_rhi(rhi), m_join(rhi), m_look(rhi) {
+    for (auto& t : m_source) t = std::make_unique<PictureTextures>(rhi);
+    const auto linear = QRhiSampler::Linear;
+    const auto clamp = QRhiSampler::ClampToEdge;
+    m_smooth.reset(rhi->newSampler(linear, linear, QRhiSampler::None, clamp, clamp));
+    // A 360 panorama joins up left to right.
+    m_wrap.reset(rhi->newSampler(linear, linear, QRhiSampler::None, QRhiSampler::Repeat, clamp));
+    m_correction.reset(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 64));
+    m_view.reset(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(ViewUniforms)));
+    m_smooth->create();
+    m_wrap->create();
+    m_correction->create();
+    m_view->create();
+    m_bindings.reset(rhi->newShaderResourceBindings());
+    bind();
+}
+
+bool LayerPainter::bind() {
+    const auto fragment = QRhiShaderResourceBinding::FragmentStage;
+    QRhiSampler* s = m_clip && m_clip->projection == Projection::Equirect ? m_wrap.get() : m_smooth.get();
+    m_bindings->setBindings({
+        QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, m_correction.get()),
+        QRhiShaderResourceBinding::uniformBuffer(1, fragment, m_view.get()),
+        QRhiShaderResourceBinding::sampledTexture(2, fragment, m_source[0]->luma(), s),
+        QRhiShaderResourceBinding::sampledTexture(3, fragment, m_source[0]->chroma(), s),
+        QRhiShaderResourceBinding::sampledTexture(4, fragment, m_source[1]->luma(), s),
+        QRhiShaderResourceBinding::sampledTexture(5, fragment, m_source[1]->chroma(), s),
+        m_look.binding(),
+    });
+    return m_bindings->create();
+}
+
+void LayerPainter::forget() {
+    m_clip.reset();
+    for (auto& p : m_loaded) p.reset();
+}
+
+bool LayerPainter::load(const Layer& layer, QRhiResourceUpdateBatch* batch) {
+    m_replaced = m_clip != layer.clip;
+    if (m_replaced) {
+        forget();
+        m_join.forget();
+        m_clip = layer.clip;
+    }
+    bool ok = true;
+    for (int p = 0; p < 2; ++p) {
+        const auto& picture = layer.frames.picture[p];
+        if (!picture || m_loaded[p] == picture) continue;
+        switch (m_source[p]->load(*picture, batch, m_replaced)) {
+            case PictureTextures::Route::Direct: ++m_direct; break;
+            case PictureTextures::Route::Memory: ++m_memory; break;
+            case PictureTextures::Route::Failed: ok = false; continue;
+        }
+        m_loaded[p] = picture;
+    }
+    const bool look = m_look.load(layer.look, batch);
+    if (m_replaced || look) ok = bind() && ok;
+    return ok;
+}
+
+bool LayerPainter::compare(const Layer& layer, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
+    return m_join.draw(cb, batch, m_source, std::exchange(m_replaced, false), *layer.clip, layer.frames, layer.join);
+}
+
+void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch) {
+    const auto u = makeUniforms(*layer.clip, *layer.frames.picture[0], layer.pose, size.width(), size.height(), layer.bodyFromView,
+                                m_join.fix(), m_look.size());
+    batch->updateDynamicBuffer(m_view.get(), 0, sizeof u, &u);
+    const QMatrix4x4 correction = m_rhi->clipSpaceCorrMatrix();
+    batch->updateDynamicBuffer(m_correction.get(), 0, 64, correction.constData());
+}
+
+std::unique_ptr<QRhiGraphicsPipeline> LayerPainter::pipeline(QRhi* rhi, LayerPainter& any, QRhiRenderPassDescriptor* target, int samples) {
+    std::unique_ptr<QRhiGraphicsPipeline> p(rhi->newGraphicsPipeline());
+    p->setShaderStages({{QRhiShaderStage::Vertex, loadShader(":/e360/view.vert.qsb")},
+                        {QRhiShaderStage::Fragment, loadShader(":/e360/view.frag.qsb")}});
+    p->setVertexInputLayout({});
+    p->setSampleCount(samples);
+    p->setFlags(QRhiGraphicsPipeline::UsesBlendConstants | QRhiGraphicsPipeline::UsesScissor);
+    QRhiGraphicsPipeline::TargetBlend over;
+    over.enable = true;
+    over.srcColor = over.srcAlpha = QRhiGraphicsPipeline::ConstantColor;
+    over.dstColor = over.dstAlpha = QRhiGraphicsPipeline::OneMinusConstantColor;
+    p->setTargetBlends({over});
+    p->setShaderResourceBindings(any.m_bindings.get());
+    p->setRenderPassDescriptor(target);
+    if (!p->create()) return nullptr;
+    return p;
+}
+
+void LayerPainter::draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QSize size, double strength, double part) {
+    const int width = int(std::lround(part * size.width()));
+    if (strength <= 0 || width <= 0) return;
+    cb->setGraphicsPipeline(pipeline);
+    cb->setViewport({0, 0, float(size.width()), float(size.height())});
+    cb->setScissor({0, 0, width, size.height()});
+    cb->setBlendConstants(QColor::fromRgbF(float(strength), float(strength), float(strength), float(strength)));
+    cb->setShaderResources(m_bindings.get());
+    cb->draw(3);
+}
+
+void LayerPair::draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QSize size, int own, bool two, const Mix& mix) {
+    LayerPainter &mine = m_painter[own], &other = m_painter[1 - own];
+    if (mix.ownOnTop) {
+        if (two) other.draw(cb, pipeline, size, mix.other, 1);
+        mine.draw(cb, pipeline, size, mix.own, mix.wiping && two ? mix.wipe : 1);
+    } else {
+        mine.draw(cb, pipeline, size, mix.own, 1);
+        if (two) other.draw(cb, pipeline, size, mix.other, mix.wiping ? mix.wipe : 1);
+    }
+}
+
+}  // namespace e360
