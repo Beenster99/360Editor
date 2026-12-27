@@ -2,6 +2,10 @@
 
 ## Next version
 
+**New**
+
+- Track a subject: click a person or an object and the view follows it, also from one lens to the other. If it is lost, pick it again and tracking carries on from there. Turn the result into keyframes to edit it by hand. It runs on your own computer; nothing is sent anywhere
+
 **Improved**
 
 - The join between the lenses is much harder to see: close objects line up, and brightness is evened out. Both can be turned off for a clip
@@ -13,7 +17,6 @@ Turn 360 footage into ordinary 4K video: choose the view, move it with keyframes
 
 **New**
 
-- Track a subject: click a person or an object and the view follows it, also from one lens to the other. If it is lost, pick it again and tracking carries on from there. Turn the result into keyframes to edit it by hand. It runs on your own computer; nothing is sent anywhere
 - Export to 4K, 1440p or 1080p video in H.265 or H.264, with sound, using the graphics card
 - Keyframes for pan, tilt, roll and field of view, with five ways to travel between them
 - Ready-made views: linear, dewarp, ultra wide, tiny planet and crystal ball
