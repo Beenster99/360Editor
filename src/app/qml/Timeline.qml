@@ -268,7 +268,7 @@ Rectangle {
             IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1240 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
             IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1320 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
             IconButton { visible: !project.previewing; symbol: "gps"; text: root.width >= 1320 ? qsTr("GPS") : ""; tip: qsTr("Show speed, route and elevation from a GPS file"); enabled: project.section >= 0; onClicked: gps.open = true }
-            IconButton { visible: !project.previewing && root.width >= 1240; symbol: "chapter"; text: root.width >= 1480 ? qsTr("Chapter") : ""; tip: qsTr("Begin a chapter at the playhead"); enabled: project.section >= 0; onClicked: root.addChapter() }
+            IconButton { visible: !project.previewing && root.width >= 1350; symbol: "chapter"; text: root.width >= 1480 ? qsTr("Chapter") : ""; tip: qsTr("Begin a chapter at the playhead"); enabled: project.section >= 0; onClicked: root.addChapter() }
             Divider { visible: !project.previewing }
             IconButton { symbol: "trimStart"; text: root.width >= 980 ? qsTr("Start here") : ""; tip: qsTr("Cut everything before the playhead"); onClicked: project.trimStartHere() }
             IconButton { symbol: "trimEnd"; text: root.width >= 980 ? qsTr("End here") : ""; tip: qsTr("Cut everything after the playhead"); onClicked: project.trimEndHere() }
