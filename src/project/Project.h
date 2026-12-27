@@ -184,7 +184,8 @@ public:
     // The same for many, as one change. A clip that is still on the timeline whole, just as it was opened, makes room for them.
     // Returns which section the first of them is.
     int addParts(const std::vector<ClipPart>& parts);
-    void markPart(int media, double start, double end);  // sets the trim marks of the clip being looked at, and goes there
+    // Sets the trim marks of the clip being looked at, and goes there. A 360 clip without keyframes also turns to `view`.
+    void markPart(int media, double start, double end, const std::optional<CameraPose>& view = {});
     Q_INVOKABLE void removeMedia(int media);    // only when it isn't used
     Q_INVOKABLE void moveSection(int from, int to);  // `to` counts places after the move
     Q_INVOKABLE void removeSection(int index);
@@ -214,6 +215,7 @@ public:
     int music() const { return m_music; }
     void selectMusic(int index);
     Q_INVOKABLE void addMusic(const QList<QUrl>& files);
+    void addSound(const Music& sound);  // as it is given, and chooses it
     Q_INVOKABLE void removeMusic(int index);
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
     QVariantList chapters() const;
@@ -230,6 +232,10 @@ public:
     // Takes a stretch of the timeline out of the video and closes the gap, as one change. Titles on what stays keep their
     // picture. False when nothing would be left.
     bool cutOut(double from, double to);
+    // Puts these on the timeline in place of all sections there are, as one change, and goes to the start. `rest` changes
+    // whatever goes with it; startOfSection and onTimelineOf already count with the new ones then. Titles don't move by themselves.
+    // False while a clip is opening.
+    bool replaceTimeline(std::vector<Section> sections, const std::function<void(ProjectState&)>& rest);
     // How loud the file is, 0 to 1, in `count` steps between two of its moments.
     Q_INVOKABLE QVariantList musicPeaks(int index, double from, double to, int count) const;
     std::vector<MusicPiece> musicPieces() const;  // what can be heard of it

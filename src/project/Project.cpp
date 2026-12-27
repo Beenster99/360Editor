@@ -602,14 +602,16 @@ int Project::addParts(const std::vector<ClipPart>& parts) {
     return first;
 }
 
-void Project::markPart(int i, double start, double end) {
+void Project::markPart(int i, double start, double end, const std::optional<CameraPose>& view) {
     if (!previewing() || m_place.index != i) return;
     editAll({}, [&](ProjectState& s) {
         Section& m = s.media[size_t(i)];
         m.trimStart = std::max(0.0, start);
         m.trimEnd = end >= clipLength(m) ? -1 : end;
+        if (view && m.track.keys.empty()) m.track.still = tidyPose(*view);
     });
     m_player->seek(std::max(0.0, start));
+    if (view) showCamera();
 }
 
 void Project::removeMedia(int i) {

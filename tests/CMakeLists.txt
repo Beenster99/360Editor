@@ -192,3 +192,11 @@ target_link_libraries(test_slow PRIVATE e360_slow e360_export Qt6::GuiPrivate Qt
 e360_needs_tracker(test_slow)
 add_test(NAME slow COMMAND test_slow "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "-" "${E360_TRACKER_DIR}" "-" "${E360_RIDE_CLIP}")
 set_tests_properties(slow PROPERTIES FIXTURES_REQUIRED ride)
+
+# The AI features, with a stand-in for the services: nothing goes to the internet. Needs a display.
+qt_add_executable(test_assistant test_assistant.cpp FakeServer.h)
+target_compile_definitions(test_assistant PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac")
+target_link_libraries(test_assistant PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_assistant)
+add_test(NAME assistant COMMAND test_assistant "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(assistant PROPERTIES FIXTURES_REQUIRED "clip;motion")

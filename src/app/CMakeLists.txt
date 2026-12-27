@@ -7,7 +7,7 @@ target_link_libraries(e360_player PUBLIC e360_media e360_render Qt6::Core Qt6::M
 # Everything behind the window, for the app and for the tests of the whole.
 qt_add_library(e360_session STATIC Session.h Session.cpp Handoff.cpp)
 target_link_libraries(e360_session PUBLIC e360_player e360_project e360_render e360_track e360_speech e360_reframe e360_words e360_slow e360_highlights e360_color e360_export e360_thumbnail e360_publish e360_light Qt6::Quick)
-target_link_libraries(e360_session PUBLIC e360_gps_overlay)
+target_link_libraries(e360_session PUBLIC e360_assistant e360_gps_overlay)
 
 qt_add_executable(360Editor WIN32 main.cpp Help.h Help.cpp)
 target_compile_definitions(360Editor PRIVATE E360_VERSION="${PROJECT_VERSION}")
@@ -26,6 +26,8 @@ function(e360_add_window target)
     FILES "${CMAKE_SOURCE_DIR}/src/export/qml/ExportDialog.qml" "${CMAKE_SOURCE_DIR}/src/export/qml/ExportQueue.qml" "${CMAKE_SOURCE_DIR}/src/export/qml/PhotoDialog.qml")
   qt_add_resources(${target} "publish_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/publish/qml"
     FILES "${CMAKE_SOURCE_DIR}/src/publish/qml/PublishDialog.qml" "${CMAKE_SOURCE_DIR}/src/publish/qml/ChapterPopup.qml")
+  file(GLOB ai_ui CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/assistant/qml/*.qml")
+  qt_add_resources(${target} "assistant_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/assistant/qml" FILES ${ai_ui})
   file(GLOB pages CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/help/*.md" "${CMAKE_SOURCE_DIR}/help/pictures/*")
   qt_add_resources(${target} "help" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/help"
     FILES ${pages} "${CMAKE_SOURCE_DIR}/help/contents.txt")
