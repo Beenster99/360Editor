@@ -39,6 +39,7 @@ private:
     void describe();  // the timeline to the exporter
     void showLensAndEffects();
     void showTitles();
+    void showBlur();
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<ExportPart> parts();
     ExportPart part(SectionJob job);

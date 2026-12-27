@@ -27,6 +27,7 @@ struct SectionJob {
     std::shared_ptr<const Stabilizer> stabilizer;  // may be null
     Filmed filmed;
     Joint in, out;
+    SweepFunction sweep = {};
 };
 
 // A part of clip number `media` of the project, in clip time.
@@ -110,6 +111,10 @@ public:
     // The camera at any time in the clip at the playhead. It holds its own copy, so another thread may keep and call it.
     CameraFunction camera() const;
 
+    // How the view on screen moves during one frame of the finished video, with the shutter open for this part of it.
+    // Nothing while the view isn't where the project puts it.
+    std::optional<Sweep> sweepNow(double shutter) const;
+
     const ProjectState& state() const { return m_state; }
     const Section& here() const { return at(m_state); }  // what every setting below reads and changes
     QString shape() const { return m_state.output.shape; }
@@ -184,6 +189,7 @@ public:
     std::vector<SectionJob> jobs() const;
     SectionJob job(int section) const;
     double mainFps() const;  // the rate most of the timeline has
+    double outputFps() const { return fps() > 0 ? fps() : mainFps(); }
 
     // How one section takes over from the one before, or from black or white at the very start. `kind` is a Blend.
     Q_INVOKABLE void setEntrance(int section, int kind, double seconds);
