@@ -1,5 +1,6 @@
 #include "render/JoinPass.h"
 
+#include "render/LookTexture.h"
 #include "render/ViewUniforms.h"
 
 #include <QFile>
@@ -23,6 +24,7 @@ struct JoinPass::Impl {
     std::unique_ptr<QRhiRenderPassDescriptor> descriptor;
     std::unique_ptr<QRhiBuffer> clip, uniforms;
     std::unique_ptr<QRhiSampler> sampler;
+    std::unique_ptr<LookTexture> look;  // empty; the shader wants one
     std::unique_ptr<QRhiShaderResourceBindings> bindings;
     std::unique_ptr<QRhiGraphicsPipeline> pipeline;
     bool bound = false, working = false;
@@ -43,6 +45,7 @@ struct JoinPass::Impl {
         const auto edge = QRhiSampler::ClampToEdge;
         sampler.reset(rhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None, edge, edge));
         if (!texture->create() || !clip->create() || !uniforms->create() || !sampler->create()) return false;
+        look = std::make_unique<LookTexture>(rhi);
         target.reset(rhi->newTextureRenderTarget({QRhiColorAttachment(texture.get())}));
         descriptor.reset(target->newCompatibleRenderPassDescriptor());
         target->setRenderPassDescriptor(descriptor.get());
@@ -59,6 +62,7 @@ struct JoinPass::Impl {
             QRhiShaderResourceBinding::sampledTexture(3, fragment, from[0]->chroma(), sampler.get()),
             QRhiShaderResourceBinding::sampledTexture(4, fragment, from[1]->luma(), sampler.get()),
             QRhiShaderResourceBinding::sampledTexture(5, fragment, from[1]->chroma(), sampler.get()),
+            look->binding(),
         });
         if (!bindings->create()) return false;
         if (pipeline) return true;

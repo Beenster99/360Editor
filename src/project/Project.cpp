@@ -361,6 +361,10 @@ void Project::followToKeyframes() {
         showCamera();
 }
 
+void Project::clearSettings(const QString& prefix) {
+    edit({}, [&](ProjectState& s) { s.settings.removeIf([&](const auto& i) { return i.key().startsWith(prefix); }); });
+}
+
 // ---- Keyframes
 
 QVariantList Project::keyTimes() const {

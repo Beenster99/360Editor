@@ -1,6 +1,7 @@
 #include "render/SphereView.h"
 
 #include "render/JoinPass.h"
+#include "render/LookTexture.h"
 #include "render/PictureTextures.h"
 
 #include <QFile>
@@ -27,6 +28,7 @@ public:
             m_bindings.reset();
             for (auto& t : m_tex) t = std::make_unique<PictureTextures>(m_rhi);
             m_join = std::make_unique<JoinPass>(m_rhi);
+            m_look = std::make_unique<LookTexture>(m_rhi);
             m_join->changed = [this] { update(); };
         }
         if (m_pipeline) return;
@@ -64,6 +66,7 @@ public:
         m_routes = view->routes();
         m_bodyFromView = view->bodyFromView();
         m_joinSettings = view->join();
+        m_wantedLook = view->look();
     }
 
     void render(QRhiCommandBuffer* cb) override {
@@ -73,11 +76,12 @@ public:
         if (ready) {
             const bool replaced = m_upload && uploadPictures(batch);
             m_upload = false;
+            if (m_look->load(m_wantedLook, batch)) bind();
             // While playing, a picture is drawn with what was found in the one before it.
             if (m_join->draw(cb, batch, m_tex, replaced, *m_shown->clip, m_shown->frames, m_joinSettings))
                 batch = m_rhi->nextResourceUpdateBatch();
             const auto u = makeUniforms(*m_shown->clip, *m_shown->frames.picture[0], m_pose, size.width(), size.height(),
-                                        m_bodyFromView, m_join->fix());
+                                        m_bodyFromView, m_join->fix(), m_look->size());
             batch->updateDynamicBuffer(m_viewBuf.get(), 0, sizeof u, &u);
             const QMatrix4x4 correction = m_rhi->clipSpaceCorrMatrix();
             batch->updateDynamicBuffer(m_clipBuf.get(), 0, 64, correction.constData());
@@ -104,6 +108,7 @@ private:
             QRhiShaderResourceBinding::sampledTexture(3, fragment, m_tex[0]->chroma(), s),
             QRhiShaderResourceBinding::sampledTexture(4, fragment, m_tex[1]->luma(), s),
             QRhiShaderResourceBinding::sampledTexture(5, fragment, m_tex[1]->chroma(), s),
+            m_look->binding(),
         });
         m_bindings->create();
     }
@@ -137,6 +142,8 @@ private:
     Rotation m_bodyFromView = kNoRotation;
     std::unique_ptr<JoinPass> m_join;
     JoinSettings m_joinSettings;
+    std::unique_ptr<LookTexture> m_look;
+    std::shared_ptr<const Cube> m_wantedLook;
     bool m_upload = false;
 };
 
@@ -204,6 +211,12 @@ void SphereView::setBodyFromView(const Rotation& r) {
 void SphereView::setJoin(const JoinSettings& s) {
     if (s == m_join) return;
     m_join = s;
+    update();
+}
+
+void SphereView::setLook(std::shared_ptr<const Cube> cube) {
+    if (cube == m_look) return;
+    m_look = std::move(cube);
     update();
 }
 

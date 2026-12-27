@@ -1,6 +1,7 @@
 #include "app/Help.h"
 #include "app/Player.h"
 #include "app/SpeedTest.h"
+#include "color/Colors.h"
 #include "export/Exporter.h"
 #include "project/Project.h"
 #include "render/SphereView.h"
@@ -69,6 +70,7 @@ int main(int argc, char** argv) {
     };
     QObject::connect(&project, &e360::Project::changed, &app, syncLook);
     QObject::connect(&player, &e360::Player::viewChanged, &app, syncLook);
+    e360::Colors colors(&player, &project);
     e360::Tracker tracker(&player, &project);
     tracker.useProcessor(args.isSet(processor));
     e360::Help pages;
@@ -77,6 +79,7 @@ int main(int argc, char** argv) {
     engine.rootContext()->setContextProperty("project", &project);
     engine.rootContext()->setContextProperty("exporter", &exporter);
     engine.rootContext()->setContextProperty("tracker", &tracker);
+    engine.rootContext()->setContextProperty("colors", &colors);
     engine.rootContext()->setContextProperty("help", &pages);
     engine.rootContext()->setContextProperty("appVersion", E360_VERSION);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },

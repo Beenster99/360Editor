@@ -11,16 +11,16 @@ ApplicationWindow {
     visible: true
     color: Theme.window
     title: player.loaded ? (project.name || player.title) + (project.dirty ? " *" : "") : qsTr("Open a clip to start")
-    palette.windowText: Theme.text
-    palette.buttonText: Theme.text
-    palette.button: Theme.raised
-    palette.mid: Theme.line
-    palette.window: Theme.panel
-    palette.base: Theme.window
-    palette.text: Theme.text
-    palette.placeholderText: Theme.quiet
+    palette {
+        window: Theme.panel; windowText: Theme.text
+        base: Theme.window; text: Theme.text; placeholderText: Theme.quiet
+        button: Theme.raised; buttonText: Theme.text
+        light: Theme.line; midlight: Theme.line; mid: Theme.line; dark: Theme.accent
+        highlight: Theme.accent; highlightedText: Theme.text; brightText: "white"
+        toolTipBase: Theme.raised; toolTipText: Theme.text
+    }
 
-    function showHelp() { helpWindow.open(player.loaded ? (project.following || tracker.picking || tracker.running ? "09-track" : project.keyCount > 0 ? "07-keyframes" : player.is360 ? "02-look-around" : "03-playback") : "01-start") }
+    function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
 
     ProjectDialogs { id: files }
     property bool leaving: false
@@ -33,16 +33,6 @@ ApplicationWindow {
     HelpWindow { id: helpWindow; palette: window.palette }
     ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export") }
 
-    Shortcut { sequence: StandardKey.Open; onActivated: files.open() }
-    Shortcut { sequence: "Ctrl+E"; enabled: player.loaded; onActivated: exportDialog.open() }
-    Shortcut { sequence: "F1"; onActivated: window.showHelp() }
-    Shortcut { sequence: "Space"; onActivated: project.togglePlay() }
-    Shortcut { sequence: "Left"; onActivated: player.step(-1) }
-    Shortcut { sequence: "Right"; onActivated: player.step(1) }
-    Shortcut { sequence: "Home"; onActivated: player.seek(0) }
-    Shortcut { sequence: "End"; onActivated: player.seek(player.duration) }
-    Shortcut { sequence: "R"; onActivated: project.resetView() }
-    Shortcut { sequence: "T"; enabled: tracker.ready && !tracker.running; onActivated: tracker.picking = !tracker.picking }
     Shortcut { sequence: "Escape"; enabled: tracker.picking || tracker.running; onActivated: tracker.running ? tracker.stop() : tracker.picking = false }
 
     ColumnLayout {
@@ -51,77 +41,106 @@ ApplicationWindow {
         Rectangle {
             color: Theme.panel
             Layout.fillWidth: true
-            implicitHeight: 52
+            implicitHeight: 46
+            EditorMenu {
+                id: menu
+                anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
+                onOpenWanted: files.open()
+                onSaveWanted: files.save()
+                onSaveAsWanted: files.saveAs()
+                onExportWanted: exportDialog.open()
+                onHelpWanted: page => window.showHelp(page)
+                onQuitWanted: window.close()
+            }
+            Label {
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, parent.width - 2 * Math.max(menu.width, actions.width) - 40)
+                elide: Text.ElideMiddle
+                text: player.loaded ? (project.name || player.title) + (project.dirty ? qsTr(" (not saved)") : "") : ""
+                color: Theme.quiet
+                font.pixelSize: 13
+            }
             RowLayout {
-                anchors.fill: parent
-                anchors.margins: 8
-                spacing: Theme.gap
-                Button { text: qsTr("Open"); onClicked: files.open() }
-                Button { text: qsTr("Save"); enabled: project.canSave && (project.dirty || !project.hasFile); opacity: enabled ? 1 : 0.4; onClicked: files.save() }
-                Button { text: qsTr("Undo"); enabled: project.canUndo; opacity: enabled ? 1 : 0.4; onClicked: project.undo() }
-                Button { text: qsTr("Redo"); enabled: project.canRedo; opacity: enabled ? 1 : 0.4; onClicked: project.redo() }
-                Label { text: player.loaded ? player.title : ""; color: Theme.text; font.bold: true; elide: Text.ElideMiddle; Layout.maximumWidth: 420 }
-                Label { text: player.summary; color: Theme.quiet; elide: Text.ElideRight; Layout.fillWidth: true }
-                Button { text: qsTr("Export"); enabled: player.loaded; onClicked: exportDialog.open() }
-                Button { text: qsTr("Help"); onClicked: window.showHelp() }
+                id: actions
+                anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                spacing: 6
+                IconButton { symbol: "open"; text: qsTr("Open"); tip: qsTr("Open a clip or a project"); onClicked: files.open() }
+                IconButton { symbol: "save"; text: qsTr("Save"); tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }
+                IconButton { symbol: "export"; text: qsTr("Export"); tip: qsTr("Make the finished video"); strong: true; enabled: player.loaded; onClicked: exportDialog.open() }
             }
         }
-        RowLayout {
-            spacing: 0
+        SplitView {
+            orientation: Qt.Vertical
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                SphereView {
-                    id: sphere
-                    // Takes the shape of the finished picture.
-                    anchors.centerIn: parent
-                    width: player.is360 ? Math.min(parent.width, parent.height * project.aspect) : parent.width
-                    height: player.is360 ? width / project.aspect : parent.height
-                    Component.onCompleted: player.view = sphere
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: player.is360
-                    cursorShape: !enabled ? Qt.ArrowCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    property point last
-                    onPressed: mouse => last = Qt.point(mouse.x, mouse.y)
-                    onPositionChanged: mouse => { sphere.drag(mouse.x - last.x, mouse.y - last.y); last = Qt.point(mouse.x, mouse.y) }
-                    onWheel: wheel => sphere.fov *= Math.pow(0.999, wheel.angleDelta.y)
-                    onDoubleClicked: project.resetView()
-                }
-                TrackOverlay { view: sphere; anchors.fill: sphere }
-                DropArea {
-                    anchors.fill: parent
-                    onDropped: drop => { if (drop.hasUrls) files.openFile(drop.urls[0]) }
-                }
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    width: Math.min(parent.width - 48, 460)
-                    spacing: Theme.gap
-                    visible: !player.loaded
-                    Label {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        color: player.error ? Theme.warning : Theme.text
-                        font.pixelSize: player.error ? 16 : 20
-                        text: player.loading ? qsTr("Opening…") : player.error ? player.error : qsTr("Drop a clip here")
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !player.loading && !player.error
-                        horizontalAlignment: Text.AlignHCenter
-                        color: Theme.quiet
-                        text: qsTr("360 clips (.osv) and ordinary video (.mp4, .mov)")
-                    }
-                }
+            handle: Item {
+                implicitHeight: 6
+                Rectangle { anchors.centerIn: parent; width: 40; height: 2; radius: 1; color: parent.SplitHandle.hovered || parent.SplitHandle.pressed ? Theme.accent : Theme.line }
             }
-            ViewPanel { view: sphere; Layout.preferredWidth: 280; Layout.fillHeight: true; visible: player.loaded }
+            RowLayout {
+                spacing: 0
+                SplitView.fillHeight: true
+                SplitView.minimumHeight: 260
+                ColumnLayout {
+                    spacing: 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        SphereView {
+                            id: sphere
+                            // Takes the shape of the finished picture.
+                            visible: player.loaded
+                            anchors.centerIn: parent
+                            width: player.is360 ? Math.min(parent.width, parent.height * project.aspect) : parent.width
+                            height: player.is360 ? width / project.aspect : parent.height
+                            Component.onCompleted: player.view = sphere
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: player.is360
+                            cursorShape: !enabled ? Qt.ArrowCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            property point last
+                            onPressed: mouse => last = Qt.point(mouse.x, mouse.y)
+                            onPositionChanged: mouse => { sphere.drag(mouse.x - last.x, mouse.y - last.y); last = Qt.point(mouse.x, mouse.y) }
+                            onWheel: wheel => sphere.fov *= Math.pow(0.999, wheel.angleDelta.y)
+                            onDoubleClicked: project.resetView()
+                        }
+                        TrackOverlay { view: sphere; anchors.fill: sphere }
+                        DropArea {
+                            anchors.fill: parent
+                            onDropped: drop => { if (drop.hasUrls) files.openFile(drop.urls[0]) }
+                        }
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            width: Math.min(parent.width - 48, 460)
+                            spacing: Theme.gap
+                            visible: !player.loaded
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                color: player.error ? Theme.warning : Theme.text
+                                font.pixelSize: player.error ? 16 : 20
+                                text: player.loading ? qsTr("Opening…") : player.error ? player.error : qsTr("Drop a clip here")
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: !player.loading && !player.error
+                                horizontalAlignment: Text.AlignHCenter
+                                color: Theme.quiet
+                                text: qsTr("360 clips (.osv) and ordinary video (.mp4, .mov)")
+                            }
+                            PushButton { visible: !player.loading; highlighted: true; text: qsTr("Open a clip"); onClicked: files.open(); Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 8 }
+                        }
+                    }
+                    Transport { Layout.fillWidth: true }
+                }
+                Inspector { id: inspector; view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
+            }
+            Timeline { SplitView.preferredHeight: 218; SplitView.minimumHeight: 140 }
         }
-        KeyframeStrip { Layout.fillWidth: true; visible: player.loaded }
-        Transport { Layout.fillWidth: true }
     }
 }

@@ -10,12 +10,12 @@ ColumnLayout {
     // project.setting() has no change signal of its own; naming the property that has one keeps these up to date.
     function setting(name, unused) { return project.setting(name, true) }
     Label { text: qsTr("Lens join"); color: Theme.text; font.bold: true }
-    CheckBox {
+    Tick {
         text: qsTr("Line up close objects")
         checked: root.setting("alignJoin", project.settingsVersion)
         onToggled: project.setSetting("alignJoin", checked)
     }
-    CheckBox {
+    Tick {
         text: qsTr("Even out brightness")
         checked: root.setting("evenJoin", project.settingsVersion)
         onToggled: project.setSetting("evenJoin", checked)

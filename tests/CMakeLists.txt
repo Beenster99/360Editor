@@ -74,3 +74,17 @@ target_link_libraries(test_follow PRIVATE e360_track Qt6::Test)
 e360_needs_tracker(test_follow)
 add_test(NAME follow COMMAND test_follow "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(follow PROPERTIES FIXTURES_REQUIRED "clip;subject")
+
+# Looks, LUTs and matching on their own, then through the real preview and export.
+qt_add_executable(test_color test_color.cpp)
+target_link_libraries(test_color PRIVATE e360_color e360_export Qt6::Test)
+add_test(NAME color COMMAND test_color "${E360_TEST_CLIP}")
+set_tests_properties(color PROPERTIES FIXTURES_REQUIRED clip)
+
+# The whole window, used with a mouse. Needs a display.
+qt_add_executable(test_window test_window.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_window PRIVATE e360_player e360_project e360_render e360_track e360_color e360_export Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_window)
+e360_add_window(test_window)
+add_test(NAME window COMMAND test_window "${E360_TEST_CLIP}")
+set_tests_properties(window PROPERTIES FIXTURES_REQUIRED clip)

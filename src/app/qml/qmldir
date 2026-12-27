@@ -1,12 +1,20 @@
 singleton Theme 1.0 Theme.qml
-ViewPanel 1.0 ViewPanel.qml
 Transport 1.0 Transport.qml
 HelpWindow 1.0 HelpWindow.qml
 LabelledSlider 1.0 LabelledSlider.qml
-KeyframeStrip 1.0 KeyframeStrip.qml
 ProjectDialogs 1.0 ProjectDialogs.qml
 ViewPresets 1.0 ViewPresets.qml
 StabilizePanel 1.0 StabilizePanel.qml
 JoinPanel 1.0 JoinPanel.qml
+ColorPanel 1.0 ColorPanel.qml
 TrackPanel 1.0 TrackPanel.qml
 TrackOverlay 1.0 TrackOverlay.qml
+EditorMenu 1.0 EditorMenu.qml
+Inspector 1.0 Inspector.qml
+ClipPanel 1.0 ClipPanel.qml
+Timeline 1.0 Timeline.qml
+Icon 1.0 Icon.qml
+IconButton 1.0 IconButton.qml
+PushButton 1.0 PushButton.qml
+SlimSlider 1.0 SlimSlider.qml
+Tick 1.0 Tick.qml

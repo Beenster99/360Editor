@@ -99,7 +99,7 @@ std::array<double, 9> poseMatrix(const CameraPose& p) {
 }
 
 ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const CameraPose& pose, int outWidth,
-                          int outHeight, const Rotation& bodyFromView, const JoinFix* join) {
+                          int outHeight, const Rotation& bodyFromView, const JoinFix* join, int lookSize) {
     ViewUniforms u{};
     putYuv(u.yuv, picture);
     put(u.viewToBody, multiply(bodyFromView, poseMatrix(pose)));
@@ -109,6 +109,7 @@ ViewUniforms makeUniforms(const ClipInfo& clip, const Picture& picture, const Ca
     u.frame[1] = float(aspect);
     u.frame[2] = float(pose.wide);
     u.frame[3] = float(2.0 * kDeg);
+    u.flatMap[3] = float(lookSize);
 
     if (clip.projection == Projection::Flat) {
         u.mode[0] = 0;

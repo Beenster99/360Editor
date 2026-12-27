@@ -15,7 +15,7 @@ ColumnLayout {
         color: Theme.quiet
         text: player.motion === "reading" ? qsTr("Reading the camera's movement…") : qsTr("This clip has no motion data.")
     }
-    CheckBox {
+    Tick {
         text: qsTr("Remove shake")
         enabled: root.ready && !player.lockDirection
         checked: player.steady
@@ -28,13 +28,13 @@ ColumnLayout {
         onMoved: v => player.smoothness = v / 100
         Layout.fillWidth: true
     }
-    CheckBox {
+    Tick {
         text: qsTr("Keep the horizon level")
         enabled: root.ready
         checked: player.level
         onToggled: player.level = checked
     }
-    CheckBox {
+    Tick {
         text: qsTr("Keep facing one way")
         enabled: root.ready
         checked: player.lockDirection

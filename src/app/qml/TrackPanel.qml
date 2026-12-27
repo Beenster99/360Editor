@@ -43,15 +43,12 @@ ColumnLayout {
         color: Theme.quiet
         text: qsTr("The graphics card could not be used, so tracking is slow.")
     }
-    Button {
+    PushButton {
         Layout.fillWidth: true
         enabled: tracker.running || tracker.ready
         opacity: enabled ? 1 : 0.4
         text: tracker.running ? qsTr("Stop here") : tracker.picking ? qsTr("Cancel")
             : project.following ? qsTr("Pick again from here") : qsTr("Pick a subject")
-        ToolTip.text: qsTr("T")
-        ToolTip.visible: hovered && !root.busy
-        ToolTip.delay: 500
         onClicked: tracker.running ? tracker.stop() : tracker.picking = !tracker.picking
     }
     ColumnLayout {
@@ -64,8 +61,8 @@ ColumnLayout {
             onMoved: v => project.followCalm = v / 100
             Layout.fillWidth: true
         }
-        Button { text: qsTr("Centre the subject"); enabled: !project.subjectCentred; opacity: enabled ? 1 : 0.4; onClicked: project.centreSubject(); Layout.fillWidth: true }
-        Button { text: qsTr("Turn into keyframes"); onClicked: project.followToKeyframes(); Layout.fillWidth: true }
-        Button { text: qsTr("Stop following"); onClicked: project.stopFollowing(); Layout.fillWidth: true }
+        PushButton { text: qsTr("Centre the subject"); enabled: !project.subjectCentred; opacity: enabled ? 1 : 0.4; onClicked: project.centreSubject(); Layout.fillWidth: true }
+        PushButton { text: qsTr("Turn into keyframes"); onClicked: project.followToKeyframes(); Layout.fillWidth: true }
+        PushButton { text: qsTr("Stop following"); onClicked: project.stopFollowing(); Layout.fillWidth: true }
     }
 }

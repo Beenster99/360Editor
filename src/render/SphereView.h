@@ -1,6 +1,7 @@
 // The preview: a Qt Quick item that draws the player's current pictures with the GPU.
 #pragma once
 
+#include "color/Cube.h"
 #include "media/ClipReader.h"
 #include "render/ViewUniforms.h"
 
@@ -57,6 +58,8 @@ public:
     const Rotation& bodyFromView() const { return m_bodyFromView; }
     void setJoin(const JoinSettings& s);
     const JoinSettings& join() const { return m_join; }
+    void setLook(std::shared_ptr<const Cube> cube);  // null for the clip's own colours
+    const std::shared_ptr<const Cube>& look() const { return m_look; }
     const std::shared_ptr<const Shown>& shown() const { return m_shown; }
     // The body direction under a point of the item, in pixels.
     std::optional<std::array<double, 3>> directionAt(double x, double y) const;
@@ -75,6 +78,7 @@ private:
     CameraPose m_pose;
     Rotation m_bodyFromView = kNoRotation;
     JoinSettings m_join;
+    std::shared_ptr<const Cube> m_look;
     std::shared_ptr<const Shown> m_shown;
     std::shared_ptr<PictureRoutes> m_routes = std::make_shared<PictureRoutes>();
 };

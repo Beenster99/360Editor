@@ -117,7 +117,10 @@ void Exporter::run(const QUrl& file) {
     if (!s.camera && m_player->view()) s.camera = [pose = m_player->view()->pose()](double) { return pose; };
     s.stabilizer = m_player->stabilizer();
     s.stabilize = m_player->stabilizeSettings();
-    if (m_player->view()) s.join = m_player->view()->join();
+    if (const SphereView* view = m_player->view()) {
+        s.join = view->join();
+        s.look = view->look();
+    }
     s.start = m_start;
     s.end = m_end;
     s.width = pixels(m_size).width();
