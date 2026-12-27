@@ -163,7 +163,7 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
 
     // Settings, one tab at a time.
-    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Effects", "Take out picture noise"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
+    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Effects", "Take out picture noise"}, {"Effects", "Take out a shadow"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
@@ -192,6 +192,22 @@ int main(int argc, char** argv) {
     check(player.view()->effects()[Effect::Vignette] == 0.5, "undo brings it back");
     click("Remove all effects");
     check(!player.view()->effects().any() && !find("Strength"), "all can go at once");
+
+    // A shadow: a button, then a box dragged in the picture.
+    click("Take out a shadow");
+    const auto inPicture = [&](double x, double y) { return player.view()->mapToScene({player.view()->width() * x, player.view()->height() * y}).toPoint(); };
+    const double yawBefore = player.view()->yaw();
+    QTest::mouseClick(window, Qt::LeftButton, {}, inPicture(0.5, 0.5));
+    check(find("Drag a box round the whole shadow.") && find("Cancel"), "a click is not a box");
+    drag(inPicture(0.4, 0.5), inPicture(0.6, 0.8));
+    check(player.view()->shadow().any() && find("Mark it here too"), "a box marks the shadow");
+    check(player.view()->yaw() == yawBefore, "and the view stays where it is");
+    const ShadowBox marked = player.view()->shadow().box;
+    check(marked.halfWidth > 0.05 && marked.halfHeight > 0.05 && marked.halfWidth < 1, "of about that size");
+    click("Leave the shadow in");
+    check(!player.view()->shadow().any() && find("Take out a shadow"), "and it can stay after all");
+    click("Undo");
+    check(player.view()->shadow().any(), "undo brings the mark back");
     while (project.canUndo()) project.undo();
     click("View");
 

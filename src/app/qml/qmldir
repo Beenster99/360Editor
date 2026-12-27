@@ -11,6 +11,7 @@ EvenColorsDialog 1.0 EvenColorsDialog.qml
 EffectsPanel 1.0 EffectsPanel.qml
 TrackPanel 1.0 TrackPanel.qml
 TrackOverlay 1.0 TrackOverlay.qml
+BoxPicker 1.0 BoxPicker.qml
 EditorMenu 1.0 EditorMenu.qml
 Inspector 1.0 Inspector.qml
 ClipPanel 1.0 ClipPanel.qml

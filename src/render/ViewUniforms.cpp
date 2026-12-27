@@ -183,6 +183,23 @@ void addSweep(ViewUniforms& u, const Sweep& sweep, int outWidth, int outHeight, 
     u.end[2] = float(std::clamp(std::ceil(pixels / 2) + 1, 2.0, 64.0));
 }
 
+ViewUniforms makeBoxUniforms(const ClipInfo& clip, const Picture& picture, const ShadowBox& box, const JoinFix* join) {
+    ViewUniforms u = makeUniforms(clip, picture, {.wide = 1}, 1, 1, box.axes, join);
+    u.frame[0] = float(box.halfHeight * ShadowFinder::kReach);
+    u.frame[1] = float(box.halfWidth / box.halfHeight);
+    u.end[3] = 4;  // the clip has far more pixels there than are drawn
+    return u;
+}
+
+void addShadow(ViewUniforms& u, const ShadowSettings& settings, const ShadowFinder::Shadow& found) {
+    if (u.mode[0] == 0) return;
+    put(u.boxFromBody, opposite(settings.box.axes));
+    for (int c = 0; c < 3; ++c) u.shadow[c] = float(1 - std::pow(double(found.light[c]), settings.strength));
+    u.shadowReach[0] = float(1 / (settings.box.halfWidth * ShadowFinder::kReach));
+    u.shadowReach[1] = float(1 / (settings.box.halfHeight * ShadowFinder::kReach));
+    u.shadow[3] = 1;
+}
+
 double joinReach(const ClipInfo& clip) {
     if (clip.projection != Projection::DualFisheye || !clip.sphere) return 0;
     const double edge = std::min(clip.sphere->lens[0].maxTheta, clip.sphere->lens[1].maxTheta) - 90.5 * kDeg;

@@ -35,7 +35,8 @@ ApplicationWindow {
     EvenColorsDialog { id: evenDialog; onHelpWanted: helpWindow.open("11-colour") }
     ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export") }
 
-    Shortcut { sequence: "Escape"; enabled: tracker.picking || tracker.running; onActivated: tracker.running ? tracker.stop() : tracker.picking = false }
+    Shortcut { sequence: "Escape"; enabled: shadow.picking; onActivated: shadow.picking = false }
+    Shortcut { sequence: "Escape"; enabled: !shadow.picking && (tracker.picking || tracker.running); onActivated: tracker.running ? tracker.stop() : tracker.picking = false }
 
     DropArea {
         anchors.fill: parent
@@ -126,6 +127,7 @@ ApplicationWindow {
                         }
                         TitleOverlay { anchors.fill: sphere }
                         TrackOverlay { view: sphere; anchors.fill: sphere }
+                        BoxPicker { visible: shadow.picking; view: sphere; anchors.fill: sphere; onPicked: (x0, y0, x1, y1) => shadow.pick(x0, y0, x1, y1) }
                         Welcome {
                             anchors.centerIn: parent
                             width: Math.min(parent.width - 48, 460)

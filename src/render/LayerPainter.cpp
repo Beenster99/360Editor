@@ -14,7 +14,7 @@ QShader loadShader(const char* name) {
 
 }  // namespace
 
-LayerPainter::LayerPainter(QRhi* rhi) : m_rhi(rhi), m_join(rhi), m_look(rhi), m_effects(rhi) {
+LayerPainter::LayerPainter(QRhi* rhi) : m_rhi(rhi), m_join(rhi), m_shadow(rhi), m_look(rhi), m_effects(rhi) {
     for (auto& t : m_source) t = std::make_unique<PictureTextures>(rhi);
     const auto linear = QRhiSampler::Linear;
     const auto clamp = QRhiSampler::ClampToEdge;
@@ -42,6 +42,7 @@ bool LayerPainter::bind() {
         QRhiShaderResourceBinding::sampledTexture(4, fragment, m_source[1]->luma(), s),
         QRhiShaderResourceBinding::sampledTexture(5, fragment, m_source[1]->chroma(), s),
         m_look.binding(),
+        m_shadow.binding(),
     });
     return m_bindings->create();
 }
@@ -57,6 +58,7 @@ bool LayerPainter::load(const Layer& layer, QRhiResourceUpdateBatch* batch) {
     if (m_replaced) {
         forget();
         m_join.forget();
+        m_shadow.forget();
         m_clip = layer.clip;
     }
     bool ok = true;
@@ -76,13 +78,19 @@ bool LayerPainter::load(const Layer& layer, QRhiResourceUpdateBatch* batch) {
 }
 
 bool LayerPainter::compare(const Layer& layer, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
-    return m_join.draw(cb, batch, m_source, std::exchange(m_replaced, false), *layer.clip, layer.frames, layer.join);
+    const bool replaced = std::exchange(m_replaced, false);
+    const bool join = m_join.draw(cb, batch, m_source, replaced, *layer.clip, layer.frames, layer.join);
+    if (join) batch = m_rhi->nextResourceUpdateBatch();
+    const bool shadow = m_shadow.draw(cb, batch, m_source, replaced, *layer.clip, layer.frames, m_join.fix(), layer.shadow);
+    if (join && !shadow) batch->release();
+    return join || shadow;
 }
 
 void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch) {
     auto u = makeUniforms(*layer.clip, *layer.frames.picture[0], layer.pose, size.width(), size.height(), layer.bodyFromView,
                                 m_join.fix(), m_look.size());
     if (layer.sweep) addSweep(u, *layer.sweep, size.width(), size.height(), layer.bodyFromView);
+    m_shadow.apply(u, layer.shadow, batch);
     batch->updateDynamicBuffer(m_view.get(), 0, sizeof u, &u);
     const QMatrix4x4 correction = m_rhi->clipSpaceCorrMatrix();
     batch->updateDynamicBuffer(m_correction.get(), 0, 64, correction.constData());

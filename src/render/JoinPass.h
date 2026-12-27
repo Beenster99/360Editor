@@ -2,8 +2,8 @@
 #pragma once
 
 #include "media/ClipReader.h"
+#include "render/Glimpse.h"
 #include "render/LensJoin.h"
-#include "render/PictureTextures.h"
 
 #include <functional>
 #include <memory>
@@ -14,7 +14,7 @@ namespace e360 {
 class JoinPass {
 public:
     explicit JoinPass(QRhi* rhi);
-    ~JoinPass();
+    JoinPass(const JoinPass&) = delete;  // answers come back to this address
 
     // Draws the strip for the pictures in `from`, unless that is done already. Call before beginPass, every time a
     // view is drawn. `updates` that load those pictures are used up when this returns true; false leaves them alone.
@@ -30,8 +30,12 @@ public:
     std::function<void()> changed;
 
 private:
-    struct Impl;
-    std::shared_ptr<Impl> d;  // a read-back can outlive us
+    Glimpse m_strip;
+    JoinFinder m_finder;
+    JoinFix m_fix;
+    bool m_found = false;
+    std::weak_ptr<const Picture> m_picture;  // the one the last strip was drawn from
+    JoinSettings m_settings;
 };
 
 }  // namespace e360

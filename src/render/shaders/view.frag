@@ -17,13 +17,18 @@ layout(std140, binding = 1) uniform View {
                               // y: 1 when lens 1 has its own textures; z: 1 to use `join`; w: the lens that faces +y
     vec4 join[128];           // JoinFix::step
     mat4 endToBody;           // motion blur: viewToBody when the shutter closes; viewToBody is when it opens
-    vec4 end;                 // frame.x and frame.z when it closes; z: how many moments to add up, 0 for a sharp picture
+    vec4 end;                 // frame.x and frame.z when it closes; z: how many moments to add up, 0 for a sharp picture;
+                              // w: when above 0, each pixel is the mean of this many points a side
+    mat4 boxFromBody;         // axes of the box round a shadow, see render/Shadow.h
+    vec4 shadow;              // how much of red, green and blue it takes away; w: 1 when there is one
+    vec4 shadowReach;         // one over half the width and height of `cover`
 };
 layout(binding = 2) uniform sampler2D luma0;
 layout(binding = 3) uniform sampler2D chroma0;
 layout(binding = 4) uniform sampler2D luma1;
 layout(binding = 5) uniform sampler2D chroma1;
 layout(binding = 6) uniform sampler3D look;  // a Cube
+layout(binding = 7) uniform sampler2D cover;  // how much of the sun is hidden
 
 const float PI = 3.14159265358979;
 
@@ -83,11 +88,20 @@ vec3 viewRay(vec2 p, float wide) {
     return vec3(dir.x * sin(theta), cos(theta), dir.y * sin(theta));
 }
 
+// Gives back the light that a shadow took.
+vec3 lit(vec3 c, vec3 body) {
+    if (shadow.w < 0.5) return c;
+    vec3 d = mat3(boxFromBody) * normalize(body);
+    vec2 at = 2.0 * d.xz / max(1.0 + d.y, 1e-3) * shadowReach.xy;
+    if (max(abs(at.x), abs(at.y)) >= 1.0) return c;
+    return min(c / (1.0 - shadow.rgb * textureLod(cover, at * 0.5 + 0.5, 0.0).r), vec3(1.0));
+}
+
 // What lies in a direction, with the clip's look.
 vec3 scene(vec3 body) {
     if (mode.x == 2) {
         vec2 uv = vec2(atan(body.x, body.y) / (2.0 * PI) + 0.5, acos(clamp(body.z, -1.0, 1.0)) / PI);
-        return looked(fetch0(uv));
+        return looked(lit(fetch0(uv), body));
     }
     // Each lens is trusted more the closer the direction is to its own axis.
     float t0 = lensTheta(0, body), t1 = lensTheta(1, body);
@@ -111,7 +125,7 @@ vec3 scene(vec3 body) {
     vec3 c = vec3(0.0);
     if (w1 < 1.0) c += (1.0 - w1) * evened(sampleLens(0, ray[0]), gain[0]);
     if (w1 > 0.0) c += w1 * evened(sampleLens(1, ray[1]), gain[1]);
-    return looked(clamp(c, 0.0, 1.0));
+    return looked(lit(clamp(c, 0.0, 1.0), body));
 }
 
 void main() {
@@ -138,6 +152,17 @@ void main() {
     vec2 p = vec2(ndc.x * frame.y, ndc.y);
     // The edge of the ball is softened over a pixel. Worked out here, as it can't be inside the loop.
     float inside = insideBall(p * frame.x, frame.z), pixel = max(fwidth(inside), 1e-6);
+    int side = int(end.w + 0.5);
+    if (side > 0) {
+        vec2 across = vec2(dFdx(p.x), dFdy(p.y));
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < side * side; ++i) {
+            vec2 off = (vec2(float(i % side), float(i / side)) + 0.5) / float(side) - 0.5;
+            sum += scene(mat3(viewToBody) * viewRay((p + off * across) * frame.x, frame.z));
+        }
+        outColor = vec4(sum / float(side * side), 1.0);
+        return;
+    }
     int moments = int(end.z + 0.5);
     if (moments < 2) {
         float shownPart = frame.z > 1.0 ? clamp(inside / pixel, 0.0, 1.0) : 1.0;

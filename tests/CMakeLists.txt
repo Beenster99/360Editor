@@ -143,3 +143,8 @@ add_test(NAME clean COMMAND test_clean "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}"
 qt_add_executable(test_noise test_noise.cpp)
 target_link_libraries(test_noise PRIVATE e360_export)
 add_test(NAME noise COMMAND test_noise)
+
+# Taking a shadow out of the picture.
+qt_add_executable(test_shadow test_shadow.cpp)
+target_link_libraries(test_shadow PRIVATE e360_export)
+add_test(NAME shadow COMMAND test_shadow)

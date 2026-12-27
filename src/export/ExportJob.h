@@ -40,6 +40,8 @@ struct ExportPart {
     JoinSettings join;
     std::shared_ptr<const Cube> look;  // null for the clip's own colours
     EffectSettings effects;
+    std::vector<ShadowMark> shadows;  // where a shadow is that should go
+    double shadowStrength = 1;
     double start = 0, end = 0;  // seconds of the clip; end 0 means to the end, and `out` needs a real one
     Joint in, out;              // how it takes over from the part before, and the next one from it
     double volume = 1;

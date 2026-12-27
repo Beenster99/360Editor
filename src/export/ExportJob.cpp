@@ -277,7 +277,8 @@ struct PartReader {
         }
         // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
         return {info, *now, part.camera ? part.camera(t) : CameraPose{},
-                part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation, part.join, part.look, part.effects, sweep};
+                part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation, part.join, part.look, part.effects,
+                shadowAt(part.shadows, part.shadowStrength, part.stabilizer.get(), now->time), sweep};
     }
 
 private:

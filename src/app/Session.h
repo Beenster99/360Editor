@@ -2,6 +2,7 @@
 #pragma once
 
 #include "app/Player.h"
+#include "app/ShadowMarker.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "project/Project.h"
@@ -28,6 +29,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    ShadowMarker shadow{&player, &project};
 
     void give(QQmlContext* context);  // under the names the window knows
 

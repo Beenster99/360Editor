@@ -73,6 +73,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
     context->setContextProperty("colors", &colors);
+    context->setContextProperty("shadow", &shadow);
 }
 
 void Session::describe() {
@@ -123,7 +124,7 @@ void Session::showMix() {
         const double w = pace.watched(t), half = p.shutter / project.outputFps() / 2;
         sweep = p.sweep(t, pace.clip(w - half), pace.clip(w + half));
     }
-    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects, sweep});
+    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects, shadowAt(p.shadows, p.shadowStrength, p.stabilizer.get(), frames.time), sweep});
 }
 
 ExportPart Session::part(SectionJob job) {
@@ -138,6 +139,8 @@ ExportPart Session::part(SectionJob job) {
     p.join = joinOf(job.section.settings);
     p.look = bakeLook(colors.lookOf(job.section.settings, job.filmed));
     p.effects = effectsOf(job.section.settings);
+    p.shadows = shadowMarksOf(job.section.settings);
+    p.shadowStrength = shadowStrengthOf(job.section.settings);
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
     p.clean = Project::cleaningOf(job.section);

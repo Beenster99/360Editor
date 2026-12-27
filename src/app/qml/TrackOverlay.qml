@@ -6,27 +6,12 @@ Item {
     id: root
     required property var view
     visible: tracker.picking || tracker.running
-    MouseArea {
-        id: area
-        anchors.fill: parent
-        cursorShape: tracker.picking ? Qt.CrossCursor : Qt.ArrowCursor
-        property point from
-        onPressed: mouse => from = Qt.point(mouse.x, mouse.y)
-        onReleased: mouse => tracker.pick(from.x, from.y, mouse.x, mouse.y)
-        onWheel: wheel => { if (tracker.picking) root.view.fov *= Math.pow(0.999, wheel.angleDelta.y) }
-    }
-    Rectangle {
+    MouseArea { anchors.fill: parent }  // nothing moves the view meanwhile
+    BoxPicker {
         visible: tracker.picking
         anchors.fill: parent
-        color: "transparent"
-        border { width: 2; color: Theme.accent }
-    }
-    Rectangle {
-        visible: tracker.picking && area.pressed
-        x: Math.min(area.from.x, area.mouseX); y: Math.min(area.from.y, area.mouseY)
-        width: Math.abs(area.mouseX - area.from.x); height: Math.abs(area.mouseY - area.from.y)
-        color: "#304c9ffe"
-        border { width: 2; color: Theme.accent }
+        view: root.view
+        onPicked: (x0, y0, x1, y1) => tracker.pick(x0, y0, x1, y1)
     }
     // The view keeps the subject in the middle while tracking runs, so the marker stays there.
     Rectangle {

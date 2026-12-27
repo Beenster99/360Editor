@@ -34,6 +34,7 @@ struct Beside {
     JoinSettings join;
     std::shared_ptr<const Cube> look;
     EffectSettings effects;
+    ShadowSettings shadow = {};
     std::optional<Sweep> sweep = {};
 };
 
@@ -76,6 +77,8 @@ public:
     const std::shared_ptr<const Cube>& look() const { return m_look; }
     void setEffects(const EffectSettings& s);
     const EffectSettings& effects() const { return m_effects; }
+    void setShadow(const ShadowSettings& s);  // for the picture being shown
+    const ShadowSettings& shadow() const { return m_shadow; }
     // Motion blur for the view as it is now. Moving the view takes it away.
     void setSweep(const std::optional<Sweep>& s);
     const std::optional<Sweep>& sweep() const { return m_sweep; }
@@ -108,6 +111,7 @@ private:
     JoinSettings m_join;
     std::shared_ptr<const Cube> m_look;
     EffectSettings m_effects;
+    ShadowSettings m_shadow;
     std::optional<Sweep> m_sweep;
     std::shared_ptr<const Shown> m_shown;
     Mix m_mix;
