@@ -1,5 +1,7 @@
 #include "project/Project.h"
 
+#include "project/ReadyMove.h"
+
 #include <QFileInfo>
 #include <QScopedValueRollback>
 #include <QStandardPaths>
@@ -890,10 +892,10 @@ std::shared_ptr<const FollowCamera> Project::followCamera() const {
     return made.camera;
 }
 
-void Project::setPath(std::shared_ptr<const SubjectPath> path) {
+void Project::setPath(std::shared_ptr<const SubjectPath> path, bool fresh) {
     if (!path || path->points.empty()) return;
     edit({}, [&](Section& s) {
-        Follow f = s.follow.value_or(Follow{});
+        Follow f = fresh ? Follow{} : s.follow.value_or(Follow{});
         f.path = std::move(path);
         s.follow = std::move(f);
     });
@@ -1066,6 +1068,23 @@ void Project::goToKeyframe(int direction) {
     if (to < 0) return;
     m_player->pause();
     m_player->seek(to);
+}
+
+void Project::addReadyMove(int which, double seconds, bool otherWay) {
+    if (!ready() || !m_player->is360() || which < 0 || which >= kReadyMoveCount) return;
+    const auto move = ReadyMove(which);
+    // The subject has the say over where the view points.
+    if (following() && move != ReadyMove::BarrelRoll) return;
+    const Pace pace = this->pace();
+    const double first = pace.watched(trimStart()), last = pace.watched(std::max(trimStart(), trimEnd() - frame()));
+    seconds = std::min(std::max(seconds, 0.2), last - first);
+    if (seconds < 4 * frame()) return;
+    double start = pace.watched(m_player->position());
+    if (move == ReadyMove::FromPlanet) start = first;
+    if (move == ReadyMove::ToPlanet) start = last;
+    start = std::clamp(start, first, last - seconds);
+    const auto place = [&](double part) { return pace.clip(start + part * seconds); };
+    if (edit({}, [&](Section& s) { s.track = withMove(s.track, move, place, otherWay, aspect()); })) showCamera();
 }
 
 void Project::applyPreset(int preset) {

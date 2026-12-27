@@ -28,6 +28,7 @@ TitlePanel 1.0 TitlePanel.qml
 TitleOverlay 1.0 TitleOverlay.qml
 SoundPanel 1.0 SoundPanel.qml
 MusicPanel 1.0 MusicPanel.qml
+ReadyMovesPanel 1.0 ReadyMovesPanel.qml
 MotionBlurPanel 1.0 MotionBlurPanel.qml
 SpeedPanel 1.0 SpeedPanel.qml
 CurveShape 1.0 CurveShape.qml

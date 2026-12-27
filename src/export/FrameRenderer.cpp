@@ -164,14 +164,26 @@ bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& m
             compared = true;
             batch = rhi->nextResourceUpdateBatch();
         }
-    if (compared) {
+    // Ending the frame waits for the graphics card, so what was read back can be used for this same picture.
+    const auto turnOver = [&] {
         batch->release();
-        // Ending the frame waits for the graphics card, so this picture is drawn with its own answer.
         if (rhi->endOffscreenFrame() != QRhi::FrameOpSuccess || rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess) {
             error = "The graphics card stopped responding during the export.";
             return false;
         }
         batch = rhi->nextResourceUpdateBatch();
+        return true;
+    };
+    if (compared && !turnOver()) return false;
+    bool between = false;
+    for (int i = 0; i < 2 && todo[i]; ++i)
+        if (painter(i).startBetween(*todo[i], d->size, cb, batch)) {
+            between = true;
+            batch = rhi->nextResourceUpdateBatch();
+        }
+    if (between) {
+        if (!turnOver()) return false;
+        for (int i = 0; i < 2 && todo[i]; ++i) painter(i).finishBetween(*todo[i], batch);
     }
     for (int i = 0; i < 2 && todo[i]; ++i) painter(i).aim(*todo[i], d->size, batch);
     if (!d->over->load(overlays, batch)) {
