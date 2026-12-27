@@ -35,6 +35,9 @@ class Exporter : public QObject {
     Q_PROPERTY(bool canSphere READ canSphere NOTIFY settingsChanged)  // there is 360 footage to make a 360 video of
     // Instead of a finished video: a folder for another editor, with a video of each section and a timeline.
     Q_PROPERTY(bool handoff READ handoff WRITE setHandoff NOTIFY settingsChanged)
+    // One wide video with the settings that YouTube asks for. The other choices come back when it is off again.
+    Q_PROPERTY(bool youtube READ youtube NOTIFY settingsChanged)
+    Q_PROPERTY(double megabits READ megabits NOTIFY settingsChanged)  // of picture, each second
     Q_PROPERTY(double seconds READ seconds NOTIFY settingsChanged)
     Q_PROPERTY(double megabytes READ megabytes NOTIFY settingsChanged)  // an estimate, of all files together
     // False until every clip and its motion data have been read.
@@ -68,6 +71,8 @@ public:
     void setSubject(const Subject& s);
     // Back to the shape, size and frame rate of the project, after choosing others for one export.
     Q_INVOKABLE void matchProject();
+    // The same, and for YouTube if that was chosen last time.
+    Q_INVOKABLE void startAfresh();
     // Asked for the parts, in order, when an export joins the queue. It runs on another thread, so they must hold their
     // own copy of everything they need. `shape` is one of those above.
     void setParts(std::function<std::vector<ExportPart>(const QString& shape)> parts) { m_parts = std::move(parts); }
@@ -90,16 +95,20 @@ public:
     QStringList formats() const;
     int format() const;
     void setFormat(int index);
-    VideoCodec codec() const { return m_codec; }
+    VideoCodec codec() const { return m_youtube ? VideoCodec::H264 : m_codec; }
     void setCodec(VideoCodec v) { change(m_codec, v); }
-    QString suffix() const { return QString::fromLatin1(fileSuffix(m_codec)); }
-    bool hasQuality() const { return m_codec != VideoCodec::ProRes; }
-    bool sound() const { return m_sound; }
+    QString suffix() const { return QString::fromLatin1(fileSuffix(codec())); }
+    bool hasQuality() const { return !m_youtube && m_codec != VideoCodec::ProRes; }
+    bool sound() const { return m_sound || m_youtube; }
     void setSound(bool v) { change(m_sound, v); }
     QStringList shapes() const { return m_shapes; }
     Q_INVOKABLE void setShape(const QString& shape, bool wanted);  // the last one stays
     bool handoff() const { return m_handoff; }
     void setHandoff(bool v);
+    bool youtube() const { return m_youtube; }
+    void setYoutube(bool v);
+    Q_INVOKABLE void chooseYoutube(bool v);  // and remembers it for the next time
+    double megabits() const { return double(bitRate(m_shapes.first())) / 1e6; }
     bool canSphere() const { return m_subject.sphere; }
     double seconds() const { return m_subject.seconds; }
     double megabytes() const;
@@ -170,7 +179,8 @@ private:
     std::function<OverlaysAt(const QString&)> m_overlays;
     std::function<SoundBed(std::string&)> m_music;
     std::function<ExportTask(const ExportSettings&, const QString&)> m_makeHandoff;
-    bool m_handoff = false;
+    bool m_handoff = false, m_youtube = false;
+    std::pair<int, QStringList> m_before;  // size and shapes, before choosing YouTube
     int m_size = 0, m_rate = 0, m_quality = 1;
     VideoCodec m_codec = VideoCodec::H265;
     bool m_sound = true;

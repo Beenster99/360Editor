@@ -5,6 +5,7 @@
 **New**
 
 - Make a thumbnail for YouTube: choose a moment, or one that the app suggests, turn the 360 view to its best angle, add bold words and stronger colours, and save it at 3840 × 2160. Keep your looks as a style for the next video
+- Export for YouTube with one click: the size, format and quality that YouTube asks for. The app remembers it for your next video
 - Titles can have a black outline
 - Photos: open many 360 photos at once, choose a view, colours and effects for each or the same for all, and export them together as JPEG or PNG, up to 8K. Or save the whole 360 photos with their new colours. A photo can go on the timeline too, with a camera move across it
 - Light copies: smaller copies of large clips, made in the background, that play and scrub smoothly. Exports always use your originals. Find them in the Clip tab

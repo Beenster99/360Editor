@@ -131,7 +131,7 @@ struct VideoWriter::Impl {
             ctx->rc_buffer_size = int(std::min<int64_t>(o.bitRate * 2, INT32_MAX));
         }
         // A keyframe every second keeps scrubbing quick in other editors.
-        ctx->gop_size = std::max(1, int(std::lround(o.fps.value() * (o.ownTimes ? 0.5 : 1))));
+        ctx->gop_size = std::max(1, int(std::lround(o.fps.value() * (o.ownTimes || o.web ? 0.5 : 1))));
         ctx->max_b_frames = o.ownTimes ? 0 : c.bFrames;
         ctx->color_range = AVCOL_RANGE_MPEG;
         ctx->colorspace = AVCOL_SPC_BT709;
@@ -147,7 +147,7 @@ struct VideoWriter::Impl {
     }
 
     // Editors expect plain samples beside ProRes.
-    CodecPtr openAudio(bool plain) {
+    CodecPtr openAudio(bool plain, bool web) {
         const AVCodec* codec = avcodec_find_encoder(plain ? AV_CODEC_ID_PCM_S16LE : AV_CODEC_ID_AAC);
         if (!codec) return nullptr;
         CodecPtr ctx(avcodec_alloc_context3(codec));
@@ -155,7 +155,7 @@ struct VideoWriter::Impl {
         ctx->sample_fmt = plain ? AV_SAMPLE_FMT_S16 : AV_SAMPLE_FMT_FLTP;
         ctx->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
         ctx->time_base = {1, ClipReader::kAudioRate};
-        if (!plain) ctx->bit_rate = 256000;
+        if (!plain) ctx->bit_rate = web ? 384000 : 256000;
         if (output->oformat->flags & AVFMT_GLOBALHEADER) ctx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
         if (avcodec_open2(ctx.get(), codec, nullptr) < 0) return nullptr;
         return ctx;
@@ -258,7 +258,7 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
         raw->strict_std_compliance = FF_COMPLIANCE_UNOFFICIAL;  // what FFmpeg calls the note that it is one
     }
     if (options.sound) {
-        d.audio = d.openAudio(options.codec == VideoCodec::ProRes || options.ownTimes);
+        d.audio = d.openAudio(options.codec == VideoCodec::ProRes || options.ownTimes, options.web);
         if (!d.audio) {
             error = "The sound encoder could not start.";
             return nullptr;
@@ -266,6 +266,7 @@ std::unique_ptr<VideoWriter> VideoWriter::open(const std::filesystem::path& file
         d.audioStream = d.addStream(d.audio.get());
     }
     int r = avio_open(&raw->pb, name.c_str(), AVIO_FLAG_WRITE);
+    if (r >= 0 && options.web) r = av_opt_set(raw->priv_data, "movflags", "+faststart", 0);
     if (r >= 0) r = avformat_write_header(raw, nullptr);
     if (r < 0) {
         error = writeError(r);

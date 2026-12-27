@@ -218,7 +218,12 @@ int main(int argc, char** argv) {
     click("Export");
     QTest::qWait(500);
     const QRectF name = box("Export video");
-    save(grab({name.left() - 40, name.top() - 40, 540, 590}), "export");
+    save(grab({name.left() - 40, name.top() - 40, 600, 590}), "export");
+    click("For YouTube");
+    QTest::qWait(300);
+    const QRectF tube = box("Export video");
+    save(grab({tube.left() - 40, tube.top() - 40, 600, 420}), "youtube");
+    click("Finished video");
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::qWait(300);
 

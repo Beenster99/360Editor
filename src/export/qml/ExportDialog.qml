@@ -13,17 +13,18 @@ Dialog {
     function openForEditor() { forEditor = true; open() }
     property url file
     // Worked out again whenever a choice or the queue changes.
-    readonly property var files: { exporter.handoff; exporter.shapes; exporter.size; exporter.rate; exporter.format; exporter.queue; return visible ? exporter.filesFor(file) : [] }
+    readonly property var files: { exporter.handoff; exporter.youtube; exporter.shapes; exporter.size; exporter.rate; exporter.format; exporter.queue; return visible ? exporter.filesFor(file) : [] }
     readonly property real room: visible ? exporter.freeMegabytes(file) : -1
 
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: 500
+    width: 560
     modal: true
     padding: 20
     background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 6 }
-    onAboutToShow: { exporter.matchProject(); exporter.handoff = forEditor; forEditor = false; file = exporter.suggestedFile() }
+    onAboutToShow: { exporter.startAfresh(); if (forEditor) exporter.handoff = true; forEditor = false; file = exporter.suggestedFile() }
 
+    function fixEnding() { file = file.toString().replace(/\.(mp4|mov)$/i, "") + exporter.suffix }
     function sizeText(mb) { return mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : Math.max(1, Math.round(mb)) + " MB" }
     function lengthText(s) { return Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0") }
     function localPath(url) { return decodeURIComponent(url.toString().replace(/^file:\/\/(\/(?=[A-Za-z]:))?/, "")) }
@@ -68,8 +69,9 @@ Dialog {
         RowLayout {
             spacing: 8
             Label { text: qsTr("Export video"); color: Theme.text; font { pixelSize: 18; bold: true } Layout.fillWidth: true }
-            PushButton { text: qsTr("Finished video"); highlighted: !exporter.handoff; onClicked: exporter.handoff = false }
-            PushButton { text: qsTr("For another editor"); highlighted: exporter.handoff; onClicked: exporter.handoff = true }
+            PushButton { text: qsTr("Finished video"); highlighted: !exporter.handoff && !exporter.youtube; onClicked: { exporter.handoff = false; exporter.chooseYoutube(false); root.fixEnding() } }
+            PushButton { text: qsTr("For YouTube"); highlighted: exporter.youtube; onClicked: { exporter.chooseYoutube(true); root.fixEnding() } }
+            PushButton { text: qsTr("For another editor"); highlighted: exporter.handoff; onClicked: { exporter.handoff = true; root.fixEnding() } }
         }
         Label {
             visible: exporter.handoff
@@ -78,14 +80,21 @@ Dialog {
             color: Theme.quiet
             text: qsTr("Makes a folder with a video of each section, your titles and music, and a timeline that DaVinci Resolve and Premiere Pro can import.")
         }
+        Label {
+            visible: exporter.youtube
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.quiet
+            text: qsTr("Uses the settings that YouTube asks for: wide, H.264, %1 megabits a second. Keep 4K if you can, because YouTube shows it sharper on small screens too.").arg(Math.round(exporter.megabits))
+        }
         GridLayout {
             Layout.fillWidth: true
             columns: 2
             columnSpacing: Theme.gap
             rowSpacing: 8
-            Name { visible: !exporter.handoff; text: qsTr("Shapes") }
+            Name { visible: !exporter.handoff && !exporter.youtube; text: qsTr("Shapes") }
             GridLayout {
-                visible: !exporter.handoff
+                visible: !exporter.handoff && !exporter.youtube
                 columns: 2
                 rowSpacing: 0
                 Layout.fillWidth: true
@@ -96,13 +105,14 @@ Dialog {
             }
             Name { text: qsTr("Size") }
             Choice { Accessible.name: qsTr("Size"); model: exporter.sizes; currentIndex: exporter.size; onActivated: i => exporter.size = i }
-            Name { text: qsTr("Format") }
+            Name { visible: !exporter.youtube; text: qsTr("Format") }
             Choice {
+                visible: !exporter.youtube
                 Accessible.name: qsTr("Format")
                 model: exporter.formats
                 currentIndex: exporter.format
                 // The file keeps its name and place, but each format has its own ending.
-                onActivated: i => { exporter.format = i; root.file = root.file.toString().replace(/\.(mp4|mov)$/i, "") + exporter.suffix }
+                onActivated: i => { exporter.format = i; root.fixEnding() }
             }
             Name { visible: exporter.hasQuality; text: qsTr("Quality") }
             Choice {
@@ -114,8 +124,8 @@ Dialog {
             }
             Name { text: qsTr("Frame rate") }
             Choice { Accessible.name: qsTr("Frame rate"); model: exporter.rates; currentIndex: exporter.rate; onActivated: i => exporter.rate = i }
-            Name { text: qsTr("Sound") }
-            Tick { text: qsTr("Include the sound"); checked: exporter.sound; onToggled: exporter.sound = checked }
+            Name { visible: !exporter.youtube; text: qsTr("Sound") }
+            Tick { visible: !exporter.youtube; text: qsTr("Include the sound"); checked: exporter.sound; onToggled: exporter.sound = checked }
             Name { text: qsTr("Save to") }
             RowLayout {
                 Label { text: root.folderOf(root.file); color: Theme.text; elide: Text.ElideMiddle; Layout.fillWidth: true }

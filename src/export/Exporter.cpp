@@ -3,11 +3,13 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QOffscreenSurface>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <algorithm>
 #include <cmath>
 #include <span>
+#include <tuple>
 #include <utility>
 
 namespace e360 {
@@ -16,6 +18,11 @@ namespace {
 constexpr int kShortSide[] = {2160, 1440, 1080};
 constexpr VideoCodec kFormats[] = {VideoCodec::H265, VideoCodec::H264, VideoCodec::H265Ten, VideoCodec::ProRes};  // as formats()
 constexpr double kRates[] = {0, 24000 / 1001.0, 24, 25, 30000 / 1001.0, 30, 50, 60000 / 1001.0, 60};
+
+// What YouTube asks for in H.264, for the sizes above: up to 30 pictures a second, and more.
+// https://support.google.com/youtube/answer/1722171, read on 27 December 2026. The top of each range.
+constexpr int64_t kYoutubeBits[][2] = {{45'000'000, 68'000'000}, {16'000'000, 24'000'000}, {8'000'000, 12'000'000}};
+const char* const kLikesYoutube = "export/youtube";
 
 constexpr int kSphereHigh[] = {3840, 2880, 1920};  // of a 360 video, for the same sizes
 const QString kSphere = QStringLiteral("360");
@@ -57,9 +64,31 @@ void Exporter::matchProject() {
     };
     setSize(nearest(kShortSide, m_subject.lines));
     setRate(m_subject.rate > 0 ? 1 + nearest(std::span(kRates).subspan(1), m_subject.rate) : 0);
-    m_handoff = false;
+    m_handoff = m_youtube = false;
     change(m_shapes, {m_subject.shape});
     emit settingsChanged();
+}
+
+void Exporter::setYoutube(bool v) {
+    if (v == m_youtube) return;
+    if (v) {
+        setHandoff(false);
+        m_before = {m_size, m_shapes};
+        m_size = 0;  // YouTube gives a 4K video more bits, which shows on smaller screens too
+        m_shapes = {"16:9"};
+    } else std::tie(m_size, m_shapes) = m_before;
+    m_youtube = v;
+    emit settingsChanged();
+}
+
+void Exporter::chooseYoutube(bool v) {
+    setYoutube(v);
+    QSettings().setValue(kLikesYoutube, v);
+}
+
+void Exporter::startAfresh() {
+    matchProject();
+    setYoutube(QSettings().value(kLikesYoutube).toBool());
 }
 
 QList<int> Exporter::sizeLines() const { return {std::begin(kShortSide), std::end(kShortSide)}; }
@@ -71,7 +100,7 @@ QSize Exporter::pixels(const QString& shape, int size) const {
     if (shape == "1:1") return {s, s};
     if (shape == kSphere) {
         // Graphics cards make H.264 no wider than 4096.
-        const int high = kSphereHigh[m_codec == VideoCodec::H264 ? int(std::size(kSphereHigh)) - 1 : at];
+        const int high = kSphereHigh[codec() == VideoCodec::H264 ? int(std::size(kSphereHigh)) - 1 : at];
         return {high * 2, high};
     }
     return {s * 16 / 9, s};
@@ -86,6 +115,7 @@ void Exporter::setShape(const QString& shape, bool wanted) {
 }
 
 void Exporter::setHandoff(bool v) {
+    if (v) setYoutube(false);
     if (v) change(m_shapes, {m_subject.shape});
     change(m_handoff, v);
 }
@@ -96,7 +126,7 @@ QStringList Exporter::sizes() const {
     const char* names[] = {"4K", "1440p", "1080p"};
     const char* wide[] = {"8K", "5.7K", "4K"};
     for (int i = 0; i < int(std::size(kShortSide)); ++i) {
-        const QString name = QString::fromLatin1(sphere ? wide[m_codec == VideoCodec::H264 ? 2 : i] : names[i]);
+        const QString name = QString::fromLatin1(sphere ? wide[codec() == VideoCodec::H264 ? 2 : i] : names[i]);
         const QSize p = pixels(m_shapes.first(), i);
         // Files of several shapes have no size in common.
         out << (m_shapes.size() > 1 ? name : QStringLiteral("%1 (%2 × %3)").arg(name).arg(p.width()).arg(p.height()));
@@ -108,7 +138,7 @@ QStringList Exporter::formats() const {
     return {tr("H.265: smaller files"), tr("H.264: plays everywhere"), tr("H.265 10-bit: smoother skies"), tr("ProRes 422 HQ: for editing, very large")};
 }
 
-int Exporter::format() const { return int(std::find(std::begin(kFormats), std::end(kFormats), m_codec) - std::begin(kFormats)); }
+int Exporter::format() const { return int(std::find(std::begin(kFormats), std::end(kFormats), codec()) - std::begin(kFormats)); }
 
 void Exporter::setFormat(int index) {
     if (index >= 0 && index < int(std::size(kFormats))) setCodec(kFormats[index]);
@@ -126,21 +156,22 @@ double Exporter::fps() const {
 }
 
 int64_t Exporter::bitRate(const QString& shape) const {
+    if (m_youtube) return kYoutubeBits[std::clamp(m_size, 0, int(std::size(kYoutubeBits)) - 1)][fps() > 31];
     const QSize p = pixels(shape, m_size);
     // Bits for each pixel shown. H.264 needs about half as much again for the same picture.
     // ProRes always takes about this much, whatever is in the picture.
-    if (m_codec == VideoCodec::ProRes) return int64_t(double(p.width()) * p.height() * fps() * 3.55);
+    if (codec() == VideoCodec::ProRes) return int64_t(double(p.width()) * p.height() * fps() * 3.55);
     constexpr double kBits[] = {0.10, 0.20, 0.32};
     // Neighbouring frames differ less at high rates, so twice the frames need fewer than twice the bits.
     const double frames = std::pow(std::max(1.0, fps()) / 30, 0.75) * 30;
-    const double bits = double(p.width()) * p.height() * frames * kBits[std::clamp(m_quality, 0, 2)] * (m_codec == VideoCodec::H264 ? 1.5 : 1);
+    const double bits = double(p.width()) * p.height() * frames * kBits[std::clamp(m_quality, 0, 2)] * (codec() == VideoCodec::H264 ? 1.5 : 1);
     return int64_t(std::clamp(bits, 4e6, 200e6));
 }
 
 double Exporter::megabytes() const {
     // For another editor, each section has up to a second more at both ends.
     double sum = 0;
-    for (const QString& shape : m_shapes) sum += (seconds() + (m_handoff ? 2 * m_subject.sections : 0)) * (double(bitRate(shape)) + (!m_sound ? 0 : m_codec == VideoCodec::ProRes ? 1536e3 : 256e3)) / 8e6;
+    for (const QString& shape : m_shapes) sum += (seconds() + (m_handoff ? 2 * m_subject.sections : 0)) * (double(bitRate(shape)) + (!sound() ? 0 : codec() == VideoCodec::ProRes ? 1536e3 : m_youtube ? 384e3 : 256e3)) / 8e6;
     return sum;
 }
 
@@ -213,9 +244,10 @@ void Exporter::add(const QUrl& file) {
         s.width = p.width();
         s.height = p.height();
         s.fps = fps();
-        s.codec = m_codec;
+        s.codec = codec();
         s.bitRate = bitRate(shape);
-        s.sound = m_sound;
+        s.sound = sound();
+        s.web = m_youtube;
         s.sphere = shape == kSphere;
         s.encoder = m_forcedEncoder;
         Job job;
