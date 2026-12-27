@@ -24,6 +24,12 @@ Open a project with **Open**, or drop it on the window. **Open recent**, in the 
 
 Projects from older versions open as before. A project with several clips can't be opened in version 0.4 or older.
 
+## If 360Editor closes unexpectedly
+
+While you edit, 360Editor keeps a separate copy of work you have not saved yet. After a crash or a power cut it offers that copy the next time you start. Choose **Open unsaved work** to carry on, then **Save**. At most the last few seconds are lost.
+
+Your own project file only changes when you choose **Save**. If you close 360Editor yourself and choose not to save, the copy is deleted.
+
 ## Trim
 
 Drag the yellow handles at the ends of the clip or section on the timeline. Or go to a frame and choose **Start here** or **End here**. Playback stays inside the part you keep. **Clear trim** brings the whole clip back.

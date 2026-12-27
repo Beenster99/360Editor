@@ -209,6 +209,9 @@ public:
     Q_INVOKABLE bool save();
     Q_INVOKABLE bool saveAs(const QUrl& file);
     Q_INVOKABLE QUrl suggestedFile() const;
+    // For Recovery. A copy doesn't count as saving. Recovering opens one as unsaved work on `original`, which may be empty.
+    bool saveCopy(const QString& file) const;
+    void recover(const QString& copy, const QString& original);  // ends in recovered(), failed() or clipMissing()
 
     Q_INVOKABLE void togglePlay();  // stays inside the trim
     // Marking a new part of a clip lets go of the other end when it is on the wrong side.
@@ -258,6 +261,7 @@ signals:
     void placeChanged();
     void failed(const QString& message);
     void clipMissing(const QString& path);
+    void recovered(const QString& copy);
     void fileUsed(const QString& path);  // a project was opened or saved
 
 private:
@@ -295,6 +299,8 @@ private:
     template <class F> bool edit(const QString& name, F&& change);         // to the place the person is
     bool editAll(const QString& name, const std::function<void(ProjectState&)>& change);  // to anything
     void start(ProjectState state, const QString& file);
+    ProjectState withPlace() const;  // the state, marked with where the person is now
+    void openUnsaved(ProjectState state, const QString& file, const ProjectState& asSaved);
     void restore(std::vector<Step>& from, std::vector<Step>& to);
     void showCamera();
     void viewMoved();
@@ -316,7 +322,7 @@ private:
     int m_title = -1, m_music = -1;
     double m_back = 0;  // where on the timeline the playhead was before looking at a clip
     std::vector<Step> m_undo, m_redo;
-    QString m_file, m_missingFile, m_missingClip, m_lastEdit;
+    QString m_file, m_missingFile, m_missingCopy, m_missingClip, m_lastEdit;
     std::optional<ProjectState> m_missing;  // loaded, but waiting for its footage to be found
     ProjectState m_missingAsSaved;
     QElapsedTimer m_sinceEdit;
