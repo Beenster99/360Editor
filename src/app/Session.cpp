@@ -58,6 +58,7 @@ Session::Session() {
     connect(&player, &Player::presented, this, &Session::showMix);
     connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
     for (auto signal : {&Project::changed, &Project::placeChanged}) connect(&project, signal, this, &Session::showTitles);
+    connect(&gps, &GpsOverlay::changed, this, &Session::showTitles);
     connect(&player, &Player::presented, this, &Session::showTitles);
     connect(&player, &Player::positionChanged, this, &Session::showBlur);
     connect(&project, &Project::changed, this, &Session::showBlur);
@@ -97,6 +98,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("photos", &photos);
     context->setContextProperty("recent", &recent);
     context->setContextProperty("recovery", &recovery);
+    context->setContextProperty("gps", &gps);
     context->setContextProperty("tracker", &tracker);
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
@@ -145,7 +147,12 @@ void Session::showTitles() {
     if (!view) return;
     const auto& titles = project.state().titles;
     if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
-    view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title()));
+    std::vector<Overlay> all;
+    if (!project.previewing()) {
+        all = gps.set()->at(project.now(), view->pixels());
+        for (Overlay& t : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title())) all.push_back(std::move(t));
+    }
+    view->setOverlays(std::move(all));
 }
 
 void Session::showBlur() {
@@ -235,16 +242,21 @@ std::shared_ptr<MotionFinder> Session::extraFrames() {
 
 OverlaysAt Session::overlays(const QString& shape) const {
     auto titles = project.state().titles;
-    if (titles.empty()) return {};
+    if (titles.empty() && project.state().gps.files.empty()) return {};
+    const auto both = [gauges = gps.set()->copy()](const TitleSet& words, double seconds, QSize picture) {
+        auto all = gauges->at(seconds, picture);
+        for (Overlay& t : words.at(seconds, picture)) all.push_back(std::move(t));
+        return all;
+    };
     if (shape == kSphere)
         // On the same screen in front of the viewer that ordinary footage hangs on.
-        return [set = std::make_shared<TitleSet>(titles)](double seconds, QSize picture) {
+        return [both, set = std::make_shared<TitleSet>(titles)](double seconds, QSize picture) {
             const double wide = kScreenFov / 360, high = kScreenFov * 9 / 16 / 180;
-            auto out = set->at(seconds, {int(std::lround(picture.width() * wide)), int(std::lround(picture.height() * high))});
+            auto out = both(*set, seconds, {int(std::lround(picture.width() * wide)), int(std::lround(picture.height() * high))});
             for (Overlay& o : out) o.place = {0.5 + (o.place.x() - 0.5) * wide, 0.5 + (o.place.y() - 0.5) * high, o.place.width() * wide, o.place.height() * high};
             return out;
         };
-    // A title takes up another part of the width in another shape. One that was inside the picture stays inside.
+    // Gauges keep inside by themselves. A title takes up another part of the width in another shape. One that was inside the picture stays inside.
     if (shape != project.shape())
         for (Title& t : titles) {
             const QRectF was = titleBox(t, project.aspect()), now = titleBox(t, shapeAspect(shape));
@@ -254,7 +266,7 @@ OverlaysAt Session::overlays(const QString& shape) const {
             t.x += nudge(now.left(), now.right(), was.left(), was.right());
             t.y += nudge(now.top(), now.bottom(), was.top(), was.bottom());
         }
-    return [set = std::make_shared<TitleSet>(std::move(titles))](double seconds, QSize picture) { return set->at(seconds, picture); };
+    return [both, set = std::make_shared<TitleSet>(std::move(titles))](double seconds, QSize picture) { return both(*set, seconds, picture); };
 }
 
 std::vector<ExportPart> Session::parts(const QString& shape) {

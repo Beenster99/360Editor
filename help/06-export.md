@@ -44,7 +44,7 @@ A tall picture shows less at the sides. To check what is left, choose the other 
 Tick **360 video** to make a video in which the viewer looks around, in a headset or on websites such as YouTube. It shows everything the camera saw.
 
 - It faces the way your view points at the start of each section. Later camera moves are left out, because a scene that turns by itself makes people ill.
-- Steadying, colours, transitions, music and titles are kept. Titles and ordinary video hang in front of the viewer like a screen. The effects that work from the edges or blur the picture are left out.
+- Steadying, colours, transitions, music, titles and [GPS gauges](25-gps) are kept. Titles, gauges and ordinary video hang in front of the viewer like a screen. The effects that work from the edges or blur the picture are left out.
 - Choose **8K** or **5.7K** with **H.265**. A viewer sees only a small part at a time, so a small size looks soft. **H.264** goes no further than 4K.
 - The file says that it is a 360 video, so players and websites should recognise it. YouTube needs some time after the upload before you can look around.
 
@@ -53,6 +53,7 @@ Tick **360 video** to make a video in which the viewer looks around, in a headse
 To finish a film in DaVinci Resolve or Premiere Pro, choose **For another editor** at the top of the export window, or **Export for another editor** in the **File** menu. It makes a folder with:
 
 - a video of each section, numbered in the order of the timeline, with your view, colours, effects, speed and volume in it
+- the GPS gauges, as part of those videos
 - your titles as see-through pictures, and your music as sound files
 - a timeline, a file that ends in **timeline.xml**, that puts them all in their places
 

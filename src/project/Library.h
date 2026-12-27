@@ -21,6 +21,7 @@ struct ClipFacts {
     int64_t pixels = 0;                 // of one moment, over both lenses
     bool is360 = false, hasAudio = false;
     Filmed filmed;
+    std::optional<double> stamp;  // see ClipInfo
     std::optional<CameraModel> camera;  // set when the clip may have motion data
     QString picture;                    // an image as a data: address, empty until there is one
     bool usable() const { return known && error.isEmpty(); }

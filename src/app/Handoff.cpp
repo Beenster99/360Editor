@@ -60,6 +60,7 @@ ExportTask Session::handoff(const ExportSettings& base, const QString& folder) {
     for (const SectionJob& job : project.jobs()) {
         const Section& s = job.section;
         const double lasts = (s.trimEnd - s.trimStart) * 2 / (s.speed.start + s.speed.end);
+        const double start = planned;
         planned += std::max(0.0, lasts);
         const int64_t next = framesUntil(planned);
         if (next <= cut) continue;
@@ -84,6 +85,9 @@ ExportTask Session::handoff(const ExportSettings& base, const QString& folder) {
         clip.file = task.folder / toPath(QStringLiteral("%1 %2%3").arg(++number, 2, 10, QChar('0')).arg(plain(s.clip), suffix));
         one.output = clip.file;
         one.sound = clip.sound;
+        // Moving gauges can't be stills on a track of their own, so they are part of the video.
+        if (!project.state().gps.files.empty())
+            one.overlays = [gauges = gps.set()->copy(), from = start - double(clip.before) / fps](double seconds, QSize picture) { return gauges->at(from + seconds, picture); };
         one.parts = {std::move(p)};
         task.steps.push_back(std::move(one));
         plan.clips.push_back(std::move(clip));

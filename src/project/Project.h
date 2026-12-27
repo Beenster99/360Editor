@@ -285,6 +285,8 @@ public:
     // Changes the settings of every section and every clip to choose from, as one undoable change. See edit() for `name`.
     Q_INVOKABLE void settingsEverywhere(const QString& prefix);  // gives every section this one's settings that begin so
     void editSettings(const QString& name, const std::function<void(const Section&, QVariantMap&)>& change);
+    // Changes the rides and their gauges, as one undoable change. See edit() for `name`.
+    void editGps(const QString& name, const std::function<void(Gps&)>& change) { editAll(name, [&](ProjectState& s) { change(s.gps); }); }
     const ClipFacts& facts(const QString& clip) const { return m_library.facts(clip); }
 
 signals:

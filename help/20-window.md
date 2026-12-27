@@ -75,7 +75,7 @@ They belong to the section under the playhead, or to the clip you are looking at
 | **Sound** | [How loud the clip is](14-sound) |
 | **Clip** | [Speed](15-speed), [extra frames for slow motion](15-speed#make-slow-motion-smooth), [light copies](03-playback#light-copies) for smooth playing, technical details and the [lens join](10-join) |
 
-When you click a title or a piece of music, its own settings take the place of the tabs. The cross at the top brings the tabs back.
+When you click a title, a piece of music or a GPS gauge, its own settings take the place of the tabs. The cross at the top brings the tabs back.
 
 **Help with this**, at the bottom, opens the page for what you see.
 
@@ -88,6 +88,7 @@ When you click a title or a piece of music, its own settings take the place of t
 | **Remove** | Takes the section off the timeline |
 | **Title** | Adds a [title](13-titles) at the playhead |
 | **Music** | Adds [music](14-sound) under the video |
+| **GPS** | Shows [speed, route and elevation](25-gps) from the recording of a ride |
 | **Start here**, **End here** | Cut off what comes before or after the playhead |
 | **Clear trim** | Brings the whole clip back. It shows when something is cut off |
 | **Add keyframe** | Remembers the [view](07-keyframes) at the playhead. On a keyframe it says **Remove keyframe** |

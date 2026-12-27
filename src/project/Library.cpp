@@ -37,6 +37,7 @@ ClipFacts look(const QString& clip) {
     f.hasAudio = c.hasAudio;
     if (c.sphere) f.camera = c.sphere->camera;
     f.filmed = c.filmed;
+    f.stamp = c.stamp;
     // Opening a photo reads all of it, which is too slow to do twice.
     if (c.photo) f.picture = drawPicture(reader.get());
     return f;

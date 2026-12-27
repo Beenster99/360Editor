@@ -64,6 +64,7 @@ struct ClipInfo {
     double duration = 0.0;
     bool photo = false;                 // a still picture, shown for as long as the clip lasts
     Filmed filmed;
+    std::optional<double> stamp;        // when the file says it was made, seconds since 1970. Many cameras mean local time
     std::string videoCodec;
     std::string decoder;                // "Direct3D 11" or "Software"
     bool hasAudio = false;

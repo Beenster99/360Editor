@@ -5,6 +5,7 @@
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "export/PhotoExporter.h"
+#include "gps/GpsOverlay.h"
 #include "highlights/Highlights.h"
 #include "light/LightCopies.h"
 #include "project/Project.h"
@@ -33,6 +34,7 @@ public:
     Recent recent;
     Recovery recovery{&project};  // idle until started
     Colors colors{&player, &project};
+    GpsOverlay gps{&project};
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
@@ -50,8 +52,8 @@ public:
 private:
     void describe();  // the timeline to the exporter
     void showLensAndEffects();
-    void showTitles();
     void showBlur();
+    void showTitles();  // and the gauges, which lie under them
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<PhotoPart> photoParts(bool onlyCurrent, bool onlySpheres);
     ExportPart part(SectionJob job, const QString& shape);

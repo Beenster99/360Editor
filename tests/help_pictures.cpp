@@ -3,6 +3,7 @@
 #include "app/Session.h"
 #include "Hands.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
 #include <QImage>
@@ -13,6 +14,7 @@
 #include <QQuickStyle>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QTimeZone>
 
 using namespace e360;
 
@@ -136,6 +138,31 @@ int main(int argc, char** argv) {
     player.seek(3.5);  // it fades in; going there through the project would put the title aside
     settle();
     save(grab(), "title");
+    {
+        // A made-up ride through hills, with the clip twenty minutes in.
+        QTemporaryDir dir;
+        QFile f(dir.filePath("Coast road.gpx"));
+        check(f.open(QIODevice::WriteOnly), "a ride");
+        f.write("<gpx><trk><trkseg>");
+        double lat = -34.19, lon = 18.43, way = 0.6;
+        for (int s = 0; s < 3000; ++s) {
+            way += 0.012 * std::sin(s * 0.021) + 0.009 * std::sin(s * 0.0083) + 0.0004;
+            const double speed = s < 20 ? 0 : 17 + 6 * std::sin(s * 0.017) + 3 * std::sin(s * 0.05);
+            lat += speed * std::cos(way) / 111195;
+            lon += speed * std::sin(way) / 92000;
+            f.write(QString("<trkpt lat=\"%1\" lon=\"%2\"><ele>%3</ele><time>%4</time></trkpt>").arg(lat, 0, 'f', 7).arg(lon, 0, 'f', 7)
+                        .arg(120 + 70 * std::sin(s * 0.004) + 30 * std::sin(s * 0.013)).arg(QDateTime::fromSecsSinceEpoch(1790000000 + s, QTimeZone::UTC).toString(Qt::ISODate)).toUtf8());
+        }
+        f.write("</trkseg></trk></gpx>");
+        f.close();
+        session.gps.add({QUrl::fromLocalFile(f.fileName())});
+        session.gps.setOffHere();
+        session.gps.shift(1200);
+        session.gps.set({{"dial", true}, {"miles", true}});
+        at(8);
+        save(grab(), "gps");
+        while (!session.gps.files().isEmpty()) project.undo();
+    }
     project.addMusic({QUrl::fromLocalFile(argv[3])});
     QTest::qWait(2500);
     click("Back to the settings of the clip");

@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
             }
         }
         const auto first = [&](const QString& words) { return pages.search(words).value(0).toMap()["id"].toString(); };
-        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "13-titles"}, {"crossfade", "12-timeline"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
+        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "13-titles"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
             check(first(words) == page, QString("a search for \"%1\" finds %2 first, not %3").arg(words, page, first(words)));
         check(pages.search("disk full")[0].toMap()["anchor"].toString() == "when-an-export-fails", "a search finds the place in the page");
         check(pages.search("qwertyuiop").isEmpty() && pages.search(" ").isEmpty(), "and nothing where there is nothing");
@@ -531,6 +531,32 @@ int main(int argc, char** argv) {
         check(title()["text"].toString() == "A", "and typing replaces its words: " + title()["text"].toString());
         click("Edit");
         click("Remove this title");
+
+        // A ride from a GPS file: a button, the settings, and gauges to drag in the picture.
+        click("Show speed, route and elevation from a GPS file");
+        check(find("Add a ride…") && !find("I set off here"), "asks for a ride first");
+        {
+            QFile f(folder.filePath("ride.gpx"));
+            check(f.open(QIODevice::WriteOnly), "a file to write");
+            f.write("<gpx><trk><trkseg>");
+            for (int i = 0; i < 600; ++i)
+                f.write(QString("<trkpt lat=\"%1\" lon=\"-3.4\"><ele>%2</ele><time>2026-09-30T10:%3:%4Z</time></trkpt>").arg(51.8 + std::max(0, i - 60) * 0.0002, 0, 'f', 6).arg(200 + i % 90).arg(i / 60, 2, 10, QChar('0')).arg(i % 60, 2, 10, QChar('0')).toUtf8());
+            f.write("</trkseg></trk></gpx>");
+        }
+        session.gps.add({QUrl::fromLocalFile(folder.filePath("ride.gpx"))});
+        QTest::qWait(200);
+        click("I set off here");
+        check(session.gps.lined() && session.gps.fits(), "a clip without a clock is lined up by hand");
+        click("+1 min");
+        check(session.gps.moment().startsWith("0:02:0"), "and moved: " + session.gps.moment());
+        const QRectF was = session.gps.gauges()[0].toMap()["box"].toRectF();
+        const QPoint speed = middle(need("Speed in the picture"));
+        drag(speed, speed + QPoint(60, -50));
+        const QRectF is = session.gps.gauges()[0].toMap()["box"].toRectF();
+        check(is.x() > was.x() + 0.03 && is.y() < was.y() - 0.03, "a gauge can be dragged");
+        click("Back to the settings of the clip");
+        check(!find("I set off here"), "the settings of the clip come back");
+        while (!session.gps.files().isEmpty()) project.undo();
         project.goTo(project.timelineLength());
         check(shows(other), "back at the end");
         QTest::qWait(300);
