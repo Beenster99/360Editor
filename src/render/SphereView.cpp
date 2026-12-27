@@ -1,11 +1,7 @@
 #include "render/SphereView.h"
 
-#include "render/JoinPass.h"
-#include "render/LookTexture.h"
-#include "render/PictureTextures.h"
+#include "render/LayerPainter.h"
 
-#include <QFile>
-#include <QMatrix4x4>
 #include <algorithm>
 #include <cmath>
 #include <rhi/qrhi.h>
@@ -13,138 +9,70 @@
 namespace e360 {
 namespace {
 
-QShader loadShader(const char* name) {
-    QFile f(QString::fromLatin1(name));
-    if (!f.open(QIODevice::ReadOnly)) qFatal("missing shader %s", name);
-    return QShader::fromSerialized(f.readAll());
-}
-
 class Renderer : public QQuickRhiItemRenderer {
 public:
-    void initialize(QRhiCommandBuffer* cb) override {
+    void initialize(QRhiCommandBuffer*) override {
         if (m_rhi != rhi()) {
             m_rhi = rhi();
             m_pipeline.reset();
-            m_bindings.reset();
-            for (auto& t : m_tex) t = std::make_unique<PictureTextures>(m_rhi);
-            m_join = std::make_unique<JoinPass>(m_rhi);
-            m_look = std::make_unique<LookTexture>(m_rhi);
-            m_join->changed = [this] { update(); };
+            m_layers = std::make_unique<LayerPair>(m_rhi);
+            for (int i = 0; i < 2; ++i) (*m_layers)[i].onJoinFound([this] { update(); });
         }
         if (m_pipeline) return;
-        m_clipBuf.reset(m_rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 64));
-        m_viewBuf.reset(m_rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(ViewUniforms)));
-        m_clipBuf->create();
-        m_viewBuf->create();
-        m_sampler.reset(m_rhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None,
-                                          QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
-        // A 360 panorama joins up left to right.
-        m_wrapSampler.reset(m_rhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None,
-                                              QRhiSampler::Repeat, QRhiSampler::ClampToEdge));
-        m_sampler->create();
-        m_wrapSampler->create();
-        m_bindings.reset(m_rhi->newShaderResourceBindings());
-        bind();
-        m_pipeline.reset(m_rhi->newGraphicsPipeline());
-        m_pipeline->setShaderStages({{QRhiShaderStage::Vertex, loadShader(":/e360/view.vert.qsb")},
-                                     {QRhiShaderStage::Fragment, loadShader(":/e360/view.frag.qsb")}});
-        m_pipeline->setVertexInputLayout({});
-        m_pipeline->setSampleCount(renderTarget()->sampleCount());
-        m_pipeline->setShaderResourceBindings(m_bindings.get());
-        m_pipeline->setRenderPassDescriptor(renderTarget()->renderPassDescriptor());
-        if (!m_pipeline->create()) qWarning("the preview pipeline could not be created");
-        Q_UNUSED(cb);
+        m_pipeline = LayerPainter::pipeline(m_rhi, (*m_layers)[0], renderTarget()->renderPassDescriptor(), renderTarget()->sampleCount());
+        if (!m_pipeline) qWarning("the preview pipeline could not be created");
     }
 
     void synchronize(QQuickRhiItem* item) override {
         auto* view = static_cast<SphereView*>(item);
-        if (m_shown != view->shown()) {
-            m_shown = view->shown();
-            m_upload = true;
-        }
-        m_pose = view->pose();
         m_routes = view->routes();
-        m_bodyFromView = view->bodyFromView();
-        m_joinSettings = view->join();
-        m_wantedLook = view->look();
+        m_mix = view->mix();
+        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look());
+        const Beside& b = view->beside();
+        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look);
+        if (!m_two) m_other = {};
     }
 
     void render(QRhiCommandBuffer* cb) override {
         const QSize size = renderTarget()->pixelSize();
         QRhiResourceUpdateBatch* batch = m_rhi->nextResourceUpdateBatch();
-        const bool ready = m_shown && m_shown->frames.picture[0];
-        if (ready) {
-            const bool replaced = m_upload && uploadPictures(batch);
-            m_upload = false;
-            if (m_look->load(m_wantedLook, batch)) bind();
-            // While playing, a picture is drawn with what was found in the one before it.
-            if (m_join->draw(cb, batch, m_tex, replaced, *m_shown->clip, m_shown->frames, m_joinSettings))
-                batch = m_rhi->nextResourceUpdateBatch();
-            const auto u = makeUniforms(*m_shown->clip, *m_shown->frames.picture[0], m_pose, size.width(), size.height(),
-                                        m_bodyFromView, m_join->fix(), m_look->size());
-            batch->updateDynamicBuffer(m_viewBuf.get(), 0, sizeof u, &u);
-            const QMatrix4x4 correction = m_rhi->clipSpaceCorrMatrix();
-            batch->updateDynamicBuffer(m_clipBuf.get(), 0, 64, correction.constData());
+        int own = 0;
+        if (m_ready) {
+            own = m_layers->choose(m_own, m_two ? &m_other : nullptr);
+            for (int i = 0; i < (m_two ? 2 : 1); ++i) {
+                LayerPainter& painter = (*m_layers)[i ? 1 - own : own];
+                const Layer& layer = i ? m_other : m_own;
+                painter.load(layer, batch);
+                const auto [direct, memory] = painter.takeRoutes();
+                m_routes->direct += direct;
+                m_routes->memory += memory;
+                // While playing, a picture is drawn with what was found in the one before it.
+                if (painter.compare(layer, cb, batch)) batch = m_rhi->nextResourceUpdateBatch();
+                painter.aim(layer, size, batch);
+            }
         }
-        cb->beginPass(renderTarget(), Qt::black, {1.0f, 0}, batch);
-        if (ready) {
-            cb->setGraphicsPipeline(m_pipeline.get());
-            cb->setViewport({0, 0, float(size.width()), float(size.height())});
-            cb->setShaderResources();
-            cb->draw(3);
-        }
+        // A second picture that hasn't come leaves the first one alone.
+        const Mix mix = m_mix.other > 0 && !m_two ? Mix{} : m_mix;
+        cb->beginPass(renderTarget(), mix.white ? Qt::white : Qt::black, {1.0f, 0}, batch);
+        if (m_ready && m_pipeline) m_layers->draw(cb, m_pipeline.get(), size, own, m_two, mix);
         cb->endPass();
     }
 
 private:
-    void bind() {
-        const auto fragment = QRhiShaderResourceBinding::FragmentStage;
-        const bool wrap = m_shown && m_shown->clip->projection == Projection::Equirect;
-        QRhiSampler* s = wrap ? m_wrapSampler.get() : m_sampler.get();
-        m_bindings->setBindings({
-            QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, m_clipBuf.get()),
-            QRhiShaderResourceBinding::uniformBuffer(1, fragment, m_viewBuf.get()),
-            QRhiShaderResourceBinding::sampledTexture(2, fragment, m_tex[0]->luma(), s),
-            QRhiShaderResourceBinding::sampledTexture(3, fragment, m_tex[0]->chroma(), s),
-            QRhiShaderResourceBinding::sampledTexture(4, fragment, m_tex[1]->luma(), s),
-            QRhiShaderResourceBinding::sampledTexture(5, fragment, m_tex[1]->chroma(), s),
-            m_look->binding(),
-        });
-        m_bindings->create();
-    }
-
-    // True when the textures are new objects.
-    bool uploadPictures(QRhiResourceUpdateBatch* batch) {
-        bool rebind = m_boundClip != m_shown->clip;
-        if (rebind) m_join->forget();
-        m_boundClip = m_shown->clip;
-        for (int p = 0; p < 2; ++p) {
-            const Picture* pic = m_shown->frames.picture[p].get();
-            if (!pic) continue;
-            const auto route = m_tex[p]->load(*pic, batch, rebind);
-            if (route == PictureTextures::Route::Direct) ++m_routes->direct;
-            if (route == PictureTextures::Route::Memory) ++m_routes->memory;
-        }
-        if (rebind) bind();
-        return rebind;
+    static bool fill(Layer& layer, const std::shared_ptr<const Shown>& shown, const CameraPose& pose, const Rotation& bodyFromView,
+                     const JoinSettings& join, const std::shared_ptr<const Cube>& look) {
+        if (!shown || !shown->frames.picture[0]) return false;
+        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look};
+        return true;
     }
 
     QRhi* m_rhi = nullptr;
-    std::unique_ptr<QRhiBuffer> m_clipBuf, m_viewBuf;
-    std::unique_ptr<QRhiSampler> m_sampler, m_wrapSampler;
-    std::unique_ptr<PictureTextures> m_tex[2];
-    std::unique_ptr<QRhiShaderResourceBindings> m_bindings;
+    std::unique_ptr<LayerPair> m_layers;
     std::unique_ptr<QRhiGraphicsPipeline> m_pipeline;
-    std::shared_ptr<const Shown> m_shown;
-    std::shared_ptr<const ClipInfo> m_boundClip;
-    CameraPose m_pose;
+    Layer m_own, m_other;
+    Mix m_mix;
+    bool m_ready = false, m_two = false;
     std::shared_ptr<PictureRoutes> m_routes;
-    Rotation m_bodyFromView = kNoRotation;
-    std::unique_ptr<JoinPass> m_join;
-    JoinSettings m_joinSettings;
-    std::unique_ptr<LookTexture> m_look;
-    std::shared_ptr<const Cube> m_wantedLook;
-    bool m_upload = false;
 };
 
 }  // namespace
@@ -217,6 +145,13 @@ void SphereView::setJoin(const JoinSettings& s) {
 void SphereView::setLook(std::shared_ptr<const Cube> cube) {
     if (cube == m_look) return;
     m_look = std::move(cube);
+    update();
+}
+
+void SphereView::setMix(const Mix& mix, const Beside& beside) {
+    if (mix == m_mix && mix.plain()) return;
+    m_mix = mix;
+    m_beside = mix.other > 0 ? beside : Beside{};
     update();
 }
 

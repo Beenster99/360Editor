@@ -4,18 +4,19 @@
 #include <QAudioSink>
 #include <QIODevice>
 #include <QMutex>
+#include <map>
 #include <memory>
 #include <vector>
 
 namespace e360 {
 
-// A queue the sound card reads from. Every sample has its place in the clip, counted in samples from the
-// clip's start, so a gap plays as silence and never shifts what follows.
+// A queue the sound card reads from. Every sample has its place in time, counted in samples, so a gap plays as silence
+// and never shifts what follows. Sound comes in lines, one for each source; where lines overlap they play together.
 class SoundQueue : public QIODevice {
 public:
     explicit SoundQueue(QObject* parent = nullptr) : QIODevice(parent) {}
-    // Adds stereo samples that belong at `at`.
-    void append(int64_t at, std::vector<int16_t> samples);
+    // Adds stereo samples that belong at `at`. What is already there from the same line stays.
+    void append(int64_t at, std::vector<int16_t> samples, int line = 0);
     void drop();
     // The next read continues from here. Sound already added is kept.
     void moveTo(int64_t at);
@@ -32,13 +33,14 @@ private:
     std::vector<int16_t> m_samples;
     int64_t m_first = 0;  // place of m_samples[0]
     int64_t m_next = 0;   // place the next read starts from
+    std::map<int, int64_t> m_lines;  // where each line has got to
 };
 
 class AudioOut : public QObject {
 public:
     explicit AudioOut(QObject* parent = nullptr);
-    // Adds sound that starts `time` seconds into the clip.
-    void append(double time, std::vector<int16_t> samples);
+    // Adds sound that starts at `time`. See SoundQueue for lines.
+    void append(double time, std::vector<int16_t> samples, int line = 0);
 
     // Plays from `time` in the clip. False if there is nothing to play on.
     bool start(double time);

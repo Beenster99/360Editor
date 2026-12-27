@@ -86,7 +86,9 @@ void Player::show(const QString& clip, bool lensSwapped, double at, bool scrubbi
     m_proxy = findProxy(m_path);
     m_usingProxy = m_preferProxy && m_proxy;
     m_lensSwapped = lensSwapped;
+    m_now = {};
     m_now.to = -1;
+    m_before.reset();
     m_next.reset();
     emit stabilizeChanged();
     reopen(at);
@@ -99,18 +101,37 @@ Stretch Player::stretch(const std::filesystem::path& clip, bool lensSwapped, dou
     return s;
 }
 
-void Player::setCourse(double to, const std::optional<Part>& part) {
-    std::optional<Stretch> next;
-    if (part) {
-        next = stretch(toPath(part->clip), part->lensSwapped, part->from, part->to);
-        if (m_next && m_next->samePart(*next)) next = m_next;
-    }
-    if (to == m_now.to && (next ? m_next && next->id == m_next->id : !m_next)) return;
-    m_now.to = to;
-    m_next = next;
-    if (m_loading || m_thread->change(m_now, m_next)) return;
+void Player::setCourse(const Part& part, const std::optional<Part>& before, const std::optional<Part>& next) {
+    if (toPath(part.clip) != m_path) return;  // comes again when that clip is here
+    // A neighbour that hasn't changed keeps its number, so that nothing is read again.
+    const auto keep = [&](const std::optional<Part>& p, std::optional<Stretch>& mine) {
+        std::optional<Stretch> s;
+        if (p) {
+            s = stretch(toPath(p->clip), p->lensSwapped, p->from, p->to);
+            s->in = p->in;
+            s->out = p->out;
+            if (mine && mine->samePart(*s)) s = mine;
+        }
+        const bool changed = (s ? s->id : 0) != (mine ? mine->id : 0);
+        mine = s;
+        return changed;
+    };
+    const bool moved = keep(before, m_before) | keep(next, m_next);
+    Stretch now = m_now;
+    now.from = part.from;
+    now.to = part.to;
+    now.in = part.in;
+    now.out = part.out;
+    if (now.samePart(m_now) && !moved) return;
+    const auto beside = [&](const Stretch& s) {
+        return (s.in.half > 0 && m_position < s.from + s.in.half) || (s.out.half > 0 && m_position > s.to - s.out.half);
+    };
+    const bool mixed = beside(now) || beside(m_now);
+    m_now = now;
+    if (m_loading) return;
+    if (m_thread->change({m_now, m_before, m_next}) && !(mixed && !m_playing)) return;
     m_stale = true;
-    if (m_playing) seek(m_position);
+    if (m_playing || mixed) seek(m_position);
 }
 
 void Player::reopen(double at) {
@@ -120,8 +141,16 @@ void Player::reopen(double at) {
     m_loading = true;
     m_error.clear();
     m_position = m_reopenAt = at;
-    m_now = stretch(m_path, m_lensSwapped, 0, m_now.to);
-    if (m_next) m_next = stretch(m_next->clip, m_next->lensSwapped, m_next->from, m_next->to);
+    // The same parts again, but from other files.
+    const auto again = [this](Stretch& s, const std::filesystem::path& clip, bool swapped) {
+        Stretch fresh = stretch(clip, swapped, s.from, s.to);
+        fresh.in = s.in;
+        fresh.out = s.out;
+        s = fresh;
+    };
+    again(m_now, m_path, m_lensSwapped);
+    for (auto* s : {&m_before, &m_next})
+        if (*s) again(**s, (*s)->clip, (*s)->lensSwapped);
     m_thread->open(++m_job, m_now);
     emit clipChanged();
 }
@@ -254,10 +283,11 @@ void Player::seek(double seconds, bool scrubbing) {
     if (m_now.to >= 0 && seconds > m_now.to - 0.5 / m_clip->fps) {
         Stretch beyond = m_now;
         beyond.to = -1;
-        m_thread->seek(beyond, {}, seconds, !scrubbing);
+        beyond.out = {};
+        m_thread->seek({beyond, m_before, {}}, seconds, !scrubbing);
         m_stale = true;
     } else {
-        m_thread->seek(m_now, m_next, seconds, !scrubbing);
+        m_thread->seek({m_now, m_before, m_next}, seconds, !scrubbing);
     }
     m_waitingFrame = true;
     m_timer.start();
@@ -287,12 +317,13 @@ void Player::stopClock() {
 }
 
 void Player::moveSound() {
-    for (auto& s : m_thread->takeSound()) m_audio.append(s.due, std::move(s.samples));
+    for (auto& s : m_thread->takeSound()) m_audio.append(s.due, std::move(s.samples), s.line);
 }
 
 // The next part takes over. Everyone hears of it before its first picture is drawn.
 void Player::cross(const DecodeThread::Frame& f) {
     if (!m_next || m_next->id != f.stretch) return;
+    m_before = m_now;
     m_now = *std::exchange(m_next, {});
     m_shift = f.shift;
     m_clip = f.clip;
@@ -307,7 +338,8 @@ void Player::cross(const DecodeThread::Frame& f) {
     emit clipChanged();
 }
 
-void Player::present(const FrameSet& f) {
+void Player::present(const FrameSet& f, std::shared_ptr<const Shown> beside) {
+    m_beside = std::move(beside);
     if (m_view) {
         const bool other = !m_view->shown() || m_view->shown()->clip != m_clip;
         m_view->show(std::make_shared<Shown>(Shown{m_clip, f}));
@@ -316,6 +348,11 @@ void Player::present(const FrameSet& f) {
     stabilize();
     m_position = f.time;
     emit positionChanged();
+    emit presented();
+}
+
+static std::shared_ptr<const Shown> besideOf(const DecodeThread::Frame& f) {
+    return f.beside ? std::make_shared<Shown>(Shown{f.besideClip, *f.beside}) : nullptr;
 }
 
 void Player::tick() {
@@ -328,7 +365,7 @@ void Player::tick() {
         int unused = 0;
         if (auto f = m_thread->take(wanted + 0.6 / m_clip->fps, unused)) {
             cross(*f);
-            present(f->set);
+            present(f->set, besideOf(*f));
         }
         m_waitingFrame = false;
         if (!m_playing) {
@@ -353,7 +390,7 @@ void Player::tick() {
     auto frame = m_thread->take(now, m_health.skipped);
     if (frame) {
         cross(*frame);
-        present(frame->set);
+        present(frame->set, besideOf(*frame));
         ++m_health.shown;
         // Decoding can't keep up: refill the queue and restart the clock from here, or sound would run away.
         if (now - frame->due() > 0.25) {

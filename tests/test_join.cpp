@@ -2,6 +2,7 @@
 // disagree the way real ones do (tools/make_test_osv.py --room) and checks that the picture comes together.
 // Takes the clip as its last argument.
 #include "export/FrameRenderer.h"
+#include "render/Layer.h"
 
 #include <QGuiApplication>
 #include <QImage>
@@ -122,12 +123,13 @@ int main(int argc, char** argv) {
     if (!reader || !renderer) return 1;
     const auto frames = reader->next();
     if (!frames) return 1;
+    const auto info = std::make_shared<const ClipInfo>(reader->info());
     struct { const char* name; CameraPose pose; } views[] = {
         {"right, close", {90, 0, 0, 60, 0}}, {"up", {0, 90, 0, 60, 0}}, {"left, far", {-90, 0, 0, 60, 0}}, {"down", {0, -90, 0, 60, 0}}};
     for (const auto& v : views) {
         QByteArray before, after;
-        CHECK(renderer->draw(reader->info(), *frames, v.pose, kNoRotation, {false, false}, before, error), "%s", error.c_str());
-        CHECK(renderer->draw(reader->info(), *frames, v.pose, kNoRotation, {}, after, error), "%s", error.c_str());
+        CHECK(renderer->draw({info, *frames, v.pose, kNoRotation, {false, false}, {}}, nullptr, {}, before, error), "%s", error.c_str());
+        CHECK(renderer->draw({info, *frames, v.pose, kNoRotation, {}, {}}, nullptr, {}, after, error), "%s", error.c_str());
         const Error a = compare(before, 1280, 720, v.pose), b = compare(after, 1280, 720, v.pose);
         std::printf("%-12s error %.1f%% -> %.1f%%, brightness step %.1f%% -> %.1f%%\n", v.name, a.shape * 100, b.shape * 100,
                     a.light * 100, b.light * 100);

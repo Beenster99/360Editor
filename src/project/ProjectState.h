@@ -3,6 +3,7 @@
 
 #include "project/CameraTrack.h"
 #include "project/Follow.h"
+#include "render/Blend.h"
 
 #include <QString>
 #include <QVariantMap>
@@ -22,6 +23,9 @@ struct Section {
     std::optional<Follow> follow;  // the subject the view follows, if any
     StabilizeSettings stabilize;
     QVariantMap settings;  // for other features; see Project::setSetting
+    // How it takes over from the section before. The first section can only come out of black or white.
+    Blend entrance = Blend::None;
+    double entranceSeconds = 1;
     bool operator==(const Section&) const = default;
 };
 
@@ -30,6 +34,7 @@ struct ProjectState {
     // The clips to choose from, each once. What is set on one of these is what a new section of it starts with.
     std::vector<Section> media;
     std::vector<Section> sections;  // the timeline, in order, without gaps
+    double fadeOut = 0;             // seconds to black at the very end, 0 for none
     bool operator==(const ProjectState&) const = default;
 };
 

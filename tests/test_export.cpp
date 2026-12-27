@@ -1,6 +1,7 @@
 // Exports the synthetic clip and reads the result back: right size, length, colours, camera moves and sound.
 #include "export/Exporter.h"
 #include "export/FrameRenderer.h"
+#include "render/Layer.h"
 
 #include <QGuiApplication>
 #include <QOffscreenSurface>
@@ -263,6 +264,77 @@ int main(int argc, char** argv) {
         CHECK(loud(0.55, 1.25) > 7000 && loud(0.1, 0.47) < 6000 && loud(1.33, 1.9) < 6000, "sound changes with the picture: %f %f %f",
               loud(0.1, 0.47), loud(0.55, 1.25), loud(1.33, 1.9));
 
+        // One section turning into another: the grey clip into the scene, and the other way round.
+        ExportSettings m = s;
+        m.output = file(u"mixed.mp4");
+        m.fps = 30;
+        m.parts.resize(3);
+        m.parts[0].clip = plain;                       // 0 to 1 s, and 0.2 s more beside the next
+        m.parts[0].camera = nullptr;
+        m.parts[0].start = 0.4;
+        m.parts[0].end = 1.4;
+        m.parts[1].clip = clip;                        // 1 to 2 s
+        m.parts[1].camera = [](double) { return CameraPose{}; };
+        m.parts[1].start = 1;
+        m.parts[1].end = 2;
+        m.parts[2] = m.parts[0];                       // 2 to 2.9 s, with nothing left beyond its end
+        m.parts[2].start = 1.1;
+        m.parts[2].end = 2;
+        const auto luma = [](const Picture& p, double x, double y) {
+            const uint8_t* row = p.plane(0) + ptrdiff_t(p.height() * y) * p.stride(0);
+            const int i = int(p.width() * x);
+            return p.tenBit() ? double(reinterpret_cast<const uint16_t*>(row)[i] >> 6) / 4 : double(row[i]);
+        };
+        // The scene's brightness at two places away from its lines, from the clip on its own.
+        double left = 0, right = 0;
+        const auto look = [&](Blend kind, auto&& each) {
+            m.parts[0].in = {Blend::Black, 0.3};
+            m.parts[0].out = m.parts[1].in = {kind, 0.2};
+            m.parts[1].out = m.parts[2].in = {kind, 0.2};
+            m.parts[2].out = {Blend::Black, 0.3};
+            const ExportResult mixed = exportNow(m, quiet);
+            CHECK(mixed.ok && mixed.warning.empty() && mixed.frames == 87, "%d frames %s%s", int(mixed.frames), mixed.error.c_str(), mixed.warning.c_str());
+            auto in = ClipReader::open(m.output, {}, error);
+            CHECK(in, "%s", error.c_str());
+            std::vector<int16_t> heard;
+            for (int n = 0; in; ++n) {
+                const auto f = in->next();
+                if (!f) break;
+                const auto more = in->takeAudio(at);
+                heard.insert(heard.end(), more.begin(), more.end());
+                if (n == 45) left = luma(*f->picture[0], 0.3, 0.3), right = luma(*f->picture[0], 0.7, 0.3);
+                each(n, *f->picture[0]);
+            }
+            CHECK(std::abs(double(heard.size()) / 2 / ClipReader::kAudioRate - 2.9) < 0.06, "%zu samples of sound", heard.size() / 2);
+            return heard;
+        };
+        const auto part = [&](const std::vector<int16_t>& all_, double from, double to) {
+            return loudness({all_.begin() + ptrdiff_t(from * ClipReader::kAudioRate) * 2, all_.begin() + ptrdiff_t(to * ClipReader::kAudioRate) * 2});
+        };
+        std::printf("one into the other\n");
+        look(Blend::Dissolve, [](int, const Picture&) {});  // learns left and right
+        const double l = left, g = 128;
+        CHECK(std::abs(l - g) > 12, "the test needs a difference to look at (%f)", l);
+        auto heard = look(Blend::Dissolve, [&](int n, const Picture& p) {
+            const double t = n / 30.0, a = std::clamp((t - 0.8) / 0.4, 0.0, 1.0), b = std::clamp((t - 1.8) / 0.4, 0.0, 1.0);
+            double want = g + (l - g) * (a - b);
+            if (t < 0.3) want = 16 + (want - 16) * t / 0.3;
+            if (t > 2.6) want = 16 + (want - 16) * (2.9 - t) / 0.3;
+            CHECK(std::abs(luma(p, 0.3, 0.3) - want) < 5, "dissolve, frame %d is %f, not %f", n, luma(p, 0.3, 0.3), want);
+        });
+        // The tone goes on under the change, which reaches 0.2 s into the scene, and is gone after it.
+        CHECK(part(heard, 0.4, 0.75) > 7000 && part(heard, 1.02, 1.08) > 4000 && part(heard, 1.3, 1.7) < 6000 && part(heard, 0, 0.05) < 1500,
+              "sound: %f %f %f %f", part(heard, 0.4, 0.75), part(heard, 1.02, 1.08), part(heard, 1.3, 1.7), part(heard, 0, 0.05));
+        look(Blend::Wipe, [&](int n, const Picture& p) {
+            if (n == 28) CHECK(std::abs(luma(p, 0.3, 0.3) - l) < 5 && std::abs(luma(p, 0.7, 0.3) - g) < 4, "wipe: the left is new, the right is old");
+            if (n == 58) CHECK(std::abs(luma(p, 0.3, 0.3) - g) < 4 && std::abs(luma(p, 0.7, 0.3) - right) < 5, "wipe back");
+        });
+        heard = look(Blend::White, [&](int n, const Picture& p) {
+            if (n == 30) CHECK(luma(p, 0.3, 0.3) > 230, "white in the middle, not %f", luma(p, 0.3, 0.3));
+            if (n == 27) CHECK(std::abs(luma(p, 0.3, 0.3) - (g + 235) / 2) < 5, "half way to white, not %f", luma(p, 0.3, 0.3));
+        });
+        CHECK(part(heard, 0.98, 1.02) < 1500, "quiet in the middle: %f", part(heard, 0.98, 1.02));
+
         s.parts[1].clip = file(u"not there.mp4");
         const ExportResult bad = exportNow(s, quiet);
         CHECK(!bad.ok && bad.error.find("not there.mp4") != std::string::npos, "says which clip is the trouble: %s", bad.error.c_str());
@@ -305,7 +377,7 @@ int main(int argc, char** argv) {
         for (PixelLayout layout : {PixelLayout::P010, PixelLayout::P210}) {
             auto renderer = FrameRenderer::create(640, 360, layout, surface.get(), error);
             QByteArray pixels;
-            const bool ok = frames && renderer && renderer->draw(reader->info(), *frames, {}, kNoRotation, {}, pixels, error);
+            const bool ok = frames && renderer && renderer->draw({std::make_shared<ClipInfo>(reader->info()), *frames, {}, kNoRotation, {}, {}}, nullptr, {}, pixels, error);
             CHECK(ok && pixels.size() == pictureBytes(layout, 640, 360), "%s", error.c_str());
             if (!ok) continue;
             // The scene is smooth, so its brightness must use the steps between those of 8 bits.

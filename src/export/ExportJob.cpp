@@ -1,6 +1,8 @@
 #include "export/ExportJob.h"
 
+#include "app/SectionSound.h"
 #include "export/FrameRenderer.h"
+#include "render/Layer.h"
 
 #include <QByteArray>
 #include <algorithm>
@@ -148,49 +150,118 @@ private:
     std::thread m_thread;  // last, so the rest exists before it starts
 };
 
-// Puts decoded sound on the export's own time line, which starts at 0. Counts in samples.
-class SoundLine {
+// Puts sound on the export's own time line, which starts at 0 and is counted in samples. Several parts may add to the
+// same moment. What no part can add to any more goes to the encoder.
+class SoundMixer {
 public:
-    explicit SoundLine(EncodeBehind& encoder) : m_encoder(encoder) {}
-    // The next part runs from `from` to `to` on the line, and starts at `start` seconds of its clip.
-    void begin(double start, int64_t from, int64_t to) {
-        m_start = start;
-        m_from = from;
-        m_to = to;
-        m_fresh = true;
-    }
-    // The part turned out shorter than planned.
-    void endAt(int64_t to) { m_to = to; }
-    int64_t missing() const { return std::max<int64_t>(0, m_to - m_written); }
+    explicit SoundMixer(EncodeBehind& encoder) : m_encoder(encoder) {}
 
-    bool add(const DecodeAhead::Item& item) {
-        if (item.sound.empty()) return true;
+    // One part's place on it.
+    struct Line {
+        double start = 0;             // this moment of the clip...
+        int64_t at = 0;               // ...plays here
+        int64_t to = 0;               // and here it has to be silent again
+        int64_t reached = 0;
+        SectionSound sound;
+        bool fresh = true;
+        int64_t missing() const { return std::max<int64_t>(0, to - reached); }
+    };
+
+    void add(Line& line, const DecodeAhead::Item& item) {
+        if (item.sound.empty() || line.to <= 0) return;
         constexpr int64_t kSlack = ClipReader::kAudioRate / 50;  // rounding in the file's time stamps, not a gap
-        const auto at = m_from + int64_t(std::llround((item.soundTime - m_start) * ClipReader::kAudioRate));
-        int64_t skip = 0;
-        if (const int64_t gap = at - m_written; std::exchange(m_fresh, false) || std::abs(gap) > kSlack) {
-            if (gap > 0) {
-                if (!silence(gap)) return false;
-            } else {
-                skip = -gap;
-            }
-        }
-        const int64_t n = std::min(int64_t(item.sound.size() / 2) - skip, missing());
-        const int16_t* from = item.sound.data() + skip * 2;
-        return n <= 0 || write({from, from + n * 2});
+        std::vector<int16_t> samples = item.sound;
+        double time = item.soundTime;
+        line.sound.shape(samples, time);
+        auto at = line.at + int64_t(std::llround((time - line.start) * ClipReader::kAudioRate));
+        if (!std::exchange(line.fresh, false) && std::abs(at - line.reached) <= kSlack) at = line.reached;
+        const int64_t first = std::max({at, line.reached, m_done}), last = std::min(at + int64_t(samples.size() / 2), line.to);
+        if (first >= last) return;
+        if (const auto need = size_t((last - m_done) * 2); m_sum.size() < need) m_sum.resize(need);
+        for (int64_t i = first; i < last; ++i)
+            for (int64_t c = 0; c < 2; ++c) m_sum[size_t((i - m_done) * 2 + c)] += samples[size_t((i - at) * 2 + c)];
+        line.reached = last;
     }
-    bool silence(int64_t samples) { return write(std::vector<int16_t>(size_t(std::min(samples, missing())) * 2)); }
+
+    // Nothing will be added before this any more.
+    bool flush(int64_t until) {
+        if (until <= m_done) return true;
+        std::vector<int16_t> out(size_t(until - m_done) * 2);
+        const size_t have = std::min(out.size(), m_sum.size());
+        for (size_t i = 0; i < have; ++i) out[i] = int16_t(std::clamp(m_sum[i], -32768, 32767));
+        m_sum.erase(m_sum.begin(), m_sum.begin() + ptrdiff_t(have));
+        m_done = until;
+        return m_encoder.sound(std::move(out));
+    }
 
 private:
-    bool write(std::vector<int16_t> samples) {
-        if (samples.empty()) return true;
-        m_written += int64_t(samples.size() / 2);
-        return m_encoder.sound(std::move(samples));
-    }
     EncodeBehind& m_encoder;
-    double m_start = 0;
-    int64_t m_from = 0, m_to = 0, m_written = 0;
-    bool m_fresh = true;
+    std::vector<int32_t> m_sum;  // from m_done on
+    int64_t m_done = 0;
+};
+
+// One part being read: its pictures by time, its sound straight into the mix.
+struct PartReader {
+    // Reads from `at` seconds of the clip.
+    static std::unique_ptr<PartReader> open(const ExportPart& part, double at, std::string& why) {
+        ReaderOptions how = part.reader;
+        how.keepOnCard = true;
+        auto reader = ClipReader::open(part.clip, how, why);
+        if (!reader) return nullptr;
+        if (at > 0 && !reader->seek(std::min(at, reader->info().duration), true)) {
+            why = "The start of the export could not be found in the clip.";
+            return nullptr;
+        }
+        std::unique_ptr<PartReader> p(new PartReader(part, std::move(reader)));
+        p->first = p->decoder.take();
+        if (!p->first.frame) {
+            why = "No pictures could be read from the clip.";
+            return nullptr;
+        }
+        p->next = p->first.frame;
+        return p;
+    }
+
+    const ExportPart& part;
+    std::unique_ptr<ClipReader> reader;
+    std::shared_ptr<const ClipInfo> info;
+    double start, end;
+    SoundMixer::Line line;
+    DecodeAhead::Item first;  // its sound waits for begin()
+    std::optional<FrameSet> now, next;
+    bool ended = false;
+
+    void begin(SoundMixer& mixer, double clipTime, int64_t at, int64_t to) {
+        line.start = clipTime;
+        line.at = at;
+        line.to = to;
+        line.sound = {start, end, part.in, part.out};
+        mixer.add(line, first);
+        first = {};
+    }
+    void advance(SoundMixer& mixer) {
+        auto item = decoder.take();
+        ended = !item.frame;
+        now = std::move(next);
+        next = std::move(item.frame);
+        mixer.add(line, item);
+    }
+    // Moves on to the frame nearest to t, but never to one at `limit` or later. Just under half a frame, so doubling the rate
+    // repeats every frame evenly.
+    void show(double t, double limit, SoundMixer& mixer, const std::atomic<bool>& cancel) {
+        while (!cancel && (!now || (next && next->time <= t + 0.4 / info->fps && next->time < limit - 0.25 / info->fps))) advance(mixer);
+    }
+    Layer layer(double t) const {
+        // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
+        return {info, *now, part.camera ? part.camera(t) : CameraPose{},
+                part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation, part.join, part.look};
+    }
+
+private:
+    PartReader(const ExportPart& p, std::unique_ptr<ClipReader> r)
+        : part(p), reader(std::move(r)), info(std::make_shared<ClipInfo>(reader->info())), start(std::clamp(p.start, 0.0, info->duration)),
+          end(p.end > 0 ? std::min(p.end, info->duration) : info->duration), decoder(*reader) {}
+    DecodeAhead decoder;  // last, so that it stops before the reader goes
 };
 
 // Keeps Windows from going to sleep half way through.
@@ -221,7 +292,9 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
     std::unique_ptr<FrameRenderer> renderer;
     std::unique_ptr<VideoWriter> writer;
     std::unique_ptr<EncodeBehind> encoder;
-    std::optional<SoundLine> sound;
+    std::optional<SoundMixer> mixer;
+    // The part before and the part after, while they show beside the current one.
+    std::unique_ptr<PartReader> tail, head;
     const auto encoderFailed = [&] { encoder->finish(result.error); };
     Rate rate;
     double fps = 0;
@@ -230,18 +303,22 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
     double unread = 0;         // seconds that clips turned out not to have
     std::string shortClip;     // where the most recent of those were missing
     double later = 0;          // the length of the parts after this one
+    bool wantSound = false;
     for (const ExportPart& p : s.parts) later += p.end > 0 ? std::max(0.0, p.end - p.start) : 0;
+    const auto samplesAt = [&](int64_t frame) { return int64_t(double(frame) / fps * ClipReader::kAudioRate); };
+    const auto samplesIn = [](double seconds) { return int64_t(std::llround(seconds * ClipReader::kAudioRate)); };
 
-    for (const ExportPart& part : s.parts) {
+    for (size_t index = 0; index < s.parts.size(); ++index) {
+        const ExportPart& part = s.parts[index];
+        const ExportPart* following = index + 1 < s.parts.size() ? &s.parts[index + 1] : nullptr;
         later -= part.end > 0 ? std::max(0.0, part.end - part.start) : 0;
-        ReaderOptions how = part.reader;
-        how.keepOnCard = true;
         std::string why;
-        auto reader = ClipReader::open(part.clip, how, why);
-        if (!reader) return fail(part, why);
-        const ClipInfo& info = reader->info();
-        double start = std::clamp(part.start, 0.0, info.duration);
-        const double end = part.end > 0 ? std::min(part.end, info.duration) : info.duration;
+        const bool begun = head != nullptr;  // it has been showing beside the part before
+        std::unique_ptr<PartReader> own = begun ? std::move(head) : PartReader::open(part, part.start, why);
+        if (!own) return fail(part, why);
+        const ClipInfo& info = *own->info;
+        double& start = own->start;
+        const double end = own->end;
         if (!writer) {
             rate = exactRate(s.fps > 0 ? s.fps : info.fps);
             fps = rate.value();
@@ -258,7 +335,6 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             }
             return fail(part, "There is nothing between the start and the end of the export.");
         }
-        if (start > 0 && !reader->seek(start, true)) return fail(part, "The start of the export could not be found in the clip.");
         if (!renderer) {
             renderer = FrameRenderer::create(s.width, s.height, layoutFor(s.codec), surface, result.error);
             if (!renderer) return;
@@ -268,64 +344,74 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             options.height = s.height;
             options.fps = rate;
             options.bitRate = s.bitRate;
-            options.sound = s.sound && (several || info.hasAudio);
+            options.sound = wantSound = s.sound && (several || info.hasAudio);
             options.encoder = s.encoder;
             writer = VideoWriter::open(file, options, result.error);
             if (!writer) return;
             result.encoder = writer->encoderName();
             encoder = std::make_unique<EncodeBehind>(*writer);
-            sound.emplace(*encoder);
+            mixer.emplace(*encoder);
         }
-        renderer->changeClip();
-        renderer->setLook(part.look);
-
-        DecodeAhead decoder(*reader);
-        const auto first = decoder.take();
-        if (!first.frame) return fail(part, "No pictures could be read from the clip.");
         // Some clips have sound a moment before the first picture. Begin with the picture, not with copies of it.
-        if (first.frame->time > start) {
-            start = first.frame->time;
+        if (!begun && own->next->time > start) {
+            start = own->next->time;
             total = std::max<int64_t>(1, framesUntil(planned + end - start) - before);
         }
         all = std::max(before + total, framesUntil(planned + end - start + later));
         progress(result.frames, all, result.encoder);
-        const auto samplesAt = [&](int64_t frame) { return int64_t(double(frame) / fps * ClipReader::kAudioRate); };
-        const bool wantSound = s.sound && (several || info.hasAudio);
         // Where in the clip the part's first frame falls: up to a frame after `start`, because frames are shared by all parts.
         const double offset = double(before) / fps - planned;
-        sound->begin(start + offset, wantSound ? samplesAt(before) : 0, wantSound ? samplesAt(before + total) : 0);
-        if (!sound->add(first)) return encoderFailed();
-        std::optional<FrameSet> now, next = first.frame;
-        bool ended = false;
-        const auto advance = [&] {
-            auto item = decoder.take();
-            ended = !item.frame;
-            now = std::move(next);
-            next = std::move(item.frame);
-            return sound->add(item);
+        const int64_t cut = samplesAt(before + total), beyond = part.out.both() ? samplesIn(part.out.half) : 0;
+        if (begun) own->line.to = wantSound ? cut + beyond : 0;
+        else own->begin(*mixer, start + offset, samplesAt(before), wantSound ? cut + beyond : 0);
+        // The next part's sound may begin this early.
+        const int64_t bound = following ? cut - (following->in.both() ? samplesIn(following->in.half) : 0) : cut;
+        const auto send = [&] {
+            int64_t until = std::min(own->line.reached, bound);
+            if (tail) until = std::min(until, tail->line.reached);
+            if (head) until = std::min(own->line.reached, head->line.reached);
+            return !wantSound || mixer->flush(until);
         };
         QByteArray picture;
         int64_t n = 0;
         for (; n < total; ++n) {
             const double t = start + offset + double(n) / fps;
-            // Show the frame nearest to t. Just under half a frame, so doubling the rate repeats every frame evenly.
-            // Never one from beyond the end: between two parts it would flash by.
-            while (!now || (next && next->time <= t + 0.4 / info.fps && next->time < end - 0.25 / info.fps)) {
-                if (cancel) break;
-                if (!advance()) return encoderFailed();
+            // Never a frame from beyond the end: between two parts it would flash by.
+            own->show(t, end, *mixer, cancel);
+            const Mix mix = mixAt(part.in, part.out, t - start, end - t);
+            PartReader* neighbour = nullptr;
+            double at = t;
+            if (mix.other > 0 && mix.ownOnTop && tail) {
+                neighbour = tail.get();
+                at = tail->end + t - start;
+            } else if (mix.other > 0 && !mix.ownOnTop && following) {
+                if (!head) {
+                    head = PartReader::open(*following, following->start - following->in.half, why);
+                    if (!head) return fail(*following, why);
+                    const double shift = double(before + total) / fps - (planned + end - start);
+                    head->begin(*mixer, head->start + shift, cut, wantSound ? std::numeric_limits<int64_t>::max() : 0);
+                }
+                neighbour = head.get();
+                at = head->start + t - end;
             }
+            if (neighbour) neighbour->show(at, std::numeric_limits<double>::infinity(), *mixer, cancel);
             if (cancel) {
                 result.cancelled = true;
                 return;
             }
             // The last picture has had its time. A clip's stated length also covers its sound, which often runs on.
-            if (ended && t > now->time + 0.75 / info.fps) break;
-            const CameraPose pose = part.camera ? part.camera(t) : CameraPose{};
-            // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
-            const Rotation steady = part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation;
-            if (!renderer->draw(info, *now, pose, steady, part.join, picture, result.error)) return;
+            if (own->ended && t > own->now->time + 0.75 / info.fps) break;
+            const Layer mine = own->layer(t);
+            const std::optional<Layer> other = neighbour ? std::optional(neighbour->layer(at)) : std::nullopt;
+            if (!renderer->draw(mine, other ? &*other : nullptr, mix.other > 0 && !other ? Mix{} : mix, picture, result.error)) return;
             if (!encoder->picture(std::move(picture))) return encoderFailed();
             progress(++result.frames, std::max(all, result.frames), result.encoder);
+            // Sound is stored a little behind the pictures. Give up a second later, when there is simply none.
+            if (tail && t > start + part.in.half) {
+                if (tail->line.missing() > 0 && !tail->ended && t < start + part.in.half + 1) tail->advance(*mixer);
+                else tail.reset();
+            }
+            if (!send()) return encoderFailed();
         }
         planned += end - start;
         if (n < total) {
@@ -333,17 +419,21 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             unread += missing;
             if (missing > 0.5) shortClip = (several ? "\"" + nameOf(part.clip) + "\"" : "The clip") + " could only be read up to " + clockText(start + double(n) / fps);
             planned = double(result.frames) / fps;
-            if (several && wantSound) sound->endAt(samplesAt(result.frames));
+            if (several && wantSound) own->line.to = samplesAt(result.frames);
+            head.reset();  // it was brought in for another moment
         }
-        // Sound is stored a little behind the pictures. Give up a second past the end, when there is simply none.
-        while (sound->missing() > 0 && !ended && !cancel && next->time < end + 1.0)
-            if (!advance()) return encoderFailed();
+        const bool goesOn = part.out.both() && following && n == total;
+        while (!goesOn && own->line.missing() > 0 && !own->ended && !cancel && own->next->time < end + 1.0) own->advance(*mixer);
         if (cancel) {
             result.cancelled = true;
             return;
         }
         // The next part's sound must start in the right place, also when this one has none.
-        if (several && !sound->silence(sound->missing())) return encoderFailed();
+        if (!goesOn && several) own->line.reached = std::max(own->line.reached, own->line.to);
+        tail.reset();
+        if (wantSound && !mixer->flush(goesOn ? std::min(own->line.reached, bound) : several ? std::min(own->line.to, n == total ? bound : own->line.to) : own->line.reached))
+            return encoderFailed();
+        if (goesOn) tail = std::move(own);
     }
     if (!encoder) {
         result.error = "There is nothing on the timeline to export.";

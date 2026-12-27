@@ -6,7 +6,7 @@
 
 namespace e360 {
 
-constexpr double kPrepareAhead = 2;  // seconds before the end of a stretch at which the next one is opened
+constexpr double kPrepareAhead = 2;  // seconds before the next stretch is needed at which it is opened
 
 DecodeThread::DecodeThread(Opened opened) : m_opened(std::move(opened)) { start(); }
 
@@ -27,28 +27,35 @@ void DecodeThread::open(int job, Stretch stretch) {
     m_wake.notify_all();
 }
 
-void DecodeThread::seek(Stretch stretch, std::optional<Stretch> next, double seconds, bool exact) {
+void DecodeThread::seek(Course course, double seconds, bool exact) {
     std::lock_guard lock(m_mutex);
-    m_seek = SeekRequest{std::move(stretch), std::move(next), seconds, exact};
+    m_seek = SeekRequest{std::move(course), seconds, exact};
     discard();
     m_wake.notify_all();
 }
 
-bool DecodeThread::change(const Stretch& stretch, const std::optional<Stretch>& next) {
+bool DecodeThread::change(const Course& c) {
     std::lock_guard lock(m_mutex);
     if (m_open) return true;  // a seek follows
+    const auto id = [](const std::optional<Stretch>& s) { return s ? s->id : 0; };
+    // Whether what was planned for `was` still holds.
+    const auto holds = [&](const Stretch& was, const std::optional<Stretch>& before) {
+        return was.to == c.now.to && was.in == c.now.in && was.out == c.now.out &&
+               (!was.in.both() || (was.from == c.now.from && id(before) == id(c.before)));
+    };
     if (m_seek) {
-        if (m_seek->stretch.id != stretch.id || m_seek->stretch.to != stretch.to) return false;
-        m_seek->next = next;
+        if (m_seek->course.now.id != c.now.id || !holds(m_seek->course.now, m_seek->course.before)) return false;
+        m_seek->course = c;
         return true;
     }
-    if (m_now.id == stretch.id) {
-        if (m_now.to != stretch.to) return false;
-        m_next = next;
+    if (m_now.id == c.now.id) {
+        if (!holds(m_now, m_before) || (m_now.out.both() && m_next && id(m_next) != id(c.next))) return false;
+        m_before = c.before;
+        m_next = c.next;
         m_wake.notify_all();
         return true;
     }
-    return next && m_now.id == next->id;  // already in the next one, and that is still what follows
+    return c.next && m_now.id == c.next->id;  // already in the next one, and that is still what follows
 }
 
 std::optional<DecodeThread::Frame> DecodeThread::take(double now, int& skipped) {
@@ -80,6 +87,38 @@ void DecodeThread::discard() {
     m_done = false;
 }
 
+std::optional<FrameSet> DecodeThread::Feed::next() {
+    std::optional<FrameSet> f;
+    do {
+        if (ahead) f = std::exchange(ahead, {});
+        else f = over ? std::nullopt : source.reader->next();
+        over = over || !f;
+    } while (f && f->time < skipTo);
+    skipTo = -1;
+    return f;
+}
+
+const std::optional<FrameSet>& DecodeThread::Feed::at(double t) {
+    const double close = t + 0.4 / source.info->fps;
+    if (!ahead) ahead = next();
+    while (ahead && (!held || ahead->time <= close)) {
+        held = std::exchange(ahead, {});  // next() gives `ahead` first when it holds something
+        ahead = next();
+    }
+    return held;
+}
+
+std::vector<int16_t> DecodeThread::Feed::takeSound(double& time) {
+    auto samples = source.reader->takeAudio(time);
+    if (!early.empty()) {
+        early.insert(early.end(), samples.begin(), samples.end());
+        samples = std::exchange(early, {});
+        time = earlyTime;
+    }
+    if (!samples.empty()) soundTo = time + double(samples.size() / 2) / ClipReader::kAudioRate;
+    return samples;
+}
+
 DecodeThread::Source DecodeThread::openSource(const Stretch& s, std::string& error) {
     ReaderOptions options;
     options.sphere.swapLenses = s.lensSwapped;
@@ -89,47 +128,81 @@ DecodeThread::Source DecodeThread::openSource(const Stretch& s, std::string& err
     return out;
 }
 
-// Makes m_source the clip of this stretch.
-bool DecodeThread::use(const Stretch& s, std::string& error) {
-    if (m_source.fits(s)) return true;
-    if (m_spare.fits(s)) {
-        std::swap(m_source, m_spare);
-        return true;
-    }
-    if (m_source.reader) m_spare = std::move(m_source);
-    m_source = {};
-    m_source = openSource(s, error);
-    return m_source.reader != nullptr;
+// One that is open already, or a new one.
+DecodeThread::Source DecodeThread::obtain(const Stretch& s, std::string& error) {
+    for (size_t i = m_idle.size(); i-- > 0;)
+        if (m_idle[i].fits(s)) {
+            Source found = std::move(m_idle[i]);
+            m_idle.erase(m_idle.begin() + ptrdiff_t(i));
+            return found;
+        }
+    // More than a few open at once could be too much for the graphics card.
+    while (m_idle.size() > 1) m_idle.erase(m_idle.begin());
+    return openSource(s, error);
 }
 
-DecodeThread::Prepared DecodeThread::prepare(const Stretch& s) {
-    Prepared p;
+void DecodeThread::rest(Feed& f) {
+    if (f.source.reader) m_idle.push_back(std::move(f.source));
+    f = {};
+    while (m_idle.size() > 2) m_idle.erase(m_idle.begin());
+}
+
+DecodeThread::Feed DecodeThread::prepare(const Stretch& s, int line) {
+    Feed f;
     std::string unused;
-    p.source = openSource(s, unused);
-    if (!p.source.reader || !p.source.reader->seek(s.from, true)) return p;
-    p.frame = p.source.reader->next();
-    p.samples = p.source.reader->takeAudio(p.soundTime);
-    return p;
+    f.source = openSource(s, unused);
+    const double from = std::max(0.0, soundOf(s).first());
+    if (!f.source.reader || !f.source.reader->seek(from, true)) return {};
+    f.id = s.id;
+    f.line = line;
+    f.soundTo = from;
+    f.ahead = f.source.reader->next();
+    if (!f.ahead) return {};
+    f.early = f.source.reader->takeAudio(f.earlyTime);
+    return f;
 }
 
 void DecodeThread::prepareSoon(const Stretch& next) {
     if (m_coming.valid() && m_comingId == next.id) return;
-    m_spare = {};  // three clips open at once could be too much for the graphics card
+    m_idle.clear();
     m_comingId = next.id;
-    m_coming = std::async(std::launch::async, [next] { return prepare(next); });
+    m_coming = std::async(std::launch::async, [next, line = ++m_lines] { return prepare(next, line); });
 }
 
-void DecodeThread::cutSound(std::vector<int16_t>& samples, double time, double end) {
-    if (!std::isfinite(end)) return;
-    const auto keep = int64_t(std::llround((end - time) * ClipReader::kAudioRate));
-    if (keep < int64_t(samples.size() / 2)) samples.resize(size_t(std::max<int64_t>(0, keep)) * 2);
+void DecodeThread::bringSide(const Stretch& s, double t, bool exact) {
+    if (m_side.id == s.id) return;
+    rest(m_side);
+    if (exact && m_coming.valid() && m_comingId == s.id) {
+        m_side = m_coming.get();
+        m_side.id = s.id;  // also when it failed, so that it isn't tried for every frame
+        return;
+    }
+    std::string unused;
+    m_side.source = obtain(s, unused);
+    m_side.id = s.id;
+    m_side.line = ++m_lines;
+    if (m_side.source.reader) t = std::min(t, m_side.source.info->duration - 1.2 / m_side.source.info->fps);
+    m_side.soundTo = t = std::max(0.0, t);
+    if (m_side.source.reader && !m_side.source.reader->seek(t, exact)) m_side.source = {};
+}
+
+SectionSound DecodeThread::soundOf(const Stretch& s) {
+    return {s.from, s.to >= 0 ? s.to : std::numeric_limits<double>::infinity(), s.in, s.out};
+}
+
+// Takes the sound that was read along with the pictures, and gives it its level and place.
+void DecodeThread::hear(Feed& f, const Stretch& s, double shift, std::vector<Sound>& out) {
+    double time = 0;
+    auto samples = f.takeSound(time);
+    soundOf(s).shape(samples, time);
+    if (!samples.empty()) out.push_back({time + shift, std::move(samples), f.line});
 }
 
 void DecodeThread::run() {
     std::unique_lock lock(m_mutex);
     for (;;) {
         m_wake.wait(lock, [&] {
-            return m_quit || m_open || m_seek || (m_source.reader && (m_done ? !ended() : m_frames.size() < kAhead));
+            return m_quit || m_open || m_seek || (m_main.source.reader && (m_done ? !ended() : m_frames.size() < kAhead));
         });
         if (m_quit) return;
         if (m_open) {
@@ -138,31 +211,38 @@ void DecodeThread::run() {
             m_next.reset();
             lock.unlock();
             std::string error;
-            use(request.stretch, error);
-            m_opened(request.job, m_source.info, QString::fromStdString(error));
+            rest(m_side);
+            rest(m_main);
+            m_main.source = obtain(request.stretch, error);
+            m_opened(request.job, m_main.source.info, QString::fromStdString(error));
             lock.lock();
             continue;
         }
         const auto request = std::exchange(m_seek, {});
         if (request) {
-            m_now = request->stretch;
-            m_next = request->next;
+            m_now = request->course.now;
+            m_before = request->course.before;
+            m_next = request->course.next;
             m_exact = request->exact;
             m_shift = 0;
             m_done = false;
         }
         const int generation = m_generation;
         const Stretch now = m_now;
-        const std::optional<Stretch> next = m_next;
+        const std::optional<Stretch> before = m_before, next = m_next;
         const double shift = m_shift;
         const bool crossing = m_done, exact = m_exact;
         lock.unlock();
 
         if (request) {
             std::string unused;
-            const bool usable = use(now, unused) && m_source.reader->seek(request->seconds, request->exact);
-            m_soundTo = request->seconds;
-            if (!usable) {
+            rest(m_side);
+            rest(m_main);
+            m_main.source = obtain(now, unused);
+            m_main.id = now.id;
+            m_main.line = ++m_lines;
+            m_main.soundTo = request->seconds;
+            if (!m_main.source.reader || !m_main.source.reader->seek(request->seconds, request->exact)) {
                 lock.lock();
                 if (generation == m_generation) {
                     m_done = true;
@@ -171,57 +251,104 @@ void DecodeThread::run() {
                 continue;
             }
         }
+        const ClipInfo& info = *m_main.source.info;
         const double end = now.to >= 0 ? now.to : std::numeric_limits<double>::infinity();
 
         if (crossing) {
-            prepareSoon(*next);
-            Prepared p = m_coming.get();
-            const double stop = next->to >= 0 ? next->to : std::numeric_limits<double>::infinity();
-            const double after = shift + (now.to >= 0 ? std::min(now.to, m_source.info->duration) : m_source.info->duration) - next->from;
+            const double after = shift + std::min(end, info.duration) - next->from;
+            const bool both = now.out.both();
+            Feed coming;
+            if (both) {
+                bringSide(*next, next->from, true);
+            } else {
+                prepareSoon(*next);
+                coming = m_coming.get();
+            }
             lock.lock();
             if (generation != m_generation || !m_next || m_next->id != next->id) continue;
             m_next.reset();
-            if (!p.frame) continue;  // it can't be read, so playing ends here
-            m_spare = std::move(m_source);
-            m_source = std::move(p.source);
+            if (!(both ? m_side : coming).source.reader) continue;  // it can't be read, so playing ends here
+            if (both) {
+                // The two change places: the one that was playing now shows beside the other.
+                std::swap(m_main, m_side);
+                m_main.skipTo = next->from - 0.5 / m_main.source.info->fps;
+            } else {
+                rest(m_side);
+                rest(m_main);
+                m_main = std::move(coming);
+            }
+            m_before = now;
             m_now = *next;
             m_shift = after;
             m_done = false;
-            m_soundTo = p.samples.empty() ? next->from : p.soundTime + double(p.samples.size() / 2) / ClipReader::kAudioRate;
-            m_frames.push_back({std::move(*p.frame), after, next->id, m_source.info});
-            cutSound(p.samples, p.soundTime, stop);
-            if (!p.samples.empty()) m_sound.push_back({p.soundTime + after, std::move(p.samples)});
             continue;
         }
 
-        const ClipInfo& info = *m_source.info;
-        auto frame = m_source.reader->next();
-        double soundTime = 0;
-        auto samples = m_source.reader->takeAudio(soundTime);
-        if (!samples.empty()) m_soundTo = soundTime + double(samples.size() / 2) / ClipReader::kAudioRate;
+        auto frame = m_main.next();
+        std::vector<Sound> sound;
         const bool over = !frame || frame->time >= end - 0.25 / info.fps;
         // A clip that was only split plays straight on.
-        const bool runsOn = frame && over && next && next->file == now.file && next->lensSwapped == now.lensSwapped &&
-                            std::abs(next->from - now.to) < 0.5 / info.fps;
-        // Sound is stored a little behind the pictures, so what belongs to the last of them may still be to come.
-        const bool done = !frame || !info.hasAudio || !exact || m_soundTo >= end || frame->time > end + 1;
-        if (!runsOn && !(next && next->file == now.file && std::abs(next->from - now.to) < 0.5 / info.fps)) {
-            cutSound(samples, soundTime, end);
-            if (exact && next && frame && frame->time > std::min(end, info.duration) - kPrepareAhead) prepareSoon(*next);
+        const bool sameClip = next && !now.out.both() && next->file == now.file && next->lensSwapped == now.lensSwapped &&
+                              std::abs(next->from - now.to) < 0.5 / info.fps;
+        const bool runsOn = frame && over && sameClip;
+        if (sameClip && !runsOn) {
+            Stretch whole = now;  // what lies past the cut is wanted too
+            whole.to = -1;
+            whole.out = {};
+            hear(m_main, now.out.half > 0 ? now : whole, shift, sound);
+        } else {
+            hear(m_main, runsOn ? *next : now, shift, sound);
         }
+
+        std::optional<FrameSet> beside;
+        if (!over) {
+            const bool leaving = now.out.both() && next && frame->time > now.to - now.out.half;
+            const bool arriving = !leaving && now.in.both() && before && frame->time < now.from + now.in.half;
+            if (leaving) m_main.held = frame;  // to hold on to when the clip has no more
+            if (leaving || arriving) {
+                const Stretch& other = leaving ? *next : *before;
+                const double offset = leaving ? other.from - now.to : other.to - now.from, t = frame->time + offset;
+                bringSide(other, t, exact);
+                if (m_side.source.reader) {
+                    if (exact) m_side.at(t);
+                    else if (!m_side.held) m_side.held = m_side.next();
+                    beside = m_side.held;
+                    hear(m_side, other, shift - offset, sound);
+                }
+            } else if (m_side.id) {
+                // Sound is stored a little behind the pictures, so the last of it may still be to come.
+                const double last = before ? soundOf(*before).last() : 0;
+                if (exact && before && m_side.id == before->id && m_side.source.reader && m_side.source.info->hasAudio && !m_side.over &&
+                    m_side.soundTo < last && frame->time < now.from + now.in.half + 1) {
+                    m_side.held = m_side.next();
+                    hear(m_side, *before, shift - (before->to - now.from), sound);
+                } else {
+                    rest(m_side);
+                }
+            }
+        }
+        const auto besideClip = beside ? m_side.source.info : nullptr;
+
+        const bool done = !frame || !info.hasAudio || !exact || now.out.both() || m_main.soundTo >= end || frame->time > end + 1;
+        if (!sameClip && exact && next && frame && !m_side.id && frame->time > std::min(end, info.duration) - now.out.half - kPrepareAhead)
+            prepareSoon(*next);
+        // It goes on beside the next one, from exactly here.
+        if (over && now.out.both()) m_main.ahead = frame;
 
         lock.lock();
         if (generation != m_generation) continue;  // overtaken by another seek or clip
         if (!over) {
-            m_frames.push_back({std::move(*frame), shift, now.id, m_source.info});
+            m_frames.push_back({std::move(*frame), shift, now.id, m_main.source.info, std::move(beside), besideClip});
         } else if (runsOn && m_next && m_next->id == next->id) {
+            m_before = now;
             m_now = *next;
             m_next.reset();
-            m_frames.push_back({std::move(*frame), shift, next->id, m_source.info});
+            m_main.id = next->id;
+            m_frames.push_back({std::move(*frame), shift, next->id, m_main.source.info, {}, nullptr});
         } else if (done) {
             m_done = true;
         }
-        if (!samples.empty()) m_sound.push_back({soundTime + shift, std::move(samples)});
+        for (Sound& s : sound) m_sound.push_back(std::move(s));
     }
 }
 

@@ -76,7 +76,8 @@ public:
         QString clip;
         bool lensSwapped = false;
         double from = 0;
-        double to = -1;  // the first moment left out, or -1 for the end of the clip
+        double to = -1;  // the first moment left out, or -1 for the end of the clip. A real time when `out` is used.
+        Joint in, out;   // how it takes over from the part before, and the next one from it
     };
 
     // Starts afresh with this clip: forgets the view and everything known about other clips.
@@ -85,9 +86,13 @@ public:
     // Goes to a moment of any clip. Quick when it is the one on screen or the one before it. The old picture stays
     // until the new one is there.
     void show(const QString& clip, bool lensSwapped, double at, bool scrubbing = false);
-    // Where playing stops, and what plays on from there. When it gets there, `crossed` is sent and the next part
-    // becomes the clip of this player.
-    void setCourse(double to, const std::optional<Part>& next);
+    // Which part of the clip on screen to play, and its neighbours. When playing gets to its end, `crossed` is sent and
+    // the next part becomes the clip of this player.
+    void setCourse(const Part& now, const std::optional<Part>& before, const std::optional<Part>& next);
+    // The picture of the part before or after, while one turns into the other. Null otherwise.
+    const std::shared_ptr<const Shown>& beside() const { return m_beside; }
+    // The picture on screen is the one that was asked for.
+    bool settled() const { return !m_loading && !m_waitingFrame; }
     Q_INVOKABLE void play();
     Q_INVOKABLE void pause();
     Q_INVOKABLE void toggle() { m_playing ? pause() : play(); }
@@ -131,6 +136,7 @@ signals:
     void clipChanged();
     void crossed();    // playing has run on into the next part; clipChanged follows
     void clipShown();  // the first picture of another clip is about to be drawn
+    void presented();  // a picture is about to be drawn; position() is its time
     void detailsChanged();
     void positionChanged();
     void playingChanged();
@@ -155,7 +161,7 @@ private:
     void reopen(double at);
     void onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QString& error);
     void tick();
-    void present(const FrameSet& f);
+    void present(const FrameSet& f, std::shared_ptr<const Shown> beside = {});
     double clock() const { return m_clock.at(wall()); }  // in playing time, see DecodeThread::Frame
     double wall() const { return double(m_elapsed.nsecsElapsed()) / 1e9; }
     void startClock(double from);
@@ -173,7 +179,8 @@ private:
     std::filesystem::path m_path;
     std::optional<std::filesystem::path> m_proxy;
     Stretch m_now;
-    std::optional<Stretch> m_next;
+    std::optional<Stretch> m_before, m_next;
+    std::shared_ptr<const Shown> m_beside;
     double m_shift = 0;    // from clip time to playing time
     bool m_stale = false;  // the course changed, so what has been decoded is no use for playing
     StabilizeSettings m_stabilize;

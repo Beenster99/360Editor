@@ -1,8 +1,6 @@
 #include "export/FrameRenderer.h"
 
-#include "render/JoinPass.h"
-#include "render/LookTexture.h"
-#include "render/PictureTextures.h"
+#include "render/LayerPainter.h"
 
 #include <QFile>
 #include <QMatrix4x4>
@@ -35,26 +33,19 @@ struct FrameRenderer::Impl {
     QSize size;
     PixelLayout layout = PixelLayout::Nv12;
     std::unique_ptr<QRhiBuffer> clip;
-    std::unique_ptr<QRhiSampler> smooth, wrap, exact;
-    std::unique_ptr<PictureTextures> source[2];  // one for each lens
+    std::unique_ptr<QRhiSampler> exact;
+    std::unique_ptr<LayerPair> layers;
     Pass view, yuv;
-    std::unique_ptr<JoinPass> join;
-    std::unique_ptr<LookTexture> look;
-    std::shared_ptr<const Cube> wantedLook;
-    bool panorama = false;
-    std::shared_ptr<const Picture> loaded[2];  // held, so that a new picture can't turn up at the same address
-    bool prepared = false, sameClip = false;
+    bool prepared = false;
     int64_t direct = 0;
 
-    bool makeTarget(Pass& p, QRhiTexture::Format format, QSize s, quint32 uniformSize) {
+    bool makeTarget(Pass& p, QRhiTexture::Format format, QSize s) {
         p.texture.reset(rhi->newTexture(format, s, 1, QRhiTexture::RenderTarget | QRhiTexture::UsedAsTransferSource));
         if (!p.texture->create()) return false;
         p.target.reset(rhi->newTextureRenderTarget({QRhiColorAttachment(p.texture.get())}));
         p.descriptor.reset(p.target->newCompatibleRenderPassDescriptor());
         p.target->setRenderPassDescriptor(p.descriptor.get());
-        p.uniforms.reset(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, uniformSize));
-        p.bindings.reset(rhi->newShaderResourceBindings());
-        return p.target->create() && p.uniforms->create();
+        return p.target->create();
     }
 
     bool makePipeline(Pass& p, const char* fragment) {
@@ -67,66 +58,35 @@ struct FrameRenderer::Impl {
         return p.pipeline->create();
     }
 
-    bool bindView() {
-        const auto fragment = QRhiShaderResourceBinding::FragmentStage;
-        QRhiSampler* s = panorama ? wrap.get() : smooth.get();
-        view.bindings->setBindings({
-            QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, clip.get()),
-            QRhiShaderResourceBinding::uniformBuffer(1, fragment, view.uniforms.get()),
-            QRhiShaderResourceBinding::sampledTexture(2, fragment, source[0]->luma(), s),
-            QRhiShaderResourceBinding::sampledTexture(3, fragment, source[0]->chroma(), s),
-            QRhiShaderResourceBinding::sampledTexture(4, fragment, source[1]->luma(), s),
-            QRhiShaderResourceBinding::sampledTexture(5, fragment, source[1]->chroma(), s),
-            look->binding(),
-        });
-        return view.bindings->create();
-    }
-
     bool bindYuv() {
+        yuv.uniforms.reset(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 16));
+        yuv.bindings.reset(rhi->newShaderResourceBindings());
         const auto fragment = QRhiShaderResourceBinding::FragmentStage;
         yuv.bindings->setBindings({
             QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, clip.get()),
             QRhiShaderResourceBinding::uniformBuffer(1, fragment, yuv.uniforms.get()),
             QRhiShaderResourceBinding::sampledTexture(2, fragment, view.texture.get(), exact.get()),
         });
-        return yuv.bindings->create();
+        return yuv.uniforms->create() && yuv.bindings->create();
     }
 
     bool init(QSize s) {
         size = s;
-        const auto linear = QRhiSampler::Linear, nearest = QRhiSampler::Nearest;
+        const auto nearest = QRhiSampler::Nearest;
         const auto clamp = QRhiSampler::ClampToEdge;
-        smooth.reset(rhi->newSampler(linear, linear, QRhiSampler::None, clamp, clamp));
-        wrap.reset(rhi->newSampler(linear, linear, QRhiSampler::None, QRhiSampler::Repeat, clamp));
         exact.reset(rhi->newSampler(nearest, nearest, QRhiSampler::None, clamp, clamp));
         clip.reset(rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 64));
-        if (!smooth->create() || !wrap->create() || !exact->create() || !clip->create()) return false;
-        for (auto& t : source) t = std::make_unique<PictureTextures>(rhi.get());
-        join = std::make_unique<JoinPass>(rhi.get());
-        look = std::make_unique<LookTexture>(rhi.get());
+        if (!exact->create() || !clip->create()) return false;
+        layers = std::make_unique<LayerPair>(rhi.get());
 
         // More than 8 bits in between, so 10-bit footage is rounded only once.
         const auto deep = QRhiTexture::RGBA16F;
         const auto rgb = rhi->isTextureFormatSupported(deep, QRhiTexture::RenderTarget) ? deep : QRhiTexture::RGBA8;
-        return makeTarget(view, rgb, size, sizeof(ViewUniforms)) && bindView() &&
-               makePipeline(view, ":/e360/view.frag.qsb") &&
-               makeTarget(yuv, QRhiTexture::R8,
-                          {layout == PixelLayout::Nv12 ? size.width() : size.width() * 2, layout == PixelLayout::P210 ? size.height() * 2 : size.height() * 3 / 2}, 16) && bindYuv() &&
+        if (!makeTarget(view, rgb, size)) return false;
+        view.pipeline = LayerPainter::pipeline(rhi.get(), (*layers)[0], view.descriptor.get(), 1);
+        return view.pipeline && makeTarget(yuv, QRhiTexture::R8,
+                          {layout == PixelLayout::Nv12 ? size.width() : size.width() * 2, layout == PixelLayout::P210 ? size.height() * 2 : size.height() * 3 / 2}) && bindYuv() &&
                makePipeline(yuv, ":/e360/yuv.frag.qsb");
-    }
-
-    bool load(QRhiResourceUpdateBatch* batch, const ClipInfo& info, const FrameSet& frames, bool& replaced) {
-        replaced = !std::exchange(sameClip, true);
-        for (int p = 0; p < 2; ++p) {
-            if (!frames.picture[p] || loaded[p] == frames.picture[p]) continue;
-            const auto route = source[p]->load(*frames.picture[p], batch, replaced);
-            if (route == PictureTextures::Route::Failed) return false;
-            if (route == PictureTextures::Route::Direct) ++direct;
-            loaded[p] = frames.picture[p];
-        }
-        const bool other = look->load(wantedLook, batch);
-        panorama = info.projection == Projection::Equirect;
-        return (!replaced && !other) || bindView();
     }
 
     void run(QRhiCommandBuffer* cb, Pass& p, QRhiResourceUpdateBatch* batch) {
@@ -142,12 +102,6 @@ struct FrameRenderer::Impl {
 
 FrameRenderer::FrameRenderer() : d(std::make_unique<Impl>()) {}
 FrameRenderer::~FrameRenderer() = default;
-void FrameRenderer::setLook(std::shared_ptr<const Cube> cube) { d->wantedLook = std::move(cube); }
-void FrameRenderer::changeClip() {
-    d->sameClip = false;
-    d->join->forget();
-    for (auto& p : d->loaded) p.reset();
-}
 int64_t FrameRenderer::directPictures() const { return d->direct; }
 
 std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, PixelLayout layout,
@@ -177,9 +131,7 @@ std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, Pixe
     return r;
 }
 
-bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const CameraPose& pose,
-                         const Rotation& bodyFromView, const JoinSettings& join, QByteArray& pixels,
-                         std::string& error) {
+bool FrameRenderer::draw(const Layer& mine, const Layer* neighbour, const Mix& mix, QByteArray& pixels, std::string& error) {
     QRhi* rhi = d->rhi.get();
     QRhiCommandBuffer* cb = nullptr;
     if (rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess) {
@@ -187,15 +139,29 @@ bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const Cam
         return false;
     }
     QRhiResourceUpdateBatch* batch = rhi->nextResourceUpdateBatch();
+    if (mix.other <= 0) neighbour = nullptr;
+    const int own = d->layers->choose(mine, neighbour);
+    const Layer* todo[2] = {&mine, neighbour};
+    const auto painter = [&](int i) -> LayerPainter& { return (*d->layers)[i ? 1 - own : own]; };
     // The same source frame can be drawn again when the export has more frames per second than the clip.
-    bool replaced = false;
-    if (!d->load(batch, clip, frames, replaced)) {
+    bool loaded = true, compared = false;
+    for (int i = 0; i < 2 && todo[i]; ++i) {
+        loaded = painter(i).load(*todo[i], batch) && loaded;
+        d->direct += painter(i).takeRoutes().first;
+    }
+    if (!loaded) {
         batch->release();
         rhi->endOffscreenFrame();
         error = "The graphics card ran out of room for this clip.";
         return false;
     }
-    if (d->join->draw(cb, batch, d->source, replaced, clip, frames, join)) {
+    for (int i = 0; i < 2 && todo[i]; ++i)
+        if (painter(i).compare(*todo[i], cb, batch)) {
+            compared = true;
+            batch = rhi->nextResourceUpdateBatch();
+        }
+    if (compared) {
+        batch->release();
         // Ending the frame waits for the graphics card, so this picture is drawn with its own answer.
         if (rhi->endOffscreenFrame() != QRhi::FrameOpSuccess || rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess) {
             error = "The graphics card stopped responding during the export.";
@@ -203,9 +169,7 @@ bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const Cam
         }
         batch = rhi->nextResourceUpdateBatch();
     }
-    const auto u = makeUniforms(clip, *frames.picture[0], pose, d->size.width(), d->size.height(), bodyFromView, d->join->fix(),
-                                d->look->size());
-    batch->updateDynamicBuffer(d->view.uniforms.get(), 0, sizeof u, &u);
+    for (int i = 0; i < 2 && todo[i]; ++i) painter(i).aim(*todo[i], d->size, batch);
     if (!d->prepared) {
         const QMatrix4x4 correction = rhi->clipSpaceCorrMatrix();
         batch->updateDynamicBuffer(d->clip.get(), 0, 64, correction.constData());
@@ -213,7 +177,9 @@ bool FrameRenderer::draw(const ClipInfo& clip, const FrameSet& frames, const Cam
         batch->updateDynamicBuffer(d->yuv.uniforms.get(), 0, sizeof info, info);
         d->prepared = true;
     }
-    d->run(cb, d->view, batch);
+    cb->beginPass(d->view.target.get(), mix.white ? Qt::white : Qt::black, {1.0f, 0}, batch);
+    d->layers->draw(cb, d->view.pipeline.get(), d->size, own, neighbour != nullptr, mix);
+    cb->endPass();
     d->run(cb, d->yuv, nullptr);
 
     QRhiReadbackResult result;

@@ -18,6 +18,8 @@ Session::Session() {
     connect(&project, &Project::changed, this, &Session::showJoin);
     connect(&player, &Player::viewChanged, this, &Session::showJoin);
     connect(&player, &Player::clipShown, this, &Session::showJoin);
+    connect(&player, &Player::presented, this, &Session::showMix);
+    connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
     exporter.setParts([this] { return parts(); });
     describe();
 }
@@ -41,22 +43,42 @@ void Session::showJoin() {
     if (view && !(view->shown() && view->shown()->clip != player.clip())) view->setJoin(joinOf(project.here().settings));
 }
 
+void Session::showMix() {
+    SphereView* view = player.view();
+    if (!view) return;
+    int neighbour = -1;
+    const Mix mix = project.mixNow(neighbour);
+    if (neighbour < 0 || !player.beside()) return view->setMix(neighbour < 0 ? mix : Mix{}, {});
+    if (m_beside.section != neighbour || m_beside.version != project.settingsVersion()) {
+        m_beside = {part(project.job(neighbour)), neighbour, project.settingsVersion()};
+    }
+    const ExportPart& p = m_beside.part;
+    // Its own moment: the two meet at the cut.
+    const double t = neighbour < project.sectionIndex() ? p.end + player.position() - project.trimStart() : p.start + player.position() - project.trimEnd();
+    const FrameSet& frames = player.beside()->frames;
+    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look});
+}
+
+ExportPart Session::part(SectionJob job) {
+    ExportPart p;
+    p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // never the small preview file
+    p.reader.sphere.swapLenses = job.section.lensSwapped;
+    p.camera = std::move(job.camera);
+    p.stabilizer = std::move(job.stabilizer);
+    p.stabilize = job.section.stabilize;
+    p.join = joinOf(job.section.settings);
+    p.look = bakeLook(colors.lookOf(job.section.settings, job.filmedInLog));
+    p.start = job.section.trimStart;
+    p.end = job.section.trimEnd;
+    p.in = job.in;
+    p.out = job.out;
+    return p;
+}
+
 std::vector<ExportPart> Session::parts() {
     player.pause();
     std::vector<ExportPart> out;
-    for (SectionJob& job : project.jobs()) {
-        ExportPart p;
-        p.clip = std::filesystem::path(job.section.clip.toStdU16String());  // never the small preview file
-        p.reader.sphere.swapLenses = job.section.lensSwapped;
-        p.camera = std::move(job.camera);
-        p.stabilizer = std::move(job.stabilizer);
-        p.stabilize = job.section.stabilize;
-        p.join = joinOf(job.section.settings);
-        p.look = bakeLook(colors.lookOf(job.section.settings, job.filmedInLog));
-        p.start = job.section.trimStart;
-        p.end = job.section.trimEnd;
-        out.push_back(std::move(p));
-    }
+    for (SectionJob& job : project.jobs()) out.push_back(part(std::move(job)));
     return out;
 }
 
