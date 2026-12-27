@@ -96,7 +96,9 @@ int main(int argc, char** argv) {
                 player.health().stalls, player.health().shown, player.health().skipped);
     check(ordered, "frames in order");
     check(std::abs(player.position() - 89 / 30.0) < 0.01, QString("ends on the last frame, not %1").arg(player.position()));
-    check(took > 2.8 && took < 4.5, "speed");
+    // Getting going takes over a second on a busy build server, which says nothing about the speed of playing.
+    check(began >= 0 && began < 3, "playing starts");
+    check(took > 2.8 && took - began < 3.4, "speed");
 
     last = -1;
     player.seek(1.0);
