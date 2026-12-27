@@ -13,7 +13,9 @@ layout(std140, binding = 1) uniform View {
     vec4 yuvR, yuvG, yuvB;    // rows of the YUV to RGB matrix, offset in w
     vec4 frame;               // tan(vertical fov / 2), picture aspect, projection blend, seam half width (rad)
     vec4 flatMap;             // flat clips: x and y scale, quarter turns clockwise, unused
-    ivec4 mode;               // x: 0 flat, 1 fisheye pair, 2 equirect; y: 1 when lens 1 has its own textures
+    ivec4 mode;               // x: 0 flat, 1 fisheye pair, 2 equirect, 3 the strip JoinFinder reads
+                              // y: 1 when lens 1 has its own textures; z: 1 to use `join`; w: the lens that faces +y
+    vec4 join[128];           // JoinFix::step
 };
 layout(binding = 2) uniform sampler2D luma0;
 layout(binding = 3) uniform sampler2D chroma0;
@@ -33,6 +35,9 @@ float lensTheta(int i, vec3 body) {
     return acos(clamp((mat3(bodyToLens[i]) * body).z / length(body), -1.0, 1.0));
 }
 
+// Directions near the join: x is the angle round it from up to the right, y the angle in front of it.
+vec3 fromJoin(vec2 a) { return vec3(cos(a.y) * sin(a.x), sin(a.y), cos(a.y) * cos(a.x)); }
+
 vec3 sampleLens(int i, vec3 body) {
     vec3 d = mat3(bodyToLens[i]) * body;
     float r = length(d.xy);
@@ -43,6 +48,12 @@ vec3 sampleLens(int i, vec3 body) {
     vec2 uv = lensFocalCentre[i].zw + lensFocalCentre[i].xy * (r > 1e-7 ? d.xy / r : vec2(0.0)) * td;
     uv.x = lensK4Theta[i].z + uv.x * lensK4Theta[i].w;
     return i == 1 && mode.y == 1 ? fetch1(uv) : fetch0(uv);
+}
+
+// Clipped highlights stay white.
+vec3 evened(vec3 c, vec3 gain) {
+    float top = max(c.r, max(c.g, c.b));
+    return c * mix(gain, max(gain, vec3(1.0)), smoothstep(0.88, 0.99, top));
 }
 
 float shownPart = 1.0;  // 0 outside the ball when frame.z is above 1
@@ -76,6 +87,17 @@ void main() {
         outColor = vec4(fetch0(vec2(p.x, -p.y) * 0.5 + 0.5), 1.0);
         return;
     }
+    if (mode.x == 3) {
+        // The front lens on the left, the rear one on the right. Averaged across, as the strip is narrow.
+        int side = ndc.x < 0.0 ? 0 : 1;
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < 8; ++i) {
+            float x = fract(ndc.x + 1.0) + ((float(i) + 0.5) / 8.0 - 0.5) / 512.0;
+            sum += sampleLens(side == 0 ? mode.w : 1 - mode.w, fromJoin(vec2(2.0 * PI * x, ndc.y * frame.w)));
+        }
+        outColor = vec4(sum / 8.0, 1.0);
+        return;
+    }
     vec3 body = mat3(viewToBody) * viewRay();
     if (mode.x == 2) {
         vec2 uv = vec2(atan(body.x, body.y) / (2.0 * PI) + 0.5, acos(clamp(body.z, -1.0, 1.0)) / PI);
@@ -85,8 +107,24 @@ void main() {
     // Each lens is trusted more the closer the direction is to its own axis.
     float t0 = lensTheta(0, body), t1 = lensTheta(1, body);
     float w1 = smoothstep(-frame.w, frame.w, 0.5 * (t0 - t1));
+    vec3 ray[2] = vec3[2](body, body);
+    vec3 gain[2] = vec3[2](vec3(1.0), vec3(1.0));
+    if (mode.z == 1) {
+        vec2 a = vec2(atan(body.x, body.z), asin(clamp(body.y / length(body), -1.0, 1.0)));
+        float at = fract(a.x / (2.0 * PI)) * 128.0;
+        int i = int(at) & 127;
+        vec4 fix = mix(join[i], join[(i + 1) & 127], fract(at));
+        // Each lens moves half way to meet the other. Both corrections fade out where nobody can compare.
+        float away = abs(a.y), turn = fix.w * (1.0 - smoothstep(frame.w, 0.26, away));
+        vec3 even = fix.rgb * (1.0 - smoothstep(frame.w, 0.9, away));
+        int front = mode.w;
+        ray[front] = fromJoin(vec2(a.x, a.y - turn));
+        ray[1 - front] = fromJoin(vec2(a.x, a.y + turn));
+        gain[front] = exp(-even);
+        gain[1 - front] = exp(even);
+    }
     vec3 c = vec3(0.0);
-    if (w1 < 1.0) c += (1.0 - w1) * sampleLens(0, body);
-    if (w1 > 0.0) c += w1 * sampleLens(1, body);
+    if (w1 < 1.0) c += (1.0 - w1) * evened(sampleLens(0, ray[0]), gain[0]);
+    if (w1 > 0.0) c += w1 * evened(sampleLens(1, ray[1]), gain[1]);
     outColor = vec4(c * shownPart, 1.0);
 }

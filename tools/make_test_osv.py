@@ -57,6 +57,20 @@ def scene(d):
     return np.where(grid[..., None], 1.0, base)
 
 
+def with_room(d, lens):
+    """What one lens sees in a patterned room: far away on the left, 0.8 m away on the right. The rear lens is darker."""
+    eye = np.array([0, 0.015 if lens == "front" else -0.015, 0])  # metres
+    at = d
+    for _ in range(12):  # where the ray meets the wall, measured from between the lenses
+        far = np.minimum(1e3, 1.6 / np.maximum(1 + at[..., :1], 1e-6))
+        along = np.sum(d * eye, -1, keepdims=True)
+        at = eye + d * (np.sqrt(np.maximum(0, along ** 2 + far ** 2 - np.sum(eye ** 2))) - along)
+        at /= np.linalg.norm(at, axis=-1, keepdims=True)
+    waves = np.sin(20 * at[..., 0] + 3) * np.sin(15 * at[..., 1] + 2) * np.sin(17 * at[..., 2] + 1)
+    img = 0.45 + 0.2 * at + 0.2 * waves[..., None]
+    return img if lens == "front" else img * [0.85, 0.88, 0.92]
+
+
 def subject_at(t):
     """World direction of the --subject ball: from the front, over the join between the lenses, to the back."""
     lon, lat = math.radians(20 + 45 * t), math.radians(8 * math.sin(1.5 * t))
@@ -78,7 +92,7 @@ def with_subject(d, t):
     return img
 
 
-def fisheye(size, lens, times=None, subject=False):
+def fisheye(size, lens, times=None, subject=False, room=False):
     """Yields the picture for each time, or one still picture without times."""
     scale = size / SENSOR  # this camera never crops
     cx, cy = (size / 2 + (c - SENSOR / 2) * scale for c in CENTRES[lens])
@@ -95,7 +109,7 @@ def fisheye(size, lens, times=None, subject=False):
     outside = theta > MAX_THETA + 0.01
     for t in [None] if times is None else times:
         world = d if t is None else d @ attitude(t).T
-        img = with_subject(world, t) if subject else scene(world)
+        img = with_subject(world, t) if subject else with_room(world, lens) if room else scene(world)
         img[outside] = 0
         yield (img * 255 + 0.5).astype(np.uint8)
 
@@ -188,6 +202,7 @@ def main():
     ap.add_argument("--motion", action="store_true", help="a moving camera, with its motion data")
     ap.add_argument("--subject", action="store_true",
                     help="--motion, and a ball to track. Its direction in body axes goes in <out>.txt: time, x, y, z, hidden")
+    ap.add_argument("--room", action="store_true", help="a still scene close enough for the lenses to disagree about it")
     a = ap.parse_args()
     a.motion |= a.subject
     frames = round(a.seconds * a.fps)
@@ -197,7 +212,7 @@ def main():
         for lens in ("front", "rear"):
             raw = os.path.join(tmp, lens + ".rgb")
             with open(raw, "wb") as f:
-                for img in fisheye(a.size, lens, times, a.subject): img.tofile(f)
+                for img in fisheye(a.size, lens, times, a.subject, a.room): img.tofile(f)
             inputs += [*([] if a.motion else ["-stream_loop", "-1"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{a.size}x{a.size}",
                        "-framerate", str(a.fps), "-i", raw]
         subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-f", "lavfi", "-i",

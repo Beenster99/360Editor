@@ -42,6 +42,8 @@ class Project : public QObject {
     Q_PROPERTY(bool dirty READ dirty NOTIFY changed)
     Q_PROPERTY(bool hasFile READ hasFile NOTIFY changed)
     Q_PROPERTY(QString name READ name NOTIFY changed)
+    // Mention this in a binding that calls setting(), so that it follows undo and opening another project.
+    Q_PROPERTY(int settingsVersion READ settingsVersion NOTIFY changed)
 
 public:
     explicit Project(Player* player, QObject* parent = nullptr);
@@ -114,6 +116,7 @@ public:
     Q_INVOKABLE QVariant setting(const QString& name, const QVariant& fallback = {}) const {
         return m_state.settings.value(name, fallback);
     }
+    int settingsVersion() const { return m_settingsVersion; }
     Q_INVOKABLE void setSetting(const QString& name, const QVariant& value);
 
 signals:
@@ -158,6 +161,7 @@ private:
         std::shared_ptr<const FollowCamera> camera;
     } m_made;
     bool m_live = false;  // tracking is running and turns the view
+    int m_settingsVersion = 0;
     bool m_applying = false;   // we are moving the view or player ourselves
     bool m_goToStart = false;  // jump to the trimmed start once the clip is open
 };

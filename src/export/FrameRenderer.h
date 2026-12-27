@@ -22,7 +22,7 @@ public:
 
     // Fills `nv12` with BT.709 limited range NV12, rows from the top with no gaps between them.
     bool draw(const ClipInfo& clip, const FrameSet& frames, const CameraPose& pose, const Rotation& bodyFromView,
-              QByteArray& nv12, std::string& error);
+              const JoinSettings& join, QByteArray& nv12, std::string& error);
     // How many pictures were drawn without leaving the graphics card.
     int64_t directPictures() const;
 

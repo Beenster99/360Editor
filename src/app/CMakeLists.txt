@@ -13,7 +13,7 @@ target_link_libraries(360Editor PRIVATE e360_player e360_project e360_render e36
 e360_needs_tracker(360Editor)
 
 qt_add_resources(360Editor "ui" PREFIX "/ui" BASE qml
-  FILES qml/Main.qml qml/Theme.qml qml/ViewPanel.qml qml/Transport.qml qml/HelpWindow.qml qml/LabelledSlider.qml qml/StabilizePanel.qml qml/TrackPanel.qml qml/TrackOverlay.qml
+  FILES qml/Main.qml qml/Theme.qml qml/ViewPanel.qml qml/Transport.qml qml/HelpWindow.qml qml/LabelledSlider.qml qml/StabilizePanel.qml qml/JoinPanel.qml qml/TrackPanel.qml qml/TrackOverlay.qml
         qml/KeyframeStrip.qml qml/ProjectDialogs.qml qml/ViewPresets.qml qml/qmldir)
 qt_add_resources(360Editor "export_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/export/qml"
   FILES "${CMAKE_SOURCE_DIR}/src/export/qml/ExportDialog.qml")

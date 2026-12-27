@@ -1,5 +1,6 @@
 #include "render/SphereView.h"
 
+#include "render/JoinPass.h"
 #include "render/PictureTextures.h"
 
 #include <QFile>
@@ -25,6 +26,8 @@ public:
             m_pipeline.reset();
             m_bindings.reset();
             for (auto& t : m_tex) t = std::make_unique<PictureTextures>(m_rhi);
+            m_join = std::make_unique<JoinPass>(m_rhi);
+            m_join->changed = [this] { update(); };
         }
         if (m_pipeline) return;
         m_clipBuf.reset(m_rhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, 64));
@@ -60,6 +63,7 @@ public:
         m_pose = view->pose();
         m_routes = view->routes();
         m_bodyFromView = view->bodyFromView();
+        m_joinSettings = view->join();
     }
 
     void render(QRhiCommandBuffer* cb) override {
@@ -67,10 +71,13 @@ public:
         QRhiResourceUpdateBatch* batch = m_rhi->nextResourceUpdateBatch();
         const bool ready = m_shown && m_shown->frames.picture[0];
         if (ready) {
-            if (m_upload) uploadPictures(batch);
+            const bool replaced = m_upload && uploadPictures(batch);
             m_upload = false;
+            // While playing, a picture is drawn with what was found in the one before it.
+            if (m_join->draw(cb, batch, m_tex, replaced, *m_shown->clip, m_shown->frames, m_joinSettings))
+                batch = m_rhi->nextResourceUpdateBatch();
             const auto u = makeUniforms(*m_shown->clip, *m_shown->frames.picture[0], m_pose, size.width(), size.height(),
-                                        m_bodyFromView);
+                                        m_bodyFromView, m_join->fix());
             batch->updateDynamicBuffer(m_viewBuf.get(), 0, sizeof u, &u);
             const QMatrix4x4 correction = m_rhi->clipSpaceCorrMatrix();
             batch->updateDynamicBuffer(m_clipBuf.get(), 0, 64, correction.constData());
@@ -101,8 +108,10 @@ private:
         m_bindings->create();
     }
 
-    void uploadPictures(QRhiResourceUpdateBatch* batch) {
+    // True when the textures are new objects.
+    bool uploadPictures(QRhiResourceUpdateBatch* batch) {
         bool rebind = m_boundClip != m_shown->clip;
+        if (rebind) m_join->forget();
         m_boundClip = m_shown->clip;
         for (int p = 0; p < 2; ++p) {
             const Picture* pic = m_shown->frames.picture[p].get();
@@ -112,6 +121,7 @@ private:
             if (route == PictureTextures::Route::Memory) ++m_routes->memory;
         }
         if (rebind) bind();
+        return rebind;
     }
 
     QRhi* m_rhi = nullptr;
@@ -125,6 +135,8 @@ private:
     CameraPose m_pose;
     std::shared_ptr<PictureRoutes> m_routes;
     Rotation m_bodyFromView = kNoRotation;
+    std::unique_ptr<JoinPass> m_join;
+    JoinSettings m_joinSettings;
     bool m_upload = false;
 };
 
@@ -186,6 +198,12 @@ void SphereView::resetView() { setPose({}); }
 void SphereView::setBodyFromView(const Rotation& r) {
     if (r == m_bodyFromView) return;
     m_bodyFromView = r;
+    update();
+}
+
+void SphereView::setJoin(const JoinSettings& s) {
+    if (s == m_join) return;
+    m_join = s;
     update();
 }
 

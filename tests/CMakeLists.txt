@@ -38,6 +38,16 @@ target_link_libraries(test_export PRIVATE e360_export Qt6::Test)
 add_test(NAME export COMMAND test_export "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(export PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# A scene close enough for the two lenses to disagree about it, drawn with the real renderer.
+set(E360_ROOM_CLIP "${CMAKE_CURRENT_BINARY_DIR}/room.osv" CACHE FILEPATH "Synthetic .osv with close surroundings")
+add_test(NAME make_room_clip COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_test_osv.py"
+         "${E360_ROOM_CLIP}" --room --size 1280 --seconds 0.5)
+set_tests_properties(make_room_clip PROPERTIES FIXTURES_SETUP room)
+qt_add_executable(test_join test_join.cpp)
+target_link_libraries(test_join PRIVATE e360_export)
+add_test(NAME join COMMAND test_join "${E360_ROOM_CLIP}")
+set_tests_properties(join PROPERTIES FIXTURES_REQUIRED room)
+
 add_executable(test_sound test_sound.cpp)
 target_link_libraries(test_sound PRIVATE e360_player)
 add_test(NAME sound COMMAND test_sound)

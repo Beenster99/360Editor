@@ -68,6 +68,16 @@ python tools/get_tracker.py tracker
 Windows runs it with DirectML on any graphics card and falls back to the processor. The app looks in `tracker` beside the program, or in
 `E360_TRACKER_DIR`. `360Editor-v… clip.osv --track-test report.txt --at 20,0` follows what is 20 degrees right of the front and reports the speed.
 
+## Lens join
+
+The lenses are a few centimetres apart, so close things sit at different angles in each. `JoinPass` draws the ring that both see
+as a strip (`view.frag`, mode 3), reads it back and gives it to `JoinFinder`, which is plain maths: for each of 128 steps round
+the ring, the shift that lines the edges up (a best path round the ring, so plain walls follow their neighbours) and the
+brightness ratio. The answer is a `JoinFix`, which goes in `ViewUniforms`. `view.frag` moves each lens half way and fades both
+corrections out away from the join. Export waits for each picture's own answer. The preview shows a playing picture with
+the answer of the one or two before it, and draws a paused one again when its answer arrives.
+`test_join` checks it on a made-up room (`make_test_osv.py --room`), where the errors fall by about nine tenths.
+
 ## Export
 
 `Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn
