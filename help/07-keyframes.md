@@ -19,15 +19,22 @@ Once a clip has a keyframe, turning the view anywhere else makes another one. If
 
 ## How the view travels
 
-Put the playhead in a move and choose from **Move to next**, above the timeline.
+Between two keyframes in the **Camera** row is a round marker with a small curve. Click it to choose how that move goes. The button beside the keyframe arrows does the same for the move the playhead is in.
 
 | Choice | What you see |
 | --- | --- |
 | Smooth | Flows through keyframes and slows down where the move turns or ends |
 | Constant speed | The same speed all the way |
-| Gentle start | Starts slowly |
-| Gentle stop | Ends slowly |
+| Gentle start | Starts slowly and arrives at full speed |
+| Gentle stop | Leaves at full speed and slows down |
+| Gentle both | Starts and stops slowly, even in the middle of a longer move |
+| Snap | Waits, whips round and settles |
+| Overshoot | Goes a little too far and comes back |
 | Jump | Stays still, then cuts to the next view |
+
+To make your own, drag the two round handles on the curve. Time runs to the right, and up is closer to the next keyframe, so the view moves fast where the curve is steep. Above the top line it goes past the keyframe and comes back.
+
+**Play it** plays the move. **Use for every move** gives all the moves of this clip the same curve. If the marker is missing, zoom in: it hides when two keyframes are very close.
 
 The view always turns the short way round. To turn further than half a circle, add a keyframe on the way.
 

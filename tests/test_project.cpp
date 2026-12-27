@@ -61,6 +61,34 @@ static void testTrack() {
     e.keys[0].ease = Ease::Hold;
     near(e.at(1.99).yaw, 0, 1e-9, "jump holds");
     near(e.at(2).yaw, 100, 1e-9, "jump lands");
+
+    // A drawn curve starts out as exactly what the move was.
+    for (Ease was : {Ease::Smooth, Ease::Linear, Ease::EaseIn, Ease::EaseOut})
+        for (double s = 0; s <= 2; s += 0.1) {
+            e.keys[0].ease = was;
+            const double before = e.at(s).yaw;
+            e.keys[0].ease = Ease::Curve;
+            e.keys[0].curve = curveOf(was);
+            near(e.at(s).yaw, before, 1e-6, QString("the curve of ease %1 at %2").arg(int(was)).arg(s));
+        }
+    // Steep in the middle, level at both ends, the same either way round.
+    e.keys[0].curve = {0.6, 0, 0.4, 1};
+    check(e.at(0.4).yaw < 6 && e.at(1.6).yaw > 94, "gentle at both ends");
+    near(e.at(1).yaw, 50, 1e-6, "halfway at half time");
+    e.keys[0].curve = {0.35, 1.4, 0.65, 1};
+    double furthest = 0;
+    for (double s = 0; s <= 2; s += 0.01) furthest = std::max(furthest, e.at(s).yaw);
+    check(furthest > 103 && furthest < 125, QString("overshoots a little: %1").arg(furthest));
+    near(e.at(2).yaw, 100, 1e-9, "and lands");
+    for (MoveCurve c : {MoveCurve{0, 0, 0, 0}, {1, 0, 0, 1}, {1, 1, 1, 1}, {0, 1.5, 1, -0.5}, {1, -0.5, 0, 1.5}})
+        for (double s = 0; s <= 1; s += 0.01) check(progress(c, s) >= -0.5 && progress(c, s) <= 1.5, "extreme handles stay finite");
+    check(tidy({-1, 9, 2, -9}) == MoveCurve{0, 1.5, 1, -0.5}, "handles stay within limits");
+    // Overshooting never leaves what a view can be.
+    CameraTrack edge;
+    edge.insert({0, {0, 0, 0, 60, 0}, Ease::Curve, {0.3, 1.5, 0.6, 1.5}});
+    edge.insert({1, {0, 88, 0, 150, 0}});
+    for (double s = 0; s <= 1; s += 0.02) check(edge.at(s).pitch <= 90 && edge.at(s).fov <= maxFov(0), "overshoot stays in range");
+
     e.keys = {{0, yaw(170), Ease::Linear}, {2, yaw(-170)}};
     near(std::abs(e.at(1).yaw), 180, 1e-9, "goes the short way round");
     check(e.find(0.1, 0.2) == 0 && e.find(1, 0.2) == -1 && e.find(1.9, 0.2) == 1, "find");
@@ -204,7 +232,7 @@ static void testFile() {
     s.trimStart = 1.25;
     s.trimEnd = 2.5;
     s.track.still = {1, 2, 3, 80, 0.25};
-    for (int i = 0; i < kEaseCount; ++i) s.track.insert({i * 0.1, {i * 30.0 - 60, 5, -3, 200, 1.5}, Ease(i)});
+    for (int i = 0; i < int(Ease::Curve); ++i) s.track.insert({i * 0.1, {i * 30.0 - 60, 5, -3, 200, 1.5}, Ease(i)});
     s.stabilize = {false, false, true, 0.25};
     s.settings["filter"] = true;
     s.settings["strength"] = 0.5;
@@ -218,6 +246,14 @@ static void testFile() {
     check(back && *back == alone(s), "comes back the same");
     QFile written(file);
     check(written.open(QIODevice::ReadOnly) && written.readAll().contains("\"format\": 1"), "older versions can open it");
+    written.close();
+    // Older versions would lose a drawn curve without a word, so they must not open it.
+    Section drawn = s;
+    drawn.track.insert({0.9, {}, Ease::Curve, {0.1, 1.25, 0.7, -0.25}});
+    check(saveProject(file, alone(drawn), error), "saves a curve: " + error);
+    back = loadProject(file, error);
+    check(back && *back == alone(drawn), "a curve comes back the same");
+    check(written.open(QIODevice::ReadOnly) && written.readAll().contains("\"format\":3"), "marked for this version");
     written.close();
     Section tracked = s;
     auto path = std::make_shared<SubjectPath>();

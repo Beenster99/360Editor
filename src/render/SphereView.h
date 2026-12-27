@@ -46,7 +46,7 @@ class SphereView : public QQuickRhiItem {
     Q_PROPERTY(double maxFov READ maxFov NOTIFY poseChanged)
 
 public:
-    static constexpr double kMinFov = 20;
+    static constexpr double kMinFov = kNarrowestFov;
 
     explicit SphereView(QQuickItem* parent = nullptr);
     double yaw() const { return m_pose.yaw; }

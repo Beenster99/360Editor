@@ -3,6 +3,7 @@
 
 #include "render/ViewUniforms.h"
 
+#include <array>
 #include <functional>
 #include <vector>
 
@@ -15,13 +16,25 @@ enum class Ease {
     EaseIn,   // starts gently
     EaseOut,  // ends gently
     Hold,     // stays put, then jumps
+    Curve,    // as drawn by the person
 };
-inline constexpr int kEaseCount = 5;
+inline constexpr int kEaseCount = 6;
+
+// How far along a move is as time passes: a cubic Bezier from (0, 0) to (1, 1). These are its two handles,
+// time then progress. Time stays within 0 to 1; progress may go past an end, which overshoots the keyframe.
+using MoveCurve = std::array<double, 4>;
+inline constexpr double kCurveLow = -0.5, kCurveHigh = 1.5;
+// The curve that is the same as this way of moving. Smooth is taken as a move on its own; Hold has none.
+MoveCurve curveOf(Ease ease);
+// Handles put within limits.
+MoveCurve tidy(MoveCurve curve);
+double progress(const MoveCurve& curve, double time);
 
 struct Keyframe {
     double time = 0;  // seconds from the start of the clip
     CameraPose pose;
     Ease ease = Ease::Smooth;  // for the move that starts here
+    MoveCurve curve = curveOf(Ease::Smooth);  // only used by Ease::Curve
     bool operator==(const Keyframe&) const = default;
 };
 
@@ -37,6 +50,8 @@ struct CameraTrack {
     int before(double time) const;
     // Adds a keyframe, or replaces the one at exactly that time. Returns its index.
     int insert(const Keyframe& key);
+    // The same, moving on from there the way the view already moves at that time.
+    int insert(double time, const CameraPose& pose);
 };
 
 // What export needs: the camera at any time in the clip.

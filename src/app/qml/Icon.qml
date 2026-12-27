@@ -46,6 +46,7 @@ Item {
         title: "M5 7 V4 H19 V7 M12 4 V20 M9 20 H15",
         split: "M12 4 V20 M8.5 8 L4.5 12 L8.5 16 M15.5 8 L19.5 12 L15.5 16",
         remove: "M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7 M10.5 11 V16 M13.5 11 V16",
+        curve: "M4 18 C13 18 11 6 20 6 M4 18 H4.01 M20 6 H20.01",
         tick: "M6 12.5 L10.5 17 L18 8",
         open: "M3 19 V5 H9 L11 8 H20 V19 Z"
     })

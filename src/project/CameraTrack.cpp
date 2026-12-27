@@ -33,6 +33,32 @@ Values speeds(const std::vector<Keyframe>& k, size_t i) {
 
 }  // namespace
 
+MoveCurve curveOf(Ease ease) {
+    constexpr double third = 1.0 / 3, most = 2.0 / 3;
+    switch (ease) {
+        case Ease::Linear: return {third, third, most, most};
+        case Ease::EaseIn: return {third, 0, most, third};
+        case Ease::EaseOut: return {third, most, most, 1};
+        default: return {third, 0, most, 1};
+    }
+}
+
+MoveCurve tidy(MoveCurve c) {
+    for (size_t i : {0u, 2u}) c[i] = std::clamp(c[i], 0.0, 1.0);
+    for (size_t i : {1u, 3u}) c[i] = std::clamp(c[i], kCurveLow, kCurveHigh);
+    return c;
+}
+
+double progress(const MoveCurve& c, double time) {
+    if (time <= 0) return 0;
+    if (time >= 1) return 1;
+    const auto along = [](double a, double b, double s) { return s * ((1 - s) * (3 * (1 - s) * a + 3 * s * b) + s * s); };
+    // Time never runs backwards along the curve, so halving always finds the place.
+    double low = 0, high = 1;
+    for (int i = 0; i < 40; ++i) (along(c[0], c[2], (low + high) / 2) < time ? low : high) = (low + high) / 2;
+    return along(c[1], c[3], (low + high) / 2);
+}
+
 int CameraTrack::before(double time) const {
     const auto next = std::upper_bound(keys.begin(), keys.end(), time, [](double t, const Keyframe& k) { return t < k.time; });
     return int(next - keys.begin()) - 1;
@@ -58,6 +84,14 @@ int CameraTrack::insert(const Keyframe& key) {
     return int(keys.insert(at, key) - keys.begin());
 }
 
+int CameraTrack::insert(double time, const CameraPose& pose) {
+    const int from = before(time);
+    Keyframe key = from >= 0 ? keys[size_t(from)] : Keyframe{};
+    key.time = time;
+    key.pose = pose;
+    return insert(key);
+}
+
 CameraPose CameraTrack::at(double time) const {
     if (keys.empty()) return still;
     const int found = before(time);
@@ -78,6 +112,7 @@ CameraPose CameraTrack::at(double time) const {
         double done = t;
         if (a.ease == Ease::EaseIn) done = t * t;
         if (a.ease == Ease::EaseOut) done = t * (2 - t);
+        if (a.ease == Ease::Curve) done = progress(a.curve, t);
         for (size_t v = 0; v < d.size(); ++v) moved[v] = d[v] * done;
     }
     CameraPose p;
@@ -86,6 +121,12 @@ CameraPose CameraTrack::at(double time) const {
     p.roll = std::remainder(a.pose.roll + moved[2], 360.0);
     p.fov = a.pose.fov + moved[3];
     p.wide = a.pose.wide + moved[4];
+    if (a.ease == Ease::Curve) {
+        // A curve that overshoots must not leave what a view can be.
+        p.pitch = std::clamp(p.pitch, -90.0, 90.0);
+        p.wide = std::clamp(p.wide, 0.0, 2.0);
+        p.fov = std::clamp(p.fov, kNarrowestFov, maxFov(p.wide));
+    }
     return p;
 }
 

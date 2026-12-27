@@ -55,6 +55,10 @@ Both draw through `LayerPair`, so the preview is what you get. Sounds are separa
 A project with several clips is written as format 3. One clip used once is still written as 1 or 2, which older versions can open.
 `test_timeline` measures the pauses at the cuts.
 
+How the view moves from one keyframe to the next is an `Ease`, kept on the keyframe that starts the move. `Ease::Curve` is the person's own
+`MoveCurve`: two handles of a cubic Bezier, which may go past the ends. A project that uses one is written as format 3, because older versions
+would lose it. Change moves with `Project::setMove`.
+
 ## Titles
 
 `ProjectState::titles` are in timeline time. `src/titles` draws one as a picture with a place in the frame (`Overlay`), on the processor and laid
