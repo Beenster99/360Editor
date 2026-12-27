@@ -8,6 +8,7 @@
 #include <QThreadPool>
 #include <QUrl>
 #include <QVariant>
+#include <map>
 
 namespace e360 {
 
@@ -55,12 +56,19 @@ public:
     void setFromLog(bool on);
     bool any() const { return m_cube != nullptr; }
     const LookSettings& look() const { return m_look; }
+    // What a section's settings come to, for export.
+    LookSettings lookOf(const QVariantMap& settings, bool filmedInLog);
 
 signals:
     void changed();
     void matchChanged();
 
 private:
+    struct Lut {
+        std::shared_ptr<const Cube> cube;
+        QString problem;
+    };
+    const Lut& lutFor(const QString& file);  // read once: playing from one section into the next must not wait for it
     void update();
     void showOnView();
 
@@ -68,6 +76,7 @@ private:
     Project* m_project;
     LookSettings m_look;
     std::shared_ptr<const Cube> m_cube;
+    std::map<QString, Lut> m_luts;
     QString m_lutFile, m_lutProblem, m_matchProblem;
     int m_version = 0, m_job = 0;
     bool m_matching = false;

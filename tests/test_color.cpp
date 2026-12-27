@@ -185,7 +185,7 @@ int main(int argc, char** argv) {
     colors.set("exposure", 0.5);
     now = centre(window);
 
-    Exporter exporter(&player);
+    Exporter exporter;
     std::string encoder;
     for (VideoCodec codec : {VideoCodec::H265, VideoCodec::H264}) {
         WriterOptions o;
@@ -194,7 +194,15 @@ int main(int argc, char** argv) {
         if (VideoWriter::open(std::filesystem::path(dir.path().toStdU16String()) / "probe.mp4", o, error)) encoder = "real", exporter.setCodec(codec);
     }
     if (encoder.empty()) exporter.setEncoder("mpeg4");
-    exporter.setEnd(0.1);
+    exporter.setSubject({0.1, player.fps(), "16:9", "out", true});
+    exporter.setParts([&] {
+        ExportPart part;
+        part.clip = argv[1];
+        part.camera = project.camera();
+        part.look = bakeLook(colors.lookOf(project.here().settings, false));
+        part.end = 0.1;
+        return std::vector{part};
+    });
     exporter.setSize(2);
     bool ended = false, ok = false;
     QObject::connect(&exporter, &Exporter::finished, [&](bool success) { ok = success; ended = true; });

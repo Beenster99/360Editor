@@ -1,11 +1,6 @@
 // Uses the real window the way a person does: with the mouse on what is on screen, and the few usual keys.
 #include "app/Help.h"
-#include "app/Player.h"
-#include "color/Colors.h"
-#include "export/Exporter.h"
-#include "project/Project.h"
-#include "render/SphereView.h"
-#include "track/Tracker.h"
+#include "app/Session.h"
 
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -69,18 +64,13 @@ int main(int argc, char** argv) {
     before = qInstallMessageHandler(listen);
     QQuickStyle::setStyle("Basic");
     qmlRegisterType<SphereView>("E360", 1, 0, "SphereView");
-    Player player;
-    Project project(&player);
-    Exporter exporter(&player);
-    Tracker tracker(&player, &project);
-    Colors colors(&player, &project);
+    Session session;
+    Player& player = session.player;
+    Project& project = session.project;
+    Tracker& tracker = session.tracker;
     Help pages;
     QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty("player", &player);
-    engine.rootContext()->setContextProperty("project", &project);
-    engine.rootContext()->setContextProperty("exporter", &exporter);
-    engine.rootContext()->setContextProperty("tracker", &tracker);
-    engine.rootContext()->setContextProperty("colors", &colors);
+    session.give(engine.rootContext());
     engine.rootContext()->setContextProperty("help", &pages);
     engine.rootContext()->setContextProperty("appVersion", "test");
     engine.load(QUrl("qrc:/ui/Main.qml"));

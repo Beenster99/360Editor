@@ -1,10 +1,6 @@
 #include "app/Help.h"
-#include "app/Player.h"
+#include "app/Session.h"
 #include "app/SpeedTest.h"
-#include "color/Colors.h"
-#include "export/Exporter.h"
-#include "project/Project.h"
-#include "render/SphereView.h"
 #include "track/TrackTest.h"
 
 #include <QCommandLineParser>
@@ -31,7 +27,7 @@ int main(int argc, char** argv) {
     app.setPalette(palette);
 
     QCommandLineParser args;
-    args.addPositionalArgument("file", "A clip or project to open.");
+    args.addPositionalArgument("files", "Clips or a project to open.");
     const QCommandLineOption shot("screenshot", "Save a picture of the window to <file> and quit.", "file");
     const QCommandLineOption after("after", "Seconds to wait before the screenshot.", "seconds", "2");
     const QCommandLineOption play("play", "Start playing straight away.");
@@ -49,38 +45,15 @@ int main(int argc, char** argv) {
     args.process(app);
 
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
-    e360::Player player;
-    e360::Project project(&player);
-    e360::Exporter exporter(&player);
-    // The project knows what to export; the exporter knows how.
-    const auto syncExport = [&] {
-        const auto& state = project.state();
-        exporter.setStart(state.trimStart);
-        exporter.setEnd(std::max(0.0, state.trimEnd));  // negative when the end is not trimmed
-        exporter.setShape(state.shape);
-    };
-    QObject::connect(&project, &e360::Project::changed, &exporter, syncExport);
-    QObject::connect(&exporter, &e360::Exporter::starting, &project, [&] {
-        syncExport();
-        exporter.setCamera(project.camera());
-    });
-    // The preview holds the look, and the exporter copies it from there.
-    const auto syncLook = [&] {
-        if (auto* view = player.view())
-            view->setJoin({project.setting("alignJoin", true).toBool(), project.setting("evenJoin", true).toBool()});
-    };
-    QObject::connect(&project, &e360::Project::changed, &app, syncLook);
-    QObject::connect(&player, &e360::Player::viewChanged, &app, syncLook);
-    e360::Colors colors(&player, &project);
-    e360::Tracker tracker(&player, &project);
+    e360::Session session;
+    e360::Player& player = session.player;
+    e360::Project& project = session.project;
+    e360::Exporter& exporter = session.exporter;
+    e360::Tracker& tracker = session.tracker;
     tracker.useProcessor(args.isSet(processor));
     e360::Help pages;
     QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty("player", &player);
-    engine.rootContext()->setContextProperty("project", &project);
-    engine.rootContext()->setContextProperty("exporter", &exporter);
-    engine.rootContext()->setContextProperty("tracker", &tracker);
-    engine.rootContext()->setContextProperty("colors", &colors);
+    session.give(engine.rootContext());
     engine.rootContext()->setContextProperty("help", &pages);
     engine.rootContext()->setContextProperty("appVersion", E360_VERSION);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
@@ -91,7 +64,9 @@ int main(int argc, char** argv) {
     if (args.isSet(speed) && !args.positionalArguments().isEmpty()) {
         e360::runSpeedTest(player, args.positionalArguments().first(), args.value(speed), 15);
     } else if (!args.positionalArguments().isEmpty()) {
-        project.open(QUrl::fromLocalFile(args.positionalArguments().first()));
+        QList<QUrl> files;
+        for (const QString& file : args.positionalArguments()) files << QUrl::fromLocalFile(QFileInfo(file).absoluteFilePath());
+        project.openAll(files);
         if (args.isSet(play))
             QObject::connect(&player, &e360::Player::clipChanged, &player, [&] { if (player.loaded() && !player.loading()) player.play(); });
     }

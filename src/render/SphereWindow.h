@@ -31,4 +31,8 @@ struct SphereWindow {
 bool drawWindow(const ClipInfo& clip, const FrameSet& frames, const SphereWindow& window, int size,
                 std::vector<uint8_t>& rgb);
 
+// What a view sees of a 360 clip, or the whole of an ordinary one squeezed into a square, as RGB rows from the top.
+bool drawSmall(const ClipInfo& clip, const FrameSet& frames, const Rotation& bodyFromWindow, double fov, int size,
+               std::vector<uint8_t>& rgb);
+
 }  // namespace e360

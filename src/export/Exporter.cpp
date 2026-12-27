@@ -1,7 +1,5 @@
 #include "export/Exporter.h"
 
-#include "app/Player.h"
-
 #include <QDir>
 #include <QFileInfo>
 #include <QOffscreenSurface>
@@ -21,13 +19,11 @@ std::filesystem::path toPath(const QUrl& url) { return std::filesystem::path(url
 
 }  // namespace
 
-Exporter::Exporter(Player* player, QObject* parent) : QObject(parent), m_player(player) {
+Exporter::Exporter(QObject* parent) : QObject(parent) {
 #ifndef Q_OS_WIN
     m_surface = std::make_unique<QOffscreenSurface>();
     m_surface->create();
 #endif
-    connect(player, &Player::clipChanged, this, &Exporter::settingsChanged);
-    connect(player, &Player::stabilizeChanged, this, &Exporter::settingsChanged);
 }
 
 Exporter::~Exporter() {
@@ -37,8 +33,8 @@ Exporter::~Exporter() {
 
 QSize Exporter::pixels(int size) const {
     const int s = kShortSide[std::clamp(size, 0, int(std::size(kShortSide)) - 1)];
-    if (m_shape == "9:16") return {s, s * 16 / 9};
-    if (m_shape == "1:1") return {s, s};
+    if (m_subject.shape == "9:16") return {s, s * 16 / 9};
+    if (m_subject.shape == "1:1") return {s, s};
     return {s * 16 / 9, s};
 }
 
@@ -63,19 +59,14 @@ void Exporter::setFormat(int index) {
 }
 
 QStringList Exporter::rates() const {
-    QStringList out{tr("Same as the clip")};
+    QStringList out{tr("Same as the footage")};
     for (size_t i = 1; i < std::size(kRates); ++i) out << tr("%1 fps").arg(QString::number(kRates[i], 'g', 4));
     return out;
 }
 
 double Exporter::fps() const {
     const double chosen = kRates[std::clamp(m_rate, 0, int(std::size(kRates)) - 1)];
-    return chosen > 0 ? chosen : m_player->fps();
-}
-
-double Exporter::seconds() const {
-    const double whole = m_player->duration();
-    return std::max(0.0, (m_end > 0 ? std::min(m_end, whole) : whole) - m_start);
+    return chosen > 0 ? chosen : m_subject.fps;
 }
 
 int64_t Exporter::bitRate() const {
@@ -95,7 +86,7 @@ double Exporter::megabytes() const { return seconds() * (double(bitRate()) + (!m
 QUrl Exporter::suggestedFile() const {
     QString folder = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
     if (folder.isEmpty() || !QDir(folder).exists()) folder = QDir::homePath();
-    const QString base = folder + '/' + QFileInfo(m_player->title()).completeBaseName() + tr(" reframed");
+    const QString base = folder + '/' + m_subject.name + tr(" reframed");
     QString name = base + suffix();
     for (int i = 2; QFileInfo::exists(name); ++i) name = QStringLiteral("%1 %2%3").arg(base).arg(i).arg(suffix());
     return QUrl::fromLocalFile(name);
@@ -105,8 +96,6 @@ double Exporter::freeMegabytes(const QUrl& file) const {
     const QStorageInfo disk(QFileInfo(file.toLocalFile()).absolutePath());
     return disk.isValid() && disk.isReady() ? double(disk.bytesAvailable()) / 1e6 : -1;
 }
-
-bool Exporter::ready() const { return m_player->loaded() && !m_player->loading() && m_player->motion() != "reading"; }
 
 void Exporter::clearResult() {
     if (m_running) return;
@@ -119,26 +108,12 @@ void Exporter::clearResult() {
 void Exporter::run(const QUrl& file) {
     if (m_running || !ready()) return;
     if (m_thread.joinable()) m_thread.join();
-    m_player->pause();
-    emit starting();
-
     ExportSettings s;
-    s.clip = m_player->file();  // never the small preview file
+    if (m_parts) s.parts = m_parts();
     s.output = toPath(file);
-    s.reader.sphere.swapLenses = m_player->lensSwapped();
-    s.camera = m_camera;
-    if (!s.camera && m_player->view()) s.camera = [pose = m_player->view()->pose()](double) { return pose; };
-    s.stabilizer = m_player->stabilizer();
-    s.stabilize = m_player->stabilizeSettings();
-    if (const SphereView* view = m_player->view()) {
-        s.join = view->join();
-        s.look = view->look();
-    }
-    s.start = m_start;
-    s.end = m_end;
     s.width = pixels(m_size).width();
     s.height = pixels(m_size).height();
-    s.fps = kRates[std::clamp(m_rate, 0, int(std::size(kRates)) - 1)];
+    s.fps = fps();
     s.codec = m_codec;
     s.bitRate = bitRate();
     s.sound = m_sound;

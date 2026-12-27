@@ -197,34 +197,36 @@ static void testFile() {
     QFile clip(dir.filePath("clip.osv"));
     check(clip.open(QIODevice::WriteOnly), "temporary file");
     clip.close();
-    ProjectState s;
+    Section s;
     s.clip = clip.fileName();
     s.lensSwapped = true;
     s.trimStart = 1.25;
     s.trimEnd = 2.5;
-    s.shape = "9:16";
     s.track.still = {1, 2, 3, 80, 0.25};
     for (int i = 0; i < kEaseCount; ++i) s.track.insert({i * 0.1, {i * 30.0 - 60, 5, -3, 200, 1.5}, Ease(i)});
     s.stabilize = {false, false, true, 0.25};
     s.settings["filter"] = true;
     s.settings["strength"] = 0.5;
+    Section untouched;
+    untouched.clip = s.clip;
+    const auto alone = [&](const Section& x) { return ProjectState{"9:16", {untouched}, {x}}; };
     QString error;
     const QString file = dir.filePath("edit.360project");
-    check(saveProject(file, s, error), "saves: " + error);
+    check(saveProject(file, alone(s), error), "saves: " + error);
     auto back = loadProject(file, error);
-    check(back && *back == s, "comes back the same");
+    check(back && *back == alone(s), "comes back the same");
     QFile written(file);
     check(written.open(QIODevice::ReadOnly) && written.readAll().contains("\"format\": 1"), "older versions can open it");
     written.close();
-    ProjectState tracked = s;
+    Section tracked = s;
     auto path = std::make_shared<SubjectPath>();
     path->points = {{0.5, {0, 1, 0}, 8}, {0.533333, {0.6, 0.8, 0}, 9.5}};
     path->end = 0.7;
     tracked.follow = Follow{path, 3, -4.5, 0.75};
     const QString other = dir.filePath("tracked.360project");
-    check(saveProject(other, tracked, error), "saves a tracked subject");
+    check(saveProject(other, alone(tracked), error), "saves a tracked subject");
     back = loadProject(other, error);
-    check(back && *back == tracked && !(*back == s), "a tracked subject comes back the same");
+    check(back && *back == alone(tracked) && !(*back == alone(s)), "a tracked subject comes back the same");
     written.setFileName(other);
     check(written.open(QIODevice::ReadOnly) && written.readAll().contains("\"format\":2"), "older versions know they can't open it");
     written.close();
@@ -233,7 +235,55 @@ static void testFile() {
     check(QDir(dir.path()).mkdir("new") && QFile::rename(s.clip, dir.filePath("new/clip.osv")) &&
               QFile::rename(file, dir.filePath("new/edit.360project")), "move");
     back = loadProject(dir.filePath("new/edit.360project"), error);
-    check(back && back->clip == dir.filePath("new/clip.osv"), "finds a clip that moved with its project");
+    check(back && back->sections[0].clip == dir.filePath("new/clip.osv"), "finds a clip that moved with its project");
+
+    // Exactly what version 0.2.0 writes.
+    QFile old(dir.filePath("old.360project"));
+    check(old.open(QIODevice::WriteOnly) && old.write(R"({"app": "360Editor", "format": 1,
+        "camera": {"keyframes": [{"ease": "easeIn", "fov": 90, "pitch": 0, "roll": 0, "time": 0.5, "wide": 0, "yaw": 30}],
+                   "still": {"fov": 90, "pitch": 0, "roll": 0, "wide": 0, "yaw": 0}},
+        "clip": {"path": "D:/elsewhere/clip.osv", "relative": "new/clip.osv"}, "lensSwapped": false, "settings": {},
+        "shape": "1:1", "stabilise": {"level": true, "lockDirection": false, "smoothness": 0.75, "steady": true},
+        "trim": {"end": 2, "start": 1}})") > 0, "write");
+    old.close();
+    back = loadProject(old.fileName(), error);
+    check(back && back->shape == "1:1" && back->media.size() == 1 && back->sections.size() == 1, "opens a project from 0.2.0");
+    if (back) {
+        const Section& x = back->sections[0];
+        check(x.clip == dir.filePath("new/clip.osv") && x.trimStart == 1 && x.trimEnd == 2 && x.stabilize.smoothness == 0.75 &&
+                  x.track.keys.size() == 1 && x.track.keys[0].pose.yaw == 30 && x.track.keys[0].ease == Ease::EaseIn, "with everything in it");
+    }
+
+    // Several clips, with a section of the first used twice.
+    {
+        const QString second = dir.filePath("new/second.mp4"), third = dir.filePath("new/third.mp4");
+        for (const QString& name : {second, third}) {
+            QFile f(name);
+            check(f.open(QIODevice::WriteOnly), "temporary file");
+        }
+        ProjectState many;
+        many.media = {untouched, untouched, untouched};
+        many.media[0].clip = s.clip = tracked.clip = dir.filePath("new/clip.osv");
+        many.media[1].clip = second;
+        many.media[1].trimStart = 3;
+        many.media[2].clip = third;
+        many.sections = {tracked, many.media[1], s};
+        const QString several = dir.filePath("new/several.360project");
+        check(saveProject(several, many, error), "saves several clips");
+        back = loadProject(several, error);
+        check(back && *back == many, "several clips come back the same");
+        check(missingClip(many).isEmpty(), "nothing is missing");
+        // Two of them moved to another folder: showing where one is finds the other.
+        check(QDir(dir.path()).mkdir("moved") && QFile::rename(second, dir.filePath("moved/second.mp4")) &&
+                  QFile::rename(third, dir.filePath("moved/third.mp4")), "move");
+        back = loadProject(several, error);
+        check(back && missingClip(*back) == second, "knows which clip is missing");
+        if (back) {
+            moveClip(*back, second, dir.filePath("moved/second.mp4"));
+            check(missingClip(*back).isEmpty() && back->sections[1].clip == dir.filePath("moved/second.mp4") &&
+                      back->media[2].clip == dir.filePath("moved/third.mp4"), "finds clips that moved together");
+        }
+    }
 
     const auto refuses = [&](const QByteArray& text, const char* what) {
         QFile f(dir.filePath("bad.360project"));
@@ -244,7 +294,7 @@ static void testFile() {
     };
     refuses("{ \"app\": \"360Ed", "refuses a damaged file");
     refuses("{\"app\":\"360Editor\",\"format\":99,\"clip\":{}}", "refuses a newer format");
-    check(!saveProject(dir.filePath("nowhere/x.360project"), s, error), "reports a failed save");
+    check(!saveProject(dir.filePath("nowhere/x.360project"), alone(s), error), "reports a failed save");
 }
 
 // Checks a ready-made view against the scene in tools/make_test_osv.py, worked out independently.
@@ -364,10 +414,10 @@ static void testEditing(const QString& clip) {
         player.seek(1.2);
         check(settle(player, 1.2), "seek");
         check(view->pose() == project.camera()(player.position()) && view->yaw() > framed.yaw, "the framing follows");
-        const double under = project.state().track.at(player.position()).yaw;
+        const double under = project.here().track.at(player.position()).yaw;
         view->setFov(50);
         check(project.keyCount() == steps + 1 && project.currentKey() >= 0, "zooming makes a keyframe");
-        near(project.state().track.keys[size_t(project.currentKey())].pose.yaw, under, 1e-6, "which keeps its own direction");
+        near(project.here().track.keys[size_t(project.currentKey())].pose.yaw, under, 1e-6, "which keeps its own direction");
         near(view->fov(), 50, 1e-9, "and zooms");
         check(view->pose() == project.camera()(project.keyTimes()[project.currentKey()].toDouble()), "still following");
         project.applyPreset(int(ViewPreset::TinyPlanet));
@@ -427,14 +477,14 @@ static void testEditing(const QString& clip) {
     check(project.shape() == "9:16", "shape");
     project.setSetting("filter", true);
     player.setLevel(false);
-    check(!project.state().stabilize.level, "stabilisation belongs to the project");
+    check(!project.here().stabilize.level, "stabilisation belongs to the project");
     project.undo();
-    check(player.level() && project.state().stabilize.level, "undo stabilisation");
+    check(player.level() && project.here().stabilize.level, "undo stabilisation");
     project.redo();
     check(!player.level(), "redo stabilisation");
     player.setLensSwapped(true);
     check(QTest::qWaitFor([&] { return !player.loading(); }, 10000), "swaps");
-    check(project.state().lensSwapped, "lens order belongs to the project");
+    check(project.here().lensSwapped, "lens order belongs to the project");
 
     QTemporaryDir dir;
     const QString file = dir.filePath("edit");
@@ -454,11 +504,11 @@ static void testEditing(const QString& clip) {
 
     // The footage has gone.
     ProjectState lost = saved;
-    lost.clip = "/nowhere/clip.osv";
+    lost.media[0].clip = lost.sections[0].clip = "/nowhere/clip.osv";
     QString error;
     check(saveProject(dir.filePath("lost.360project"), lost, error), "save");
     project.open(QUrl::fromLocalFile(dir.filePath("lost.360project")));
-    check(missing == lost.clip && project.state() == saved, "asks for a missing clip and leaves the project alone");
+    check(missing == lost.sections[0].clip && project.state() == saved, "asks for a missing clip and leaves the project alone");
     project.locateClip(QUrl::fromLocalFile(clip));
     check(QTest::qWaitFor([&] { return player.loaded() && !player.loading(); }, 10000), "opens the found clip");
     check(project.keyCount() == 2 && project.dirty() && project.save() && !project.dirty(), "keeps the edit");

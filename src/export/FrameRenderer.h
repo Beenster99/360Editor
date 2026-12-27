@@ -28,6 +28,8 @@ public:
               const JoinSettings& join, QByteArray& pixels, std::string& error);
     // For every picture from here on. Null for the clip's own colours.
     void setLook(std::shared_ptr<const Cube> cube);
+    // Must be called before the first picture of another clip.
+    void changeClip();
     // How many pictures were drawn without leaving the graphics card.
     int64_t directPictures() const;
 

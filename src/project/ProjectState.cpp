@@ -13,8 +13,9 @@
 namespace e360 {
 namespace {
 
-// 2 added the followed subject. Projects without one are still written as 1, which older versions open.
-constexpr int kFormat = 2;
+// 2 added the followed subject, 3 several clips. A project is written as the lowest that holds it, so that older
+// versions can open what they understand.
+constexpr int kFormat = 3;
 constexpr const char* kEaseNames[kEaseCount] = {"smooth", "linear", "easeIn", "easeOut", "hold"};
 
 QString tr(const char* text) { return QCoreApplication::translate("Project", text); }
@@ -62,6 +63,71 @@ std::optional<Follow> readFollow(const QJsonObject& o) {
     return f;
 }
 
+QJsonObject writeSection(const Section& s, const QDir& folder) {
+    QJsonArray keys;
+    for (const Keyframe& k : s.track.keys) {
+        QJsonObject o = writePose(k.pose);
+        o["time"] = k.time;
+        o["ease"] = kEaseNames[int(k.ease)];
+        keys.append(o);
+    }
+    QJsonObject trim{{"start", s.trimStart}};
+    if (s.trimEnd >= 0) trim["end"] = s.trimEnd;
+    QJsonObject o{
+        {"clip", QJsonObject{{"path", s.clip}, {"relative", folder.relativeFilePath(s.clip)}}},
+        {"lensSwapped", s.lensSwapped},
+        {"trim", trim},
+        {"camera", QJsonObject{{"still", writePose(s.track.still)}, {"keyframes", keys}}},
+        {"stabilise", QJsonObject{{"steady", s.stabilize.steady}, {"level", s.stabilize.level},
+                                  {"lockDirection", s.stabilize.lockDirection}, {"smoothness", s.stabilize.smoothness}}},
+        {"settings", QJsonObject::fromVariantMap(s.settings)}};
+    if (s.follow) o["follow"] = writeFollow(*s.follow);
+    return o;
+}
+
+Section readSection(const QJsonObject& o, const QDir& folder) {
+    Section s;
+    const QJsonObject clip = o["clip"].toObject();
+    s.clip = clip["path"].toString();
+    if (!QFileInfo::exists(s.clip)) {
+        const QString relative = clip["relative"].toString();
+        for (const QString& c : {relative, QFileInfo(relative).fileName()})
+            if (!c.isEmpty() && QFileInfo(folder, c).isFile()) {
+                s.clip = QDir::cleanPath(folder.absoluteFilePath(c));
+                break;
+            }
+    }
+    s.lensSwapped = o["lensSwapped"].toBool();
+    s.trimStart = std::max(0.0, o["trim"]["start"].toDouble());
+    s.trimEnd = o["trim"]["end"].toDouble(-1);
+    if (s.trimEnd <= s.trimStart) s.trimEnd = -1;
+    const QJsonObject camera = o["camera"].toObject();
+    s.track.still = readPose(camera["still"].toObject());
+    for (const auto& v : camera["keyframes"].toArray()) {
+        const QJsonObject k = v.toObject();
+        if (!k["time"].isDouble() || k["time"].toDouble() < 0) continue;
+        Keyframe key{k["time"].toDouble(), readPose(k), Ease::Smooth};
+        for (int e = 0; e < kEaseCount; ++e)
+            if (k["ease"].toString() == QLatin1String(kEaseNames[e])) key.ease = Ease(e);
+        s.track.insert(key);
+    }
+    if (o["follow"].isObject()) s.follow = readFollow(o["follow"].toObject());
+    const QJsonObject st = o["stabilise"].toObject();
+    s.stabilize.steady = st["steady"].toBool(s.stabilize.steady);
+    s.stabilize.level = st["level"].toBool(s.stabilize.level);
+    s.stabilize.lockDirection = st["lockDirection"].toBool(s.stabilize.lockDirection);
+    s.stabilize.smoothness = std::clamp(st["smoothness"].toDouble(s.stabilize.smoothness), 0.0, 1.0);
+    s.settings = o["settings"].toObject().toVariantMap();
+    return s;
+}
+
+// A clip nobody has set anything on.
+Section untouched(const QString& clip) {
+    Section s;
+    s.clip = clip;
+    return s;
+}
+
 }  // namespace
 
 double shapeAspect(const QString& shape) {
@@ -72,30 +138,27 @@ double shapeAspect(const QString& shape) {
 }
 
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
-    QJsonArray keys;
-    for (const Keyframe& k : s.track.keys) {
-        QJsonObject o = writePose(k.pose);
-        o["time"] = k.time;
-        o["ease"] = kEaseNames[int(k.ease)];
-        keys.append(o);
+    const QDir folder = QFileInfo(file).absoluteDir();
+    const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip);
+    QJsonObject root;
+    int format = kFormat;
+    if (single) {
+        root = writeSection(s.sections[0], folder);
+        format = s.sections[0].follow ? 2 : 1;
+    } else {
+        QJsonArray media, sections;
+        for (const Section& m : s.media) media.append(writeSection(m, folder));
+        for (const Section& x : s.sections) sections.append(writeSection(x, folder));
+        root["media"] = media;
+        root["sections"] = sections;
+        root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
     }
-    QJsonObject trim{{"start", s.trimStart}};
-    if (s.trimEnd >= 0) trim["end"] = s.trimEnd;
-    QJsonObject root{
-        {"app", "360Editor"},
-        {"format", s.follow ? kFormat : 1},
-        {"clip", QJsonObject{{"path", s.clip}, {"relative", QFileInfo(file).absoluteDir().relativeFilePath(s.clip)}}},
-        {"lensSwapped", s.lensSwapped},
-        {"trim", trim},
-        {"shape", s.shape},
-        {"camera", QJsonObject{{"still", writePose(s.track.still)}, {"keyframes", keys}}},
-        {"stabilise", QJsonObject{{"steady", s.stabilize.steady}, {"level", s.stabilize.level},
-                                  {"lockDirection", s.stabilize.lockDirection}, {"smoothness", s.stabilize.smoothness}}},
-        {"settings", QJsonObject::fromVariantMap(s.settings)}};
-    if (s.follow) root["follow"] = writeFollow(*s.follow);
+    root["app"] = "360Editor";
+    root["format"] = format;
+    root["shape"] = s.shape;
     // Written to one side and then swapped in, so a failed save never damages the last good one.
     QSaveFile out(file);
-    const QByteArray json = QJsonDocument(root).toJson(s.follow ? QJsonDocument::Compact : QJsonDocument::Indented);
+    const QByteArray json = QJsonDocument(root).toJson(format > 1 ? QJsonDocument::Compact : QJsonDocument::Indented);
     if (out.open(QIODevice::WriteOnly) && out.write(json) == json.size() && out.commit()) return true;
     error = tr("The project could not be saved: %1").arg(out.errorString());
     return false;
@@ -108,49 +171,60 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
         return {};
     }
     const QJsonObject root = QJsonDocument::fromJson(in.readAll()).object();
+    const QString damaged = tr("This file is damaged, or is not a 360Editor project.");
     if (root["app"].toString() != "360Editor" || !root["clip"].isObject()) {
-        error = tr("This file is damaged, or is not a 360Editor project.");
+        error = damaged;
         return {};
     }
-    if (root["format"].toInt() > kFormat) {
+    const int format = root["format"].toInt();
+    if (format > kFormat) {
         error = tr("This project was saved by a newer version of 360Editor. Open it with that version.");
         return {};
     }
+    const QDir folder = QFileInfo(file).absoluteDir();
     ProjectState s;
-    const QJsonObject clip = root["clip"].toObject();
-    s.clip = clip["path"].toString();
-    if (!QFileInfo::exists(s.clip)) {
-        const QDir dir = QFileInfo(file).absoluteDir();
-        const QString relative = clip["relative"].toString();
-        for (const QString& c : {relative, QFileInfo(relative).fileName()})
-            if (!c.isEmpty() && QFileInfo(dir, c).isFile()) {
-                s.clip = QDir::cleanPath(dir.absoluteFilePath(c));
-                break;
-            }
-    }
-    s.lensSwapped = root["lensSwapped"].toBool();
-    s.trimStart = std::max(0.0, root["trim"]["start"].toDouble());
-    s.trimEnd = root["trim"]["end"].toDouble(-1);
-    if (s.trimEnd <= s.trimStart) s.trimEnd = -1;
     if (const QString shape = root["shape"].toString(); shapeAspect(shape) > 0) s.shape = shape;
-    const QJsonObject camera = root["camera"].toObject();
-    s.track.still = readPose(camera["still"].toObject());
-    for (const auto& v : camera["keyframes"].toArray()) {
-        const QJsonObject o = v.toObject();
-        if (!o["time"].isDouble() || o["time"].toDouble() < 0) continue;
-        Keyframe k{o["time"].toDouble(), readPose(o), Ease::Smooth};
-        for (int e = 0; e < kEaseCount; ++e)
-            if (o["ease"].toString() == QLatin1String(kEaseNames[e])) k.ease = Ease(e);
-        s.track.insert(k);
+    if (format < 3) {
+        s.sections.push_back(readSection(root, folder));
+        s.media.push_back(untouched(s.sections[0].clip));
+        return s;
     }
-    if (root["follow"].isObject()) s.follow = readFollow(root["follow"].toObject());
-    const QJsonObject st = root["stabilise"].toObject();
-    s.stabilize.steady = st["steady"].toBool(s.stabilize.steady);
-    s.stabilize.level = st["level"].toBool(s.stabilize.level);
-    s.stabilize.lockDirection = st["lockDirection"].toBool(s.stabilize.lockDirection);
-    s.stabilize.smoothness = std::clamp(st["smoothness"].toDouble(s.stabilize.smoothness), 0.0, 1.0);
-    s.settings = root["settings"].toObject().toVariantMap();
+    const auto has = [&](const QString& clip) {
+        return std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; });
+    };
+    for (const auto& v : root["media"].toArray())
+        if (Section m = readSection(v.toObject(), folder); !m.clip.isEmpty() && !has(m.clip)) s.media.push_back(std::move(m));
+    for (const auto& v : root["sections"].toArray()) {
+        Section x = readSection(v.toObject(), folder);
+        if (x.clip.isEmpty()) continue;
+        if (!has(x.clip)) s.media.push_back(untouched(x.clip));
+        s.sections.push_back(std::move(x));
+    }
+    if (s.media.empty()) {
+        error = damaged;
+        return {};
+    }
     return s;
+}
+
+QString missingClip(const ProjectState& s) {
+    for (const Section& m : s.media)
+        if (!QFileInfo::exists(m.clip)) return m.clip;
+    return {};
+}
+
+void moveClip(ProjectState& s, const QString& from, const QString& to) {
+    const QDir folder = QFileInfo(to).absoluteDir();
+    for (auto* list : {&s.media, &s.sections})
+        for (Section& x : *list) {
+            if (x.clip == from) x.clip = to;
+            else if (!QFileInfo::exists(x.clip))
+                if (const QFileInfo beside(folder, QFileInfo(x.clip).fileName()); beside.isFile()) x.clip = beside.absoluteFilePath();
+        }
+    // Two entries may have turned out to be the same file.
+    for (size_t i = 0; i < s.media.size(); ++i)
+        for (size_t j = s.media.size(); --j > i;)
+            if (s.media[j].clip == s.media[i].clip) s.media.erase(s.media.begin() + ptrdiff_t(j));
 }
 
 }  // namespace e360

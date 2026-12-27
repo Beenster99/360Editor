@@ -43,7 +43,7 @@ struct FrameRenderer::Impl {
     std::shared_ptr<const Cube> wantedLook;
     bool panorama = false;
     std::shared_ptr<const Picture> loaded[2];  // held, so that a new picture can't turn up at the same address
-    bool prepared = false;
+    bool prepared = false, sameClip = false;
     int64_t direct = 0;
 
     bool makeTarget(Pass& p, QRhiTexture::Format format, QSize s, quint32 uniformSize) {
@@ -116,7 +116,7 @@ struct FrameRenderer::Impl {
     }
 
     bool load(QRhiResourceUpdateBatch* batch, const ClipInfo& info, const FrameSet& frames, bool& replaced) {
-        replaced = !prepared;
+        replaced = !std::exchange(sameClip, true);
         for (int p = 0; p < 2; ++p) {
             if (!frames.picture[p] || loaded[p] == frames.picture[p]) continue;
             const auto route = source[p]->load(*frames.picture[p], batch, replaced);
@@ -143,6 +143,11 @@ struct FrameRenderer::Impl {
 FrameRenderer::FrameRenderer() : d(std::make_unique<Impl>()) {}
 FrameRenderer::~FrameRenderer() = default;
 void FrameRenderer::setLook(std::shared_ptr<const Cube> cube) { d->wantedLook = std::move(cube); }
+void FrameRenderer::changeClip() {
+    d->sameClip = false;
+    d->join->forget();
+    for (auto& p : d->loaded) p.reset();
+}
 int64_t FrameRenderer::directPictures() const { return d->direct; }
 
 std::unique_ptr<FrameRenderer> FrameRenderer::create(int width, int height, PixelLayout layout,

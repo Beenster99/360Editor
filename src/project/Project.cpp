@@ -5,6 +5,7 @@
 #include <QStandardPaths>
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 namespace e360 {
 
@@ -20,6 +21,8 @@ Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(pl
     connect(player, &Player::viewChanged, this, watchView);
     connect(player, &Player::positionChanged, this, &Project::onPosition);
     connect(player, &Player::clipChanged, this, &Project::onClip);
+    connect(player, &Player::crossed, this, &Project::onCrossed);
+    connect(&m_library, &Library::changed, this, &Project::stateChanged);
     connect(player, &Player::stabilizeChanged, this, [this] {
         takePlayerSettings();
         if (following()) showCamera();  // the motion data has arrived, or the view it is relative to has changed
@@ -29,37 +32,57 @@ Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(pl
 
 CameraFunction Project::camera() const {
     if (auto follow = followCamera()) return [follow](double seconds) { return follow->at(seconds); };
-    return [track = m_state.track](double seconds) { return track.at(seconds); };
+    return [track = here().track](double seconds) { return track.at(seconds); };
 }
 
-template <class F> bool Project::edit(const QString& name, F&& change) {
-    if (!ready()) return false;
-    ProjectState before = m_state;
+template <class F> bool Project::editAll(const QString& name, F&& change) {
+    Step before{m_state, m_place};
     change(m_state);
-    if (m_state == before) return false;
+    if (m_state == before.state) {
+        m_place = before.place;
+        return false;
+    }
     const bool same = !name.isEmpty() && name == m_lastEdit && m_sinceEdit.elapsed() < kSameEditMs;
     if (!same || m_undo.empty()) m_undo.push_back(std::move(before));
     if (m_undo.size() > kUndoSteps) m_undo.erase(m_undo.begin());
     m_redo.clear();
     m_lastEdit = name;
     m_sinceEdit.start();
+    setCourse();
     stateChanged();
     return true;
 }
 
+template <class F> bool Project::edit(const QString& name, F&& change) {
+    return ready() && editAll(name, [&](ProjectState& s) { change(at(s)); });
+}
+
 void Project::stateChanged() {
+    keepFacts();
     ++m_settingsVersion;
     emit changed();
     emit placeChanged();
 }
 
-void Project::restore(std::vector<ProjectState>& from, std::vector<ProjectState>& to) {
-    if (from.empty() || !ready()) return;
-    to.push_back(std::move(m_state));
-    m_state = std::move(from.back());
+void Project::restore(std::vector<Step>& from, std::vector<Step>& to) {
+    if (from.empty() || m_player->loading()) return;
+    const Place was = m_place;
+    to.push_back({std::move(m_state), m_place});
+    m_state = std::move(from.back().state);
+    m_place = from.back().place;
     from.pop_back();
     m_lastEdit.clear();
-    givePlayerSettings();
+    const Section& s = here();
+    const double now = m_player->position();
+    const bool shown = m_player->title() == QFileInfo(s.clip).fileName() && m_player->loaded() && m_player->lensSwapped() == s.lensSwapped;
+    if (was == m_place && shown && (m_place.media || (now > s.trimStart - 0.5 * frame() && now < endOf(s) - 0.5 * frame()))) {
+        // The change happened right here, so there is nowhere to go.
+        const QScopedValueRollback guard(m_applying, true);
+        m_player->setStabilizeSettings(s.stabilize);
+        setCourse();
+    } else {
+        arrive(shown && now >= s.trimStart && now < endOf(s) ? now : s.trimStart);
+    }
     showCamera();
     stateChanged();
 }
@@ -71,7 +94,8 @@ bool Project::dirty() const {
     if (hasFile()) return m_state != m_saved;
     // Looking around a clip that was never made into a project is not work worth asking about.
     ProjectState s = m_state;
-    s.track.still = m_saved.track.still;
+    for (const auto& [mine, saved] : {std::pair{&s.media, &m_saved.media}, {&s.sections, &m_saved.sections}})
+        for (size_t i = 0; i < std::min(mine->size(), saved->size()); ++i) (*mine)[i].track.still = (*saved)[i].track.still;
     return s != m_saved;
 }
 
@@ -79,25 +103,42 @@ QString Project::name() const { return QFileInfo(m_file).completeBaseName(); }
 
 // ---- Opening and saving
 
-void Project::open(const QUrl& url) {
-    const QString file = url.toLocalFile();
-    if (QFileInfo(file).suffix().compare("360project", Qt::CaseInsensitive) != 0) {
+static bool isProject(const QString& file) { return QFileInfo(file).suffix().compare("360project", Qt::CaseInsensitive) == 0; }
+
+static std::vector<QString> clipsIn(const QList<QUrl>& files) {
+    std::vector<QString> out;
+    for (const QUrl& f : files)
+        if (const QString file = f.toLocalFile(); !file.isEmpty() && !isProject(file) && std::find(out.begin(), out.end(), file) == out.end())
+            out.push_back(file);
+    return out;
+}
+
+void Project::openAll(const QList<QUrl>& files) {
+    const auto project = std::find_if(files.begin(), files.end(), [](const QUrl& f) { return isProject(f.toLocalFile()); });
+    if (project == files.end()) {
         ProjectState fresh;
-        fresh.clip = file;
-        fresh.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
-        start(std::move(fresh), {});
+        for (const QString& clip : clipsIn(files)) {
+            Section s;
+            s.clip = clip;
+            fresh.media.push_back(s);
+            s.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
+            if (files.size() == 1) fresh.sections.push_back(s);
+        }
+        if (!fresh.media.empty()) start(std::move(fresh), {});
         return;
     }
+    const QString file = project->toLocalFile();
     QString error;
     auto loaded = loadProject(file, error);
     if (!loaded) {
         emit failed(error);
         return;
     }
-    if (!QFileInfo::exists(loaded->clip)) {
+    if (m_missingClip = missingClip(*loaded); !m_missingClip.isEmpty()) {
         m_missing = std::move(loaded);
+        m_missingAsSaved = *m_missing;
         m_missingFile = file;
-        emit clipMissing(m_missing->clip);
+        emit clipMissing(m_missingClip);
         return;
     }
     start(std::move(*loaded), file);
@@ -105,28 +146,34 @@ void Project::open(const QUrl& url) {
 
 void Project::locateClip(const QUrl& file) {
     if (!m_missing) return;
-    ProjectState s = std::move(*m_missing);
-    const ProjectState asSaved = s;
-    s.clip = file.toLocalFile();
-    start(std::move(s), m_missingFile);
+    moveClip(*m_missing, m_missingClip, file.toLocalFile());
+    if (m_missingClip = missingClip(*m_missing); !m_missingClip.isEmpty()) {
+        emit clipMissing(m_missingClip);
+        return;
+    }
+    const ProjectState asSaved = std::move(m_missingAsSaved);
+    start(std::move(*m_missing), m_missingFile);
     m_saved = asSaved;  // the new place still has to be saved
     stateChanged();
 }
 
 void Project::start(ProjectState state, const QString& file) {
-    m_missing.reset();
     m_state = std::move(state);
+    m_missing.reset();
     m_saved = m_state;
+    m_place = {m_state.sections.empty(), 0};
+    m_back = 0;
     m_file = file;
     m_undo.clear();
     m_redo.clear();
     m_lastEdit.clear();
-    m_goToStart = m_state.trimStart > 0;
     {
         const QScopedValueRollback guard(m_applying, true);
-        m_player->open(QUrl::fromLocalFile(m_state.clip));
+        const Section& s = here();
+        m_player->open(QUrl::fromLocalFile(s.clip), s.lensSwapped, s.trimStart);
+        m_player->setStabilizeSettings(s.stabilize);
+        setCourse();
     }
-    givePlayerSettings();
     stateChanged();
 }
 
@@ -149,22 +196,288 @@ bool Project::saveAs(const QUrl& url) {
 QUrl Project::suggestedFile() const {
     if (hasFile()) return QUrl::fromLocalFile(m_file);
     return QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + '/' +
-                               QFileInfo(m_state.clip).completeBaseName() + ".360project");
+                               QFileInfo(m_state.sections.empty() ? here().clip : m_state.sections[0].clip).completeBaseName() + ".360project");
+}
+
+// ---- The timeline
+
+const Section& Project::at(const ProjectState& s) const {
+    static const Section none;
+    const auto& list = m_place.media || s.sections.empty() ? s.media : s.sections;
+    return list.empty() ? none : list[size_t(std::clamp(m_place.index, 0, int(list.size()) - 1))];
+}
+
+double Project::clipLength(const Section& s) const {
+    if (const ClipFacts& f = m_library.facts(s.clip); f.known) return f.duration;
+    return &s == &here() && ready() ? m_player->duration() : 0;
+}
+
+double Project::endOf(const Section& s) const {
+    const double end = clipLength(s);
+    return s.trimEnd < 0 ? end : end > 0 ? std::min(s.trimEnd, end) : s.trimEnd;
+}
+
+double Project::startOf(int section) const {
+    double t = 0;
+    for (int i = 0; i < section && i < sectionCount(); ++i) t += lengthOf(m_state.sections[size_t(i)]);
+    return t;
+}
+
+double Project::lastFrameOf(const Section& s) const {
+    const ClipFacts& f = m_library.facts(s.clip);
+    return std::max(s.trimStart, endOf(s) - (f.fps > 0 ? 1 / f.fps : frame()));
+}
+
+double Project::now() const {
+    if (previewing() || m_state.sections.empty()) return m_player->position();
+    return startOf(m_place.index) + std::clamp(m_player->position() - here().trimStart, 0.0, lengthOf(here()));
+}
+
+double Project::length() const { return previewing() || m_state.sections.empty() ? m_player->duration() : timelineLength(); }
+
+// Finds out about clips as they are added, and reads the motion of those on the timeline before it is needed.
+void Project::keepFacts() {
+    QStringList clips;
+    for (const Section& m : m_state.media) clips << m.clip;
+    m_library.keep(clips);
+    const QScopedValueRollback guard(m_applying, true);
+    for (const Section& s : m_state.sections)
+        if (const auto camera = m_library.facts(s.clip).camera)
+            m_player->readMotion(std::filesystem::path(s.clip.toStdU16String()), *camera);
+}
+
+// Tells the player where to stop and what comes next.
+void Project::setCourse() {
+    std::optional<Player::Part> next;
+    if (const int i = sectionIndex() + 1; i > 0 && i < sectionCount()) {
+        const Section& s = m_state.sections[size_t(i)];
+        next = Player::Part{s.clip, s.lensSwapped, s.trimStart, s.trimEnd};
+    }
+    m_player->setCourse(here().trimEnd, next);
+}
+
+void Project::goThere(Place place, double clipTime, bool scrubbing) {
+    if (place == m_place) return m_player->seek(clipTime, scrubbing);
+    m_place = place;
+    m_lastEdit.clear();
+    arrive(clipTime, scrubbing);
+    stateChanged();
+}
+
+// Brings the player to m_place, whatever it was doing.
+void Project::arrive(double clipTime, bool scrubbing) {
+    const bool playing = m_player->playing();
+    m_player->pause();
+    const Section s = here();
+    {
+        const QScopedValueRollback guard(m_applying, true);
+        setCourse();
+        m_player->show(s.clip, s.lensSwapped, clipTime, scrubbing);
+        m_player->setStabilizeSettings(s.stabilize);
+        setCourse();  // another clip has no course yet
+    }
+    if (playing) m_player->play();
+}
+
+void Project::goToTimeline(double seconds, bool scrubbing) {
+    if (m_state.sections.empty()) return;
+    int i = 0;
+    double start = 0;
+    for (; i + 1 < sectionCount(); ++i) {
+        const double next = start + lengthOf(m_state.sections[size_t(i)]);
+        if (seconds < next - 1e-6) break;
+        start = next;
+    }
+    const Section& s = m_state.sections[size_t(i)];
+    goThere({false, i}, std::clamp(s.trimStart + seconds - start, s.trimStart, lastFrameOf(s)), scrubbing);
+}
+
+void Project::goTo(double seconds, bool scrubbing) {
+    if (previewing()) m_player->seek(seconds, scrubbing);
+    else goToTimeline(seconds, scrubbing);
+}
+
+void Project::step(int frames) {
+    m_player->pause();
+    double to = now() + frames * frame();
+    // The times of frames are rounded, so one that lands just short of the next section means that section.
+    if (!previewing())
+        if (const double next = startOf(m_place.index + 1); std::abs(to - next) < 0.3 * frame()) to = next;
+    goTo(std::max(0.0, to));
+}
+
+QVariantList Project::media() const {
+    QVariantList out;
+    for (int i = 0; i < mediaCount(); ++i) {
+        const Section& m = m_state.media[size_t(i)];
+        const ClipFacts& f = m_library.facts(m.clip);
+        const bool used = std::any_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) { return s.clip == m.clip; });
+        out << QVariantMap{{"clip", m.clip}, {"name", QFileInfo(m.clip).fileName()}, {"picture", f.picture}, {"length", f.duration},
+                           {"fps", f.fps}, {"is360", f.is360}, {"high", f.height}, {"used", used}, {"problem", f.error},
+                           {"current", previewing() && m_place.index == i}};
+    }
+    return out;
+}
+
+QVariantList Project::sections() const {
+    QVariantList out;
+    double start = 0;
+    for (const Section& s : m_state.sections) {
+        const ClipFacts& f = m_library.facts(s.clip);
+        QVariantList keys;
+        for (const Keyframe& k : s.track.keys) keys << k.time;
+        const double end = start + lengthOf(s);
+        out << QVariantMap{{"name", QFileInfo(s.clip).fileName()}, {"picture", f.picture}, {"start", start}, {"end", end},
+                           {"shift", start - s.trimStart}, {"keys", keys}, {"from", s.trimStart}, {"to", endOf(s)},
+                           {"following", s.follow.has_value()},
+                           {"followStart", s.follow ? s.follow->path->points.front().time : 0.0},
+                           {"followEnd", s.follow ? s.follow->path->end : 0.0}, {"problem", f.error}};
+        start = end;
+    }
+    return out;
+}
+
+void Project::importClips(const QList<QUrl>& files) {
+    const auto clips = clipsIn(files);
+    if (clips.empty()) return;
+    // Nothing worth keeping yet: an empty window, or one clip that couldn't be opened.
+    if (m_state.media.empty() || (mediaCount() == 1 && !m_player->loaded() && !m_player->loading())) return openAll(files);
+    editAll({}, [&](ProjectState& s) {
+        for (const QString& clip : clips) {
+            if (std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; })) continue;
+            Section m;
+            m.clip = clip;
+            s.media.push_back(std::move(m));
+        }
+    });
+}
+
+void Project::lookAt(int i) {
+    if (i < 0 || i >= mediaCount() || !m_library.facts(m_state.media[size_t(i)].clip).error.isEmpty()) return;
+    if (!previewing()) m_back = now();
+    m_player->pause();
+    goThere({true, i}, m_state.media[size_t(i)].trimStart);
+}
+
+void Project::backToTimeline(int section) {
+    if (m_state.sections.empty()) return;
+    m_player->pause();
+    goToTimeline(section < 0 ? m_back : startOf(std::min(section, sectionCount() - 1)), false);
+}
+
+void Project::addToTimeline(int i) {
+    if (i < 0 || i >= mediaCount() || !m_library.facts(m_state.media[size_t(i)].clip).usable()) return;
+    editAll({}, [&](ProjectState& s) { s.sections.push_back(s.media[size_t(i)]); });
+}
+
+void Project::removeMedia(int i) {
+    if (i < 0 || i >= mediaCount() || mediaCount() == 1) return;
+    const QString clip = m_state.media[size_t(i)].clip;
+    if (std::any_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) { return s.clip == clip; })) return;
+    const bool leaving = previewing() && m_place.index == i;
+    if (leaving) m_player->pause();
+    const bool done = editAll({}, [&](ProjectState& s) {
+        s.media.erase(s.media.begin() + i);
+        if (!m_place.media) return;
+        if (leaving && !s.sections.empty()) m_place = {false, 0};
+        else if (m_place.index > i || m_place.index == int(s.media.size())) --m_place.index;
+    });
+    if (done && leaving) arrive(here().trimStart);
+}
+
+void Project::moveSection(int from, int to) {
+    if (from < 0 || from >= sectionCount() || to < 0 || to >= sectionCount() || from == to) return;
+    m_player->pause();
+    editAll({}, [&](ProjectState& s) {
+        const auto first = s.sections.begin();
+        if (from < to) std::rotate(first + from, first + from + 1, first + to + 1);
+        else std::rotate(first + to, first + from, first + from + 1);
+        if (m_place.media) return;
+        // The playhead stays with its picture.
+        int& i = m_place.index;
+        if (i == from) i = to;
+        else if (from < i && i <= to) --i;
+        else if (to <= i && i < from) ++i;
+    });
+}
+
+void Project::removeSection(int i) {
+    if (i < 0 || i >= sectionCount()) return;
+    const bool leaving = sectionIndex() == i;
+    if (leaving) m_player->pause();
+    const QString clip = m_state.sections[size_t(i)].clip;
+    const bool done = editAll({}, [&](ProjectState& s) {
+        s.sections.erase(s.sections.begin() + i);
+        if (m_place.media) return;
+        if (s.sections.empty()) {
+            const auto m = std::find_if(s.media.begin(), s.media.end(), [&](const Section& x) { return x.clip == clip; });
+            m_place = {true, m == s.media.end() ? 0 : int(m - s.media.begin())};
+        } else if (m_place.index > i || m_place.index == int(s.sections.size())) {
+            --m_place.index;
+        }
+    });
+    if (done && leaving) arrive(here().trimStart);
+}
+
+bool Project::canSplit() const {
+    if (previewing() || m_state.sections.empty() || !ready()) return false;
+    const double at = m_player->position();
+    return at > here().trimStart + 0.5 * frame() && at < endOf(here()) - 0.5 * frame();
+}
+
+void Project::split() {
+    if (!canSplit()) return;
+    m_player->pause();
+    const double at = m_player->position();
+    editAll({}, [&](ProjectState& s) {
+        const auto i = size_t(m_place.index);
+        // Both halves keep every keyframe, so the camera moves just as before.
+        const Section whole = s.sections[i];
+        s.sections[i].trimEnd = at;
+        s.sections.insert(s.sections.begin() + ptrdiff_t(i) + 1, whole)->trimStart = at;
+        ++m_place.index;
+    });
+}
+
+bool Project::timelineReady() const {
+    return !m_state.sections.empty() && std::all_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) {
+        const ClipFacts& f = m_library.facts(s.clip);
+        return f.usable() && (!f.camera || m_player->motionRead(std::filesystem::path(s.clip.toStdU16String())));
+    });
+}
+
+std::vector<SectionJob> Project::jobs() const {
+    std::vector<SectionJob> out;
+    for (const Section& s : m_state.sections) {
+        SectionJob j{s, {}, m_player->stabilizerFor(std::filesystem::path(s.clip.toStdU16String())), m_library.facts(s.clip).filmedInLog};
+        j.section.trimEnd = endOf(s);
+        if (s.follow) {
+            const auto trail = makeTrail(*s.follow->path, j.stabilizer.get(), s.stabilize);
+            const auto follow = std::make_shared<FollowCamera>(s.track, *s.follow, trail, s.follow->path->end);
+            j.camera = [follow](double seconds) { return follow->at(seconds); };
+        } else {
+            j.camera = [track = s.track](double seconds) { return track.at(seconds); };
+        }
+        out.push_back(std::move(j));
+    }
+    return out;
+}
+
+double Project::mainFps() const {
+    std::map<double, double> seconds;
+    for (const Section& s : m_state.sections)
+        if (const double fps = m_library.facts(s.clip).fps; fps > 0) seconds[fps] += lengthOf(s);
+    const auto most = std::max_element(seconds.begin(), seconds.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+    return most == seconds.end() ? m_player->fps() : most->first;
 }
 
 // ---- Following the player and the view
-
-void Project::givePlayerSettings() {
-    const QScopedValueRollback guard(m_applying, true);
-    m_player->setLensSwapped(m_state.lensSwapped);
-    m_player->setStabilizeSettings(m_state.stabilize);
-}
 
 void Project::takePlayerSettings() {
     if (m_applying || !ready()) return;
     // A drag of the slider is one undo; each tick box is its own.
     const auto now = m_player->stabilizeSettings();
-    edit(now.smoothness != m_state.stabilize.smoothness ? "smoothness" : "", [&](ProjectState& s) {
+    edit(now.smoothness != here().stabilize.smoothness ? "smoothness" : "", [&](Section& s) {
         // Swapping the lenses turns the scene half round, and the subject with it.
         if (s.follow && s.lensSwapped != m_player->lensSwapped()) {
             auto path = std::make_shared<SubjectPath>(*s.follow->path);
@@ -178,11 +491,18 @@ void Project::takePlayerSettings() {
 
 void Project::onClip() {
     takePlayerSettings();
-    if (ready()) {
-        showCamera();
-        // Queued, because the player goes to the start of the clip itself once we return.
-        if (std::exchange(m_goToStart, false))
-            QMetaObject::invokeMethod(this, [this] { if (ready()) m_player->seek(m_state.trimStart); }, Qt::QueuedConnection);
+    if (ready()) showCamera();
+    stateChanged();
+}
+
+// Playing has run on into the next section.
+void Project::onCrossed() {
+    ++m_place.index;
+    m_lastEdit.clear();
+    {
+        const QScopedValueRollback guard(m_applying, true);
+        m_player->setStabilizeSettings(here().stabilize);
+        setCourse();
     }
     stateChanged();
 }
@@ -190,13 +510,12 @@ void Project::onClip() {
 void Project::onPosition() {
     showCamera();
     emit placeChanged();
-    // Stop on the last frame inside the trim. Queued, because the player is in the middle of showing it.
-    if (m_player->playing() && m_state.trimEnd >= 0 && m_player->position() > m_state.trimEnd - 1.25 * frame())
-        QMetaObject::invokeMethod(m_player, [p = m_player] { p->pause(); }, Qt::QueuedConnection);
 }
 
 void Project::showCamera() {
     if (!m_view || !ready() || m_live) return;
+    // The picture of the clip before is still there. This comes back when the new one arrives.
+    if (m_view->shown() && m_view->shown()->clip != m_player->clip()) return;
     const QScopedValueRollback guard(m_applying, true);
     // Standing on a keyframe shows exactly that keyframe, even if the frame's own time differs a little.
     const int key = m_player->playing() ? -1 : currentKey();
@@ -204,9 +523,9 @@ void Project::showCamera() {
 }
 
 CameraPose Project::poseAt(double time, int key) const {
-    if (key >= 0) time = m_state.track.keys[size_t(key)].time;
+    if (key >= 0) time = here().track.keys[size_t(key)].time;
     if (const auto follow = followCamera()) return follow->at(time);
-    return key >= 0 ? m_state.track.keys[size_t(key)].pose : m_state.track.at(time);
+    return key >= 0 ? here().track.keys[size_t(key)].pose : here().track.at(time);
 }
 
 void Project::viewMoved() {
@@ -220,24 +539,24 @@ void Project::viewMoved() {
         const bool turned = std::abs(std::remainder(pose.yaw - shown.yaw, 360.0)) > 1e-9 || std::abs(pose.pitch - shown.pitch) > 1e-9;
         const bool look = pose.fov != shown.fov || pose.wide != shown.wide || std::abs(std::remainder(pose.roll - shown.roll, 360.0)) > 1e-9;
         if (turned && !look) {
-            edit("framing", [&](ProjectState& s) { follow->frame(pose, now, s.follow->pan, s.follow->tilt); });
+            edit("framing", [&](Section& s) { follow->frame(pose, now, s.follow->pan, s.follow->tilt); });
             return;
         }
         if (!look) return;
         // Only the look is left for the keyframes to keep. Where they point stays as it was.
-        const CameraPose under = m_state.track.at(now);
+        const CameraPose under = here().track.at(now);
         pose.yaw = under.yaw;
         pose.pitch = under.pitch;
     }
-    if (m_state.track.keys.empty()) {
-        edit("view", [&](ProjectState& s) { s.track.still = pose; });
+    if (here().track.keys.empty()) {
+        edit("view", [&](Section& s) { s.track.still = pose; });
         return;
     }
     // With keyframes, changing the view changes the keyframe here, or makes one.
     m_player->pause();
-    const int here = currentKey();
-    const double time = here >= 0 ? m_state.track.keys[size_t(here)].time : m_player->position();
-    edit(QString("view %1").arg(time), [&](ProjectState& s) {
+    const int key = currentKey();
+    const double time = key >= 0 ? here().track.keys[size_t(key)].time : m_player->position();
+    edit(QString("view %1").arg(time), [&](Section& s) {
         const int from = s.track.before(time);
         s.track.insert({time, pose, from >= 0 ? s.track.keys[size_t(from)].ease : Ease::Smooth});
     });
@@ -245,68 +564,91 @@ void Project::viewMoved() {
 }
 
 void Project::togglePlay() {
-    const double at = m_player->position();
-    if (!m_player->playing() && trimmed() && (at < trimStart() - 0.5 * frame() || at > trimEnd() - 1.5 * frame()))
-        m_player->seek(trimStart());
+    const double at = m_player->position(), start = here().trimStart, end = endOf(here());
+    if (!m_player->playing() && ready()) {
+        const bool last = previewing() || m_place.index + 1 >= sectionCount();
+        if (at < start - 0.5 * frame() || (last && at > end - 1.5 * frame())) previewing() ? m_player->seek(start) : goTo(at < start ? now() : 0);
+        else if (!last && at > end - 0.5 * frame()) goTo(startOf(m_place.index + 1));
+    }
     m_player->toggle();
 }
 
 // ---- Trim and shape
 
-double Project::trimEnd() const {
-    const double end = m_player->duration();
-    return m_state.trimEnd < 0 ? end : std::min(m_state.trimEnd, end);
+double Project::trimEnd() const { return endOf(here()); }
+
+// On the timeline there is nothing to see outside the trim.
+void Project::clampToTrim() {
+    if (previewing() || !ready()) return;
+    const double at = m_player->position(), to = std::clamp(at, here().trimStart, std::max(here().trimStart, endOf(here()) - frame()));
+    if (std::abs(to - at) > 0.5 * frame()) m_player->seek(to);
+}
+
+void Project::trimStartHere() {
+    const double t = m_player->position() < 0.5 * frame() ? 0 : m_player->position();
+    edit({}, [&](Section& s) {
+        if (t > trimEnd() - 0.5 * frame()) s.trimEnd = -1;
+        s.trimStart = t;
+    });
+}
+
+void Project::trimEndHere() {
+    const double t = m_player->position() + frame();
+    edit({}, [&](Section& s) {
+        if (t < s.trimStart + 0.5 * frame()) s.trimStart = 0;
+        s.trimEnd = t > clipLength(s) - 0.5 * frame() ? -1 : t;
+    });
 }
 
 void Project::setTrimStart(double t) {
     t = std::clamp(t, 0.0, std::max(0.0, trimEnd() - frame()));
     if (t < 0.5 * frame()) t = 0;
-    edit("trim start", [&](ProjectState& s) { s.trimStart = t; });
+    if (edit("trim start", [&](Section& s) { s.trimStart = t; })) clampToTrim();
 }
 
 void Project::setTrimEnd(double t) {
     t = std::max(t, trimStart() + frame());
-    if (t > m_player->duration() - 0.5 * frame()) t = -1;
-    edit("trim end", [&](ProjectState& s) { s.trimEnd = t; });
+    if (t > clipLength(here()) - 0.5 * frame()) t = -1;
+    if (edit("trim end", [&](Section& s) { s.trimEnd = t; })) clampToTrim();
 }
 
 void Project::clearTrim() {
-    edit({}, [](ProjectState& s) { s.trimStart = 0; s.trimEnd = -1; });
+    edit({}, [](Section& s) { s.trimStart = 0; s.trimEnd = -1; });
 }
 
 void Project::setShape(const QString& shape) {
-    if (shapeAspect(shape) > 0) edit({}, [&](ProjectState& s) { s.shape = shape; });
+    if (shapeAspect(shape) > 0) editAll({}, [&](ProjectState& s) { s.shape = shape; });
 }
 
 void Project::setSetting(const QString& name, const QVariant& value) {
-    edit("setting " + name, [&](ProjectState& s) { s.settings[name] = value; });
+    edit("setting " + name, [&](Section& s) { s.settings[name] = value; });
 }
 
 // ---- Following a subject
 
 std::shared_ptr<const FollowCamera> Project::followCamera() const {
-    if (!m_state.follow) return nullptr;
-    const Follow& f = *m_state.follow;
+    if (!here().follow) return nullptr;
+    const Follow& f = *here().follow;
     auto& made = m_made;
     const auto stabilizer = m_player->stabilizer();
-    if (!made.trail || made.path != f.path || made.stabilizer != stabilizer || made.settings != m_state.stabilize) {
-        made.trail = makeTrail(*f.path, stabilizer.get(), m_state.stabilize);
+    if (!made.trail || made.path != f.path || made.stabilizer != stabilizer || made.settings != here().stabilize) {
+        made.trail = makeTrail(*f.path, stabilizer.get(), here().stabilize);
         made.path = f.path;
         made.stabilizer = stabilizer;
-        made.settings = m_state.stabilize;
+        made.settings = here().stabilize;
         made.camera.reset();
     }
-    if (!made.camera || !(made.follow == f) || made.track != m_state.track) {
-        made.camera = std::make_shared<FollowCamera>(m_state.track, f, made.trail, f.path->end);
+    if (!made.camera || !(made.follow == f) || made.track != here().track) {
+        made.camera = std::make_shared<FollowCamera>(here().track, f, made.trail, f.path->end);
         made.follow = f;
-        made.track = m_state.track;
+        made.track = here().track;
     }
     return made.camera;
 }
 
 void Project::setPath(std::shared_ptr<const SubjectPath> path) {
     if (!path || path->points.empty()) return;
-    edit({}, [&](ProjectState& s) {
+    edit({}, [&](Section& s) {
         Follow f = s.follow.value_or(Follow{});
         f.path = std::move(path);
         s.follow = std::move(f);
@@ -321,7 +663,7 @@ void Project::showLive(const std::array<double, 3>& d) {
     const Rotation& r = m_view->bodyFromView();
     const double x = r[0] * d[0] + r[3] * d[1] + r[6] * d[2], y = r[1] * d[0] + r[4] * d[1] + r[7] * d[2];
     const double z = r[2] * d[0] + r[5] * d[1] + r[8] * d[2];
-    CameraPose pose = m_state.track.at(m_player->position());
+    CameraPose pose = here().track.at(m_player->position());
     pose.yaw = std::atan2(x, y) * 180 / M_PI;
     pose.pitch = std::asin(std::clamp(z, -1.0, 1.0)) * 180 / M_PI;
     m_view->setPose(pose);
@@ -334,7 +676,7 @@ void Project::endLive() {
 
 void Project::setFollowCalm(double calm) {
     if (!following()) return;
-    if (edit("calm", [&](ProjectState& s) { s.follow->calm = std::clamp(calm, 0.0, 1.0); })) showCamera();
+    if (edit("calm", [&](Section& s) { s.follow->calm = std::clamp(calm, 0.0, 1.0); })) showCamera();
 }
 
 void Project::resetView() {
@@ -344,17 +686,17 @@ void Project::resetView() {
 
 void Project::centreSubject() {
     if (!following()) return;
-    if (edit({}, [](ProjectState& s) { s.follow->pan = s.follow->tilt = 0; })) showCamera();
+    if (edit({}, [](Section& s) { s.follow->pan = s.follow->tilt = 0; })) showCamera();
 }
 
 void Project::stopFollowing() {
-    if (edit({}, [](ProjectState& s) { s.follow.reset(); })) showCamera();
+    if (edit({}, [](Section& s) { s.follow.reset(); })) showCamera();
 }
 
 void Project::followToKeyframes() {
     const auto camera = followCamera();
     if (!camera) return;
-    if (edit({}, [&](ProjectState& s) {
+    if (edit({}, [&](Section& s) {
             s.track = keyframesFor(*camera, s.track, followStart(), followEnd(), m_player->duration() - frame(), frame());
             s.follow.reset();
         }))
@@ -362,40 +704,40 @@ void Project::followToKeyframes() {
 }
 
 void Project::clearSettings(const QString& prefix) {
-    edit({}, [&](ProjectState& s) { s.settings.removeIf([&](const auto& i) { return i.key().startsWith(prefix); }); });
+    edit({}, [&](Section& s) { s.settings.removeIf([&](const auto& i) { return i.key().startsWith(prefix); }); });
 }
 
 // ---- Keyframes
 
 QVariantList Project::keyTimes() const {
     QVariantList out;
-    for (const auto& k : m_state.track.keys) out << k.time;
+    for (const auto& k : here().track.keys) out << k.time;
     return out;
 }
 
-int Project::currentKey() const { return m_state.track.find(m_player->position(), 0.75 * frame()); }
+int Project::currentKey() const { return here().track.find(m_player->position(), 0.75 * frame()); }
 
 int Project::moveKey() const {
     int i = currentKey();
-    if (i < 0) i = m_state.track.before(m_player->position());
+    if (i < 0) i = here().track.before(m_player->position());
     return i + 1 < keyCount() ? i : -1;
 }
 
 int Project::ease() const {
     const int i = moveKey();
-    return i < 0 ? int(Ease::Smooth) : int(m_state.track.keys[size_t(i)].ease);
+    return i < 0 ? int(Ease::Smooth) : int(here().track.keys[size_t(i)].ease);
 }
 
 void Project::setEase(int ease) {
     const int i = moveKey();
     if (i < 0 || ease < 0 || ease >= kEaseCount) return;
-    if (edit({}, [&](ProjectState& s) { s.track.keys[size_t(i)].ease = Ease(ease); })) showCamera();
+    if (edit({}, [&](Section& s) { s.track.keys[size_t(i)].ease = Ease(ease); })) showCamera();
 }
 
 void Project::addKeyframe() {
     if (!m_view || !m_player->is360() || currentKey() >= 0) return;
     const double time = m_player->position();
-    edit({}, [&](ProjectState& s) {
+    edit({}, [&](Section& s) {
         const int from = s.track.before(time);
         // While following, the view's direction is the subject's doing and not the keyframe's.
         CameraPose pose = m_view->pose();
@@ -409,7 +751,7 @@ void Project::addKeyframe() {
 
 void Project::removeKeyframe(int i) {
     if (i < 0 || i >= keyCount()) return;
-    const bool done = edit({}, [&](ProjectState& s) {
+    const bool done = edit({}, [&](Section& s) {
         // Taking away the last one leaves the view where it was.
         if (s.track.keys.size() == 1) s.track.still = s.track.keys.front().pose;
         s.track.keys.erase(s.track.keys.begin() + i);
@@ -419,19 +761,22 @@ void Project::removeKeyframe(int i) {
 
 void Project::moveKeyframe(int i, double t) {
     if (i < 0 || i >= keyCount()) return;
-    const auto& keys = m_state.track.keys;
-    const double low = i > 0 ? keys[size_t(i - 1)].time + frame() : 0;
-    const double high = i + 1 < keyCount() ? keys[size_t(i + 1)].time - frame() : m_player->duration() - frame();
+    const auto& keys = here().track.keys;
+    // On the timeline a keyframe stays where it can be seen.
+    const double first = previewing() ? 0 : here().trimStart, last = (previewing() ? m_player->duration() : trimEnd()) - frame();
+    const double low = i > 0 ? std::max(first, keys[size_t(i - 1)].time + frame()) : first;
+    const double high = i + 1 < keyCount() ? std::min(last, keys[size_t(i + 1)].time - frame()) : last;
     if (low > high) return;
     t = std::clamp(std::round(t / frame()) * frame(), low, high);
-    if (edit(QString("move %1").arg(i), [&](ProjectState& s) { s.track.keys[size_t(i)].time = t; })) showCamera();
+    if (edit(QString("move %1").arg(i), [&](Section& s) { s.track.keys[size_t(i)].time = t; })) showCamera();
 }
 
 void Project::goToKeyframe(int direction) {
     const double at = m_player->position(), skip = 0.75 * frame();
-    const auto& keys = m_state.track.keys;
+    const auto& keys = here().track.keys;
     double to = -1;
     for (const auto& k : keys) {
+        if (!previewing() && (k.time < here().trimStart - skip || k.time > trimEnd() - 0.5 * frame())) continue;
         if (direction < 0 && k.time < at - skip) to = k.time;
         if (direction > 0 && k.time > at + skip) { to = k.time; break; }
     }
