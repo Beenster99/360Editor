@@ -80,15 +80,20 @@ int main(int argc, char** argv) {
     check(view->yaw() < 0 && view->pitch() > 0, "drag direction");
 
     // Plays to the end in real time, never backwards.
-    double last = -1;
-    bool ordered = true;
-    QObject::connect(&player, &Player::positionChanged, [&] { ordered &= player.position() >= last; last = player.position(); });
     QElapsedTimer t;
+    double last = -1, began = -1;
+    bool ordered = true;
+    QObject::connect(&player, &Player::positionChanged, [&] {
+        ordered &= player.position() >= last;
+        last = player.position();
+        if (began < 0 && last > 0) began = double(t.elapsed()) / 1000;
+    });
     t.start();
     player.play();
     check(QTest::qWaitFor([&] { return !player.playing(); }, 15000), "playback ends");
     const double took = double(t.elapsed()) / 1000;
-    std::printf("played 3.0 s in %.2f s\n", took);
+    std::printf("played 3.0 s in %.2f s, moving after %.2f s, %d stalls, %d shown, %d skipped\n", took, began,
+                player.health().stalls, player.health().shown, player.health().skipped);
     check(ordered, "frames in order");
     check(std::abs(player.position() - 89 / 30.0) < 0.01, QString("ends on the last frame, not %1").arg(player.position()));
     check(took > 2.8 && took < 4.5, "speed");
