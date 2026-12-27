@@ -21,6 +21,9 @@ namespace e360 {
 // Where the camera points at a moment of the clip (seconds). Called on the export thread.
 using CameraPath = std::function<CameraPose(double)>;
 
+// How it moves between two moments either side of the first one. For motion blur.
+using CameraSweep = std::function<Sweep(double, double, double)>;
+
 // What lies over the picture at a moment of the export, for a picture of this size. Called on the export thread.
 using OverlaysAt = std::function<std::vector<Overlay>(double seconds, QSize picture)>;
 
@@ -29,6 +32,8 @@ struct ExportPart {
     std::filesystem::path clip;
     ReaderOptions reader;
     CameraPath camera;
+    CameraSweep sweep;          // only needed for motion blur
+    double shutter = 0;         // motion blur: how much of each frame's time the shutter is open, 0 for a sharp picture
     std::shared_ptr<const Stabilizer> stabilizer;  // may be null
     StabilizeSettings stabilize;
     JoinSettings join;

@@ -33,9 +33,9 @@ public:
         m_routes = view->routes();
         m_mix = view->mix();
         m_overlays = view->overlays();
-        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look(), view->effects());
+        m_ready = fill(m_own, view->shown(), view->pose(), view->bodyFromView(), view->join(), view->look(), view->effects(), view->sweep());
         const Beside& b = view->beside();
-        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look, b.effects);
+        m_two = m_mix.other > 0 && fill(m_other, b.shown, b.pose, b.bodyFromView, b.join, b.look, b.effects, b.sweep);
         if (!m_two) m_other = {};
     }
 
@@ -69,9 +69,9 @@ public:
 
 private:
     static bool fill(Layer& layer, const std::shared_ptr<const Shown>& shown, const CameraPose& pose, const Rotation& bodyFromView,
-                     const JoinSettings& join, const std::shared_ptr<const Cube>& look, const EffectSettings& effects) {
+                     const JoinSettings& join, const std::shared_ptr<const Cube>& look, const EffectSettings& effects, const std::optional<Sweep>& sweep) {
         if (!shown || !shown->frames.picture[0]) return false;
-        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look, effects};
+        layer = {shown->clip, shown->frames, pose, bodyFromView, join, look, effects, sweep};
         return true;
     }
 
@@ -105,6 +105,7 @@ void SphereView::setPose(CameraPose p) {
     p.fov = std::clamp(p.fov, kMinFov, e360::maxFov(p.wide));
     if (p == m_pose) return;
     m_pose = p;
+    m_sweep.reset();
     changed();
 }
 
@@ -162,6 +163,12 @@ void SphereView::setLook(std::shared_ptr<const Cube> cube) {
 void SphereView::setEffects(const EffectSettings& s) {
     if (s == m_effects) return;
     m_effects = s;
+    update();
+}
+
+void SphereView::setSweep(const std::optional<Sweep>& s) {
+    if (s == m_sweep) return;
+    m_sweep = s;
     update();
 }
 
