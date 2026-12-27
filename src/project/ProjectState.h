@@ -59,6 +59,19 @@ struct Output {
     bool operator==(const Output&) const = default;
 };
 
+// Captions for what is said, one look for the whole video. Their words are in the settings of each section; see src/words.
+struct CaptionStyle {
+    bool show = false;
+    int amount = 0;      // at once: 0 up to two lines, 1 one line, 2 a few words
+    double size = 5;     // as in Title
+    double rise = 7;     // hundredths of the picture's height below them
+    QString font;
+    bool bold = true;
+    QColor color = Qt::white;
+    TitleBack back = TitleBack::Shadow;
+    bool operator==(const CaptionStyle&) const = default;
+};
+
 struct ProjectState {
     Output output;
     // The clips to choose from, each once. What is set on one of these is what a new section of it starts with.
@@ -67,6 +80,7 @@ struct ProjectState {
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
+    CaptionStyle captions;
     std::optional<Thumbnail> thumbnail;
     Gps gps;                        // recorded rides, and the gauges that show them
     Bookmark place;

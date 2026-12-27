@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
             }
         }
         const auto first = [&](const QString& words) { return pages.search(words).value(0).toMap()["id"].toString(); };
-        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "13-titles"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
+        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "25-transcript"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
             check(first(words) == page, QString("a search for \"%1\" finds %2 first, not %3").arg(words, page, first(words)));
         check(pages.search("disk full")[0].toMap()["anchor"].toString() == "when-an-export-fails", "a search finds the place in the page");
         check(pages.search("qwertyuiop").isEmpty() && pages.search(" ").isEmpty(), "and nothing where there is nothing");
@@ -194,6 +194,58 @@ int main(int argc, char** argv) {
     click("Remove all effects");
     check(!player.view()->effects().any() && !find("Strength"), "all can go at once");
     while (project.canUndo()) project.undo();
+    click("View");
+
+    // The transcript: choose words with the mouse, cut and correct them, and show them as captions.
+    click("Sound");
+    reveal("Open the transcript");
+    click("Open the transcript");
+    check(find("Mute") == nullptr && find(session.transcript.files()->ready() ? "Write down what is said" : "Download the speech reader") != nullptr, "the transcript takes the place of the tabs and says how to begin");
+    project.setSetting("words.said", "40 70 One\n80 110 two\n120 150 three\n160 190 four.\n");
+    QTest::qWait(100);
+    QQuickItem* text = need("What is said");
+    check(!need("Cut from the video")->isEnabled(), "nothing to cut before words are chosen");
+    const auto placeOf = [&](int at) {
+        QRectF r;
+        QMetaObject::invokeMethod(text, "positionToRectangle", Q_RETURN_ARG(QRectF, r), Q_ARG(int, at));
+        return text->mapToScene(r.center()).toPoint();
+    };
+    QTest::mouseClick(window, Qt::LeftButton, {}, placeOf(10));
+    check(QTest::qWaitFor([&] { return session.transcript.current() == 2; }, 3000), "a click on a word goes there");
+    drag(placeOf(4) + QPoint(1, 0), placeOf(13) - QPoint(1, 0));
+    check(find("2 words, 0.7 s") != nullptr, "dragging chooses words");
+    const double said = project.timelineLength();
+    click("Cut from the video");
+    check(QTest::qWaitFor([&] { return project.sectionCount() == 2 && !player.loading(); }, 5000) && std::abs(said - project.timelineLength() - 0.8) < 0.02, "the button cuts them");
+    check(session.transcript.text() == "One four.", session.transcript.text());
+    click("Undo");
+    check(QTest::qWaitFor([&] { return project.sectionCount() == 1 && !player.loading(); }, 5000), "undo");
+    QTest::mouseDClick(window, Qt::LeftButton, {}, placeOf(5));
+    QTest::qWait(60);
+    click("Correct…");
+    for (char c : std::string("too")) QTest::keyClick(window, c);
+    QTest::keyClick(window, Qt::Key_Return);
+    check(session.transcript.text() == "One too three four.", "corrects a word: " + session.transcript.text());
+    QTest::mouseDClick(window, Qt::LeftButton, {}, placeOf(5));
+    QTest::qWait(60);
+    QTest::keyClick(window, Qt::Key_Delete);
+    check(QTest::qWaitFor([&] { return session.transcript.text() == "One three four." && !player.loading(); }, 5000), "Delete cuts: " + session.transcript.text());
+    click("Captions");
+    click("Show captions in the video");
+    project.goTo(0.5);
+    check(QTest::qWaitFor([&] { return player.view()->overlays().size() == 1; }, 3000), "a caption shows in the picture");
+    click("Box");
+    check(project.captions()["back"].toInt() == 2, "in a box");
+    click("Transcript");
+    click("Back to the settings of the clip");
+    check(find("Mute") != nullptr, "back to the tabs");
+    click("Edit");
+    click("Transcript and captions");
+    check(QTest::qWaitFor([] { return find("What is said") != nullptr; }, 3000), "the menu opens it too");
+    click("Back to the settings of the clip");
+    while (project.canUndo()) project.undo();
+    check(QTest::qWaitFor([&] { return project.sectionCount() == 1 && !player.loading(); }, 5000), "all undone");
+    QTest::qWait(200);
     click("View");
 
     // Keyframes, from the button and from the menu.
