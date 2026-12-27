@@ -9,6 +9,7 @@
 #include "project/Recent.h"
 #include "project/Recovery.h"
 #include "reframe/AutoReframe.h"
+#include "reframe/TravelView.h"
 #include "speech/VoiceSwitch.h"
 #include "track/Tracker.h"
 
@@ -30,6 +31,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    TravelView travel{&player, &project};
 
     void give(QQmlContext* context);  // under the names the window knows
 
@@ -42,8 +44,10 @@ private:
     std::vector<ExportPart> parts();
     ExportPart part(SectionJob job);
     std::vector<PhotoPart> photoParts(bool onlyCurrent, bool onlySpheres);
+    std::shared_ptr<MotionFinder> extraFrames();
 
     std::shared_ptr<const TitleSet> m_titles;
+    std::weak_ptr<MotionFinder> m_extraFrames;  // goes, with the memory it takes, when no export needs it
     // The neighbour as it was when last needed.
     struct {
         ExportPart part;

@@ -23,6 +23,7 @@ Rectangle {
     readonly property var shown: tabs.filter(t => (player.is360 || !t.only360) && !(player.photo && t.moving))
     property string chosen: "view"
     readonly property var tab: shown.find(t => t.id === chosen) ?? shown[0]
+    readonly property bool still: player.photo && project.previewing  // one picture: nothing moves
 
     // A chosen title has its settings here, in place of the clip's.
     readonly property bool titled: project.title >= 0 && !project.previewing
@@ -94,7 +95,8 @@ Rectangle {
                     LabelledSlider { label: qsTr("Field of view"); from: 20; to: root.view.maxFov; value: root.view.fov; onMoved: v => root.view.fov = v; Layout.fillWidth: true }
                     LabelledSlider { label: qsTr("Soften edges"); unit: "%"; from: 0; to: 100; value: Math.min(100, root.view.wide * 100); onMoved: v => root.view.wide = v / 100; Layout.fillWidth: true }
                     PushButton { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
-                    MotionBlurPanel { Layout.fillWidth: true; Layout.topMargin: 4 }
+                    ReadyMovesPanel { visible: !root.still; Layout.fillWidth: true; Layout.topMargin: 4 }
+                    MotionBlurPanel { visible: !root.still; Layout.fillWidth: true; Layout.topMargin: 4 }
                 }
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
                 Page { page: "music"; MusicPanel { Layout.fillWidth: true } }
