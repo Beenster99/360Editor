@@ -159,6 +159,8 @@ public:
     double onTimelineOf(int section, double clipTime) const;  // the same for any section; -1 is a clip on its own
     double endOfSection(int section) const { return endOf(m_state.sections[size_t(section)]); }  // clip time
     Q_INVOKABLE void setSpeed(double start, double end);
+    // Changes the trim and the keyframes of any sections, as one change. It may not add, remove or reorder them. True when something changed.
+    bool changeSections(const std::function<void(std::vector<Section>&)>& change);
     Pace pace() const { return previewing() ? Pace() : paceOf(here()); }
     QVariantList media() const;
     QVariantList sections() const;
@@ -232,11 +234,13 @@ public:
     bool cutOut(double from, double to);
     // How loud the file is, 0 to 1, in `count` steps between two of its moments.
     Q_INVOKABLE QVariantList musicPeaks(int index, double from, double to, int count) const;
+    std::shared_ptr<const SoundFile> soundOf(int music) const;  // null until it has been read
     std::vector<MusicPiece> musicPieces() const;  // what can be heard of it
     SoundBed soundBed() const;  // all of it, for playing and export; empty when there is none
     QStringList unreadableMusic() const;
     double volumeOf(const Section& s) const;
-    Q_INVOKABLE void soundEverywhere();  // gives every section the volume of this one
+    static SoundCleaning cleaningOf(const Section& s);
+    Q_INVOKABLE void soundEverywhere();  // gives every section the volume and the cleaning up of this one
     // The picture for the finished video. Changes with the same name in quick succession undo together.
     void setThumbnail(const QString& name, const Thumbnail& thumbnail) { editAll("thumbnail " + name, [&](ProjectState& s) { s.thumbnail = thumbnail; }); }
     double startOfSection(int section) const { return startOf(section); }  // on the timeline
