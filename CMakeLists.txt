@@ -20,6 +20,7 @@ add_subdirectory(src/media)
 add_subdirectory(src/render)
 add_subdirectory(src/project)
 add_subdirectory(src/app)
+add_subdirectory(src/export)
 
 if(E360_BUILD_TESTS)
   enable_testing()

@@ -7,6 +7,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), and `Project`, which links them to the player with undo | `Player`, `render` |
+| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project` |
 | `src/app` | `Player` (decode thread, clock, sound), `Help`, QML | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
@@ -35,6 +36,15 @@ its `productMount()` (a drone's mounting) must **not** be applied to this camera
 `Stabilizer` reads a clip's motion once and never changes, so threads can share it. For each picture,
 pass `stabilizer->bodyFromView(frame.time, settings)` to `makeUniforms`. An export copies `Player::stabilizer()` (may be null)
 and `Player::stabilizeSettings()` when it starts, and `Project` saves and undoes the settings. The view angles are relative to the stabilised view.
+
+## Export
+
+`Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn
+the picture into NV12 on the graphics card, encode. It has its own `ClipReader` and graphics device, and reads `Picture` planes from
+system memory. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is 8-bit BT.709.
+
+`360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
+`test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
 
 ## Build
 

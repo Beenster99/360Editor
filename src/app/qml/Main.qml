@@ -25,13 +25,16 @@ ApplicationWindow {
     ProjectDialogs { id: files }
     property bool leaving: false
     onClosing: close => {
+        if (exporter.running) { close.accepted = false; exportDialog.askToStop(); return }
         if (leaving || !project.dirty) return
         close.accepted = false
         files.ifSafe(() => { leaving = true; Qt.quit() })
     }
     HelpWindow { id: helpWindow; palette: window.palette }
+    ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export") }
 
     Shortcut { sequence: StandardKey.Open; onActivated: files.open() }
+    Shortcut { sequence: "Ctrl+E"; enabled: player.loaded; onActivated: exportDialog.open() }
     Shortcut { sequence: "F1"; onActivated: window.showHelp() }
     Shortcut { sequence: "Space"; onActivated: project.togglePlay() }
     Shortcut { sequence: "Left"; onActivated: player.step(-1) }
@@ -57,6 +60,7 @@ ApplicationWindow {
                 Button { text: qsTr("Redo"); enabled: project.canRedo; opacity: enabled ? 1 : 0.4; onClicked: project.redo() }
                 Label { text: player.loaded ? player.title : ""; color: Theme.text; font.bold: true; elide: Text.ElideMiddle; Layout.maximumWidth: 420 }
                 Label { text: player.summary; color: Theme.quiet; elide: Text.ElideRight; Layout.fillWidth: true }
+                Button { text: qsTr("Export"); enabled: player.loaded; onClicked: exportDialog.open() }
                 Button { text: qsTr("Help"); onClicked: window.showHelp() }
             }
         }
