@@ -3,6 +3,11 @@
 
 #include "app/Player.h"
 #include "app/ShadowMarker.h"
+#include "assistant/Account.h"
+#include "assistant/SceneSearch.h"
+#include "assistant/Voice.h"
+#include "assistant/WordEdit.h"
+#include "assistant/Writer.h"
 #include "beat/Rhythm.h"
 #include "color/Colors.h"
 #include "export/Exporter.h"
@@ -54,6 +59,11 @@ public:
     YouTubeAccount youtube;
     Uploader uploader{&youtube};
     Publisher publish{&project, &exporter, &thumbnail, &transcript, &uploader};
+    Account ai;
+    WordEdit wordEdit{&ai, &project};
+    SceneSearch sceneSearch{&ai, &project};
+    Writer writer{&ai, &project};
+    Voice voiceOver{&ai, &project};
 
     void give(QQmlContext* context);  // under the names the window knows
     // What an export in one of Exporter's shapes is made of.
@@ -69,6 +79,8 @@ private:
     void showTitles();  // and the gauges, which lie under them
     void showMix();  // the neighbouring section's picture, while one turns into the other
     std::vector<PhotoPart> photoParts(bool onlyCurrent, bool onlySpheres);
+    ExportPart stillPart(SectionJob job, double pop = 0);
+    ExportPart clipPart(int media);  // a clip of the project with its colours, for looking at
     ExportPart part(SectionJob job, const QString& shape, double pop = 0);  // `pop` makes its colours stronger
     std::shared_ptr<MotionFinder> extraFrames();
 

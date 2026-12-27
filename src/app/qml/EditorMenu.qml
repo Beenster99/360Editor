@@ -22,6 +22,7 @@ MenuBar {
     signal handoffWanted()
     signal musicWanted()
     signal transcriptWanted()
+    signal aiWanted(string page)
     signal changeWanted()
     signal moveWanted()
     signal evenColorsWanted()
@@ -146,6 +147,16 @@ MenuBar {
         Action { text: qsTr("Go to the end"); shortcut: "End"; enabled: player.loaded; onTriggered: project.goTo(project.length) }
         Line {}
         Action { text: light.making ? qsTr("Stop making light copies") : qsTr("Make light copies"); enabled: light.making || (light.large > light.ready && !light.deleting); onTriggered: light.making ? light.stop() : light.make() }
+    }
+    Drop {
+        id: helping
+        title: qsTr("AI")
+        Action { text: qsTr("Edit by describing…"); enabled: player.loaded; onTriggered: helping.afterwards = () => root.aiWanted("edit") }
+        Action { text: qsTr("Search your clips…"); enabled: player.loaded; onTriggered: helping.afterwards = () => root.aiWanted("search") }
+        Action { text: qsTr("Write title and chapters…"); enabled: player.loaded; onTriggered: helping.afterwards = () => root.aiWanted("write") }
+        Action { text: qsTr("Make a voice-over…"); enabled: player.loaded; onTriggered: helping.afterwards = () => root.aiWanted("voice") }
+        Line {}
+        Action { text: qsTr("Keys, model and cost…"); enabled: player.loaded; onTriggered: helping.afterwards = () => root.aiWanted("settings") }
     }
     Drop {
         title: qsTr("Help")

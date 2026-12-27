@@ -73,6 +73,7 @@ int main(int argc, char** argv) {
     tracker.useProcessor(args.isSet(processor));
     session.reframe.useProcessor(args.isSet(processor));
     session.highlights.useProcessor(args.isSet(processor));
+    session.sceneSearch.keepIn(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/described");
     session.highlights.keepIn(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/seen");
     e360::Help pages;
     QQmlApplicationEngine engine;

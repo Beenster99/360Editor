@@ -78,7 +78,7 @@ Session::Session() {
         return project.soundBed();
     });
     // Light copies are made when nothing else wants the graphics card.
-    const auto share = [this] { light.setBusy(player.playing() || exporter.running() || photos.running() || tracker.running() || reframe.running() || travel.running() || highlights.running()); };
+    const auto share = [this] { light.setBusy(player.playing() || exporter.running() || photos.running() || tracker.running() || reframe.running() || travel.running() || highlights.running() || wordEdit.looking() || sceneSearch.running()); };
     connect(&player, &Player::playingChanged, this, share);
     connect(&exporter, &Exporter::runningChanged, this, share);
     connect(&photos, &PhotoExporter::runningChanged, this, share);
@@ -86,21 +86,35 @@ Session::Session() {
     connect(&reframe, &AutoReframe::changed, this, share);
     connect(&travel, &TravelView::changed, this, share);
     connect(&highlights, &Highlights::changed, this, share);
+    connect(&wordEdit, &WordEdit::changed, this, share);
+    connect(&sceneSearch, &SceneSearch::changed, this, share);
     connect(&tracker, &Tracker::stateChanged, this, &Session::showLensAndEffects);
     exporter.setParts([this](const QString& shape) { return parts(shape); });
     exporter.setHandoff([this](const ExportSettings& base, const QString& folder) { return handoff(base, folder); });
     exporter.setOverlays([this](const QString& shape) { return overlays(shape); });
     photos.setPhotos([this](bool onlyCurrent, bool onlySpheres) { return photoParts(onlyCurrent, onlySpheres); });
     thumbnail.setFraming([](const QVariantMap& settings) { return framingOf(settings, "16:9"); });
-    thumbnail.setPart([this](int section, double pop) {
-        SectionJob job = project.job(section);
-        job.section.settings.remove("extraFrames");  // a still has no use for them
-        return part(std::move(job), "16:9", pop);
-    });
+    thumbnail.setPart([this](int section, double pop) { return stillPart(project.job(section), pop); });
+    wordEdit.setPart([this](int media) { return clipPart(media); });
+    sceneSearch.setPart([this](int media) { return clipPart(media); });
+    writer.setPart([this](int section) { return stillPart(project.job(section)); });
+    wordEdit.setMoments([this] { return highlights.moments(); });
     // The model comes with the tracker's files.
     const QString models = qEnvironmentVariable("E360_TRACKER_DIR", QCoreApplication::applicationDirPath() + "/tracker");
     setVoiceModel(std::filesystem::path((models + "/voice.onnx").toStdU16String()));
     describe();
+}
+
+ExportPart Session::clipPart(int media) {
+    SectionJob job{project.state().media[size_t(media)]};
+    job.filmed = project.facts(job.section.clip).filmed;
+    job.stabilizer = player.stabilizerFor(std::filesystem::path(job.section.clip.toStdU16String()));
+    return stillPart(std::move(job));
+}
+
+ExportPart Session::stillPart(SectionJob job, double pop) {
+    job.section.settings.remove("extraFrames");  // a still has no use for them
+    return part(std::move(job), "16:9", pop);
 }
 
 void Session::give(QQmlContext* context) {
@@ -126,6 +140,11 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("youtube", &youtube);
     context->setContextProperty("uploader", &uploader);
     context->setContextProperty("light", &light);
+    context->setContextProperty("ai", &ai);
+    context->setContextProperty("wordEdit", &wordEdit);
+    context->setContextProperty("sceneSearch", &sceneSearch);
+    context->setContextProperty("writer", &writer);
+    context->setContextProperty("voiceOver", &voiceOver);
 }
 
 void Session::describe() {

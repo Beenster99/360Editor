@@ -21,6 +21,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
 | `src/thumbnail` | `StillPainter` (one moment of a clip as an image), `FrameScore` (which moments look good), `ThumbnailMaker` (what the person sees) | `project`, `export` |
 | `src/publish` | `Details` (what YouTube allows, plain sums), `Publisher` (what the person sees, and the folder with everything in it) | `project`, `export`, `thumbnail`, `words`, `youtube` |
+| `src/assistant` | What an AI service helps with, using the person's key: `KeyStore`, `Claude` (one question and its answer), `Account` (key, model, cost), `Looker` (small pictures), `Briefing` (the project in words), `EditPlan` (an answer as an edit), and what the person sees: `WordEdit`, `SceneSearch`, `Writer`, `Voice` | `project`, `thumbnail`, `publish`, `words`, `keys`, Qt Network |
 | `src/youtube` | `YouTubeAccount` (signing in with the person's own key), `Uploader` (the list of uploads, which survives a restart), and its dialog | `keys`, Qt Network |
 | `src/keys` | `KeyStore`: secrets, in Windows' Credential Manager | |
 | `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
@@ -367,6 +368,25 @@ resumable protocol: the address of a begun upload is kept in `uploads.json`, so 
 `privacyStatus`, because YouTube makes a video public without it. The person's key and sign-in go through `KeyStore` and nowhere else: not in settings, projects, logs or tests.
 `test_youtube` has a small stand-in for Google; nothing in the tests or on the build server may reach the real one.
 
+## Help from AI
+
+Optional, and nothing else may depend on `src/assistant`. Every feature goes the same way: `Looker` draws small pictures with `StillPainter`, `Briefing` puts the project
+in words, `Account::ask` sends one question, and the answer has the shape of a JSON schema. There is no conversation and there are no tools; `WordEdit` tells
+the next question what the last ones did. All objects in a schema are closed and all their properties required, because the service insists on it, and numbers can't have
+limits there, so `readPlan` and its likes bring in every value. What comes back is never trusted: file names and speech are part of what is sent, and may say anything.
+
+An `EditPlan` is a whole timeline. `sectionsOf` makes ordinary sections of it, and `applyPlan` puts them in the project through `Project::replaceTimeline`, one undo step. It
+is always worked out from the person's own video, not from the edit that shows, so suggestions can be compared; `WordEdit::use` refuses once the person has changed something. A
+picture of a 360 clip is the whole scene as the preview's axes have it, after stabilisation, with pan and tilt written on it, so a direction read from it is a `CameraPose`.
+
+`SceneSearch` keeps its descriptions beside the evidence of `Highlights`, in a folder of the program, under a hash of the clip's name, size and date. Raise `kVersion` in it when the
+question that makes them changes.
+
+Keys are kept through `src/keys`, never in a project, the settings or a log. They are sent to one server, and
+redirects are not followed. There is no library for C++ from Anthropic, so `Claude` speaks HTTP: server-sent events, three tries when the service is busy, and one more when the answer has the wrong
+shape. Models and prices are in `claudeModels`; a change of price there changes what the window says. `test_assistant` and `test_ai_window` use a stand-in (`FakeServer.h`), so no test
+costs anything. How good the edits are has to be judged with a real key.
+
 ## Light copies
 
 A light copy is a .mov with every picture of a clip at half the width and height, lenses side by side, in the clip's own colours, bit depth and times,
@@ -406,6 +426,8 @@ python tools/make_test_osv.py ride.osv --photo road.jpg --size 1920 --seconds 40
 cmake --build build --target help_pictures
 build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.osv] [one.jpg two.jpg three.jpg]
 ```
+
+`E360_PICTURES=help/pictures build/tests/test_ai_window ride.osv other.osv` takes those of the AI panel; keep `ai-edit` and `ai-search`.
 
 The last ones are a ride for the page about highlights and 360 photos for the page about them. Either may be left out.
 

@@ -31,6 +31,8 @@
 26-publish
 27-upload
 25-photos
+# Help from AI
+27-ai
 # Looking things up
 04-problems
 22-keys

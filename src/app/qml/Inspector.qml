@@ -30,13 +30,18 @@ Rectangle {
     readonly property bool titled: project.title >= 0 && !project.previewing
     readonly property bool musical: project.music >= 0 && !project.previewing
     readonly property bool riding: gps.open && !project.previewing
-    onRidingChanged: if (riding) wordy = false
+    onRidingChanged: if (riding) wordy = clever = false
     // So does the transcript, until the person closes it.
     property bool wordy: false
     readonly property bool reading: wordy && !titled && !musical && !riding
-    readonly property bool apart: titled || musical || riding || reading
+    // And what an AI can help with.
+    property bool clever: false
+    readonly property bool aided: clever && !titled && !musical && !riding && !reading
+    readonly property bool apart: titled || musical || riding || reading || aided
     signal subtitlesWanted()
-    function openTranscript() { project.title = project.music = -1; gps.open = false; wordy = true }
+    signal publishWanted()
+    function openTranscript() { project.title = project.music = -1; gps.open = clever = false; wordy = true }
+    function openAi(page) { project.title = project.music = -1; gps.open = wordy = false; clever = true; aiPanel.page = page }
 
     component Page: ColumnLayout {
         property string page
@@ -52,8 +57,8 @@ Rectangle {
         RowLayout {
             visible: root.apart
             Layout.margins: 8; Layout.leftMargin: 16
-            Label { text: root.titled ? qsTr("Title") : root.musical ? qsTr("Music") : root.riding ? qsTr("GPS") : qsTr("Transcript and captions"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
-            IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: { if (root.reading) root.wordy = false; project.title = project.music = -1; gps.open = false } }
+            Label { text: root.titled ? qsTr("Title") : root.musical ? qsTr("Music") : root.riding ? qsTr("GPS") : root.reading ? qsTr("Transcript and captions") : qsTr("AI"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
+            IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: { if (root.reading) root.wordy = false; else if (root.aided) root.clever = false; project.title = project.music = -1; gps.open = false } }
         }
         // With several clips, everything below belongs to one of them.
         Label {
@@ -88,8 +93,9 @@ Rectangle {
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         TranscriptPanel { visible: root.reading; onSubtitlesWanted: root.subtitlesWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
+        AiPanel { id: aiPanel; visible: root.aided; onPublishWanted: root.publishWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
         ScrollView {
-            visible: !root.reading
+            visible: !root.reading && !root.aided
             // Every page starts at its top, also when the one before was scrolled down.
             readonly property string page: root.titled ? "title" : root.musical ? "music" : root.tab.id
             onPageChanged: contentItem.contentY = 0

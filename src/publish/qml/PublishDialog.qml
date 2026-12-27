@@ -11,6 +11,7 @@ Dialog {
     signal helpWanted()
     signal thumbnailWanted()
     signal transcriptWanted()
+    signal aiWanted()
     signal chapterWanted(int index)
     signal queueWanted()
     signal uploadWanted()
@@ -111,6 +112,7 @@ Dialog {
                         }
                     }
                     IconButton { symbol: "add"; text: qsTr("Keep as a template"); tip: qsTr("Start your next videos with these details"); onClicked: { templateName.visible = true; templateName.forceActiveFocus() } }
+                    IconButton { symbol: "ai"; text: qsTr("Let AI write these"); tip: qsTr("Titles to choose from, a description, tags and chapters, from your video"); onClicked: { root.close(); root.aiWanted() } }
                 }
                 TextField {
                     id: templateName

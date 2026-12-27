@@ -11,7 +11,7 @@
 4. Look at **Before you publish** and put right what matters to you.
 5. Choose **Upload…** to [send it to your channel](27-upload), or **Make the folder** to upload it yourself.
 
-What you write is saved with your project.
+What you write is saved with your project. **Let AI write these** suggests titles, a description, tags and chapters. It needs [an account of your own](27-ai).
 
 ## Before you publish
 

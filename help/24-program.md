@@ -28,13 +28,14 @@ Exports need free disk space. The export window says how much, and warns when th
 | Exports | Your Videos folder, unless you choose another. |
 | The [speech reader](25-transcript), if you downloaded it | In a folder of the program, shared by all versions. |
 | [Light copies](03-playback#light-copies), if you make them | In a folder of the program, unless you choose another. The **Clip** tab shows which. |
+| [Voice-overs](27-ai#a-voice-over), if you make them | In the folder 360Editor voice-over, in your Music folder. |
 | Unsaved work, kept in case of a crash | In a folder of the program, until you save. |
 
 For a backup, copy the project together with its clips, music, GPS recordings and .cube files. A project alone holds no pictures.
 
 ## Your privacy
 
-Everything happens on your own computer: playing, tracking, listening for speech, writing down what is said, suggesting moves and exporting. 360Editor works without an internet connection. It goes online for two things only, and only when you ask: to download the [speech reader](25-transcript), once, and to [upload to your YouTube channel](27-upload). Apart from what you upload, no footage or sound is sent anywhere.
+Editing happens on your own computer: playing, tracking, listening for speech, writing down what is said, suggesting moves and exporting. 360Editor works without an internet connection. It goes online for three things only, and only when you ask: to download the [speech reader](25-transcript), once, to [upload to your YouTube channel](27-upload), and for [help from AI](27-ai), which sends small still pictures and text to the service you connected. Apart from that and what you upload, no footage or sound is sent anywhere.
 
 ## Who made the parts
 

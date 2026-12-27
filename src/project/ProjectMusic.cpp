@@ -69,6 +69,12 @@ void Project::addMusic(const QList<QUrl>& files) {
     selectMusic(int(m_state.music.size()) - 1);
 }
 
+void Project::addSound(const Music& sound) {
+    if (m_state.sections.empty()) return;
+    editAll({}, [&](ProjectState& s) { s.music.push_back(sound); });
+    selectMusic(int(m_state.music.size()) - 1);
+}
+
 void Project::removeMusic(int i) {
     if (i < 0 || i >= int(m_state.music.size())) return;
     editAll({}, [&](ProjectState& s) { s.music.erase(s.music.begin() + i); });
