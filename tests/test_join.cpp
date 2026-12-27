@@ -116,7 +116,7 @@ int main(int argc, char** argv) {
     surface->create();
 #endif
     std::string error;
-    auto reader = ClipReader::open(argv[argc - 1], {}, error);
+    auto reader = ClipReader::open(argv[argc > 5 ? 5 : 1], {}, error);
     CHECK(reader, "%s", error.c_str());
     auto renderer = FrameRenderer::create(1280, 720, PixelLayout::Nv12, surface.get(), error);
     CHECK(renderer, "%s", error.c_str());

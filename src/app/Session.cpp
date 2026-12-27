@@ -1,7 +1,9 @@
 #include "app/Session.h"
 
+#include "slow/ExtraFrames.h"
 #include "thumbnail/PictureItem.h"
 
+#include <QCoreApplication>
 #include <QFileInfo>
 #include <QQmlContext>
 #include <algorithm>
@@ -57,7 +59,11 @@ Session::Session() {
         if (project.state().titles.empty()) return {};
         return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
     });
-    thumbnail.setPart([this](int section, double pop) { return part(project.job(section), pop); });
+    thumbnail.setPart([this](int section, double pop) {
+        SectionJob job = project.job(section);
+        job.section.settings.remove("extraFrames");  // a still has no use for them
+        return part(std::move(job), pop);
+    });
     describe();
 }
 
@@ -72,6 +78,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("tracker", &tracker);
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
+    context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
 }
 
@@ -141,6 +148,7 @@ ExportPart Session::part(SectionJob job, double pop) {
     look.saturation = std::clamp(look.saturation + 0.5 * pop, -1.0, 1.0);
     p.look = bakeLook(look);
     p.effects = effectsOf(job.section.settings);
+    if (job.section.settings.value("extraFrames").toBool()) p.extraFrames = extraFrames();
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
     p.start = job.section.trimStart;
@@ -148,6 +156,12 @@ ExportPart Session::part(SectionJob job, double pop) {
     p.in = job.in;
     p.out = job.out;
     return p;
+}
+
+std::shared_ptr<MotionFinder> Session::extraFrames() {
+    auto finder = m_extraFrames.lock();
+    if (!finder) m_extraFrames = finder = std::make_shared<ExtraFrames>(std::filesystem::path((QCoreApplication::applicationDirPath() + "/tracker").toStdU16String()));
+    return finder;
 }
 
 std::vector<ExportPart> Session::parts() {
