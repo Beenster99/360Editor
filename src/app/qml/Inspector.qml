@@ -9,33 +9,38 @@ Rectangle {
     required property var view
     color: Theme.panel
     signal musicWanted()
+    signal ridesWanted()
     signal evenColorsWanted()
     signal helpWanted()
     readonly property var tabs: [
         { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
-        { id: "track", name: qsTr("Track"), help: "09-track", only360: true },
-        { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true },
+        { id: "track", name: qsTr("Track"), help: "09-track", only360: true, moving: true },
+        { id: "steady", name: qsTr("Steady"), help: "05-stabilise", only360: true, moving: true },
         { id: "color", name: qsTr("Colour"), help: "11-colour", only360: false },
         { id: "effects", name: qsTr("Effects"), help: "16-effects", only360: false },
-        { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false },
+        { id: "sound", name: qsTr("Sound"), help: "14-sound", only360: false, moving: true },
         { id: "clip", name: qsTr("Clip"), help: "15-speed", only360: false }
     ]
-    readonly property var shown: tabs.filter(t => player.is360 || !t.only360)
+    readonly property var shown: tabs.filter(t => (player.is360 || !t.only360) && !(player.photo && t.moving))
     property string chosen: "view"
     readonly property var tab: shown.find(t => t.id === chosen) ?? shown[0]
+    readonly property bool still: player.photo && project.previewing  // one picture: nothing moves
 
     // A chosen title has its settings here, in place of the clip's.
     readonly property bool titled: project.title >= 0 && !project.previewing
     readonly property bool musical: project.music >= 0 && !project.previewing
+    readonly property bool riding: gps.open && !project.previewing
+    onRidingChanged: if (riding) wordy = false
     // So does the transcript, until the person closes it.
     property bool wordy: false
-    readonly property bool reading: wordy && !titled && !musical
-    readonly property bool apart: titled || musical || reading
+    readonly property bool reading: wordy && !titled && !musical && !riding
+    readonly property bool apart: titled || musical || riding || reading
     signal subtitlesWanted()
+    function openTranscript() { project.title = project.music = -1; gps.open = false; wordy = true }
 
     component Page: ColumnLayout {
         property string page
-        visible: root.apart ? page === (root.titled ? "title" : root.musical ? "music" : "") : root.tab.id === page
+        visible: root.apart ? page === (root.titled ? "title" : root.musical ? "music" : root.riding ? "gps" : "") : root.tab.id === page
         Layout.fillWidth: true
         Layout.margins: 16
         spacing: Theme.gap
@@ -47,8 +52,8 @@ Rectangle {
         RowLayout {
             visible: root.apart
             Layout.margins: 8; Layout.leftMargin: 16
-            Label { text: root.titled ? qsTr("Title") : root.musical ? qsTr("Music") : qsTr("Transcript and captions"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
-            IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: root.reading ? root.wordy = false : project.title = project.music = -1 }
+            Label { text: root.titled ? qsTr("Title") : root.musical ? qsTr("Music") : root.riding ? qsTr("GPS") : qsTr("Transcript and captions"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
+            IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: { if (root.reading) root.wordy = false; project.title = project.music = -1; gps.open = false } }
         }
         // With several clips, everything below belongs to one of them.
         Label {
@@ -85,6 +90,9 @@ Rectangle {
         TranscriptPanel { visible: root.reading; onSubtitlesWanted: root.subtitlesWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
         ScrollView {
             visible: !root.reading
+            // Every page starts at its top, also when the one before was scrolled down.
+            readonly property string page: root.titled ? "title" : root.musical ? "music" : root.tab.id
+            onPageChanged: contentItem.contentY = 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -100,12 +108,14 @@ Rectangle {
                     LabelledSlider { label: qsTr("Field of view"); from: 20; to: root.view.maxFov; value: root.view.fov; onMoved: v => root.view.fov = v; Layout.fillWidth: true }
                     LabelledSlider { label: qsTr("Soften edges"); unit: "%"; from: 0; to: 100; value: Math.min(100, root.view.wide * 100); onMoved: v => root.view.wide = v / 100; Layout.fillWidth: true }
                     PushButton { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
-                    ReadyMovesPanel { Layout.fillWidth: true; Layout.topMargin: 4 }
-                    MotionBlurPanel { Layout.fillWidth: true; Layout.topMargin: 4 }
+                    ReadyMovesPanel { visible: !root.still; Layout.fillWidth: true; Layout.topMargin: 4 }
+                    MotionBlurPanel { visible: !root.still; Layout.fillWidth: true; Layout.topMargin: 4 }
+                    FramingPanel { visible: !root.still; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
                 Page { page: "music"; MusicPanel { Layout.fillWidth: true } }
-                Page { page: "sound"; SoundPanel { onMusicWanted: root.musicWanted(); onWordsWanted: root.wordy = true; Layout.fillWidth: true } }
+                Page { page: "gps"; GpsPanel { onFilesWanted: root.ridesWanted(); Layout.fillWidth: true } }
+                Page { page: "sound"; SoundPanel { onMusicWanted: root.musicWanted(); onWordsWanted: root.openTranscript(); Layout.fillWidth: true } }
                 Page {
                     page: "track"
                     TrackPanel { Layout.fillWidth: true }
@@ -117,9 +127,11 @@ Rectangle {
                 Page { page: "effects"; EffectsPanel { Layout.fillWidth: true } }
                 Page {
                     page: "clip"
-                    SpeedPanel { Layout.fillWidth: true }
+                    SpeedPanel { visible: !player.photo; Layout.fillWidth: true }
+                    FramingPanel { visible: !player.is360 && !root.still; Layout.fillWidth: true; Layout.topMargin: 8 }
                     ClipPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
-                    JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
+                    LightPanel { visible: !player.photo; Layout.fillWidth: true; Layout.topMargin: 8 }
+                    JoinPanel { visible: player.is360 && !player.photo; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
             }
         }

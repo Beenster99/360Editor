@@ -58,8 +58,10 @@ public:
     Q_INVOKABLE bool saveSubtitles(const QUrl& file);
     Q_INVOKABLE QUrl suggestedFile() const;
 
-    // As titles, for whoever draws them. Empty when captions are off.
-    std::vector<Title> captionTitles() const;
+    QByteArray subtitles() const;  // the captions as an .srt file
+
+    // As titles, for whoever draws them in a picture of this shape. Empty when captions are off.
+    std::vector<Title> captionTitles(double aspect) const;
 
 signals:
     void changed();
@@ -82,6 +84,7 @@ private:
     QStringList clipsHere(bool unread) const;
     QVariantMap about(int first, int last) const;
     const std::vector<Caption>& captions() const;
+    std::vector<Caption> captionsFor(double aspect) const;
     void refresh();
     void follow();
     void start(const QStringList& clips);
@@ -97,6 +100,7 @@ private:
     mutable std::vector<std::pair<QString, Words>> m_unpacked;
     mutable struct {
         int version = -1;
+        std::vector<Word> words;  // on the timeline's clock
         std::vector<Caption> captions;
     } m_made;
     std::vector<Said> m_said;

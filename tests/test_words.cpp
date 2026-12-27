@@ -298,13 +298,15 @@ static void wholeThing(const QString& clip, const QString& folder, bool real) {
     project.undo();
 
     // Captions: as titles in the right place, in the project file, and as a file of their own.
-    check(transcript.captionTitles().empty() && transcript.captionCount() == 1, QString("%1 captions, not shown").arg(transcript.captionCount()));
+    check(transcript.captionTitles(project.aspect()).empty() && transcript.captionCount() == 1, QString("%1 captions, not shown").arg(transcript.captionCount()));
     project.setCaptions({{"show", true}, {"rise", 10}, {"size", 6}, {"back", 2}});
-    const auto shown = transcript.captionTitles();
+    const auto shown = transcript.captionTitles(project.aspect());
     check(shown.size() == 1 && shown[0].text == "One two three four. Five six." && near(shown[0].start, 0.4) && shown[0].back == TitleBack::Box, "show as titles");
     if (!shown.empty()) check(near(titleBox(shown[0], project.aspect()).bottom(), 0.9, 1e-3), "as high as asked");
+    const auto tall = transcript.captionTitles(9.0 / 16);
+    check(!tall.empty() && std::all_of(tall.begin(), tall.end(), [](const Title& t) { const QRectF b = titleBox(t, 9.0 / 16); return b.left() >= 0 && b.right() <= 1; }), "and fit an upright picture");
     project.setSpeed(8, 8);
-    check(transcript.captionTitles().empty(), "none where speech is too fast to follow");
+    check(transcript.captionTitles(project.aspect()).empty(), "none where speech is too fast to follow");
     project.undo();
     const QString file = folder + "/words.360project";
     check(project.saveAs(QUrl::fromLocalFile(file)), "saves");

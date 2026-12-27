@@ -40,14 +40,14 @@ Result<OsvFile> OsvFile::open(const std::filesystem::path& path) {
     // Parse the top level + moov.  Warnings end up inside the MovieInfo.
     Result<MovieInfo> movie = parseMovie(file.m_file.span(), nullptr);
     if (!movie.ok()) {
-        log::debug("OsvFile::open('{}') failed: {}", log::safe(path.string()), movie.error().toString());
+        log::debug("OsvFile::open('{}') failed: {}", log::safe(utf8Name(path)), movie.error().toString());
         return Error(movie.error());
     }
     file.m_movie = std::move(movie).value();
 
     // A short summary at debug level helps when a host application swallows
     // our return values.
-    log::debug("OsvFile::open('{}'): {} bytes, {} track(s), {} warning(s), camd={}", log::safe(path.string()),
+    log::debug("OsvFile::open('{}'): {} bytes, {} track(s), {} warning(s), camd={}", log::safe(utf8Name(path)),
                file.m_file.size(), file.m_movie.tracks.size(), file.m_movie.warnings.size(),
                file.m_movie.camdBox.has_value());
     return file;

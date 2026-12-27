@@ -41,7 +41,7 @@ Choose **Captions** at the top, then **Show captions in the video**. They follow
 | **Two lines**, **One line**, **Few words** | How much shows at once. **Few words** suits short videos for a phone |
 | **Size** | How large the letters are, compared with the picture |
 | **Distance from the bottom** | Raise it for phone videos, where apps put buttons over the bottom of the picture |
-| **Behind the words** | **Shadow** or **Box** makes them easier to read |
+| **Behind the words** | **Shadow**, **Box** or **Outline** makes them easier to read |
 | **Letters** | Their font and colour |
 
 **Save subtitles…** writes them to an .srt file for YouTube and other sites. Viewers can then turn them on and off. Leave **Show captions in the video** off if you do that, or they show twice.

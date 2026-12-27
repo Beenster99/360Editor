@@ -27,9 +27,10 @@ Exports need free disk space. The export window says how much, and warns when th
 | Projects, ending in .360project | Where you save them. Keep them near your clips. |
 | Exports | Your Videos folder, unless you choose another. |
 | The [speech reader](25-transcript), if you downloaded it | In a folder of the program, shared by all versions. |
+| [Light copies](03-playback#light-copies), if you make them | In a folder of the program, unless you choose another. The **Clip** tab shows which. |
 | Unsaved work, kept in case of a crash | In a folder of the program, until you save. |
 
-For a backup, copy the project together with its clips, music and .cube files. A project alone holds no pictures.
+For a backup, copy the project together with its clips, music, GPS recordings and .cube files. A project alone holds no pictures.
 
 ## Your privacy
 

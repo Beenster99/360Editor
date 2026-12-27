@@ -22,6 +22,7 @@ Player::Player(QObject* parent) : QObject(parent) {
     m_elapsed.start();
     connect(this, &Player::playingChanged, this, &Player::detailsChanged);
     connect(&m_timer, &QTimer::timeout, this, &Player::tick);
+    connect(this, &Player::playingChanged, this, [this] { if (m_filesChanged) filesChanged(); }, Qt::QueuedConnection);
 }
 
 Player::~Player() {
@@ -41,6 +42,7 @@ QString Player::title() const { return QFileInfo(toQString(m_path)).fileName(); 
 QString Player::summary() const {
     if (!m_clip) return {};
     const ClipInfo& c = *m_clip;
+    if (c.photo) return tr("%1 · %2 × %3").arg(is360() ? tr("360 photo") : tr("Photo")).arg(c.width).arg(c.height);
     QString kind = tr("Video");
     if (c.projection == Projection::Equirect) kind = tr("360 panorama");
     if (c.sphere) kind = QString::fromUtf8(cameraModelName(c.sphere->camera));
@@ -49,7 +51,7 @@ QString Player::summary() const {
         .arg(kind, pair ? QStringLiteral("2 × ") : QString())
         .arg(c.width)
         .arg(c.height)
-        .arg(QString::number(c.fps, 'g', 4), m_usingProxy ? tr(" · preview file") : QString());
+        .arg(QString::number(c.fps, 'g', 4), m_clip->light ? tr(" · light copy") : usingProxy() ? tr(" · preview file") : QString());
 }
 
 QStringList Player::details() const {
@@ -92,7 +94,7 @@ void Player::close() {
     m_clip.reset();
     m_path.clear();
     m_proxy.reset();
-    m_preferProxy = m_usingProxy = m_lensSwapped = false;
+    m_preferProxy = m_lensSwapped = false;
     m_now = {};
     m_before.reset();
     m_next.reset();
@@ -113,7 +115,6 @@ void Player::show(const QString& clip, bool lensSwapped, double at, bool scrubbi
     if (path == m_path && lensSwapped == m_lensSwapped && (m_clip || m_loading)) return seek(at, scrubbing);
     m_path = path;
     m_proxy = findProxy(m_path);
-    m_usingProxy = m_preferProxy && m_proxy;
     m_lensSwapped = lensSwapped;
     m_now = {};
     m_now.to = -1;
@@ -124,8 +125,11 @@ void Player::show(const QString& clip, bool lensSwapped, double at, bool scrubbi
 }
 
 Stretch Player::stretch(const std::filesystem::path& clip, bool lensSwapped, double from, double to, const Pace& pace) {
-    Stretch s{++m_stretches, clip, clip, lensSwapped, from, to, {}, {}, pace};
-    if (m_preferProxy)
+    Stretch s{++m_stretches, clip, clip, false, lensSwapped, from, to, {}, {}, pace};
+    if (const auto light = m_findLight ? m_findLight(clip) : std::filesystem::path(); !light.empty()) {
+        s.file = light;
+        s.light = true;
+    } else if (m_preferProxy)
         if (const auto proxy = findProxy(clip)) s.file = *proxy;
     return s;
 }
@@ -169,8 +173,21 @@ void Player::setCourse(const Part& part, const std::optional<Part>& before, cons
     if (m_playing || mixed) seek(m_position);
 }
 
-void Player::reopen(double at) {
+void Player::filesChanged() {
+    if (m_path.empty()) return;
+    m_filesChanged = false;
+    const auto same = [this](const Stretch& s) { return stretch(s.clip, s.lensSwapped, s.from, s.to).file == s.file; };
+    if (same(m_now) && (!m_before || same(*m_before)) && (!m_next || same(*m_next))) return;
+    m_filesChanged = m_playing;
+    if (m_playing) return;
+    const bool play = m_playWhenOpen;
+    reopen(m_position, true);
+    m_playWhenOpen = play;
+}
+
+void Player::reopen(double at, bool anew) {
     pause();
+    m_filesChanged = false;
     stopClock();
     clearSound();
     m_loading = true;
@@ -188,7 +205,7 @@ void Player::reopen(double at) {
     again(m_now, m_path, m_lensSwapped);
     for (auto* s : {&m_before, &m_next})
         if (*s) again(**s, (*s)->clip, (*s)->lensSwapped);
-    m_thread->open(++m_job, m_now);
+    m_thread->open(++m_job, m_now, anew);
     emit clipChanged();
 }
 
@@ -267,8 +284,8 @@ void Player::stabilize() {
 }
 
 void Player::setUsingProxy(bool on) {
-    if (on == m_usingProxy || (on && !m_proxy)) return;
-    m_usingProxy = m_preferProxy = on;
+    if (on == usingProxy() || (on && !m_proxy)) return;
+    m_preferProxy = on;
     reopen(m_position);
 }
 
@@ -398,7 +415,6 @@ void Player::cross(const DecodeThread::Frame& f) {
     m_position = f.set.time;
     m_lensSwapped = m_now.lensSwapped;
     m_proxy = findProxy(m_path);
-    m_usingProxy = m_now.file != m_now.clip;
     if (m_clip->sphere) readMotion(m_path, m_clip->sphere->camera, true);
     emit crossed();
     emit stabilizeChanged();

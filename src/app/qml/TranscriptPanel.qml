@@ -180,7 +180,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 Repeater {
-                    model: [qsTr("Nothing"), qsTr("Shadow"), qsTr("Box")]
+                    model: [qsTr("Nothing"), qsTr("Shadow"), qsTr("Box"), qsTr("Outline")]
                     Choice { required property int index; required property string modelData; text: modelData; chosen: root.look.back === index; onClicked: project.setCaptions({ back: index }) }
                 }
             }

@@ -104,7 +104,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         Repeater {
-            model: [qsTr("Nothing"), qsTr("Shadow"), qsTr("Box")]
+            model: [qsTr("Nothing"), qsTr("Shadow"), qsTr("Box"), qsTr("Outline")]
             Choice { required property var modelData; required property int index; text: modelData; chosen: root.title.back === index; onClicked: root.set({ back: index }) }
         }
     }

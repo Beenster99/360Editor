@@ -192,7 +192,7 @@ void Transcript::keep(const QString& clip, const std::vector<Word>& words) {
 const std::vector<Caption>& Transcript::captions() const {
     if (m_made.version == m_project->settingsVersion()) return m_made.captions;
     m_made.version = m_project->settingsVersion();
-    std::vector<Word> words;
+    m_made.words.clear();
     for (int i = 0; i < m_project->sectionCount(); ++i) {
         const Section& s = m_project->state().sections[size_t(i)];
         const Words clip = wordsOf(s);
@@ -201,14 +201,18 @@ const std::vector<Caption>& Transcript::captions() const {
         for (const Said& w : collect(i)) {
             const Word& own = (*clip)[w.index];
             const double speed = s.speed.plain() ? 1 : pace.speedAt(own.start);
-            if (speed >= kSlow && speed <= kFast) words.push_back({w.start, w.end, own.text});
+            if (speed >= kSlow && speed <= kFast) m_made.words.push_back({w.start, w.end, own.text});
         }
     }
-    m_made.captions = captionsOf(words, shapeOf(m_project->state().captions, m_project->aspect()), m_project->timelineLength());
+    m_made.captions = captionsFor(m_project->aspect());
     return m_made.captions;
 }
 
-std::vector<Title> Transcript::captionTitles() const {
+std::vector<Caption> Transcript::captionsFor(double aspect) const {
+    return captionsOf(m_made.words, shapeOf(m_project->state().captions, aspect), m_project->timelineLength());
+}
+
+std::vector<Title> Transcript::captionTitles(double aspect) const {
     const CaptionStyle& c = m_project->state().captions;
     std::vector<Title> out;
     if (!c.show) return out;
@@ -223,9 +227,10 @@ std::vector<Title> Transcript::captionTitles() const {
     double high[2];
     for (int lines : {1, 2}) {
         t.text = lines == 1 ? "Ag" : "Ag\nAg";
-        high[lines - 1] = titleBox(t, m_project->aspect()).height();
+        high[lines - 1] = titleBox(t, aspect).height();
     }
-    for (const Caption& k : captions()) {
+    const auto& own = captions();  // also collects the words
+    for (const Caption& k : aspect == m_project->aspect() ? own : captionsFor(aspect)) {
         t.start = k.start;
         t.seconds = k.end - k.start;
         t.text = QString::fromStdString(k.text);
@@ -236,11 +241,13 @@ std::vector<Title> Transcript::captionTitles() const {
     return out;
 }
 
+QByteArray Transcript::subtitles() const { return QByteArray::fromStdString(subtitleFile(captions())); }
+
 bool Transcript::saveSubtitles(const QUrl& url) {
     QString file = url.toLocalFile();
     if (QFileInfo(file).suffix().compare("srt", Qt::CaseInsensitive) != 0) file += ".srt";
     QSaveFile out(file);
-    const QByteArray bytes = QByteArray::fromStdString(subtitleFile(captions()));
+    const QByteArray bytes = subtitles();
     const bool ok = out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() && out.commit();
     m_message = ok ? tr("Saved as %1.").arg(QFileInfo(file).fileName()) : tr("The subtitles could not be saved: %1").arg(out.errorString());
     emit changed();

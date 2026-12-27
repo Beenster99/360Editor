@@ -1,10 +1,12 @@
 // Everything a project remembers, and how it is written to a .360project file (JSON).
 #pragma once
 
+#include "gps/GpsLook.h"
 #include "media/Pace.h"
 #include "project/CameraTrack.h"
 #include "project/Follow.h"
 #include "project/Music.h"
+#include "project/Thumbnail.h"
 #include "render/Blend.h"
 #include "titles/Title.h"
 
@@ -79,6 +81,8 @@ struct ProjectState {
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
     CaptionStyle captions;
+    std::optional<Thumbnail> thumbnail;
+    Gps gps;                        // recorded rides, and the gauges that show them
     Bookmark place;
     bool operator==(const ProjectState&) const = default;
 };

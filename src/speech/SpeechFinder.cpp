@@ -39,7 +39,7 @@ private:
 // One microphone.
 class Listener {
 public:
-    Listener(Ort::Session& model) : m_model(&model) {}
+    Listener(Ort::Session& model, Loudness* loud) : m_model(&model), m_loud(loud) {}
 
     void hear(const float* samples, size_t count, Heard& heard) {
         for (size_t i = 0; i < count; ++i) {
@@ -74,11 +74,18 @@ private:
 
         const size_t at = size_t((double(m_frames) + 0.5) * kFrame / kRate / kHeardStep);
         if (heard.size() <= at) heard.resize(at + 1);
+        if (m_loud) {
+            double power = 0;
+            for (int i = 0; i < kFrame; ++i) power += double(m_input[size_t(kContext + i)]) * m_input[size_t(kContext + i)];
+            if (m_loud->size() <= at) m_loud->resize(at + 1, kSilent);
+            (*m_loud)[at] = std::max((*m_loud)[at], float(10 * std::log10(power / kFrame + 1e-9)));
+        }
         heard[at] = std::max(heard[at], uint8_t(std::lround(std::clamp(sure, 0.f, 1.f) * 255)));
         ++m_frames;
     }
 
     Ort::Session* m_model;
+    Loudness* m_loud;
     RumbleFilter m_rumble;
     std::array<float, kContext + kFrame> m_input{};
     std::array<float, 256> m_state{};
@@ -90,7 +97,7 @@ private:
 }  // namespace
 
 std::optional<std::vector<Heard>> findSpeechEach(const std::filesystem::path& clip, std::span<const char> model, const std::atomic<bool>& cancel,
-                                                 const std::function<void(double)>& progress, std::string& error) try {
+                                                 const std::function<void(double)>& progress, std::string& error, Loudness* loud) try {
     Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "360Editor");
     env.DisableTelemetryEvents();  // nothing about anyone's footage leaves the computer
     Ort::SessionOptions options;
@@ -100,7 +107,7 @@ std::optional<std::vector<Heard>> findSpeechEach(const std::filesystem::path& cl
     std::vector<Heard> heard;
     std::vector<Listener> listeners;
     const bool done = hearMicrophones(clip, cancel, progress, error, [&](size_t first, const std::vector<std::span<const float>>& microphones) {
-        while (listeners.size() < first + microphones.size()) listeners.emplace_back(session);
+        while (listeners.size() < first + microphones.size()) listeners.emplace_back(session, loud);
         heard.resize(listeners.size());
         for (size_t c = 0; c < microphones.size(); ++c) {
             // One microphone written to both sides needs hearing only once.
@@ -133,8 +140,8 @@ Heard surest(const std::vector<Heard>& each) {
 }
 
 std::optional<Heard> findSpeech(const std::filesystem::path& clip, std::span<const char> model, const std::atomic<bool>& cancel,
-                                const std::function<void(double)>& progress, std::string& error) {
-    const auto each = findSpeechEach(clip, model, cancel, progress, error);
+                                const std::function<void(double)>& progress, std::string& error, Loudness* loud) {
+    const auto each = findSpeechEach(clip, model, cancel, progress, error, loud);
     if (!each) return {};
     return surest(*each);
 }
