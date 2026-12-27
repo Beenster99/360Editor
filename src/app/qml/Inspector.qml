@@ -94,6 +94,7 @@ Rectangle {
                     LabelledSlider { label: qsTr("Field of view"); from: 20; to: root.view.maxFov; value: root.view.fov; onMoved: v => root.view.fov = v; Layout.fillWidth: true }
                     LabelledSlider { label: qsTr("Soften edges"); unit: "%"; from: 0; to: 100; value: Math.min(100, root.view.wide * 100); onMoved: v => root.view.wide = v / 100; Layout.fillWidth: true }
                     PushButton { text: qsTr("Reset view"); onClicked: project.resetView(); Layout.fillWidth: true }
+                    FramingPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
                 }
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
                 Page { page: "music"; MusicPanel { Layout.fillWidth: true } }
@@ -110,6 +111,7 @@ Rectangle {
                 Page {
                     page: "clip"
                     SpeedPanel { Layout.fillWidth: true }
+                    FramingPanel { visible: !player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
                     ClipPanel { Layout.fillWidth: true; Layout.topMargin: 8 }
                     JoinPanel { visible: player.is360; Layout.fillWidth: true; Layout.topMargin: 8 }
                 }

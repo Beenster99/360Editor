@@ -264,7 +264,7 @@ struct PartReader {
     Layer layer(double t) const {
         // The camera moves on the export's clock, but shake belongs to the moment the frame was taken.
         return {info, *now, part.camera ? part.camera(t) : CameraPose{},
-                part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation, part.join, part.look, part.effects};
+                part.stabilizer ? part.stabilizer->bodyFromView(now->time, part.stabilize) : kNoRotation, part.join, part.look, part.effects, part.framing};
     }
 
 private:
@@ -358,6 +358,7 @@ void exportTo(const std::filesystem::path& file, const ExportSettings& s, QOffsc
             options.fps = rate;
             options.bitRate = s.bitRate;
             options.sound = wantSound = s.sound && (lasting || info.hasAudio);
+            options.sphere = s.sphere;
             options.encoder = s.encoder;
             writer = VideoWriter::open(file, options, result.error);
             if (!writer) return;

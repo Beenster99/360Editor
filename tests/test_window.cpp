@@ -488,6 +488,80 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Exporting: several shapes at once, waiting in the queue, then made while the window can be used.
+    {
+        project.goTo(0);
+        project.setShape("16:9");
+        QTest::qWait(300);
+        Exporter& exporter = session.exporter;
+        check(QTest::qWaitFor([&] { return exporter.ready(); }, 10000), "ready to export");
+        exporter.setCodec(VideoCodec::H264);
+        exporter.setEncoder("mpeg4");
+        const auto fits = [&](const char* words) {
+            QQuickItem* item = need(words);
+            check(QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})), QString("\"%1\" fits in a small window").arg(words));
+        };
+        click("Export");
+        need("Export video");
+        QTest::qWait(300);
+        click("9:16 phone");
+        click("360 video");
+        check(exporter.shapes() == QStringList({project.shape(), "9:16", "360"}), "ticks add shapes: " + exporter.shapes().join(' '));
+        fits("Add to queue");
+        fits("Export video");
+        click("360 video");
+        const int before_ = exporter.waiting();
+        click("Add to queue");
+        need("Export queue");
+        QTest::qWait(300);
+        check(exporter.waiting() == before_ + 2 && !exporter.running() && find("Waiting"), "they wait in the queue");
+        fits("Start");
+        click("Take it out of the queue");
+        check(exporter.waiting() == 1, "one can be taken out");
+        click("Close");
+        QTest::qWait(300);
+        // Closing the program would lose what waits.
+        window->close();
+        need("Close the program");
+        QTest::qWait(300);
+        click("Stay");
+        QTest::qWait(300);
+        check(window->isVisible() && exporter.waiting() == 1, "asks before the queue is lost");
+        click("Show the export queue");
+        QTest::qWait(300);
+        const QUrl made = exporter.queue()[0].toMap()["file"].toUrl();
+        click("Start");
+        check(exporter.running(), "starts");
+        click("Close");
+        QTest::qWait(300);
+        click("Add keyframe");
+        check(project.keyCount() > 0, "the edit goes on meanwhile");
+        click("Undo");
+        check(QTest::qWaitFor([&] { return !exporter.running(); }, 60000) && exporter.error().isEmpty(), "makes it: " + exporter.error());
+        click("Show the export queue");
+        need("Finished");
+        QTest::qWait(300);
+        click("Clear finished");
+        check(exporter.queue().isEmpty(), "and the list can be cleared");
+        click("Close");
+        QTest::qWait(300);
+        QFile::remove(made.toLocalFile());
+
+        // Framing for one shape only.
+        window->resize(1360, 820);
+        QTest::qWait(200);
+        QQuickItem* tab = find(need("Track")->parentItem(), "View");  // not the menu of that name
+        QTest::mouseClick(window, Qt::LeftButton, {}, middle(tab));
+        need("Framing for 16:9 only");
+        project.setShape("9:16");
+        QTest::qWait(100);
+        need("Framing for 9:16 only");
+        project.setSetting("frame.9:16.pan", 30);
+        check(player.view()->framing().pan == 30, "the preview shows it");
+        project.setShape("16:9");
+        check(player.view()->framing().pan == 0, "and the other shape is left alone");
+    }
+
     // Work left behind by a run that ended badly.
     check(QDir(folder.path()).mkdir("left") && project.saveCopy(folder.filePath("left/unsaved.360project")), "a copy");
     session.recovery.start(folder.filePath("left"), 50);

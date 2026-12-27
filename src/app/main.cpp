@@ -44,7 +44,8 @@ int main(int argc, char** argv) {
     const QCommandLineOption processor("track-on-processor", "Track without the graphics card.");
     const QCommandLineOption format("export-format", "The --export format: h265, h264, h265-10bit or prores.", "name", "h265");
     const QCommandLineOption speechTest("speech-test", "Find speech in the sound of the files, write where it is to <file> and quit.", "file");
-    args.addOptions({format, speechTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
+    const QCommandLineOption shape("export-shape", "The --export shape, instead of the project's: 16:9, 9:16, 1:1 or 360.", "name");
+    args.addOptions({shape, format, speechTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
@@ -99,6 +100,12 @@ int main(int argc, char** argv) {
             const auto chosen = QStringList{"h265", "h264", "h265-10bit", "prores"}.indexOf(args.isSet(h264) ? "h264" : args.value(format));
             if (chosen < 0) return QCoreApplication::exit(1);
             exporter.setFormat(int(chosen));
+            if (args.isSet(shape)) {
+                exporter.setShape(args.value(shape), true);
+                for (const QString& other : exporter.shapes())
+                    if (other != args.value(shape)) exporter.setShape(other, false);
+                if (exporter.shapes() != QStringList{args.value(shape)}) return QCoreApplication::exit(1);
+            }
             exporter.run(QUrl::fromLocalFile(QFileInfo(args.value(exportTo)).absoluteFilePath()));
         };
         QObject::connect(&exporter, &e360::Exporter::settingsChanged, &app, begin, Qt::QueuedConnection);

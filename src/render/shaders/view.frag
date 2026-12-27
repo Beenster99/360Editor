@@ -7,11 +7,11 @@ layout(location = 0) out vec4 outColor;
 layout(std140, binding = 1) uniform View {
     mat4 viewToBody;       // camera axes (x right, y forward, z up) to body axes
     mat4 bodyToLens[2];
-    vec4 lensFocalCentre[2];  // fx, fy, cx, cy as fractions of the lens picture
+    vec4 lensFocalCentre[2];  // fx, fy, cx, cy as fractions of the lens picture. Flat clips: [0].zw moves the picture
     vec4 lensK[2];            // k0..k3
     vec4 lensK4Theta[2];      // k4, max theta, x offset and x scale inside the texture
     vec4 yuvR, yuvG, yuvB;    // rows of the YUV to RGB matrix, offset in w
-    vec4 frame;               // tan(vertical fov / 2), picture aspect, projection blend, seam half width (rad)
+    vec4 frame;               // tan(vertical fov / 2), picture aspect, projection blend (below 0: the whole sphere), seam half width (rad)
     vec4 flatMap;             // flat clips: x and y scale, quarter turns clockwise; w: points a side of `look`, 0 for none
     ivec4 mode;               // x: 0 flat, 1 fisheye pair, 2 equirect, 3 the strip JoinFinder reads
                               // y: 1 when lens 1 has its own textures; z: 1 to use `join`; w: the lens that faces +y
@@ -63,6 +63,10 @@ vec3 evened(vec3 c, vec3 gain) {
 float shownPart = 1.0;  // 0 outside the ball when frame.z is above 1
 
 vec3 viewRay() {
+    if (frame.z < 0.0) {
+        vec2 a = ndc * vec2(PI, 0.5 * PI);
+        return vec3(sin(a.x) * cos(a.y), cos(a.x) * cos(a.y), sin(a.y));
+    }
     vec2 p = vec2(ndc.x * frame.y, ndc.y) * frame.x;
     // Rectilinear keeps lines straight; stereographic copes with very wide views. frame.z mixes them.
     vec3 straight = normalize(vec3(p.x, 1.0, p.y));
@@ -83,7 +87,14 @@ vec3 viewRay() {
 
 void main() {
     if (mode.x == 0) {
-        vec2 p = ndc * flatMap.xy;
+        vec2 at = ndc;
+        if (frame.z < 0.0) {
+            vec3 ray = viewRay();
+            if (ray.y < 0.01) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+            at = ray.xz / (ray.y * vec2(frame.x * frame.y, frame.x));
+            if (abs(at.x) > 1.0 || abs(at.y) > 1.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        }
+        vec2 p = at * flatMap.xy + lensFocalCentre[0].zw;
         if (abs(p.x) > 1.0 || abs(p.y) > 1.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
         // Undo the clockwise turn the player applies.
         int q = int(flatMap.z + 0.5);

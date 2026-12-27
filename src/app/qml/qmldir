@@ -27,6 +27,7 @@ TitlePanel 1.0 TitlePanel.qml
 TitleOverlay 1.0 TitleOverlay.qml
 SoundPanel 1.0 SoundPanel.qml
 MusicPanel 1.0 MusicPanel.qml
+FramingPanel 1.0 FramingPanel.qml
 SpeedPanel 1.0 SpeedPanel.qml
 CurveShape 1.0 CurveShape.qml
 CurveEditor 1.0 CurveEditor.qml

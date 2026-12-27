@@ -809,6 +809,17 @@ void Project::setSetting(const QString& name, const QVariant& value) {
     edit("setting " + name, [&](Section& s) { s.settings[name] = value; });
 }
 
+void Project::settingsEverywhere(const QString& prefix) {
+    const QVariantMap mine = here().settings;
+    editAll("", [&](ProjectState& s) {
+        for (Section& one : s.sections) {
+            erase_if(one.settings, [&](const auto& i) { return i.key().startsWith(prefix); });
+            for (auto i = mine.begin(); i != mine.end(); ++i)
+                if (i.key().startsWith(prefix)) one.settings[i.key()] = i.value();
+        }
+    });
+}
+
 void Project::editSettings(const QString& name, const std::function<void(const Section&, QVariantMap&)>& change) {
     editAll(name, [&](ProjectState& s) {
         for (auto* list : {&s.media, &s.sections})

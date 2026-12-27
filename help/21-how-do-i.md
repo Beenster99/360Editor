@@ -29,7 +29,11 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Slow down one moment.** [Speed](15-speed#speed-up-or-slow-down-on-the-way) has the steps.
 
-**Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. The shape is the same for the whole video. To keep a wide version too, first use **Save project as…** in the **File** menu.
+**Make an upright video for a phone.** Choose **9:16 phone** under the picture, then check the view in each section. For a wide version as well, tick both shapes when you [export](06-export#several-shapes-from-one-edit).
+
+**Make a video that people can look around in.** Tick **360 video** when you export. [More](06-export#360-video)
+
+**Export several videos overnight.** Use **Add to queue** for each, then **Start**. [More](06-export#the-queue)
 
 ## Sound
 
@@ -59,4 +63,4 @@ Short answers to common wishes, with a link to the page that says more.
 - Playing backwards, or freezing one picture
 - Captions made from what you say
 - Taking wind or engine noise out of the sound
-- Exporting in HDR, or as a 360 video
+- Exporting in HDR

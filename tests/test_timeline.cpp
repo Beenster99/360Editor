@@ -397,6 +397,49 @@ int main(int argc, char** argv) {
     settled(leftIn, left);
     check(project.state() == saved && !project.dirty() && project.sectionIndex() == 1, "opens as saved, in the same place");
 
+    // ---- the same edit in other shapes ----
+    {
+        const ProjectState before = project.state();
+        Player& p = player;
+        project.goTo(0);
+        check(QTest::qWaitFor([&] { return project.sectionIndex() == 0 && p.settled(); }, 10000), "at the first section");
+        QTest::qWait(100);
+        const CameraPose pose = view->pose();
+        const auto middle = [&] { return view->directionAt(view->width() / 2, view->height() / 2).value(); };
+        const auto was = middle();
+        project.setShape("9:16");
+        project.setSetting("frame.9:16.pan", 40);
+        project.setSetting("frame.9:16.zoom", 2);
+        const auto now = middle();
+        near(std::acos(was[0] * now[0] + was[1] * now[1] + was[2] * now[2]) * 180 / M_PI, 40, 0.01, "the view of this shape turns");
+        check(view->pose() == pose, "but the camera of the edit doesn't");
+        project.settingsEverywhere("frame.9:16.");
+        check(framingOf(project.state().sections[1].settings, "9:16") == Framing{40, 0, 2}, "every section gets it");
+        project.setShape("16:9");
+        check(middle() == was, "the other shape is as it was");
+        // A title near the edge, that is wider in a tall picture.
+        project.addTitle();
+        project.setTitle(0, {{"text", "A long title"}, {"x", 0.85}, {"y", 0.5}});
+        Title t = project.state().titles[0];
+        const QRectF wide = titleBox(t, 16.0 / 9), tall = titleBox(t, 9.0 / 16);
+        check(wide.right() <= 1 && tall.right() > 1, QString("the test needs one that runs over: %1 %2").arg(wide.right()).arg(tall.right()));
+        const auto boxIn = [&](const QString& shape, QSize size) {
+            const auto all = session.overlays(shape)(t.start + t.seconds / 2, size);
+            check(all.size() == 1, "one title");
+            return all.empty() ? QRectF() : all[0].place;
+        };
+        check(std::abs(boxIn("16:9", {1920, 1080}).right() - wide.right()) < 0.002, "the project's own shape has it where it was put");
+        check(boxIn("9:16", {1080, 1920}).right() <= 1.002 && boxIn("9:16", {1080, 1920}).left() >= -0.002, "it stays inside a tall picture");
+        const QRectF round = boxIn("360", {3840, 1920});
+        check(round.left() > 0.5 && round.right() < 0.5 + kScreenFov / 720 + 0.002, "in a 360 video it hangs in front of the viewer");
+        const auto parts = session.parts("360");
+        check(parts.size() == project.state().sections.size() && parts[0].camera(1).wide == kWholeSphere && parts[0].camera(0) == parts[0].camera(1) && parts[0].framing == Framing{},
+              "a 360 video faces one way");
+        near(std::remainder(parts[0].camera(0).yaw - project.jobs()[0].camera(project.state().sections[0].trimStart).yaw, 360), 0, 1e-9, "the way the view begins");
+        while (project.canUndo() && project.state() != before) project.undo();
+        check(project.state() == before, "undone");
+    }
+
     // ---- the whole as one video ----
     check(QTest::qWaitFor([&] { return session.exporter.ready(); }, 10000), "ready to export");
     std::string encoder = "mpeg4", error;

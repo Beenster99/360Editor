@@ -16,6 +16,16 @@ constexpr int kShortSide[] = {2160, 1440, 1080};
 constexpr VideoCodec kFormats[] = {VideoCodec::H265, VideoCodec::H264, VideoCodec::H265Ten, VideoCodec::ProRes};  // as formats()
 constexpr double kRates[] = {0, 24000 / 1001.0, 24, 25, 30000 / 1001.0, 30, 50, 60000 / 1001.0, 60};
 
+constexpr int kSphereHigh[] = {3840, 2880, 1920};  // of a 360 video, for the same sizes
+const QString kSphere = QStringLiteral("360");
+
+// This name, or the first with a number that nothing has and nothing in the queue will have.
+QString unused(const QString& base, const QString& suffix, const std::function<bool(const QUrl&)>& promised) {
+    QString name = base + suffix;
+    for (int i = 2; QFileInfo::exists(name) || promised(QUrl::fromLocalFile(name)); ++i) name = QStringLiteral("%1 %2%3").arg(base).arg(i).arg(suffix);
+    return name;
+}
+
 std::filesystem::path toPath(const QUrl& url) { return std::filesystem::path(url.toLocalFile().toStdU16String()); }
 
 }  // namespace
@@ -33,9 +43,10 @@ Exporter::~Exporter() {
 }
 
 void Exporter::setSubject(const Subject& s) {
-    const bool asked = s.lines != m_subject.lines || s.rate != m_subject.rate;
+    const bool asked = s.lines != m_subject.lines || s.rate != m_subject.rate || s.shape != m_subject.shape;
     change(m_subject, s);
     if (asked) matchProject();
+    else if (!s.sphere) setShape(kSphere, false);
 }
 
 void Exporter::matchProject() {
@@ -45,24 +56,42 @@ void Exporter::matchProject() {
     };
     setSize(nearest(kShortSide, m_subject.lines));
     setRate(m_subject.rate > 0 ? 1 + nearest(std::span(kRates).subspan(1), m_subject.rate) : 0);
+    change(m_shapes, {m_subject.shape});
 }
 
 QList<int> Exporter::sizeLines() const { return {std::begin(kShortSide), std::end(kShortSide)}; }
 QList<double> Exporter::rateValues() const { return {std::begin(kRates), std::end(kRates)}; }
 
-QSize Exporter::pixels(int size) const {
-    const int s = kShortSide[std::clamp(size, 0, int(std::size(kShortSide)) - 1)];
-    if (m_subject.shape == "9:16") return {s, s * 16 / 9};
-    if (m_subject.shape == "1:1") return {s, s};
+QSize Exporter::pixels(const QString& shape, int size) const {
+    const int at = std::clamp(size, 0, int(std::size(kShortSide)) - 1), s = kShortSide[at];
+    if (shape == "9:16") return {s, s * 16 / 9};
+    if (shape == "1:1") return {s, s};
+    if (shape == kSphere) {
+        // Graphics cards make H.264 no wider than 4096.
+        const int high = kSphereHigh[m_codec == VideoCodec::H264 ? int(std::size(kSphereHigh)) - 1 : at];
+        return {high * 2, high};
+    }
     return {s * 16 / 9, s};
+}
+
+void Exporter::setShape(const QString& shape, bool wanted) {
+    QStringList shapes;
+    for (const QString& s : {QString("16:9"), QString("9:16"), QString("1:1"), kSphere})
+        if (s == shape ? wanted && (s != kSphere || m_subject.sphere) : m_shapes.contains(s)) shapes << s;
+    if (shapes.isEmpty()) shapes << (shape == kSphere ? m_subject.shape : shape);
+    change(m_shapes, shapes);
 }
 
 QStringList Exporter::sizes() const {
     QStringList out;
+    const bool sphere = m_shapes == QStringList{kSphere};
     const char* names[] = {"4K", "1440p", "1080p"};
+    const char* wide[] = {"8K", "5.7K", "4K"};
     for (int i = 0; i < int(std::size(kShortSide)); ++i) {
-        const QSize p = pixels(i);
-        out << QStringLiteral("%1 (%2 × %3)").arg(QString::fromLatin1(names[i])).arg(p.width()).arg(p.height());
+        const QString name = QString::fromLatin1(sphere ? wide[m_codec == VideoCodec::H264 ? 2 : i] : names[i]);
+        const QSize p = pixels(m_shapes.first(), i);
+        // Files of several shapes have no size in common.
+        out << (m_shapes.size() > 1 ? name : QStringLiteral("%1 (%2 × %3)").arg(name).arg(p.width()).arg(p.height()));
     }
     return out;
 }
@@ -88,27 +117,54 @@ double Exporter::fps() const {
     return chosen > 0 ? chosen : m_subject.fps;
 }
 
-int64_t Exporter::bitRate() const {
+int64_t Exporter::bitRate(const QString& shape) const {
+    const QSize p = pixels(shape, m_size);
     // Bits for each pixel shown. H.264 needs about half as much again for the same picture.
     // ProRes always takes about this much, whatever is in the picture.
-    if (m_codec == VideoCodec::ProRes) return int64_t(double(pixels(m_size).width()) * pixels(m_size).height() * fps() * 3.55);
+    if (m_codec == VideoCodec::ProRes) return int64_t(double(p.width()) * p.height() * fps() * 3.55);
     constexpr double kBits[] = {0.10, 0.20, 0.32};
-    const QSize p = pixels(m_size);
     // Neighbouring frames differ less at high rates, so twice the frames need fewer than twice the bits.
     const double frames = std::pow(std::max(1.0, fps()) / 30, 0.75) * 30;
     const double bits = double(p.width()) * p.height() * frames * kBits[std::clamp(m_quality, 0, 2)] * (m_codec == VideoCodec::H264 ? 1.5 : 1);
     return int64_t(std::clamp(bits, 4e6, 200e6));
 }
 
-double Exporter::megabytes() const { return seconds() * (double(bitRate()) + (!m_sound ? 0 : m_codec == VideoCodec::ProRes ? 1536e3 : 256e3)) / 8e6; }
+double Exporter::megabytes() const {
+    double sum = 0;
+    for (const QString& shape : m_shapes) sum += seconds() * (double(bitRate(shape)) + (!m_sound ? 0 : m_codec == VideoCodec::ProRes ? 1536e3 : 256e3)) / 8e6;
+    return sum;
+}
+
+bool Exporter::promised(const QUrl& file) const {
+    return std::any_of(m_queue.begin(), m_queue.end(), [&](const Job& j) {
+        return (j.state == State::Waiting || j.state == State::Running) && j.file.toLocalFile().compare(file.toLocalFile(), Qt::CaseInsensitive) == 0;
+    });
+}
 
 QUrl Exporter::suggestedFile() const {
     QString folder = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
     if (folder.isEmpty() || !QDir(folder).exists()) folder = QDir::homePath();
-    const QString base = folder + '/' + m_subject.name + tr(" reframed");
-    QString name = base + suffix();
-    for (int i = 2; QFileInfo::exists(name); ++i) name = QStringLiteral("%1 %2%3").arg(base).arg(i).arg(suffix());
-    return QUrl::fromLocalFile(name);
+    return QUrl::fromLocalFile(unused(folder + '/' + m_subject.name + tr(" reframed"), suffix(), [this](const QUrl& f) { return promised(f); }));
+}
+
+QVariantList Exporter::filesFor(const QUrl& file) const {
+    QVariantList out;
+    const QFileInfo info(file.toLocalFile());
+    const QString base = info.path() + '/' + info.completeBaseName();
+    for (const QString& shape : m_shapes) {
+        // The person chose the name of a single file, and has been asked about writing over one that is there.
+        QString name = info.filePath();
+        if (m_shapes.size() > 1) name = unused(base + ' ' + QString(shape).replace(':', 'x'), suffix(), [this](const QUrl& f) { return promised(f); });
+        else if (promised(file)) name = unused(base, suffix(), [this](const QUrl& f) { return promised(f); });
+        out << QVariantMap{{"file", QUrl::fromLocalFile(name)}, {"name", QFileInfo(name).fileName()}, {"detail", detailOf(shape)}, {"shape", shape}};
+    }
+    return out;
+}
+
+QString Exporter::detailOf(const QString& shape) const {
+    const QSize p = pixels(shape, m_size);
+    const char* formats[] = {"H.265", "H.264", "H.265 10-bit", "ProRes 422 HQ"};
+    return tr("%1 × %2, %3 fps, %4").arg(p.width()).arg(p.height()).arg(QString::number(fps(), 'g', 4)).arg(QString::fromLatin1(formats[format()]));
 }
 
 double Exporter::freeMegabytes(const QUrl& file) const {
@@ -116,31 +172,62 @@ double Exporter::freeMegabytes(const QUrl& file) const {
     return disk.isValid() && disk.isReady() ? double(disk.bytesAvailable()) / 1e6 : -1;
 }
 
-void Exporter::clearResult() {
-    if (m_running) return;
-    m_error.clear();
-    m_warning.clear();
-    m_result.clear();
-    emit runningChanged();
+QVariantList Exporter::queue() const {
+    static const char* const kStates[] = {"waiting", "running", "done", "failed", "stopped"};
+    QVariantList out;
+    for (const Job& j : m_queue) {
+        const QFileInfo f(j.file.toLocalFile());
+        out << QVariantMap{{"name", f.fileName()}, {"folder", QDir::toNativeSeparators(f.path())}, {"detail", j.detail},
+                           {"state", QString::fromLatin1(kStates[int(j.state)])}, {"problem", j.problem}, {"file", j.file}};
+    }
+    return out;
 }
 
-void Exporter::run(const QUrl& file) {
-    if (m_running || !ready()) return;
-    if (m_thread.joinable()) m_thread.join();
-    ExportSettings s;
-    if (m_parts) s.parts = m_parts();
-    if (m_overlays) s.overlays = m_overlays();
-    if (m_music) s.music = m_music(s.warning);
-    s.output = toPath(file);
-    s.width = pixels(m_size).width();
-    s.height = pixels(m_size).height();
-    s.fps = fps();
-    s.codec = m_codec;
-    s.bitRate = bitRate();
-    s.sound = m_sound;
-    s.encoder = m_forcedEncoder;
+int Exporter::waiting() const { return int(std::count_if(m_queue.begin(), m_queue.end(), [](const Job& j) { return j.state == State::Waiting; })); }
 
-    m_cancel = false;
+void Exporter::add(const QUrl& file) {
+    if (!ready()) return;
+    for (const QVariant& one : filesFor(file)) {
+        const QString shape = one.toMap()["shape"].toString();
+        ExportSettings s;
+        if (m_parts) s.parts = m_parts(shape);
+        if (m_overlays) s.overlays = m_overlays(shape);
+        if (m_music) s.music = m_music(s.warning);
+        const QSize p = pixels(shape, m_size);
+        s.output = toPath(one.toMap()["file"].toUrl());
+        s.width = p.width();
+        s.height = p.height();
+        s.fps = fps();
+        s.codec = m_codec;
+        s.bitRate = bitRate(shape);
+        s.sound = m_sound;
+        s.sphere = shape == kSphere;
+        s.encoder = m_forcedEncoder;
+        Job job;
+        job.id = ++m_lastId;
+        job.settings = std::make_shared<const ExportSettings>(std::move(s));
+        job.file = one.toMap()["file"].toUrl();
+        job.detail = one.toMap()["detail"].toString();
+        m_queue.push_back(std::move(job));
+    }
+    emit queueChanged();
+}
+
+void Exporter::start() {
+    m_going = true;
+    next();
+}
+
+void Exporter::next() {
+    if (m_running) return;
+    const auto job = std::find_if(m_queue.begin(), m_queue.end(), [](const Job& j) { return j.state == State::Waiting; });
+    if (job == m_queue.end()) {
+        m_going = false;
+        return;
+    }
+    job->state = State::Running;
+    m_current = job->id;
+    m_cancel = m_forget = false;
     m_running = true;
     m_progress = 0;
     m_secondsLeft = -1;
@@ -149,9 +236,10 @@ void Exporter::run(const QUrl& file) {
     m_warning.clear();
     m_result.clear();
     m_elapsed.start();
+    emit queueChanged();
     emit runningChanged();
     emit progressChanged();
-    m_thread = std::thread([this, s = std::move(s)] {
+    m_thread = std::thread([this, s = job->settings] {
         QElapsedTimer sinceReport;
         const auto progress = [&](int64_t done, int64_t total, const std::string& encoder) {
             if (sinceReport.isValid() && sinceReport.elapsed() < 100 && done < total) return;
@@ -159,9 +247,44 @@ void Exporter::run(const QUrl& file) {
             QMetaObject::invokeMethod(this, [=, this, name = QString::fromStdString(encoder)] { onProgress(done, total, name); },
                                       Qt::QueuedConnection);
         };
-        const ExportResult r = runExport(s, m_surface.get(), m_cancel, progress);
+        const ExportResult r = runExport(*s, m_surface.get(), m_cancel, progress);
         QMetaObject::invokeMethod(this, [this, r] { onFinished(r); }, Qt::QueuedConnection);
     });
+}
+
+void Exporter::cancel() {
+    m_going = false;
+    m_cancel = true;
+}
+
+void Exporter::remove(int index) {
+    if (index < 0 || index >= int(m_queue.size())) return;
+    if (m_queue[size_t(index)].state == State::Running) {
+        m_cancel = m_forget = true;
+        return;
+    }
+    m_queue.erase(m_queue.begin() + index);
+    emit queueChanged();
+}
+
+void Exporter::again(int index) {
+    if (index < 0 || index >= int(m_queue.size())) return;
+    Job& job = m_queue[size_t(index)];
+    if (job.state != State::Failed && job.state != State::Stopped) return;
+    job.state = State::Waiting;
+    job.problem.clear();
+    emit queueChanged();
+}
+
+void Exporter::clearFinished() {
+    std::erase_if(m_queue, [](const Job& j) { return j.state != State::Waiting && j.state != State::Running; });
+    emit queueChanged();
+}
+
+void Exporter::giveUp() {
+    std::erase_if(m_queue, [](const Job& j) { return j.state == State::Waiting; });
+    emit queueChanged();
+    cancel();
 }
 
 void Exporter::onProgress(int64_t done, int64_t total, const QString& encoder) {
@@ -179,8 +302,20 @@ void Exporter::onFinished(const ExportResult& r) {
     m_error = QString::fromStdString(r.error);
     m_warning = QString::fromStdString(r.warning);
     if (r.ok) m_result = QUrl::fromLocalFile(QString::fromStdU16String(r.output.generic_u16string()));
+    const auto job = std::find_if(m_queue.begin(), m_queue.end(), [this](const Job& j) { return j.id == m_current; });
+    if (job != m_queue.end()) {
+        job->state = r.ok ? State::Done : r.cancelled ? State::Stopped : State::Failed;
+        job->problem = r.ok ? m_warning : m_error;
+        if (r.ok) {
+            job->file = m_result;
+            job->settings.reset();  // it may hold on to a lot
+        }
+        if (m_forget && !r.ok) m_queue.erase(job);
+    }
+    emit queueChanged();
     emit runningChanged();
     emit finished(r.ok);
+    if (m_going) next();
 }
 
 }  // namespace e360

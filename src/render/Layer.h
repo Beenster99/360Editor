@@ -20,6 +20,7 @@ struct Layer {
     JoinSettings join;
     std::shared_ptr<const Cube> look;  // null for the clip's own colours
     EffectSettings effects;
+    Framing framing;
 };
 
 }  // namespace e360
