@@ -1,5 +1,11 @@
 # Release notes
 
+## Next version
+
+**Improved**
+
+- Exports keep the video on the graphics card until each frame is drawn, to make 8K clips export faster
+
 ## Version 0.2.0
 
 Turn 360 footage into ordinary 4K video: choose the view, move it with keyframes, steady it and export.
