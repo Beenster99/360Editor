@@ -20,6 +20,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
 | `src/thumbnail` | `StillPainter` (one moment of a clip as an image), `FrameScore` (which moments look good), `ThumbnailMaker` (what the person sees) | `project`, `export` |
+| `src/publish` | `Details` (what YouTube allows, plain sums), `Publisher` (what the person sees, and the folder with everything in it) | `project`, `export`, `thumbnail`, `words` |
 | `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -338,6 +339,13 @@ and the clip's time, so it stays with its picture when sections move. `Thumbnail
 `FrameRenderer::drawStill`, which reads the picture back in full colour before it is turned into an encoder's layout. The window shows
 exactly what is saved, only smaller. Suggestions come from the .LRF where there is one: up to 48 moments, scored by detail, colour,
 contrast and light, each compared with the others of the same video. Styles are kept in the program's settings, not in the project.
+
+## Publishing
+
+`ProjectState::publish` is what is written beside the video, and `ProjectState::chapters` are moments of the timeline with names, in order. `Project::carryAlong`
+keeps chapters and titles with their picture. `problemsOf` compares all of it with YouTube's rules, whose sources are in `Details.h`; a `Problem` that `stops` is one YouTube
+would refuse. `Publisher::makeFolder` hands `Exporter::addYoutube` one step and a `finish` that writes the thumbnail, captions and details from copies made when it joined
+the queue. What goes wrong there is a warning, never an error, because an error would throw the finished video away. Templates are in the program's settings.
 
 ## Light copies
 

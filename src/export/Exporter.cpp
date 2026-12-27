@@ -229,27 +229,31 @@ QVariantList Exporter::queue() const {
 
 int Exporter::waiting() const { return int(std::count_if(m_queue.begin(), m_queue.end(), [](const Job& j) { return j.state == State::Waiting; })); }
 
+ExportSettings Exporter::settingsFor(const QString& shape) const {
+    ExportSettings s;
+    if (!m_handoff) {
+        if (m_parts) s.parts = m_parts(shape);
+        if (m_overlays) s.overlays = m_overlays(shape);
+    }
+    if (m_music) s.music = m_music(s.warning);
+    const QSize p = pixels(shape, m_size);
+    s.width = p.width();
+    s.height = p.height();
+    s.fps = fps();
+    s.codec = codec();
+    s.bitRate = bitRate(shape);
+    s.sound = sound();
+    s.web = m_youtube;
+    s.sphere = shape == kSphere;
+    s.encoder = m_forcedEncoder;
+    return s;
+}
+
 void Exporter::add(const QUrl& file) {
     if (!ready()) return;
     for (const QVariant& one : filesFor(file)) {
-        const QString shape = one.toMap()["shape"].toString();
-        ExportSettings s;
-        if (!m_handoff) {
-            if (m_parts) s.parts = m_parts(shape);
-            if (m_overlays) s.overlays = m_overlays(shape);
-        }
-        if (m_music) s.music = m_music(s.warning);
-        const QSize p = pixels(shape, m_size);
+        ExportSettings s = settingsFor(one.toMap()["shape"].toString());
         s.output = toPath(one.toMap()["file"].toUrl());
-        s.width = p.width();
-        s.height = p.height();
-        s.fps = fps();
-        s.codec = codec();
-        s.bitRate = bitRate(shape);
-        s.sound = sound();
-        s.web = m_youtube;
-        s.sphere = shape == kSphere;
-        s.encoder = m_forcedEncoder;
         Job job;
         job.id = ++m_lastId;
         job.name = one.toMap()["name"].toString();
@@ -266,6 +270,27 @@ void Exporter::add(const QUrl& file) {
         m_queue.push_back(std::move(job));
     }
     emit queueChanged();
+}
+
+QUrl Exporter::addYoutube(const QUrl& place, const QString& name, const std::function<void(ExportTask&)>& dress) {
+    if (!ready() || !m_youtube) return {};
+    const QUrl folder = QUrl::fromLocalFile(unused(place.toLocalFile() + '/' + name, {}, [this](const QUrl& f) { return promised(f); }));
+    const QString shape = m_shapes.first();
+    ExportTask task;
+    task.folder = toPath(folder);
+    task.steps.push_back(settingsFor(shape));
+    task.steps.front().output = task.folder / std::filesystem::path((name + suffix()).toStdU16String());
+    dress(task);
+    Job job;
+    job.id = ++m_lastId;
+    job.task = std::make_shared<const ExportTask>(std::move(task));
+    job.file = folder;
+    job.name = QFileInfo(folder.toLocalFile()).fileName();
+    job.detail = detailOf(shape);
+    m_queue.push_back(std::move(job));
+    emit queueChanged();
+    start();
+    return folder;
 }
 
 void Exporter::start() {

@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
             }
         }
         const auto first = [&](const QString& words) { return pages.search(words).value(0).toMap()["id"].toString(); };
-        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "25-transcript"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"tutorial", "19-first-video"}})
+        for (const auto& [words, page] : {std::pair{"slow motion", "15-speed"}, {"stitching", "10-join"}, {"stabilize", "05-stabilise"}, {"shortcuts", "22-keys"}, {"subtitle", "25-transcript"}, {"crossfade", "12-timeline"}, {"speedometer", "25-gps"}, {"wind noise", "14-sound"}, {"hashtags", "26-publish"}, {"tutorial", "19-first-video"}})
             check(first(words) == page, QString("a search for \"%1\" finds %2 first, not %3").arg(words, page, first(words)));
         check(pages.search("disk full")[0].toMap()["anchor"].toString() == "when-an-export-fails", "a search finds the place in the page");
         check(pages.search("qwertyuiop").isEmpty() && pages.search(" ").isEmpty(), "and nothing where there is nothing");
@@ -720,6 +720,44 @@ int main(int argc, char** argv) {
         click("Close");
         QTest::qWait(300);
         check(!maker.active() && !find("Make a thumbnail"), "closes");
+    }
+
+    // Publishing: a chapter on the timeline, then the details and the check.
+    {
+        project.goTo(project.timelineLength() * 0.5);
+        QTest::qWait(300);
+        click("Edit");
+        click("Add a chapter");
+        need("Name of the chapter");
+        QTest::qWait(300);
+        for (char c : std::string("Pass")) QTest::keyClick(window, c);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTest::qWait(300);
+        check(project.chapters().size() == 2 && project.chapters()[1].toMap()["name"] == "Pass", "a chapter, and one at the start");
+        const double was = project.chapters()[1].toMap()["start"].toDouble();
+        const QPoint flag = middle(need("Chapter 2"));
+        drag(flag, flag + QPoint(-40, 0));
+        check(project.chapters()[1].toMap()["start"].toDouble() < was, "it can be dragged");
+        click("Publish");
+        need("Publish to YouTube");
+        QTest::qWait(300);
+        check(!session.publish.ready() && find("Your video needs a title."), "says what is missing");
+        click("Title of the video");
+        for (char c : std::string("Alps")) QTest::keyClick(window, c);
+        check(session.publish.title() == "Alps" && session.publish.ready(), "the title is typed: " + session.publish.title());
+        click("Keep as a template");
+        for (char c : std::string("Tour")) QTest::keyClick(window, c);
+        QTest::keyClick(window, Qt::Key_Return);
+        check(session.publish.templates() == QStringList("Tour") && find("Tour"), "a template is kept");
+        for (const char* words : {"Make the folder", "Close", "Size", "Title of the video", "Playlist"}) {
+            QQuickItem* item = find(words);
+            check(item && QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})), QString("\"%1\" fits in a small window").arg(words));
+        }
+        click("Close");
+        QTest::qWait(300);
+        check(!find("Publish to YouTube"), "closes");
+        while (!project.chapters().isEmpty() || !session.publish.title().isEmpty()) project.undo();
+        QTest::qWait(300);
     }
 
     // Exporting: several shapes at once, waiting in the queue, then made while the window can be used.

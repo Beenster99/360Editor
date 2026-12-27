@@ -315,8 +315,12 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     root["lines"] = s.output.lines;
     root["fps"] = s.output.fps;
     if (s.place.time >= 0) root["place"] = QJsonObject{{"media", s.place.media}, {"index", s.place.index}, {"time", s.place.time}};
-    // So does this one, and an older version that saves the project drops it.
+    // So do these, and an older version that saves the project drops them.
     if (s.thumbnail) root["thumbnail"] = writeThumbnail(*s.thumbnail, folder);
+    if (s.publish != Publish()) root["publish"] = QJsonObject{{"title", s.publish.title}, {"description", s.publish.description}, {"tags", s.publish.tags}, {"playlist", s.publish.playlist}};
+    QJsonArray chapters;
+    for (const Chapter& c : s.chapters) chapters.append(QJsonObject{{"start", c.start}, {"name", c.name}});
+    if (!chapters.isEmpty()) root["chapters"] = chapters;
     // Written to one side and then swapped in, so a failed save never damages the last good one.
     QSaveFile out(file);
     const QByteArray json = QJsonDocument(root).toJson(format > 1 ? QJsonDocument::Compact : QJsonDocument::Indented);
@@ -349,6 +353,10 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     if (const QJsonObject p = root["place"].toObject(); !p.isEmpty())
         s.place = {p["media"].toBool(), std::max(0, p["index"].toInt()), p["time"].toDouble(-1)};
     if (root["thumbnail"].isObject()) s.thumbnail = readThumbnail(root["thumbnail"].toObject(), folder);
+    const QJsonObject publish = root["publish"].toObject();
+    s.publish = {publish["title"].toString(), publish["description"].toString(), publish["tags"].toString(), publish["playlist"].toString()};
+    for (const auto& c : root["chapters"].toArray()) s.chapters.push_back({std::max(0.0, c.toObject()["start"].toDouble()), c.toObject()["name"].toString()});
+    std::stable_sort(s.chapters.begin(), s.chapters.end(), [](const Chapter& a, const Chapter& b) { return a.start < b.start; });
     if (format < 3) {
         s.sections.push_back(readSection(root, folder));
         s.media.push_back(untouched(s.sections[0].clip));

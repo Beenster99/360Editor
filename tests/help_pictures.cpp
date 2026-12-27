@@ -248,6 +248,22 @@ int main(int argc, char** argv) {
     click("Close");
     QTest::qWait(300);
 
+    for (const auto& [at, called] : {std::pair{12.0, "Along the coast"}, {25.0, "Into the hills"}}) {
+        project.goTo(at);
+        QTest::qWait(500);
+        project.setChapter(project.addChapter(), {{"name", called}});
+    }
+    session.publish.setTitle("The coast road, day one");
+    session.publish.setDescription("Two days along the coast by motorbike, filmed with one 360 camera.\n\n{chapters}\n\nThe route is on my website.");
+    session.publish.setTags("motorbike, coast road, 360 camera");
+    session.publish.setPlaylist("Coast tour");
+    session.publish.saveTemplate("Motorbike tour");
+    click("Publish");
+    QTest::qWait(2500);
+    save(grab(), "publish");
+    click("Close");
+    QTest::qWait(300);
+
     click("Export");
     QTest::qWait(500);
     const QRectF name = box("Export video");

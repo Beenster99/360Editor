@@ -29,6 +29,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
 | **Thumbnail** | Makes the [picture people see](25-thumbnail) before they play your video |
+| **Publish** | Gets [everything for YouTube](26-publish) ready |
 | **Export** | Makes the finished video. With only photos in the project, it saves [those](25-photos#saving-them) |
 
 ## The clips

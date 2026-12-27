@@ -74,6 +74,8 @@ class Project : public QObject {
     Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
     // What e360::CaptionStyle has, by the same names.
     Q_PROPERTY(QVariantMap captions READ captions NOTIFY changed)
+    // Each has: start, seconds (until the next one), name.
+    Q_PROPERTY(QVariantList chapters READ chapters NOTIFY changed)
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
@@ -216,6 +218,15 @@ public:
     Q_INVOKABLE void addMusic(const QList<QUrl>& files);
     Q_INVOKABLE void removeMusic(int index);
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
+    QVariantList chapters() const;
+    Q_INVOKABLE int addChapter();  // at the playhead. Returns its number, or that of one that is there already
+    Q_INVOKABLE void removeChapter(int index);
+    Q_INVOKABLE void clearChapters();
+    Q_INVOKABLE void setChapter(int index, const QVariantMap& values);  // only the ones that are named; never past its neighbours
+    // Changes what is written beside the finished video. See edit() for `name`.
+    void editPublish(const QString& name, const std::function<void(Publish&)>& change) { editAll(name.isEmpty() ? name : "publish " + name, [&](ProjectState& s) { change(s.publish); }); }
+    // All of it at once, as one change to undo. The chapters may come in any order.
+    void setPublish(const Publish& details, std::vector<Chapter> chapters);
     QVariantMap captions() const;
     Q_INVOKABLE void setCaptions(const QVariantMap& values);  // only the ones that are named
     // Takes a stretch of the timeline out of the video and closes the gap, as one change. Titles on what stays keep their
@@ -339,7 +350,7 @@ private:
     void arrive(double clipTime, bool scrubbing = false);
     void goToTimeline(double seconds, bool scrubbing);
     void setCourse();
-    void carryTitles(const ProjectState& before);
+    void carryAlong(const ProjectState& before);
     Player::Part part(int section) const;
     void clampToTrim();
     // Makes one undoable change. Changes with the same name in quick succession undo together.

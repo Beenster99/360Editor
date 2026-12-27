@@ -121,6 +121,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);
     context->setContextProperty("transcript", &transcript);
+    context->setContextProperty("publish", &publish);
     context->setContextProperty("light", &light);
 }
 

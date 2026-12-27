@@ -36,7 +36,7 @@ class Exporter : public QObject {
     // Instead of a finished video: a folder for another editor, with a video of each section and a timeline.
     Q_PROPERTY(bool handoff READ handoff WRITE setHandoff NOTIFY settingsChanged)
     // One wide video with the settings that YouTube asks for. The other choices come back when it is off again.
-    Q_PROPERTY(bool youtube READ youtube NOTIFY settingsChanged)
+    Q_PROPERTY(bool youtube READ youtube WRITE setYoutube NOTIFY settingsChanged)
     Q_PROPERTY(double megabits READ megabits NOTIFY settingsChanged)  // of picture, each second
     Q_PROPERTY(double seconds READ seconds NOTIFY settingsChanged)
     Q_PROPERTY(double megabytes READ megabytes NOTIFY settingsChanged)  // an estimate, of all files together
@@ -124,6 +124,9 @@ public:
     QVariantList queue() const;
     int waiting() const;
     Q_INVOKABLE void add(const QUrl& file);  // to the end of the queue, with the choices as they are now
+    // For YouTube only: queues the video in a new folder inside `place`, both by this name, and starts. `dress` gives the task what
+    // else goes in there; it must set `finish`. Returns the folder.
+    QUrl addYoutube(const QUrl& place, const QString& name, const std::function<void(ExportTask&)>& dress);
     Q_INVOKABLE void start();                // makes everything that waits
     Q_INVOKABLE void run(const QUrl& file) { add(file); start(); }
     Q_INVOKABLE void cancel();               // stops the one being made; the others go on waiting
@@ -169,6 +172,7 @@ private:
     int64_t bitRate(const QString& shape) const;
     double fps() const;
     QString detailOf(const QString& shape) const;
+    ExportSettings settingsFor(const QString& shape) const;  // with everything but a name
     bool promised(const QUrl& file) const;  // a job in the queue will write it
     void next();
     void onProgress(int64_t done, int64_t total, const QString& encoder);
