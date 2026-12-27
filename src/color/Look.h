@@ -3,14 +3,15 @@
 
 #include "color/Cube.h"
 #include "color/Match.h"
+#include "color/Profile.h"
 
 #include <optional>
 
 namespace e360 {
 
-// Runs in this order: D-Log M, match, LUT, adjustments, filter.
+// Runs in this order: from the camera's profile to normal colour, match, LUT, adjustments, filter.
 struct LookSettings {
-    bool fromLog = false;  // the clip was filmed in D-Log M
+    Filmed filmed;  // turned into normal colour first
     struct Match {
         ColorStats from, to;
         bool operator==(const Match&) const = default;

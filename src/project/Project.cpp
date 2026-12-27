@@ -621,7 +621,7 @@ bool Project::timelineReady() const {
 
 SectionJob Project::job(int i) const {
     const Section& s = m_state.sections[size_t(i)];
-    SectionJob j{s, {}, m_player->stabilizerFor(std::filesystem::path(s.clip.toStdU16String())), m_library.facts(s.clip).filmedInLog, joint(i), joint(i + 1)};
+    SectionJob j{s, {}, m_player->stabilizerFor(std::filesystem::path(s.clip.toStdU16String())), m_library.facts(s.clip).filmed, joint(i), joint(i + 1)};
     j.section.trimEnd = endOf(s);
     if (s.follow) {
         const auto trail = makeTrail(*s.follow->path, j.stabilizer.get(), s.stabilize);

@@ -62,17 +62,20 @@ static void checkLooks() {
         }
     for (double v : {-3.0, 3.0}) all.emplace_back().exposure = v;
     for (const Filter& f : filters()) all.emplace_back().filter = f.id;
-    all.emplace_back().fromLog = true;
+    for (const ProfileName& p : profiles())
+        for (bool full : {false, true})
+            if (p.profile != ColorProfile::Normal) all.emplace_back().filmed = {p.profile, full};
     for (const LookSettings& s : all) {
         float before = -1;
         for (int i = 0; i <= 200; ++i) {
             const Rgb c = applyLook(s, grey(float(i) / 200));
-            CHECK(luma(c) >= before - (s.fromLog ? 0.002f : 1e-4f), "turns back at %d (%s, exposure %f)", i, s.filter.c_str(), s.exposure);
+            CHECK(luma(c) >= before - (s.filmed.profile == ColorProfile::DLogM ? 0.002f : 1e-4f), "turns back at %d (%s, exposure %f)", i, s.filter.c_str(), s.exposure);
             CHECK(*std::min_element(c.begin(), c.end()) >= 0 && *std::max_element(c.begin(), c.end()) <= 1.0001f, "out of range at %d", i);
             before = luma(c);
         }
         if (s.filter.empty()) CHECK(apart(applyLook(s, grey(1)), grey(applyLook(s, grey(1))[1])) < 0.02f, "white was tinted");
-        // The table must say what the maths says.
+        // The table must say what the maths says. checkProfiles does it for log and HDR, where most numbers stand for no real colour.
+        if (s.filmed.profile != ColorProfile::Normal && s.filmed.profile != ColorProfile::DLogM) continue;
         const auto cube = bakeLook(s);
         float worst = 0;
         for (int i = 0; i < 4000; ++i) {
@@ -83,9 +86,47 @@ static void checkLooks() {
     }
     // D-Log M's own middle grey, 0.4, is dark on a normal screen, and its black is above zero.
     LookSettings log;
-    log.fromLog = true;
+    log.filmed.profile = ColorProfile::DLogM;
     const float middle = applyLook(log, grey(0.4f))[1];
     CHECK(middle > 0.3f && middle < 0.45f, "D-Log M grey became %f", middle);
+}
+
+// HDR and log footage.
+static void checkProfiles() {
+    // How a grey card and white paper are recorded, from the makers' own documents.
+    const struct { ColorProfile profile; float grey, white; } published[] = {
+        {ColorProfile::Hlg, 0.38f, 0.75f}, {ColorProfile::Pq, 0.38f, 0.58f}, {ColorProfile::DLog, 0.3988f, 0}, {ColorProfile::AppleLog, 0.4883f, 0},
+        {ColorProfile::CLog3, 351.0f / 1023, 0}, {ColorProfile::FLog2, 400.0f / 1023, 0}, {ColorProfile::NLog, 372.0f / 1023, 0},
+        {ColorProfile::SLog3, 420.0f / 1023, 0}, {ColorProfile::VLog, 433.0f / 1023, 0},
+    };
+    CHECK(std::size(published) + 2 == profiles().size(), "a profile without a check");
+    for (const auto& p : published) {
+        const Filmed f{p.profile, true};
+        const float card = lightOf(f, p.grey);
+        CHECK(std::abs(card - 0.18f) < 0.004f, "profile %d: a grey card is %f", int(p.profile), card);
+        if (p.white > 0) CHECK(std::abs(lightOf(f, p.white) - 1) < 0.01f, "profile %d: white is %f", int(p.profile), lightOf(f, p.white));
+        for (bool full : {false, true}) {
+            LookSettings s;
+            s.filmed = {p.profile, full};
+            const auto recorded = [&](float light) {
+                float low = 0, high = 1;
+                for (int i = 0; i < 25; ++i) (lightOf(s.filmed, (low + high) / 2) < light ? low : high) = (low + high) / 2;
+                return low;
+            };
+            const auto shown = [&](float light) { return applyLook(s, grey(recorded(light)))[1]; };
+            CHECK(std::abs(shown(0.18f) - 0.409f) < 0.005f && shown(1) > 0.78f && shown(1) < 0.84f && shown(0) < 0.01f && applyLook(s, grey(1))[1] > 0.99f,
+                  "profile %d shows black %f, grey %f, white %f", int(p.profile), shown(0), shown(0.18f), shown(1));
+            const auto cube = bakeLook(s);
+            float sum = 0;
+            for (int i = 0; i < 4000; ++i) {
+                const float bright = std::array{0.05f, 0.3f, 1.0f, 3.0f}[size_t(i % 4)];
+                Rgb c{float(i % 17) / 16, float(i * 7 % 23) / 22, float(i * 5 % 29) / 28};
+                for (float& v : c) v = recorded((0.15f + 0.7f * v) * bright);
+                sum += apart(cube->at(c), applyLook(s, c));
+            }
+            CHECK(sum / 4000 < 0.006f, "profile %d: the table is off by %f", int(p.profile), sum / 4000);
+        }
+    }
 }
 
 static void write(const QString& file, const QByteArray& text) {
@@ -262,11 +303,58 @@ static void checkEvening(const QString& folder, QQuickWindow& window, SphereView
     player.setView(nullptr);
 }
 
+// A clip says how it was filmed; the person can say otherwise.
+static void checkFilmed(const QString& folder, QQuickWindow& window, SphereView* view) {
+    film(folder + "/plain.mp4", 0, {});
+    QFile f(folder + "/plain.mp4");
+    CHECK(f.open(QIODevice::ReadOnly), "opens");
+    QByteArray bytes = f.readAll();
+    const qsizetype tag = bytes.indexOf("colrnclx");
+    CHECK(tag > 0, "the file says what its colours are");
+    if (tag < 0) return;
+    bytes[tag + 9] = 9, bytes[tag + 11] = 18;  // BT.2020 and HLG
+    write(folder + "/hdr.mp4", bytes);
+    Player player;
+    player.setView(view);
+    Project project(&player);
+    Colors colors(&player, &project);
+    const auto settle = [&] { return QTest::qWaitFor([&] { return player.loaded() && !player.loading() && view->shown() && view->shown()->clip == player.clip(); }, 20000); };
+    project.openAll({QUrl::fromLocalFile(folder + "/plain.mp4"), QUrl::fromLocalFile(folder + "/hdr.mp4")});
+    CHECK(settle() && QTest::qWaitFor([&] { return project.mediaCount() == 2; }, 20000), "both open");
+    while (project.sectionCount() > 0) project.removeSection(0);
+    for (int i : {0, 1, 1}) project.addToTimeline(i);
+    project.lookAt(0);
+    CHECK(settle() && colors.profile() == "normal" && !colors.profileFound(), "an ordinary clip");
+    project.backToTimeline(1);
+    CHECK(settle() && colors.profile() == "hlg" && colors.profileFound(), "HDR is recognised, got %s", qPrintable(colors.profile()));
+    const QColor turned = centre(window);
+    colors.setProfile("normal");
+    CHECK(colors.profile() == "normal" && !colors.any(), "shown as recorded");
+    const QColor recorded = centre(window);
+    LookSettings hlg;
+    hlg.filmed.profile = ColorProfile::Hlg;
+    const Rgb wanted = applyLook(hlg, {recorded.redF(), recorded.greenF(), recorded.blueF()});
+    CHECK(std::abs(turned.redF() - wanted[0]) < 0.03f && std::abs(turned.greenF() - wanted[1]) < 0.03f && std::abs(turned.blueF() - wanted[2]) < 0.03f,
+          "HDR shows as %f %f %f, wanted %f %f %f", turned.redF(), turned.greenF(), turned.blueF(), wanted[0], wanted[1], wanted[2]);
+    const auto profileOf = [&](size_t i) { return project.state().sections[i].settings["color.profile"].toString(); };
+    colors.setProfile("slog3");
+    CHECK(profileOf(0).isEmpty() && profileOf(1) == "slog3" && profileOf(2) == "slog3", "for the whole clip");
+    colors.evenOut(false);
+    CHECK(QTest::qWaitFor([&] { return !colors.evening(); }, 30000) && profileOf(0).isEmpty() && profileOf(1) == "slog3", "each clip keeps its own");
+    CHECK(project.state().sections[1].settings.contains("color.match"), "matched");
+    colors.setProfile("hlg");
+    CHECK(!project.state().sections[1].settings.contains("color.match"), "a match for other colours goes");
+    CHECK(colors.lookOf({{"color.fromLog", true}}, {}).filmed.profile == ColorProfile::DLogM, "older projects still open");
+    CHECK(colors.lookOf({{"color.fromLog", false}}, {ColorProfile::DLogM}).filmed.profile == ColorProfile::Normal, "also those that turned it off");
+    player.setView(nullptr);
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     if (argc < 2) return 2;
     QTemporaryDir dir;
     checkLooks();
+    checkProfiles();
     checkLuts(dir.path());
     checkMatch();
 
@@ -285,7 +373,7 @@ int main(int argc, char** argv) {
     CHECK(QTest::qWaitFor([&] { return player.loaded() && !player.loading() && view->shown(); }, 20000), "clip opens");
     if (!player.loaded()) return 1;
     const QColor plain = centre(window);
-    CHECK(!colors.any() && !colors.fromLog(), "a new clip starts untouched");
+    CHECK(!colors.any() && colors.profile() == "normal", "a new clip starts untouched");
 
     colors.chooseLut(QUrl::fromLocalFile(dir.path() + "/swap é.cube"));
     QColor now = centre(window);
@@ -311,7 +399,7 @@ int main(int argc, char** argv) {
         ExportPart part;
         part.clip = argv[1];
         part.camera = project.camera();
-        part.look = bakeLook(colors.lookOf(project.here().settings, false));
+        part.look = bakeLook(colors.lookOf(project.here().settings, {}));
         part.end = 0.1;
         return std::vector{part};
     });
@@ -370,6 +458,7 @@ int main(int argc, char** argv) {
     CHECK(QTest::qWaitFor([&] { return !colors.matching(); }, 20000) && !colors.matchProblem().isEmpty(), "a file that can't be read explains itself");
     player.setView(nullptr);
     checkEvening(dir.path(), window, view);
+    checkFilmed(dir.path(), window, view);
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;
 }

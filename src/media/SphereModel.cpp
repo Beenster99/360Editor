@@ -91,7 +91,12 @@ std::optional<SphereModel> readDjiSphereModel(const std::filesystem::path& path,
     model.notes.push_back("Metadata schema: " + meta.value().clip().header.protoFileName);
     model.notes.push_back(order.value().source);
 
-    model.filmedInLog = meta.value().stream().colorMode == meta::ColorMode::DLogM;
+    switch (meta.value().stream().colorMode) {
+        case meta::ColorMode::DLogM: model.profile = ColorProfile::DLogM; break;
+        case meta::ColorMode::DLog: model.profile = ColorProfile::DLog; break;
+        case meta::ColorMode::HLG: model.profile = ColorProfile::Hlg; break;
+        default: break;
+    }
 
     const TrackInfo* video = file.value().track(order.value().slaveTrackId);
     int w = int(video->width);

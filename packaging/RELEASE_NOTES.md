@@ -22,7 +22,8 @@
 - Even out colour across all clips of a project, from any mix of cameras, by choosing the one the others should look like
 - Export 10-bit H.265, or ProRes 422 HQ for editing
 - Effects for each section: blur, soft edges, sharpen, glow, vignette, film grain, colour fringe and pixelate, in a tab of their own
-- Use LUTs (.cube files), and convert D-Log M footage to normal colour
+- Use LUTs (.cube files)
+- HDR clips are recognised and turned into normal colour. For log footage from DJI, Apple, Canon, Fujifilm, Nikon, Panasonic and Sony cameras, choose the profile it was filmed in
 - Track a subject: click a person or an object and the view follows it, also from one lens to the other. If it is lost, pick it again and tracking carries on from there. Turn the result into keyframes to edit it by hand. It runs on your own computer; nothing is sent anywhere
 
 **Improved**

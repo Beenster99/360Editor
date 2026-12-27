@@ -136,17 +136,19 @@ the answer of the one or two before it, and draws a paused one again when its an
 
 ## Colour
 
-Everything that changes colour ends up in one `Cube`, a table of 33 points a side (65 with a fine LUT), which `view.frag` reads
-as a 3D texture. So a new adjustment needs only a line in `Look.cpp`, and costs nothing while playing. The order is D-Log M,
-match, LUT, adjustments, filter. `Colors` keeps the choices as project settings named `color.…`, gives the table to
+Everything that changes colour ends up in one `Cube`, a table of 33 points a side (65 with a fine LUT, or for log and HDR), which `view.frag` reads
+as a 3D texture. So a new adjustment needs only a line in `Look.cpp`, and costs nothing while playing. The order is the camera's
+profile, match, LUT, adjustments, filter. `Colors` keeps the choices as project settings named `color.…`, gives the table to
 `SphereView`, and `Exporter` takes it from there. With nothing changed there is no table and pixels pass untouched.
 
 Matching (`Match.h`) compares two sets of pictures by brightness curve, the colour of nearly grey things and overall
 colourfulness, and stores those few numbers, so a project doesn't need the other clip again.
 `Colors::evenOut` does this for every clip of the project at once, against one of them. It works on clips, not sections: the match goes
 to the entry in the media list and to every section of that clip, through `Project::editSettings`.
-`src/color/dlogm.bin` comes from OpenOSV's D-Log M to Rec.709 LUT through `tools/make_log_table.py`. The camera's
-own colour mode (`SphereModel::filmedInLog`) decides whether it is used. No D-Log M clip from a 360 II has been tried.
+`src/color/dlogm.bin` comes from OpenOSV's D-Log M to Rec.709 LUT through `tools/make_log_table.py`. No D-Log M
+clip from a 360 II has been tried. The other profiles (`Profile.h`) are the makers' published curves and primaries: decode to
+light, convert to BT.709, then hold back what is brighter than white. `ClipInfo::filmed` is what the file says (HLG and PQ from
+its colour tags, .osv from the camera's colour mode); the setting `color.profile` overrides it for all sections of a clip.
 
 ## Effects
 
