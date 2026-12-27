@@ -1,6 +1,7 @@
 #include "app/Help.h"
 #include "app/Session.h"
 #include "app/SpeedTest.h"
+#include "speech/SpeechTest.h"
 #include "track/TrackTest.h"
 
 #include <QCommandLineParser>
@@ -42,10 +43,13 @@ int main(int argc, char** argv) {
     const QCommandLineOption at("at", "Where the --track-test subject is: pan and tilt in degrees.", "pan,tilt", "0,0");
     const QCommandLineOption processor("track-on-processor", "Track without the graphics card.");
     const QCommandLineOption format("export-format", "The --export format: h265, h264, h265-10bit or prores.", "name", "h265");
-    args.addOptions({format, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
+    const QCommandLineOption speechTest("speech-test", "Find speech in the sound of the files, write where it is to <file> and quit.", "file");
+    args.addOptions({format, speechTest, trackTest, at, processor, h264, shot, after, play, help, exportTo, speed, seconds, match});
     args.addHelpOption();
     args.addVersionOption();
     args.process(app);
+
+    if (args.isSet(speechTest)) return e360::runSpeechTest(args.positionalArguments(), args.value(speechTest));
 
     qmlRegisterType<e360::SphereView>("E360", 1, 0, "SphereView");
     e360::Session session;

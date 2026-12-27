@@ -34,6 +34,7 @@ Copy-Item "$root\packaging\THIRD_PARTY.md" $lic
 Copy-Item "$root\third_party\openosv\LICENSE" "$lic\OpenOSV-LICENSE.txt"
 Copy-Item "$root\third_party\openosv\NOTICE" "$lic\OpenOSV-NOTICE.txt"
 Copy-Item "$root\tracker\SAM2-LICENSE.txt" $lic
+Copy-Item "$root\third_party\silero\LICENSE" "$lic\SileroVAD-LICENSE.txt"
 $deps = "$Build\_deps"
 Copy-Item "$deps\onnxruntime_files-src\LICENSE" "$lic\ONNXRuntime-LICENSE.txt"
 Copy-Item "$deps\onnxruntime_files-src\ThirdPartyNotices.txt" "$lic\ONNXRuntime-ThirdPartyNotices.txt"

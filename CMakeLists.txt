@@ -23,6 +23,7 @@ add_subdirectory(src/render)
 add_subdirectory(src/titles)
 add_subdirectory(src/project)
 add_subdirectory(src/track)
+add_subdirectory(src/speech)
 add_subdirectory(src/app)
 add_subdirectory(src/export)
 

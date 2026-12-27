@@ -57,6 +57,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("recent", &recent);
     context->setContextProperty("recovery", &recovery);
     context->setContextProperty("tracker", &tracker);
+    context->setContextProperty("voice", &voice);
     context->setContextProperty("colors", &colors);
 }
 

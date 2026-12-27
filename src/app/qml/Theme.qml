@@ -13,6 +13,7 @@ QtObject {
     readonly property color clip: "#27507d"      // the clip on the timeline
     readonly property color looking: "#4d4380"   // a clip on its own, not on the timeline
     readonly property color follow: "#3f9d78"    // the part that follows a subject
+    readonly property color speech: "#b0703a"    // where someone speaks
     readonly property color title: "#8a5a8f"
     readonly property color music: "#2f7f86"
     readonly property color playhead: "#ff6259"

@@ -359,6 +359,12 @@ double Project::onTimeline(double t) const {
     return previewing() || m_state.sections.empty() ? t : startOf(m_place.index) + paceOf(here()).watched(t) - here().trimStart;
 }
 
+double Project::onTimelineOf(int section, double t) const {
+    if (section < 0) return t;
+    const Section& s = m_state.sections[size_t(section)];
+    return startOf(section) + paceOf(s).watched(t) - s.trimStart;
+}
+
 double Project::inClip(double t) const {
     return previewing() || m_state.sections.empty() ? t : paceOf(here()).clip(t - startOf(m_place.index) + here().trimStart);
 }
@@ -950,6 +956,14 @@ void Project::setAllMoves(int from) {
         }
     });
     if (done) showCamera();
+}
+
+void Project::setTrack(CameraTrack track) {
+    if (edit({}, [&](Section& s) {
+            s.track = std::move(track);
+            s.follow.reset();
+        }))
+        showCamera();
 }
 
 void Project::addKeyframe() {
