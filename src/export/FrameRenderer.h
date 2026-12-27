@@ -1,0 +1,33 @@
+// Draws frames without a window, using the preview's shader, and hands them back ready for an encoder.
+// Create it, use it and destroy it on one thread.
+#pragma once
+
+#include "media/ClipReader.h"
+#include "render/ViewUniforms.h"
+
+#include <QByteArray>
+#include <memory>
+#include <string>
+
+class QOffscreenSurface;
+
+namespace e360 {
+
+class FrameRenderer {
+public:
+    // Width and height must be even. `surface` is only needed where the renderer is OpenGL, and must
+    // come from the GUI thread. Returns nullptr with `error` set to a sentence fit to show a person.
+    static std::unique_ptr<FrameRenderer> create(int width, int height, QOffscreenSurface* surface, std::string& error);
+    ~FrameRenderer();
+
+    // Fills `nv12` with BT.709 limited range NV12, rows from the top with no gaps between them.
+    bool draw(const ClipInfo& clip, const FrameSet& frames, const CameraPose& pose, const Rotation& bodyFromView,
+              QByteArray& nv12, std::string& error);
+
+private:
+    FrameRenderer();
+    struct Impl;
+    std::unique_ptr<Impl> d;
+};
+
+}  // namespace e360

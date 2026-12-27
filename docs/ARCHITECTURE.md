@@ -1,11 +1,13 @@
 # How 360Editor is put together
 
-C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in three small libraries; the QML on top only shows state.
+C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; the QML on top only shows state.
 
 | Folder | What it holds | May use |
 | --- | --- | --- |
-| `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`). No Qt. | FFmpeg, OpenOSV |
+| `src/media` | Files: probing, decoding (`ClipReader`), lens calibration (`SphereModel`), stabilisation (`Stabilizer`). No Qt. | FFmpeg, OpenOSV |
 | `src/render` | The one renderer: `view.frag`, the numbers it needs (`ViewUniforms`), the preview item (`SphereView`) | `media`, Qt Quick |
+| `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), and `Project`, which links them to the player with undo | `Player`, `render` |
+| `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project` |
 | `src/app` | `Player` (decode thread, clock, sound), `Help`, QML | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
 | `help`, `packaging` | Help pages (compiled in), release notes, licences, `package.ps1` | |
@@ -21,6 +23,9 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in three small libraries; 
 - **Time** is seconds from the start of the clip, as `double`. A frame is found by its time, never by counting.
 - **One renderer.** Export must draw with `view.frag` and `makeUniforms`, so it matches the preview.
 - **Original files are read only.** Never write beside them without asking.
+- **Edits live in `Project`.** Change them only through it, so that they undo and save. Export asks for `Project::camera()`, a copy safe on any thread, plus `trimStart`, `trimEnd` (first moment left out) and `shape`.
+- **Settings of other features** go in with `project.setSetting("name", value)` and come back with `project.setting("name")`. They are saved and undone for free.
+- **`CameraPose::wide`** runs from 0 (straight lines) through 1 (stereographic) to 2 (crystal ball). Get the zoom from `halfHeight`, not from `tan(fov / 2)`.
 - **LGPL only.** Never ship a GPL FFmpeg (no x264 or x265). Encode with the graphics card or Media Foundation.
 - **Words on screen** are plain and short. New features add to a page in `help/` and a line in `packaging/RELEASE_NOTES.md`.
 
@@ -28,7 +33,22 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in three small libraries; 
 
 The owner's camera is an Osmo 360 II. As of v0.1 no 360 II clip has been tested. What we rely on is second-hand: schema name
 `dvtm_OQ102.proto`, Avata 360 field layout, front lens in the first video track. OpenOSV sees such a clip as an Avata 360, so
-its `productMount()` (a drone's mounting) must **not** be applied to this camera when stabilisation is added.
+its `productMount()` (a drone's mounting) must **not** be applied to this camera. OpenOSV's `AttitudeTrack` applies it by itself; `Stabilizer::load` takes it off again.
+
+## Stabilisation
+
+`Stabilizer` reads a clip's motion once and never changes, so threads can share it. For each picture,
+pass `stabilizer->bodyFromView(frame.time, settings)` to `makeUniforms`. An export copies `Player::stabilizer()` (may be null)
+and `Player::stabilizeSettings()` when it starts, and `Project` saves and undoes the settings. The view angles are relative to the stabilised view.
+
+## Export
+
+`Exporter` copies everything an export needs when it starts, then `runExport` works alone: decode, draw with `view.frag`, turn
+the picture into NV12 on the graphics card, encode. It has its own `ClipReader` and graphics device, and reads `Picture` planes from
+system memory. Encoders are tried in order: NVIDIA, AMD, Intel, then Windows' own. Output is 8-bit BT.709.
+
+`360Editor-v… clip.osv --export out.mp4` exports without anyone at the keyboard and quits with code 0 when it worked.
+`test_export` prints the encoder it found; where there is none it falls back to MPEG-4, which the app itself never does.
 
 ## Build
 
@@ -37,7 +57,7 @@ Linux is fine for development; only the Windows build ships.
 ```
 pip install aqtinstall numpy
 aqt install-qt linux desktop 6.8.3 linux_gcc_64 -m qtshadertools qtmultimedia -O /opt/Qt
-apt install libavformat-dev libavcodec-dev libswscale-dev libswresample-dev libgl1-mesa-dev libegl1-mesa-dev libxcb-cursor0 xvfb ffmpeg
+apt install libavformat-dev libavcodec-dev libswscale-dev libswresample-dev libxkbcommon-dev libgl1-mesa-dev libegl1-mesa-dev libxcb-cursor0 xvfb ffmpeg
 cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/opt/Qt/6.8.3/gcc_64
 cmake --build build
 QSG_RHI_BACKEND=opengl xvfb-run -a ctest --test-dir build --output-on-failure
@@ -47,6 +67,7 @@ To measure playback: `360Editor-v… clip.osv --speed-test report.txt` (about 25
 To see a window without a screen: `360Editor-v… clip.osv --screenshot out.png --after 3`.
 
 Tests use a synthetic clip from `tools/make_test_osv.py`: a sphere coloured by direction, so any view has a known answer.
+With `--motion` the camera turns and shakes in front of it and the clip carries the matching motion data.
 It checks our maths against itself, not against a camera.
 
 Windows builds come from GitHub Actions (`windows.yml`). Every push to `main` attaches a zip to the run.

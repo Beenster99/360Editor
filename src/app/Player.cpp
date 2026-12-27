@@ -133,15 +133,18 @@ Player::Player(QObject* parent) : QObject(parent) {
     m_thread = std::make_unique<DecodeThread>([this](int job, std::shared_ptr<const ClipInfo> clip, QString error) {
         QMetaObject::invokeMethod(this, [=, this] { onOpened(job, clip, error); }, Qt::QueuedConnection);
     });
+    connect(this, &Player::clipChanged, this, &Player::detailsChanged);
     m_timer.setTimerType(Qt::PreciseTimer);
     m_timer.setInterval(4);
     m_elapsed.start();
-    connect(this, &Player::clipChanged, this, &Player::detailsChanged);
     connect(this, &Player::playingChanged, this, &Player::detailsChanged);
     connect(&m_timer, &QTimer::timeout, this, &Player::tick);
 }
 
-Player::~Player() { m_thread.reset(); }
+Player::~Player() {
+    m_motionPool.waitForDone();
+    m_thread.reset();
+}
 
 void Player::setView(SphereView* v) {
     if (m_view == v) return;
@@ -178,6 +181,9 @@ QStringList Player::details() const {
     for (const auto& w : m_clip->warnings) out << QString::fromStdString(w);
     if (m_clip->sphere)
         for (const auto& n : m_clip->sphere->notes) out << QString::fromStdString(n);
+    if (m_stabilizer)
+        for (const auto& n : m_stabilizer->notes()) out << QString::fromStdString(n);
+    else if (!m_motionNote.isEmpty()) out << tr("No motion data: %1").arg(m_motionNote);
     return out;
 }
 
@@ -186,6 +192,12 @@ void Player::open(const QUrl& file) {
     m_proxy = findProxy(m_path);
     m_usingProxy = false;
     m_lensSwapped = false;
+    m_position = 0;
+    m_motionPath.clear();
+    m_stabilizer.reset();
+    m_motionNote.clear();
+    m_readingMotion = false;
+    emit stabilizeChanged();
     if (m_view) m_view->resetView();
     reopen(0);
 }
@@ -215,7 +227,47 @@ void Player::onOpened(int job, std::shared_ptr<const ClipInfo> clip, const QStri
     if (m_view) m_view->routes()->direct = m_view->routes()->memory = 0;
     emit clipChanged();
     emit positionChanged();
-    if (m_clip) seek(m_reopenAt);
+    if (m_clip) {
+        readMotion();
+        seek(m_reopenAt);
+    }
+}
+
+// Runs beside playback, because a long clip takes seconds. The preview file shares its clip's motion.
+void Player::readMotion() {
+    if (!m_clip->sphere || m_motionPath == m_path) return;
+    m_motionPath = m_path;
+    m_readingMotion = true;
+    emit stabilizeChanged();
+    m_motionPool.setMaxThreadCount(1);
+    m_motionPool.clear();
+    m_motionPool.start([this, path = m_path, camera = m_clip->sphere->camera] {
+        std::string error;
+        auto s = Stabilizer::load(path, camera, error);
+        QMetaObject::invokeMethod(this, [this, path, s, error] {
+            if (path != m_motionPath) return;  // another clip was opened meanwhile
+            m_readingMotion = false;
+            m_stabilizer = s;
+            m_motionNote = QString::fromStdString(error);
+            stabilize();
+            emit stabilizeChanged();
+            emit detailsChanged();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void Player::setStabilizeSettings(const StabilizeSettings& s) {
+    if (s == m_stabilize) return;
+    m_stabilize = s;
+    stabilize();
+    emit stabilizeChanged();
+}
+
+void Player::stabilize() {
+    if (!m_view) return;
+    const auto& shown = m_view->shown();
+    m_view->setBodyFromView(m_stabilizer && shown ? m_stabilizer->bodyFromView(shown->frames.time, m_stabilize)
+                                                  : kNoRotation);
 }
 
 void Player::setUsingProxy(bool on) {
@@ -288,6 +340,7 @@ void Player::moveSound() {
 
 void Player::present(const FrameSet& f) {
     if (m_view) m_view->show(std::make_shared<Shown>(Shown{m_clip, f}));
+    stabilize();
     m_position = f.time;
     emit positionChanged();
 }

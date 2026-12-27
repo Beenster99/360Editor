@@ -1,6 +1,6 @@
 # Getting started
 
-360Editor opens footage from DJI 360 cameras and ordinary video. This early version is for **opening, watching and looking around** your clips. Editing and export come in version 0.2.
+360Editor opens footage from DJI 360 cameras and ordinary video. Choose what to show, then [export](06-export) an ordinary 4K video.
 
 1. Choose **Open clip**, or drop a file on the window.
 2. Drag the picture to look around. Turn the mouse wheel to zoom.

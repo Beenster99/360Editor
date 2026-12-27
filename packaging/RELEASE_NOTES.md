@@ -2,6 +2,15 @@
 
 ## Next version
 
+**New**
+
+- Export to 4K, 1440p or 1080p video in H.265 or H.264, with sound, using the graphics card
+- Keyframes for pan, tilt, roll and field of view, with five ways to travel between them
+- Ready-made views: linear, ultra wide, tiny planet and crystal ball
+- 16:9, 9:16 and 1:1 picture shapes
+- Trim the start and end of a clip
+- Save your work as a project, with undo and redo
+- Stabilisation: remove shake, keep the horizon level, or keep facing one way. The Osmo 360 II's motion data has not been checked on a real clip yet
 - Faster 8K playback: pictures stay on the graphics card instead of being copied through memory
 - The picture keeps time with the sound you hear, also after a pause or a slow moment
 - Pause and play respond at once

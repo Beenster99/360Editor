@@ -2,7 +2,8 @@
 add_library(e360_media STATIC
   SphereModel.h SphereModel.cpp
   ClipReader.h ClipReader.cpp
-  GpuPool.h GpuPool.cpp)
+  GpuPool.h GpuPool.cpp
+  Stabilizer.h Stabilizer.cpp)
 target_include_directories(e360_media PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(e360_media PUBLIC ffmpeg openosv)
 if(WIN32)
