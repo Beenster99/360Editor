@@ -95,7 +95,11 @@ Rectangle {
                 Page { page: "title"; TitlePanel { Layout.fillWidth: true } }
                 Page { page: "music"; MusicPanel { Layout.fillWidth: true } }
                 Page { page: "sound"; SoundPanel { onMusicWanted: root.musicWanted(); Layout.fillWidth: true } }
-                Page { page: "track"; TrackPanel { Layout.fillWidth: true } }
+                Page {
+                    page: "track"
+                    TrackPanel { Layout.fillWidth: true }
+                    VoicePanel { Layout.fillWidth: true; Layout.topMargin: 12 }
+                }
                 Page { page: "steady"; StabilizePanel { Layout.fillWidth: true } }
                 Page { page: "color"; ColorPanel { Layout.fillWidth: true } }
                 Page {

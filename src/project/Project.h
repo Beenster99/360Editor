@@ -128,6 +128,8 @@ public:
     Q_INVOKABLE double inClip(double seconds) const;
     double speed() const { return previewing() ? 1 : here().speed.start; }
     double speedAtEnd() const { return previewing() ? 1 : here().speed.end; }
+    double onTimelineOf(int section, double clipTime) const;  // the same for any section; -1 is a clip on its own
+    double endOfSection(int section) const { return endOf(m_state.sections[size_t(section)]); }  // clip time
     Q_INVOKABLE void setSpeed(double start, double end);
     Pace pace() const { return previewing() ? Pace() : paceOf(here()); }
     QVariantList media() const;
@@ -210,6 +212,7 @@ public:
     // How the view travels from keyframe `index` to the next. `ease` is an Ease; with Ease::Curve goes a MoveCurve.
     Q_INVOKABLE void setMove(int index, int ease, const QVariantList& curve = {});
     Q_INVOKABLE void setAllMoves(int from);  // makes every move like this one
+    void setTrack(CameraTrack track);  // all keyframes at once, in place of a followed subject too
     Q_INVOKABLE void goToKeyframe(int direction);              // -1 the one before, 1 the one after
     Q_INVOKABLE void applyPreset(int preset);                  // a ViewPreset
 

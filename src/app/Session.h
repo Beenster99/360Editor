@@ -5,6 +5,7 @@
 #include "color/Colors.h"
 #include "export/Exporter.h"
 #include "project/Project.h"
+#include "speech/VoiceSwitch.h"
 #include "track/Tracker.h"
 
 class QQmlContext;
@@ -20,6 +21,7 @@ public:
     Exporter exporter;
     Colors colors{&player, &project};
     Tracker tracker{&player, &project};
+    VoiceSwitch voice{&player, &project};
 
     void give(QQmlContext* context);  // under the names the window knows
 

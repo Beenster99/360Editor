@@ -313,6 +313,7 @@ Rectangle {
                 Row { id: clipRow; heading: project.previewing ? qsTr("Clip") : qsTr("Video"); symbol: "clip"; height: 56 }
                 Row { heading: qsTr("Camera"); symbol: "view"; height: 30 }
                 Row { id: trackingRow; heading: qsTr("Tracking"); symbol: "track"; height: 22; visible: root.blocks.some(b => b.following) }
+                Row { id: speechRow; heading: qsTr("Speech"); symbol: "speech"; height: 22; visible: voice.stretches.length > 0 }
                 Row { id: musicRow; heading: qsTr("Music"); symbol: "music"; height: 38 * Math.max(1, project.musics.length); visible: !project.previewing && project.musics.length > 0 }
                 Row { id: videoRow; heading: qsTr("Timeline"); symbol: "clip"; height: 30; visible: project.previewing }
             }
@@ -631,6 +632,28 @@ Rectangle {
                         }
                     }
 
+                    Repeater {
+                        model: voice.stretches.length
+                        AbstractButton {
+                            id: speech
+                            required property int index
+                            readonly property var part: voice.stretches[index] ?? ({ start: 0, end: 0, section: -1, time: 0, off: false, mine: false })
+                            property string label: !part.mine ? qsTr("Speech. Click to go here") : part.off ? qsTr("Left out. Click to turn to the speaker here again") : qsTr("Speech. Click to leave it out")
+                            x: root.xOf(part.start) + edges.of(part.section); width: Math.max(4, (part.end - part.start) * root.scaleX)
+                            y: rows.y + speechRow.y; height: 22
+                            opacity: part.mine || root.previewing ? 1 : 0.6
+                            Accessible.name: label
+                            onClicked: part.mine ? voice.toggle(part.time) : project.goTo(part.start)
+                            ToolTip.text: label
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 500
+                            background: Rectangle {
+                                radius: 4
+                                color: speech.part.off ? "transparent" : speech.hovered ? Qt.lighter(Theme.speech, 1.2) : Theme.speech
+                                border { width: speech.part.off ? 1 : 0; color: Theme.speech }
+                            }
+                        }
+                    }
                     Repeater {
                         model: titlesRow.visible ? project.titles.length : 0
                         Strip {

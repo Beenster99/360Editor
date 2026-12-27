@@ -203,6 +203,7 @@ def main():
     ap.add_argument("--subject", action="store_true",
                     help="--motion, and a ball to track. Its direction in body axes goes in <out>.txt: time, x, y, z, hidden")
     ap.add_argument("--room", action="store_true", help="a still scene close enough for the lenses to disagree about it")
+    ap.add_argument("--sound", help="a sound file to use instead of a tone")
     a = ap.parse_args()
     a.motion |= a.subject
     frames = round(a.seconds * a.fps)
@@ -215,8 +216,8 @@ def main():
                 for img in fisheye(a.size, lens, times, a.subject, a.room): img.tofile(f)
             inputs += [*([] if a.motion else ["-stream_loop", "-1"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{a.size}x{a.size}",
                        "-framerate", str(a.fps), "-i", raw]
-        subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-f", "lavfi", "-i",
-                        "sine=frequency=440:sample_rate=48000", "-map", "0:v", "-map", "1:v", "-map", "2:a",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs,
+                        *(["-i", a.sound] if a.sound else ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"]), "-map", "0:v", "-map", "1:v", "-map", "2:a",
                         "-frames:v", str(frames), "-t", str(a.seconds),
                         "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le",
                         "-c:v", "libx265", "-preset", "ultrafast", "-crf", "12",
