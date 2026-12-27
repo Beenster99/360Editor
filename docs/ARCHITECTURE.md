@@ -11,6 +11,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
 | `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
+| `src/words` | `SpeechReader` (Parakeet: sound to timed words), `Words` (captions, cuts, .srt; plain maths), `ReaderFiles` (downloads the model), `Transcript` (what the person sees) | `speech`, `project`, Qt Network |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees) | `speech`, `track`'s window, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog | everything but `project`, `track` and `app` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
@@ -138,6 +139,27 @@ direction in body axes, with a keyframe wherever the steadied view drifts more t
 
 `360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities. In mixes of recorded voices with wind and engine
 noise it found nearly every sentence down to noise 5 dB louder than the voice, and few at 10 dB. No recording from a helmet microphone has been tried.
+
+## Transcript and captions
+
+`readSpeech` finds speech with `findSpeechEach`, then gives each stretch to `SpeechReader`, from the microphone that hears it best. The model is
+NVIDIA's Parakeet TDT 0.6B v2 in 8 bits, on the processor. We chose it over Whisper: in wind and engine noise 5 dB louder than the voice it got 4 words
+in 100 wrong, Whisper small 15 and Whisper base 21. After a pause it sometimes leaves out a whole sentence, so stretches are kept apart, and speech that no
+word lies in is read again by itself.
+
+The words of a clip are the setting `words.said` of all its sections, in clip time. Text, captions and cuts are worked out from the sections as they
+are, so nothing needs updating after an edit. `Project::cutOut` takes a stretch of the timeline out. Captions become `Title`s only when drawn
+(`Transcript::captionTitles`), under the person's own titles; their look is `ProjectState::captions`.
+
+The model's 661 MB are not in the zip. `ReaderFiles` downloads them when the person asks, checks them, and keeps them in the program's data
+folder for all versions. This is the only thing in the program that uses the network. For the tests, or a computer without internet:
+
+```
+python tools/get_speech_reader.py speech-reader
+E360_WORDS_DIR=$PWD/speech-reader ctest --test-dir build -R words
+```
+
+`360Editor-v… clip.osv --subtitles out.srt` writes down what is said without opening a window.
 
 ## Suggesting camera moves
 

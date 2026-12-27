@@ -4,6 +4,8 @@
 
 **New**
 
+- Transcript: the app writes down what is said in your clips, in English. Click a word to go there, choose words and cut them from the video, and correct what it misheard. It runs on your own computer, after a one-time download of 661 MB
+- Captions made from the transcript. They follow every edit, in the look you choose, and can be saved as an .srt subtitle file for YouTube
 - A much larger help, with pictures: a first video step by step, every button explained, short answers to "how do I…?", what to do when something goes wrong, all keys, and a list of words. Find a topic in the contents or by searching with everyday words, and go back to where you were
 - **Help with this**, below the settings, opens the page about what you are doing
 - Suggest camera moves: the app looks all the way round your clip for riders, people and animals, and turns the view to them in between looking ahead. The result is ordinary keyframes. It runs on your own computer

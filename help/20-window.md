@@ -59,10 +59,10 @@ They belong to the section under the playhead, or to the clip you are looking at
 | **Steady** | [Shake and horizon](05-stabilise) |
 | **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |
 | **Effects** | [Blur, glow, grain and others](16-effects) |
-| **Sound** | [How loud the clip is](14-sound) |
+| **Sound** | [How loud the clip is](14-sound), and the way to the [transcript and captions](25-transcript) |
 | **Clip** | [Speed](15-speed), the [small preview file](03-playback), technical details and the [lens join](10-join) |
 
-When you click a title or a piece of music, its own settings take the place of the tabs. The cross at the top brings the tabs back.
+When you click a title or a piece of music, or open the transcript, its own settings take the place of the tabs. The cross at the top brings the tabs back.
 
 **Help with this**, at the bottom, opens the page for what you see.
 

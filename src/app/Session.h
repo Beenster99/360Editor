@@ -10,6 +10,7 @@
 #include "reframe/AutoReframe.h"
 #include "speech/VoiceSwitch.h"
 #include "track/Tracker.h"
+#include "words/Transcript.h"
 
 class QQmlContext;
 
@@ -29,6 +30,8 @@ public:
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
 
+    Transcript transcript{&player, &project};
+
     void give(QQmlContext* context);  // under the names the window knows
 
 private:
@@ -39,7 +42,10 @@ private:
     std::vector<ExportPart> parts();
     ExportPart part(SectionJob job);
 
+    std::vector<Title> lettering() const;  // captions, and the titles over them
+
     std::shared_ptr<const TitleSet> m_titles;
+    int m_titlesVersion = -1;
     // The neighbour as it was when last needed.
     struct {
         ExportPart part;

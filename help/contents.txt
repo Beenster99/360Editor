@@ -15,6 +15,7 @@
 12-timeline
 15-speed
 13-titles
+25-transcript
 14-sound
 # Picture and colour
 11-colour

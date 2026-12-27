@@ -45,8 +45,9 @@ Session::Session() {
     });
     exporter.setParts([this] { return parts(); });
     exporter.setOverlays([this]() -> OverlaysAt {
-        if (project.state().titles.empty()) return {};
-        return [titles = std::make_shared<TitleSet>(project.state().titles)](double seconds, QSize picture) { return titles->at(seconds, picture); };
+        const auto all = lettering();
+        if (all.empty()) return {};
+        return [titles = std::make_shared<TitleSet>(all)](double seconds, QSize picture) { return titles->at(seconds, picture); };
     });
     describe();
 }
@@ -61,6 +62,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
     context->setContextProperty("colors", &colors);
+    context->setContextProperty("transcript", &transcript);
 }
 
 void Session::describe() {
@@ -80,9 +82,20 @@ void Session::showLensAndEffects() {
 void Session::showTitles() {
     SphereView* view = player.view();
     if (!view) return;
+    if (!m_titles || m_titlesVersion != project.settingsVersion()) {
+        m_titlesVersion = project.settingsVersion();
+        if (auto all = lettering(); !m_titles || m_titles->titles() != all) m_titles = std::make_shared<TitleSet>(std::move(all));
+    }
+    const auto& all = m_titles->titles();
+    const int solid = player.playing() || project.title() < 0 ? -1 : int(all.size() - project.state().titles.size()) + project.title();
+    view->setOverlays(project.previewing() || all.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels(), solid));
+}
+
+std::vector<Title> Session::lettering() const {
+    std::vector<Title> all = transcript.captionTitles();
     const auto& titles = project.state().titles;
-    if (!m_titles || m_titles->titles() != titles) m_titles = std::make_shared<TitleSet>(titles);
-    view->setOverlays(project.previewing() || titles.empty() ? std::vector<Overlay>{} : m_titles->at(project.now(), view->pixels(), player.playing() ? -1 : project.title()));
+    all.insert(all.end(), titles.begin(), titles.end());
+    return all;
 }
 
 void Session::showMix() {

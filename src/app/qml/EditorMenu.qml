@@ -14,6 +14,7 @@ MenuBar {
     signal saveAsWanted()
     signal exportWanted()
     signal musicWanted()
+    signal transcriptWanted()
     signal changeWanted()
     signal moveWanted()
     signal evenColorsWanted()
@@ -93,6 +94,7 @@ MenuBar {
         Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
         Action { text: qsTr("Add a title"); enabled: project.section >= 0; onTriggered: editing.afterwards = () => project.addTitle() }
         Action { text: qsTr("Add music…"); enabled: project.sectionCount > 0; onTriggered: root.musicWanted() }
+        Action { text: qsTr("Transcript and captions"); enabled: player.loaded; onTriggered: root.transcriptWanted() }
         Action { text: qsTr("Remove this title"); enabled: project.title >= 0 && !project.previewing; onTriggered: project.removeTitle(project.title) }
         Action { text: qsTr("Remove this music"); enabled: project.music >= 0 && !project.previewing; onTriggered: project.removeMusic(project.music) }
         Line {}

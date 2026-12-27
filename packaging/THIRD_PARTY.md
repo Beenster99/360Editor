@@ -8,6 +8,7 @@
 | SAM 2.1 small, by Meta | Tracking a subject | Apache 2.0 | https://github.com/facebookresearch/sam2 |
 | D-FINE small, by Peng and others | Finding people, vehicles and animals | Apache 2.0 | https://github.com/Peterande/D-FINE |
 | Silero VAD 6.3 | Finding speech | MIT | https://github.com/snakers4/silero-vad |
+| Parakeet TDT 0.6B v2, by NVIDIA, converted by the sherpa-onnx project. Not in this folder: downloaded when you ask for it | Writing down what is said | CC BY 4.0 | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2, https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 |
 | ONNX Runtime 1.24.4 | Running these models | MIT | https://github.com/microsoft/onnxruntime |
 | DirectML 1.15.4 | Running it on the graphics card | Microsoft Software License | https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4 |
 | spdlog | Logging | MIT | https://github.com/gabime/spdlog |

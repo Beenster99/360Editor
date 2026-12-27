@@ -24,4 +24,9 @@ using Heard = std::vector<uint8_t>;
 std::optional<Heard> findSpeech(const std::filesystem::path& clip, std::span<const char> model, const std::atomic<bool>& cancel,
                                 const std::function<void(double)>& progress, std::string& error);
 
+// The same for each microphone, by the numbers hearMicrophones() gives them. Some may be empty.
+std::optional<std::vector<Heard>> findSpeechEach(const std::filesystem::path& clip, std::span<const char> model, const std::atomic<bool>& cancel,
+                                                 const std::function<void(double)>& progress, std::string& error);
+Heard surest(const std::vector<Heard>& each);
+
 }  // namespace e360

@@ -63,6 +63,8 @@ class Project : public QObject {
     // of the file), problem, reading.
     Q_PROPERTY(QVariantList musics READ musics NOTIFY changed)
     Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
+    // What e360::CaptionStyle has, by the same names.
+    Q_PROPERTY(QVariantMap captions READ captions NOTIFY changed)
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
@@ -191,6 +193,11 @@ public:
     Q_INVOKABLE void addMusic(const QList<QUrl>& files);
     Q_INVOKABLE void removeMusic(int index);
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
+    QVariantMap captions() const;
+    Q_INVOKABLE void setCaptions(const QVariantMap& values);  // only the ones that are named
+    // Takes a stretch of the timeline out of the video and closes the gap, as one change. Titles on what stays keep their
+    // picture. False when nothing would be left.
+    bool cutOut(double from, double to);
     // How loud the file is, 0 to 1, in `count` steps between two of its moments.
     Q_INVOKABLE QVariantList musicPeaks(int index, double from, double to, int count) const;
     SoundBed soundBed() const;  // all of it, for playing and export; empty when there is none

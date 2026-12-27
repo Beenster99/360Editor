@@ -26,13 +26,14 @@ Exports need free disk space. The export window says how much, and warns when th
 | Your clips and music | Where you put them. 360Editor only reads them. |
 | Projects, ending in .360project | Where you save them. Keep them near your clips. |
 | Exports | Your Videos folder, unless you choose another. |
+| The [speech reader](25-transcript), if you downloaded it | In a folder of the program, shared by all versions. |
 | Unsaved work, kept in case of a crash | In a folder of the program, until you save. |
 
 For a backup, copy the project together with its clips, music and .cube files. A project alone holds no pictures.
 
 ## Your privacy
 
-Everything happens on your own computer: playing, tracking, listening for speech, suggesting moves and exporting. No footage or sound is sent anywhere. 360Editor works without an internet connection.
+Everything happens on your own computer: playing, tracking, listening for speech, writing down what is said, suggesting moves and exporting. No footage or sound is sent anywhere. 360Editor works without an internet connection. It goes online for one thing only, and only when you ask: to download the [speech reader](25-transcript), once.
 
 ## Who made the parts
 
