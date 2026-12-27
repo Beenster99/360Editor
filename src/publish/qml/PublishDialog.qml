@@ -111,6 +111,7 @@ Dialog {
                         }
                     }
                     IconButton { symbol: "add"; text: qsTr("Keep as a template"); tip: qsTr("Start your next videos with these details"); onClicked: { templateName.visible = true; templateName.forceActiveFocus() } }
+                    IconButton { symbol: "ai"; text: qsTr("Let AI write these"); tip: qsTr("Titles to choose from, a description, tags and chapters, from your video"); onClicked: { root.close(); root.aiWanted() } }
                 }
                 TextField {
                     id: templateName
@@ -123,7 +124,6 @@ Dialog {
                     Keys.onEscapePressed: { clear(); visible = false }
                     Layout.fillWidth: true
                 }
-                IconButton { symbol: "ai"; text: qsTr("Let AI write these"); tip: qsTr("Titles to choose from, a description, tags and chapters, from your video"); onClicked: { root.close(); root.aiWanted() } Layout.leftMargin: -8 }
                 Used { name: qsTr("Title"); used: publish.titleUsed; most: publish.mostTitle }
                 Line { id: title; label: qsTr("Title of the video"); kept: publish.title; onTyped: text => publish.title = text }
                 Used { name: qsTr("Description"); used: publish.descriptionUsed; most: publish.mostDescription; Layout.topMargin: 6 }
