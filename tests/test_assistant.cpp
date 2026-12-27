@@ -77,8 +77,8 @@ static void plain() {
     const auto times = timesToSee(60);
     check(times.size() == 10 && times.front() == 3 && times.back() == 57, "a picture every six seconds");
     check(timesToSee(2).size() == 1 && timesToSee(36000).size() == 400, "at least one, and not thousands");
-    const auto again = unpackSights(packSights({{9, "b"}, {3, QString::fromUtf8("caf\xc3\xa9")}}));
-    check(again.size() == 2 && again[0].time == 3 && again[0].text == QString::fromUtf8("caf\xc3\xa9") && unpackSights("rubbish").empty(), "descriptions survive being kept");
+    const auto again = unpackSights(packSights({{9, "b"}, {5, ""}, {3, QString::fromUtf8("caf\xc3\xa9")}}));
+    check(again.size() == 2 && again[0].time == 3 && again[0].text == QString::fromUtf8("caf\xc3\xa9") && unpackSights("rubbish").empty(), "descriptions survive being kept, and what couldn't be seen is tried again");
 
     const auto names = [](const std::vector<Chapter>& all) { QStringList out; for (const Chapter& c : all) out << c.name + QString::number(c.start); return out.join(' '); };
     check(names(chaptersThatCount({{2, "A"}, {30.7, "C"}, {15, "B"}, {33, "D"}, {95, "E"}}, 100)) == "A0 B15 C30", "chapters within the rules: " + names(chaptersThatCount({{2, "A"}, {30.7, "C"}, {15, "B"}, {33, "D"}, {95, "E"}}, 100)));
@@ -362,6 +362,18 @@ int main(int argc, char** argv) {
     check(project.saveCopy(dir.filePath("copy.360project")), "a copy");
     QFile saved(dir.filePath("copy.360project"));
     check(saved.open(QIODevice::ReadOnly) && !saved.readAll().contains("sk-right"), "no key in the project");
+
+    // Another project has nothing to do with what was asked about this one.
+    claude.answer = [](const Asked&) { return Reply{.silent = true}; };
+    project.backToTimeline();
+    check(settled() && writer.written(), "the details are still there");
+    search.find("castle");
+    check(search.running(), "still searching");
+    const QString other = dir.filePath("other.osv");
+    QFile::copy(QString::fromLocal8Bit(argv[1]), other);
+    project.openAll({QUrl::fromLocalFile(other)});
+    check(until([&] { return project.mediaCount() == 1 && project.state().media[0].clip.endsWith("other.osv"); }) && settled(), "another project");
+    check(!search.running() && !writer.written() && edit.edits().isEmpty(), "starts without them");
     voice.forgetKey();
     ai.forgetKey();
     check(!ai.ready() && !voice.ready() && ai.keys().read("claude").isEmpty() && ai.keys().read("elevenlabs").isEmpty(), "keys can be forgotten");

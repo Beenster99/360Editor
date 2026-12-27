@@ -82,6 +82,7 @@ private:
     Looker m_looker;
     Claude m_line;
     QString m_wish;
+    QStringList m_clips;  // of the project this is about
     bool m_several = false;
     std::vector<std::pair<QString, QString>> m_talk;  // earlier wishes, and what was done
     std::vector<Offer> m_offers;

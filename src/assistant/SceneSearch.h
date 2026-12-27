@@ -81,6 +81,7 @@ private:
     Looker m_looker;
     Claude m_line;
     QString m_folder, m_what, m_message;
+    QStringList m_clips;  // of the project that is being searched
     mutable std::map<QString, std::vector<Sight>> m_known;
     std::vector<Found> m_found;
     int m_total = 0, m_seen = 0;

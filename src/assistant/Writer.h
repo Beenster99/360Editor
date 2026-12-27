@@ -66,6 +66,7 @@ private:
     Looker m_looker;
     Claude m_line;
     QString m_about, m_message;
+    QStringList m_clips;  // of the project this is about
     bool m_speech = false, m_failed = false, m_written = false;
     double m_cost = 0;
     QStringList m_titles;

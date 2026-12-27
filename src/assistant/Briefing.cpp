@@ -50,6 +50,17 @@ std::vector<Word> wordsOf(const Section& s) { return unpack(s.settings.value("wo
 
 }  // namespace
 
+QStringList clipsOf(const Project& project) {
+    QStringList out;
+    for (const Section& m : project.state().media) out << m.clip;
+    return out;
+}
+
+bool hasAny(const Project& project, const QStringList& clips) {
+    const auto& media = project.state().media;
+    return std::any_of(media.begin(), media.end(), [&](const Section& m) { return clips.contains(m.clip); });
+}
+
 QString describeProject(const Project& project) {
     static const char* const changes[] = {"none", "dissolve", "black", "white", "wipe"};
     const ProjectState& state = project.state();

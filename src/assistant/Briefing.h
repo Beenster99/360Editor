@@ -3,6 +3,7 @@
 
 #include "project/Project.h"
 
+#include <QStringList>
 #include <vector>
 
 namespace e360 {
@@ -12,6 +13,10 @@ struct Glance {
     double time = 0;  // seconds of it
     bool operator==(const Glance&) const = default;
 };
+
+// Whether any of these clips is still in the project. If not, it is another project, and what an AI said has nothing to do with it.
+bool hasAny(const Project& project, const QStringList& clips);
+QStringList clipsOf(const Project& project);
 
 QString describeProject(const Project& project);
 // Phrases with their times, for every clip that has been listened to. Of the timeline only, in its own time, when `timeline`.

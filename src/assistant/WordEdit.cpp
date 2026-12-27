@@ -9,11 +9,7 @@ constexpr size_t kTalk = 6;  // earlier wishes that are still worth telling
 
 WordEdit::WordEdit(Account* account, Project* project, QObject* parent) : QObject(parent), m_account(account), m_project(project) {
     connect(project, &Project::changed, this, [this] {
-        // Another project has nothing to do with these.
-        if (m_own && std::none_of(m_project->state().media.begin(), m_project->state().media.end(), [&](const Section& m) {
-                return std::any_of(m_own->media.begin(), m_own->media.end(), [&](const Section& was) { return was.clip == m.clip; });
-            }))
-            forget();
+        if (m_own && !hasAny(*m_project, m_clips)) forget();
         emit changed();
     });
 }
@@ -68,6 +64,7 @@ void WordEdit::start(const QString& wish, bool several) {
     }
     // The answer counts sections and clips as they are now.
     m_own = m_project->state();
+    m_clips = clipsOf(*m_project);
     m_offers.clear();
     m_looker.look(std::move(looks), Looker::kLarge, [this](double done) { m_progress = done; emit progressChanged(); },
                   [this, chosen](const Looker::Pictures& pictures, const QString& error) {

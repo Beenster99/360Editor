@@ -62,7 +62,13 @@ QString withKeptLines(const QString& written, const QString& before) {
 }
 
 Writer::Writer(Account* account, Project* project, QObject* parent) : QObject(parent), m_account(account), m_project(project) {
-    connect(project, &Project::changed, this, &Writer::changed);
+    connect(project, &Project::changed, this, [this] {
+        if ((running() || m_written) && !hasAny(*m_project, m_clips)) {
+            m_written = false;
+            stop();
+        }
+        emit changed();
+    });
 }
 
 QVariantList Writer::chapters() const {
@@ -104,6 +110,7 @@ void Writer::writeSpeech(const QString& about) { start(about, true); }
 void Writer::start(const QString& about, bool speech) {
     if (!ready() || !m_account->ready() || !m_part) return;
     m_about = about.trimmed();
+    m_clips = clipsOf(*m_project);
     m_speech = speech;
     m_cost = 0;
     const auto chosen = moments();
@@ -167,7 +174,9 @@ void Writer::use(int title, bool description, bool tags, bool chapters) {
     if (title >= 0 && title < m_titles.size()) p.title = m_titles[title];
     if (description) p.description = withKeptLines(m_description, p.description);
     if (tags) p.tags = m_tags;
-    m_project->setPublish(p, chapters && !m_chapters.empty() ? m_chapters : m_project->state().chapters);
+    // The video may have become shorter since.
+    const auto fit = chapters ? chaptersThatCount(m_chapters, m_project->timelineLength()) : std::vector<Chapter>{};
+    m_project->setPublish(p, fit.empty() ? m_project->state().chapters : fit);
 }
 
 void Writer::stop() {

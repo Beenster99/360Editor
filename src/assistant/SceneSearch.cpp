@@ -62,7 +62,9 @@ std::vector<double> timesToSee(double duration) {
 
 QByteArray packSights(const std::vector<Sight>& sights) {
     QJsonArray all;
-    for (const Sight& s : sights) all << QJsonArray{s.time, s.text};
+    // What couldn't be told is tried again another day: perhaps the clip was out of reach.
+    for (const Sight& s : sights)
+        if (!s.text.isEmpty()) all << QJsonArray{s.time, s.text};
     return QJsonDocument(QJsonObject{{"version", kVersion}, {"seen", all}}).toJson(QJsonDocument::Compact);
 }
 
@@ -77,6 +79,7 @@ std::vector<Sight> unpackSights(const QByteArray& bytes) {
 
 SceneSearch::SceneSearch(Account* account, Project* project, QObject* parent) : QObject(parent), m_account(account), m_project(project) {
     connect(project, &Project::changed, this, [this] {
+        if (m_going && !hasAny(*m_project, m_clips)) stop();
         std::erase_if(m_found, [&](const Found& f) { return mediaOf(f.clip) < 0; });
         emit changed();
     });
@@ -138,6 +141,7 @@ void SceneSearch::find(const QString& what) {
     if (!ready() || !m_account->ready() || !m_part || what.trimmed().isEmpty()) return;
     m_looker.stop();  // the pictures of the last search
     m_what = what.trimmed();
+    m_clips = clipsOf(*m_project);
     m_found.clear();
     m_message.clear();
     m_cost = 0;
@@ -181,7 +185,7 @@ void SceneSearch::describe(const std::vector<Place>& places, const Looker::Pictu
     emit changed();
 }
 
-// Also remembers what could not be described, so that it isn't asked for again and again.
+// Also remembers what could not be described, so that it isn't asked for again and again while the program runs.
 void SceneSearch::learn(const std::vector<Place>& places, const QStringList& texts) {
     QStringList touched;
     for (size_t i = 0; i < places.size(); ++i) {
@@ -220,8 +224,7 @@ void SceneSearch::askForIt() {
     if (const QString said = describeSpeech(*m_project); !said.isEmpty()) q.content << textBlock("<speech>\nWhat is said, in seconds of each clip.\n" + said + "\n</speech>");
     q.content << textBlock("The person is looking for:\n<looking_for>\n" + m_what + "\n</looking_for>");
     // The numbers in the answer are those of the clips as they are now.
-    QStringList clips;
-    for (const Section& m : media) clips << m.clip;
+    const QStringList clips = clipsOf(*m_project);
     m_account->ask(m_line, q, [this, clips](const Claude::Answer& a) {
         m_cost += a.cost;
         if (!a.problem.isEmpty()) return say(a.problem, true);
