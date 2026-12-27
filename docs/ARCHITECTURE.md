@@ -18,7 +18,9 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
 | `src/thumbnail` | `StillPainter` (one moment of a clip as an image), `FrameScore` (which moments look good), `ThumbnailMaker` (what the person sees) | `project`, `export` |
-| `src/publish` | `Details` (what YouTube allows, plain sums), `Publisher` (what the person sees, and the folder with everything in it) | `project`, `export`, `thumbnail`, `words` |
+| `src/publish` | `Details` (what YouTube allows, plain sums), `Publisher` (what the person sees, and the folder with everything in it) | `project`, `export`, `thumbnail`, `words`, `youtube` |
+| `src/youtube` | `YouTubeAccount` (signing in with the person's own key), `Uploader` (the list of uploads, which survives a restart), and its dialog | `keys`, Qt Network |
+| `src/keys` | `KeyStore`: secrets, in Windows' Credential Manager | |
 | `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -178,7 +180,7 @@ are, so nothing needs updating after an edit. `Project::cutOut` takes a stretch 
 (`Transcript::captionTitles`), under the person's own titles; their look is `ProjectState::captions`.
 
 The model's 661 MB are not in the zip. `ReaderFiles` downloads them when the person asks, checks them, and keeps them in the program's data
-folder for all versions. This is the only thing in the program that uses the network. For the tests, or a computer without internet:
+folder for all versions. Besides uploads, this is the only thing in the program that uses the network. For the tests, or a computer without internet:
 
 ```
 python tools/get_speech_reader.py speech-reader
@@ -307,6 +309,11 @@ contrast and light, each compared with the others of the same video. Styles are 
 keeps chapters and titles with their picture. `problemsOf` compares all of it with YouTube's rules, whose sources are in `Details.h`; a `Problem` that `stops` is one YouTube
 would refuse. `Publisher::makeFolder` hands `Exporter::addYoutube` one step and a `finish` that writes the thumbnail, captions and details from copies made when it joined
 the queue. What goes wrong there is a warning, never an error, because an error would throw the finished video away. Templates are in the program's settings.
+
+`Publisher::upload` makes the same folder and puts an `Upload` on the list, which waits until `Exporter::finished` says that its video is there. `Uploader` follows Google's
+resumable protocol: the address of a begun upload is kept in `uploads.json`, so it carries on after a restart. Only one window of the program holds that file. Always send
+`privacyStatus`, because YouTube makes a video public without it. The person's key and sign-in go through `KeyStore` and nowhere else: not in settings, projects, logs or tests.
+`test_youtube` has a small stand-in for Google; nothing in the tests or on the build server may reach the real one.
 
 ## Light copies
 

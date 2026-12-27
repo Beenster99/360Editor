@@ -5,6 +5,7 @@
 #include "publish/Details.h"
 #include "thumbnail/ThumbnailMaker.h"
 #include "words/Transcript.h"
+#include "youtube/Uploader.h"
 
 namespace e360 {
 
@@ -31,7 +32,7 @@ class Publisher : public QObject {
     Q_PROPERTY(QUrl place READ place WRITE setPlace NOTIFY placeChanged)  // the folder that the folder is made in
 
 public:
-    Publisher(Project* project, Exporter* exporter, ThumbnailMaker* thumbnail, Transcript* transcript, QObject* parent = nullptr);
+    Publisher(Project* project, Exporter* exporter, ThumbnailMaker* thumbnail, Transcript* transcript, Uploader* uploader, QObject* parent = nullptr);
 
     QString title() const { return now().title; }
     void setTitle(const QString& v) { edit("title", &Publish::title, v); }
@@ -66,6 +67,9 @@ public:
     // Queues the video, its thumbnail, its captions and its details, to be made in a new folder, and starts the queue.
     // Uses the exporter's choices for YouTube. Returns the folder, or nothing if it can't be done.
     Q_INVOKABLE QUrl makeFolder();
+    // The same, and sends it all to the person's channel when it is made. `privacy` is one of Upload's. With a valid
+    // `publishAt` it stays private until then.
+    Q_INVOKABLE QUrl upload(const QString& privacy, const QDateTime& publishAt, bool forChildren);
 
 signals:
     void changed();
@@ -81,6 +85,7 @@ private:
     Exporter* m_exporter;
     ThumbnailMaker* m_thumbnail;
     Transcript* m_transcript;
+    Uploader* m_uploader;
     std::shared_ptr<QOffscreenSurface> m_surface;  // for the thumbnail; it has to be made on the window's thread
 };
 

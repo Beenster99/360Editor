@@ -18,6 +18,7 @@ MenuBar {
     signal chapterWanted()
     signal photosWanted()
     signal queueWanted()
+    signal uploadsWanted()
     signal handoffWanted()
     signal musicWanted()
     signal transcriptWanted()
@@ -90,6 +91,7 @@ MenuBar {
         Action { text: qsTr("Export photos…"); enabled: project.photoCount > 0; onTriggered: filing.afterwards = () => root.photosWanted() }
         Action { text: qsTr("Export for another editor…"); enabled: project.sectionCount > 0; onTriggered: filing.afterwards = () => root.handoffWanted() }
         Action { text: qsTr("Export queue…"); onTriggered: filing.afterwards = () => root.queueWanted() }
+        Action { text: qsTr("Uploads to YouTube…"); onTriggered: filing.afterwards = () => root.uploadsWanted() }
         Line {}
         Action { text: qsTr("Exit"); onTriggered: root.quitWanted() }
     }

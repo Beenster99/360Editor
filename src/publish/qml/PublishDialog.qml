@@ -13,6 +13,7 @@ Dialog {
     signal transcriptWanted()
     signal chapterWanted(int index)
     signal queueWanted()
+    signal uploadWanted()
     function clock(s) { return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") }
     function localPath(url) { return decodeURIComponent(url.toString().replace(/^file:\/\/(\/(?=[A-Za-z]:))?/, "")) }
     function mend(problem) {
@@ -231,10 +232,16 @@ Dialog {
             PushButton { text: qsTr("Close"); onClicked: root.close() }
             PushButton {
                 text: qsTr("Make the folder")
-                highlighted: true
                 enabled: publish.ready && exporter.ready
                 ToolTip { text: qsTr("Exports the video, and puts it in a new folder with the thumbnail, the captions and the details"); visible: parent.hovered; delay: 500 }
                 onClicked: { publish.makeFolder(); root.close(); root.queueWanted() }
+            }
+            PushButton {
+                text: qsTr("Upload…")
+                highlighted: true
+                enabled: publish.ready && exporter.ready
+                ToolTip { text: qsTr("Makes the folder, and sends everything in it to your YouTube channel"); visible: parent.hovered; delay: 500 }
+                onClicked: root.uploadWanted()
             }
         }
     }
