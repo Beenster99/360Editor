@@ -166,7 +166,7 @@ Dialog {
                                 width: 124; height: 70
                                 Accessible.name: tip
                                 onClicked: thumbnail.time = idea.time
-                                contentItem: PictureItem { picture: moment_.idea.picture }
+                                contentItem: PictureItem { picture: moment_.idea.picture ?? thumbnail.picture }
                                 padding: 2
                                 background: Rectangle { color: "black"; radius: 3; border { width: moment_.hovered || moment_.visualFocus || Math.abs(thumbnail.time - moment_.idea.time) < 0.01 ? 2 : 0; color: Theme.accent } }
                                 Label { anchors { right: parent.right; bottom: parent.bottom; margins: 5 } text: root.clock(moment_.idea.time).split(".")[0]; color: "white"; font.pixelSize: 11; padding: 2; background: Rectangle { color: "#99000000"; radius: 2 } }
