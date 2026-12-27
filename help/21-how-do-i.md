@@ -13,7 +13,9 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Hold the view still while the camera turns.** Turn on **Keep facing one way** in the **Steady** tab. [More](05-stabilise)
 
-**Start as a tiny planet and fly down.** At the start choose **Tiny planet**, then **Add keyframe**. Two or three seconds later choose **Linear**.
+**Keep the view on the road when I turn my head.** Choose **Look where I'm going** in the **View** tab. [More](07-keyframes#look-where-i-m-going)
+
+**Start as a tiny planet and fly down.** Choose **Open as planet** in the **View** tab. [More](07-keyframes#ready-made-moves)
 
 **Show the lean of the bike in a bend.** Turn off **Keep the horizon level** for that section.
 
