@@ -1,5 +1,5 @@
 # Moving the camera with keyframes
-<!-- also: motion blur shutter animate animation camera move ease easing curve pan reframe aspect ratio vertical portrait -->
+<!-- also: barrel roll spin flip direction of travel forward road ahead motion blur shutter animate animation camera move ease easing curve pan reframe aspect ratio vertical portrait -->
 
 A keyframe remembers where the view points at one moment. Between two keyframes the view travels from one to the other by itself.
 
@@ -40,6 +40,29 @@ To make your own, drag the two round handles on the curve. Time runs to the righ
 **Play it** plays the move. **Use for every move** gives all the moves of this clip the same curve. If the marker is missing, zoom in: it hides when two keyframes are very close.
 
 The view always turns the short way round. To turn further than half a circle, add a keyframe on the way.
+
+## Ready-made moves
+
+They are in the **View** tab, below **Reset view**. Each one adds a few keyframes, which you can change like any others.
+
+| Move | What it does |
+| --- | --- |
+| **Barrel roll** | Turns the picture over once. It starts at the playhead and goes on top of the moves you have |
+| **Full turn** | Looks all the way round once, also from the playhead |
+| **Open as planet** | Starts as a tiny planet and flies down to your view |
+| **End as planet** | Flies up at the end until all you see is a tiny planet |
+
+Choose **How long it takes** first. **Turn to the left** makes the roll and the turn go the other way. **Undo** takes the whole move off.
+
+## Look where I'm going
+
+A camera on a helmet or a chest points wherever you turn. **Look where I'm going**, in the **View** tab, keeps the view on the way ahead instead. The app watches what goes past on all sides, so it needs no GPS.
+
+1. Trim the clip to the part you want, as the app looks through all of it.
+2. Choose **Look where I'm going** and wait for it to finish.
+3. Play it. To look a little to one side of the way ahead, turn the view.
+
+It works like [following a subject](09-track): the **Track** tab has **Calmness**, **Turn into keyframes** and **Stop following** for it, and it replaces a subject you followed before. While you stand still the view waits, and turns slowly to where you set off next. A clip without motion data can't be used, and one that hardly moves gives no answer.
 
 ## Motion blur
 

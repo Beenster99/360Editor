@@ -8,6 +8,7 @@
 #include "project/Recent.h"
 #include "project/Recovery.h"
 #include "reframe/AutoReframe.h"
+#include "reframe/TravelView.h"
 #include "speech/VoiceSwitch.h"
 #include "track/Tracker.h"
 
@@ -31,6 +32,7 @@ public:
     Tracker tracker{&player, &project};
     VoiceSwitch voice{&player, &project};
     AutoReframe reframe{&player, &project, &voice};
+    TravelView travel{&player, &project};
 
     void give(QQmlContext* context);  // under the names the window knows
     // What an export in one of Exporter's shapes is made of.
@@ -46,8 +48,10 @@ private:
     void showBlur();
     void showMix();  // the neighbouring section's picture, while one turns into the other
     ExportPart part(SectionJob job, const QString& shape);
+    std::shared_ptr<MotionFinder> extraFrames();
 
     std::shared_ptr<const TitleSet> m_titles;
+    std::weak_ptr<MotionFinder> m_extraFrames;  // goes, with the memory it takes, when no export needs it
     // The neighbour as it was when last needed.
     struct {
         ExportPart part;

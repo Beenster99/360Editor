@@ -12,6 +12,15 @@ QShader loadShader(const char* name) {
     return QShader::fromSerialized(f.readAll());
 }
 
+// The frame at the other end of a layer that is in between two.
+Layer endOf(const Layer& layer) {
+    Layer end = layer;
+    end.frames = layer.between->after;
+    end.bodyFromView = layer.between->bodyFromView;
+    end.between.reset();
+    return end;
+}
+
 }  // namespace
 
 LayerPainter::LayerPainter(QRhi* rhi) : m_rhi(rhi), m_join(rhi), m_look(rhi), m_effects(rhi) {
@@ -52,6 +61,7 @@ void LayerPainter::forget() {
 }
 
 bool LayerPainter::load(const Layer& layer, QRhiResourceUpdateBatch* batch) {
+    m_made = false;
     m_replaced = m_clip != layer.clip;
     if (m_replaced) {
         forget();
@@ -71,11 +81,42 @@ bool LayerPainter::load(const Layer& layer, QRhiResourceUpdateBatch* batch) {
     }
     const bool look = m_look.load(layer.look, batch);
     if (m_replaced || look) ok = bind() && ok;
+    if (layer.between) {
+        // A painter of its own sees every frame in order too, so its lens join comes out the same as here a frame later.
+        if (!m_after) m_after = std::make_unique<LayerPainter>(m_rhi);
+        ok = m_after->load(endOf(layer), batch) && ok;
+    }
     return ok;
 }
 
 bool LayerPainter::compare(const Layer& layer, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
-    return m_join.draw(cb, batch, m_source, std::exchange(m_replaced, false), *layer.clip, layer.frames, layer.join);
+    const bool own = m_join.draw(cb, batch, m_source, std::exchange(m_replaced, false), *layer.clip, layer.frames, layer.join);
+    if (!layer.between) return own;
+    if (own) batch = m_rhi->nextResourceUpdateBatch();
+    const bool after = m_after->compare(endOf(layer), cb, batch);
+    if (own && !after) batch->release();
+    return own || after;
+}
+
+bool LayerPainter::startBetween(const Layer& layer, QSize size, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
+    if (!layer.between) return false;
+    if (!m_between) m_between = std::make_unique<BetweenPass>(m_rhi);
+    if (!m_between->prepare(size, batch)) {
+        qWarning("no room for a frame in between");
+        return false;
+    }
+    if (!m_end) m_end = pipeline(m_rhi, m_bindings.get(), ":/e360/view.frag.qsb", m_between->target(), 1);
+    if (!m_end) return false;
+    aim(layer, size, batch);
+    m_after->aim(endOf(layer), size, batch);
+    m_between->run(cb, batch, [&] { draw(cb, m_end.get(), m_bindings.get(), size, 1, 1); },
+                   [&] { draw(cb, m_end.get(), m_after->m_bindings.get(), size, 1, 1); });
+    return true;
+}
+
+bool LayerPainter::finishBetween(const Layer& layer, QRhiResourceUpdateBatch* batch) {
+    m_made = layer.between && m_between && m_between->find(*layer.between, batch);
+    return m_made;
 }
 
 void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* batch) {
@@ -88,14 +129,20 @@ void LayerPainter::aim(const Layer& layer, QSize size, QRhiResourceUpdateBatch* 
 }
 
 bool LayerPainter::applyEffects(const Layer& layer, QSize size, QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* batch) {
-    m_changed = layer.effects.any() && m_effects.prepare(layer.effects, size, layer.frames.time, batch);
+    m_changed = (layer.effects.any() || m_made) && m_effects.prepare(layer.effects, size, layer.frames.time, batch);
     if (m_changed && !m_first) m_first = pipeline(m_rhi, m_bindings.get(), ":/e360/view.frag.qsb", m_effects.target(), 1);
     if (m_changed && !m_first) m_changed = false;
+    if (m_changed && m_made && !m_mixed) m_mixed = pipeline(m_rhi, m_between->result(), ":/e360/between.frag.qsb", m_effects.target(), 1);
+    m_made = m_made && m_mixed;
     if (!m_changed) {
         if (layer.effects.any()) qWarning("no room for the effects");
         return false;
     }
-    m_effects.run(cb, batch, [&] { draw(cb, m_first.get(), m_bindings.get(), size, 1, 1); });
+    // A frame made in between comes this way even without effects.
+    m_effects.run(cb, batch, [&] {
+        if (m_made) draw(cb, m_mixed.get(), m_between->result(), size, 1, 1);
+        else draw(cb, m_first.get(), m_bindings.get(), size, 1, 1);
+    });
     return true;
 }
 

@@ -5,6 +5,7 @@
 #include "media/ClipReader.h"
 #include "render/Blend.h"
 #include "render/Effects.h"
+#include "render/InBetween.h"
 #include "render/ViewUniforms.h"
 
 #include <memory>
@@ -22,6 +23,7 @@ struct Layer {
     EffectSettings effects;
     Framing framing;
     std::optional<Sweep> sweep = {};   // for motion blur; none for a sharp picture
+    std::optional<InBetween> between = {};  // for a moment between two frames; exports only
 };
 
 }  // namespace e360
