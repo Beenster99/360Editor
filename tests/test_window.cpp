@@ -97,11 +97,26 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
 
     // Settings, one tab at a time.
-    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Sound", "Mute"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
+    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Sound", "Mute"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
     check(!find("Remove shake"), "only one tab shows");
+
+    // An effect goes on with a button, has a strength, and comes off again.
+    click("Effects");
+    click("Vignette");
+    check(player.view()->effects()[Effect::Vignette] == 0.5, "a button adds an effect to the picture");
+    check(find("Strength") != nullptr, "with a slider for how strong it is");
+    click("Film grain");
+    click("Vignette");
+    check(player.view()->effects()[Effect::Vignette] == 0 && player.view()->effects()[Effect::Grain] > 0, "only that one goes");
+    click("Undo");
+    check(player.view()->effects()[Effect::Vignette] == 0.5, "undo brings it back");
+    click("Remove all effects");
+    check(!player.view()->effects().any() && !find("Strength"), "all can go at once");
+    while (project.canUndo()) project.undo();
+    click("View");
 
     // Keyframes, from the button and from the menu.
     click("Add keyframe");

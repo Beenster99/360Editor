@@ -103,3 +103,10 @@ target_link_libraries(test_speech PRIVATE e360_speech Qt6::Test)
 e360_needs_tracker(test_speech)
 add_test(NAME speech COMMAND test_speech "${E360_TEST_CLIP}")
 set_tests_properties(speech PROPERTIES FIXTURES_REQUIRED clip)
+
+# Effects on a section's picture: one by one, in a transition, in the preview and in an export. Needs a display.
+qt_add_executable(test_effects test_effects.cpp)
+target_link_libraries(test_effects PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_effects)
+add_test(NAME effects COMMAND test_effects "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(effects PROPERTIES FIXTURES_REQUIRED "clip;motion")

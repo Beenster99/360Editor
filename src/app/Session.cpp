@@ -10,14 +10,23 @@ JoinSettings joinOf(const QVariantMap& settings) {
     return {settings.value("alignJoin", true).toBool(), settings.value("evenJoin", true).toBool()};
 }
 
+EffectSettings effectsOf(const QVariantMap& settings) {
+    EffectSettings s;
+    for (size_t i = 0; i < s.amount.size(); ++i) {
+        const double v = settings.value(QStringLiteral("effect.") + kEffectNames[i]).toDouble();
+        s.amount[i] = v > 0 ? std::min(v, 1.0) : 0;  // also when a file says something that isn't a number
+    }
+    return s;
+}
+
 }  // namespace
 
 Session::Session() {
     connect(&project, &Project::changed, this, &Session::describe);
     connect(&player, &Player::stabilizeChanged, this, &Session::describe);
-    connect(&project, &Project::changed, this, &Session::showJoin);
-    connect(&player, &Player::viewChanged, this, &Session::showJoin);
-    connect(&player, &Player::clipShown, this, &Session::showJoin);
+    connect(&project, &Project::changed, this, &Session::showLensAndEffects);
+    connect(&player, &Player::viewChanged, this, &Session::showLensAndEffects);
+    connect(&player, &Player::clipShown, this, &Session::showLensAndEffects);
     connect(&player, &Player::presented, this, &Session::showMix);
     connect(&project, &Project::changed, this, [this] { if (player.settled()) showMix(); });
     for (auto signal : {&Project::changed, &Project::placeChanged}) connect(&project, signal, this, &Session::showTitles);
@@ -54,10 +63,13 @@ void Session::describe() {
     exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady()});
 }
 
-void Session::showJoin() {
+void Session::showLensAndEffects() {
     SphereView* view = player.view();
     // The clip before keeps its own until the new one has a picture.
-    if (view && !(view->shown() && view->shown()->clip != player.clip())) view->setJoin(joinOf(project.here().settings));
+    if (view && !(view->shown() && view->shown()->clip != player.clip())) {
+        view->setJoin(joinOf(project.here().settings));
+        view->setEffects(effectsOf(project.here().settings));
+    }
 }
 
 void Session::showTitles() {
@@ -83,7 +95,7 @@ void Session::showMix() {
     const double now = own.watched(player.position());
     const double t = pace.clip(neighbour < project.sectionIndex() ? pace.watched(p.end) + now - project.trimStart() : p.start + now - own.watched(project.trimEnd()));
     const FrameSet& frames = player.beside()->frames;
-    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look});
+    view->setMix(mix, {player.beside(), p.camera(t), p.stabilizer ? p.stabilizer->bodyFromView(frames.time, p.stabilize) : kNoRotation, p.join, p.look, p.effects});
 }
 
 ExportPart Session::part(SectionJob job) {
@@ -95,6 +107,7 @@ ExportPart Session::part(SectionJob job) {
     p.stabilize = job.section.stabilize;
     p.join = joinOf(job.section.settings);
     p.look = bakeLook(colors.lookOf(job.section.settings, job.filmedInLog));
+    p.effects = effectsOf(job.section.settings);
     p.speed = job.section.speed;
     p.volume = project.volumeOf(job.section);
     p.start = job.section.trimStart;

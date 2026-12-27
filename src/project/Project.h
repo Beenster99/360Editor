@@ -241,7 +241,7 @@ public:
         return here().settings.value(name, fallback);
     }
     int settingsVersion() const { return m_settingsVersion; }
-    void clearSettings(const QString& prefix);  // back to their fallbacks, as one change
+    Q_INVOKABLE void clearSettings(const QString& prefix);  // back to their fallbacks, as one change
     Q_INVOKABLE void setSetting(const QString& name, const QVariant& value);
 
 signals:
