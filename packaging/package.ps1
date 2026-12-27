@@ -37,6 +37,7 @@ Copy-Item "$root\tracker\SAM2-LICENSE.txt" $lic
 Copy-Item "$root\third_party\openosv\LICENSE" "$lic\D-FINE-LICENSE.txt"  # the same text, Apache 2.0
 Copy-Item "$root\third_party\openosv\LICENSE" "$lic\DPDFNet-LICENSE.txt"  # and again
 Copy-Item "$root\third_party\silero\LICENSE" "$lic\SileroVAD-LICENSE.txt"
+Copy-Item "$root\third_party\beat_this\LICENSE" "$lic\BeatThis-LICENSE.txt"
 $deps = "$Build\_deps"
 Copy-Item "$deps\onnxruntime_files-src\LICENSE" "$lic\ONNXRuntime-LICENSE.txt"
 Copy-Item "$deps\onnxruntime_files-src\ThirdPartyNotices.txt" "$lic\ONNXRuntime-ThirdPartyNotices.txt"

@@ -59,6 +59,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 ## Sound
 
+**Cut on the beat of the music.** Click the music on the timeline, choose **Beat**, then **Find the beat** and **To the beat**. [More](26-beat)
+
 **Make a dark, grainy clip look better.** Open the **Effects** tab and move **Take out picture noise** to about 50%. [More](16-effects#take-out-picture-noise)
 
 **Get rid of wind noise.** Open the **Sound** tab and move **Take out wind** to 100%. If you can't hear the voice well enough, move **Keep only voices** up too. [More](14-sound#clean-up-wind-and-noise)

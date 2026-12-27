@@ -15,6 +15,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/clean` | `SoundCleaner`: takes wind, or everything but voices, out of a clip's sound (`WindFilter`, DPDFNet). No Qt | FFmpeg, ONNX Runtime |
 | `src/words` | `SpeechReader` (Parakeet: sound to timed words), `Words` (captions, cuts, .srt; plain maths), `ReaderFiles` (downloads the model), `Transcript` (what the person sees) | `speech`, `project`, Qt Network |
 | `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
+| `src/beat` | `BeatFinder` (beats and bars of a sound file), `BeatFit` (which cut and keyframe goes where), `Rhythm` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/reframe` | `ThingFinder` (D-FINE), `Lookout` (who is where, from look to look), `Chooser` (what to show when), `AutoReframe` (what the person sees); `Travel` (which way the camera goes) and `TravelView` | `speech`, `track`'s window, ONNX Runtime |
 | `src/slow` | `ExtraFrames`: RIFE, which finds where things move between two frames | `render/InBetween.h`, ONNX Runtime |
 | `src/export` | `ExportJob` (one export, on its own thread), `FrameRenderer` (draws without a window), `VideoWriter` (encodes), `Exporter` and its dialog; `PhotoJob`, `PhotoExporter` and theirs, for photos | everything but `project`, `track` and `app` |
@@ -222,6 +223,19 @@ move it goes back and looks every half second. `withoutFixtures` drops whatever 
 `pickMoments` is quick enough to run again for every change of taste. The result goes on the timeline as ordinary sections, through `Project::addParts`.
 
 `360Editor-v… clip.osv --highlight-test report.txt` writes down what it found and how long that took. It has only been tried on made-up clips.
+
+## The beat of the music
+
+`findBeats` runs the small model of Beat This! on the processor, 30 seconds of music at a time. The model is in `third_party/beat_this`, compiled into
+the program; `tools/export_beat.py` makes it again. `Spectrum` must give it exactly the picture of the sound that it was trained on. The result agrees
+with the original program within a hundredth of a second, and lies about 0.01 to 0.02 s after the true beat, as the original does.
+`readBeats` then fills in single beats that were missed and drops extra ones.
+
+A project saves only that the beat of a piece is wanted and how it is counted (`Music::beat`, `beatRate`, `beatShift`). `Rhythm` listens again after
+opening. `BeatFit` works in the time of someone who watches; `Rhythm` turns that into trims by each section's speed, through `Project::changeSections`.
+Trims are not rounded to frames, or the errors would add up along the timeline.
+
+`test_beat still.osv motion.osv song.mp3` prints the beats of any song.
 
 ## Ready-made moves and the direction of travel
 
