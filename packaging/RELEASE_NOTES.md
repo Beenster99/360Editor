@@ -2,6 +2,14 @@
 
 ## Next version
 
+**Improved**
+
+- Exports keep the video on the graphics card until each frame is drawn, to make 8K clips export faster
+
+## Version 0.2.0
+
+Turn 360 footage into ordinary 4K video: choose the view, move it with keyframes, steady it and export.
+
 **New**
 
 - Track a subject: click a person or an object and the view follows it, also from one lens to the other. If it is lost, pick it again and tracking carries on from there. Turn the result into keyframes to edit it by hand. It runs on your own computer; nothing is sent anywhere
@@ -11,10 +19,23 @@
 - 16:9, 9:16 and 1:1 picture shapes
 - Trim the start and end of a clip
 - Save your work as a project, with undo and redo
-- Stabilisation: remove shake, keep the horizon level, or keep facing one way. Checked with a real clip from an Osmo 360 II
+- Stabilisation: remove shake, keep the horizon level, or keep facing one way.
 - Faster 8K playback: pictures stay on the graphics card instead of being copied through memory
 - The picture keeps time with the sound you hear, also after a pause or a slow moment
 - Pause and play respond at once
+
+**Fixed, using real clips from an Osmo 360 II**
+
+- Clips opened looking at the ground instead of straight ahead
+- The two lenses did not join in slow-motion clips
+- The small .LRF preview files were drawn slightly too small
+
+**Known limits**
+
+- Objects close to the camera can show a visible join
+- Exported video is 8-bit
+- The Osmo 360 II's 6K modes have not been checked
+- Subject tracking is not in this version
 
 ## Version 0.1.0
 
@@ -25,7 +46,6 @@ The first version. It opens and plays your footage. It does not edit or export y
 - Opens DJI .osv and .lrf clips and joins the two lenses using the calibration stored in the file
 - Opens ordinary .mp4 and .mov video, and stitched 360 panoramas
 - Drag to look around, with pan, tilt, roll and field of view controls
-- Checked with real clips from an Osmo 360 II, 8K and slow motion
 - Plays with sound, steps frame by frame and scrubs
 - Built-in help: press F1
 
