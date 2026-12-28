@@ -144,7 +144,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: symbols
-          path: build/src/app/360Editor-v*.pdb
+          path: build/**/360Editor-v*.pdb
+          if-no-files-found: error
           retention-days: 90
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
