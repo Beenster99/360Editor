@@ -23,19 +23,23 @@ QVariantList toList(const ColorStats& s) {
     QVariantList out;
     for (float v : s.luma) out << double(v);
     for (float v : s.neutral) out << double(v);
-    return out << double(s.colourful);
+    out << double(s.colourful);
+    for (float v : s.shows) out << double(v);
+    return out;
 }
 
 bool fromList(const QVariantList& list, ColorStats& s) {
-    if (list.size() != 9) return false;
-    float v[9];
-    for (int i = 0; i < 9; ++i) {
-        v[i] = list[i].toFloat();
+    // Up to version 0.9 it ended before `shows`.
+    if (list.size() != 9 && list.size() != 9 + qsizetype(s.shows.size())) return false;
+    std::vector<float> v(size_t(list.size()));
+    for (size_t i = 0; i < v.size(); ++i) {
+        v[i] = list[qsizetype(i)].toFloat();
         if (!std::isfinite(v[i]) || v[i] < 0 || v[i] > 20) return false;
     }
-    std::copy(v, v + 5, s.luma.begin());
-    std::copy(v + 5, v + 8, s.neutral.begin());
+    std::copy(v.begin(), v.begin() + 5, s.luma.begin());
+    std::copy(v.begin() + 5, v.begin() + 8, s.neutral.begin());
     s.colourful = v[8];
+    std::copy(v.begin() + 9, v.end(), s.shows.begin());
     return true;
 }
 
