@@ -83,6 +83,9 @@ static void choosing() {
 static void finding(const std::filesystem::path& folder) {
     std::string error;
     check(!ThingFinder::load("nowhere", false, error) && !error.empty(), "says that the files are missing");
+    check(ThingFinder::sameAnswer({1, -4, 2}, {1.001f, -4, 2}), "a card may round a little");
+    check(!ThingFinder::sameAnswer({1, -4, 2}, {1, -2, 2}), "a card with wrong numbers is found out");
+    check(!ThingFinder::sameAnswer({1, -4, 2}, {1, NAN, 2}), "a card that gives no numbers is found out");
     const auto finder = ThingFinder::load(folder, false, error);
     check(finder != nullptr, QString::fromStdString(error));
     const QImage photo = QImage(E360_STREET_PHOTO).convertToFormat(QImage::Format_RGB888);

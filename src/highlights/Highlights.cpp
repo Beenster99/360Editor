@@ -17,7 +17,7 @@
 namespace e360 {
 namespace {
 
-constexpr quint32 kMark = 0x33363048, kVersion = 1;  // one more whenever Scout finds something else
+constexpr quint32 kMark = 0x33363048, kVersion = 2;  // one more whenever Scout finds something else
 constexpr int kWide = 192, kHigh = 108;
 constexpr const char* kReasons[kReasonCount] = {"bends", "company", "speech", "sound", "scenery"};
 

@@ -27,6 +27,8 @@ public:
     virtual std::string device() const = 0;
     // `folder` holds dfine-s.onnx. Null with `error` set when it can't.
     static std::unique_ptr<ThingFinder> load(const std::filesystem::path& folder, bool graphicsCard, std::string& error);
+    // Whether a graphics card's numbers are close enough to the processor's.
+    static bool sameAnswer(const std::vector<float>& right, const std::vector<float>& other);
 };
 
 }  // namespace e360

@@ -11,6 +11,10 @@
 - **Split** also cuts music in two, when you have clicked it
 - Remove all keyframes of a section at once, from the menu of a keyframe
 
+**Fixed**
+
+- On some graphics cards, such as an RTX 4090, Suggested moves and Find highlights saw no people or vehicles. The app now checks the card's answers against the processor's and uses the processor when they differ. Highlights looks through your clips once more
+
 ## Version 0.9.0
 
 The test version before 1.0. It holds everything in the plan, and also what was meant for 0.5.0.
