@@ -70,12 +70,19 @@ int main(int argc, char** argv) {
     const auto idOf = [&](const QString& name) { for (const auto& t : project.tracks()) if (t.toMap()["name"] == name) return t.toMap()["id"].toInt(); return 0; };
     const auto rowOf = [&](const QString& track) { return box(need("Hide " + track)); };  // its button to hide, for its height
 
-    project.openAsVideo(QUrl::fromLocalFile(one));
+    project.importClips({QUrl::fromLocalFile(one)});
     idle();
     project.importClips({QUrl::fromLocalFile(two), QUrl::fromLocalFile(leaf), QUrl::fromLocalFile(tune)});
     check(QTest::qWaitFor([&] { return project.mediaCount() == 3 && project.media()[1].toMap()["length"].toDouble() > 0 && !project.media()[2].toMap()["picture"].toString().isEmpty(); }, 15000), "imports");
-    if (project.previewing()) project.backToTimeline();
+    // Nothing is on the timeline yet. Its tracks are there all the same, and take what is dragged to them.
+    check(project.sectionCount() == 0 && project.previewing() && find("Preview") && find("Text 1") && find("Video 1"), "an empty timeline shows its tracks");
+    shot("0 empty");
+    if (!find("Import")) click("Show the media base");
+    const auto card = [&](const QString& name) { return middle(need(name)); };
+    drag(card(QFileInfo(one).fileName()), QPoint(window->width() / 2, int(rowOf("Video 1").center().y())));
     idle();
+    check(project.sectionCount() == 1 && !project.previewing(), QString("the first clip is dragged there: %1").arg(project.sectionCount()));
+    if (find("Fold the media base away")) click("Fold the media base away");
 
     for (const QString name : {"Text 1", "Photo 1", "Video 1", "Audio 1"}) check(find(name) != nullptr, name + " has a heading");
     check(box(need("Text 1")).top() < box(need("Photo 1")).top() && box(need("Photo 1")).top() < box(need("Video 1")).top() && box(need("Video 1")).top() < box(need("Audio 1")).top(), "from the top down");
@@ -92,7 +99,6 @@ int main(int argc, char** argv) {
 
     // From the media base onto a track.
     if (!find("Import")) click("Show the media base");
-    const auto card = [&](const QString& name) { return middle(need(name)); };
     const QRectF first = box(need("Section 1"));
     QPoint to(int(first.left() + first.width() * 0.3), int(rowOf("Photo 1").center().y()));
     QTest::mousePress(window, Qt::LeftButton, {}, card("leaf.png"));
