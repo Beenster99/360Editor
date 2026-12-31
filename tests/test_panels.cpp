@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QGuiApplication>
 #include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
@@ -220,6 +221,91 @@ int main(int argc, char** argv) {
         window->resize(1360, 820);
         QTest::qWait(200);
         check(find(mediaThing) != nullptr, "in a big window it is back");
+    }
+    QSettings().remove("window");
+    {
+        // The libraries. Two sections of one clip, with the playhead in the second.
+        Program p(clip);
+        if (!p.ok) return 1;
+        Project& project = p.session.project;
+        window->resize(1360, 820);
+        const auto still = [&] { QTest::qWaitFor([&] { return !p.session.player.loading(); }, 5000); QTest::qWait(150); };
+        const auto kind = [&](int cut) { return int(project.state().sections[size_t(cut)].entrance); };
+        click("Transitions");
+        click("Dissolve");
+        check(find("This needs two clips next to each other on the timeline.") && kind(0) == 0, "with one clip there is no place for a dissolve");
+        project.goTo(1.5);
+        still();
+        project.split();
+        still();
+        check(project.sectionCount() == 2, "two sections");
+        click("Dissolve");
+        check(kind(1) == int(Blend::Dissolve) && find("At the nearest cut: Dissolve"), "a click puts a transition on the nearest cut");
+        picture("transitions");
+        reveal("Wipe");
+        click("Wipe");
+        check(kind(1) == int(Blend::Wipe), "another takes its place");
+        click("Undo");
+        check(kind(1) == int(Blend::Dissolve), "one click is one undo");
+        click("Search transitions");
+        check(!find("Nothing has that name"), "the search is empty at first");
+        for (char c : std::string("push")) QTest::keyClick(window, c);
+        QTest::qWait(150);
+        check(find("Push up") && !find("Dissolve"), "the search leaves what has that name");
+        // Dragged onto the cut, seen while it is held there.
+        QQuickItem* const video = need("Transition from section 1 to 2");
+        const QPoint cut = middle(video) - QPoint(-30, 20), card = middle(need("Push up"));
+        QTest::mousePress(window, Qt::LeftButton, {}, card);
+        for (int i = 1; i <= 6; ++i) QTest::mouseMove(window, card + (cut - card) * i / 6, 20);
+        picture("drag-transition");
+        QTest::mouseRelease(window, Qt::LeftButton, {}, cut);
+        QTest::qWait(150);
+        check(kind(1) == int(Blend::PushUp), "a transition dropped near a cut goes on it");
+        drag(middle(need("Push down")), middle(p.view()));
+        check(kind(1) == int(Blend::PushUp), "dropped elsewhere it does nothing");
+        click("Remove");
+        check(kind(1) == 0, "and it can be taken off");
+        click("Clear the search");
+
+        // Every transition can be drawn, and says so in the list at a cut too.
+        click("Transition from section 1 to 2");
+        QTest::qWait(300);
+        check(find("Straight cut") && find("Play it"), "the marker offers the same ones");
+        picture("at-a-cut");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::qWait(300);
+
+        click("Effects");
+        QTest::qWait(200);
+        const auto effect = [&](int section, const char* name) { return project.state().sections[size_t(section)].settings.value(QString("effect.") + name).toDouble(); };
+        project.goTo(0.5);
+        still();
+        click("Glow");
+        check(effect(0, "glow") == 0.5 && effect(1, "glow") == 0, "a click puts an effect on the section at the playhead");
+        picture("effects");
+        click("Glow");
+        check(effect(0, "glow") == 0, "and again takes it off");
+        drag(middle(need("Vignette")), middle(video) + QPoint(60, -30));
+        still();
+        check(effect(1, "vignette") == 0.5 && effect(0, "vignette") == 0 && project.sectionIndex() == 1, "dropped on another section it goes there, and that one shows");
+        click("Search effects");
+        for (char c : std::string("cinema")) QTest::keyClick(window, c);
+        QTest::qWait(150);
+        drag(middle(need("Cinema")), middle(video) - QPoint(60, 30));
+        still();
+        check(project.state().sections[0].settings.value("color.filter").toString() == "cinema", "a colour filter too");
+        click("Adjust the strength");
+        QTest::qWait(300);
+        check(find("Strength") != nullptr, "the inspector has its strength");
+        check(kept()["order"].toObject()["left"].toArray().size() == 3 || kept().isEmpty(), "the libraries lie on the left");
+
+        // In the smallest window they open over the picture.
+        window->resize(window->minimumSize());
+        QTest::qWait(300);
+        for (const char* words : {"Show the media base", "Show the transitions", "Show the effects"}) check(find(words) != nullptr, QString("\"%1\" is there in a small window").arg(words));
+        click("Show the transitions");
+        check(QRectF(0, 0, window->width(), window->height()).contains(box(find("Dissolve"))), "and opens there");
+        picture("small");
     }
     for (const auto& c : complaints) check(false, c);
     std::puts(failures ? "FAILED" : "all good");

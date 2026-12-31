@@ -66,6 +66,21 @@ static void click(const QString& words) {
     QTest::mouseClick(window, Qt::LeftButton, {}, middle(item));
     QTest::qWait(60);
 }
+// The one furthest to the right of several with the same words, such as the tab Effects of the inspector.
+[[maybe_unused]] static void findAll(QQuickItem* in, const QString& words, QList<QQuickItem*>& out) {
+    if (!in->isVisible()) return;
+    if (in->property("text").toString() == words) out << in;
+    for (auto* child : in->childItems()) findAll(child, words, out);
+}
+[[maybe_unused]] static void clickRight(const QString& words) {
+    need(words);
+    QList<QQuickItem*> all;
+    findAll(window->contentItem(), words, all);
+    check(!all.isEmpty(), "\"" + words + "\" is on screen");
+    if (all.isEmpty()) return;
+    QTest::mouseClick(window, Qt::LeftButton, {}, middle(*std::max_element(all.begin(), all.end(), [](QQuickItem* a, QQuickItem* b) { return middle(a).x() < middle(b).x(); })));
+    QTest::qWait(60);
+}
 static void rightClick(const QString& words) {
     QTest::mouseClick(window, Qt::RightButton, {}, middle(need(words)));
     QTest::qWait(150);

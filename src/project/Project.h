@@ -230,6 +230,8 @@ public:
     // How one section takes over from the one before, or from black or white at the very start. `kind` is a Blend.
     Q_INVOKABLE void setEntrance(int section, int kind, double seconds);
     Q_INVOKABLE void setAllEntrances(int kind, double seconds);  // at every cut
+    // For small pictures of a Blend, `p` of the way from the old picture (0) to the new one (1): how both lie, as in Mix.
+    Q_INVOKABLE static QVariantMap mixShown(int kind, double p);
     double fadeOut() const { return m_state.fadeOut; }
     void setFadeOut(double seconds);
     double fadeHalf() const { return joint(sectionCount()).half; }

@@ -4,6 +4,8 @@
 
 **New**
 
+- Libraries on the left, beside the media base: **Transitions** and **Effects**, each with a picture of what it does. Click one, or drag it onto a cut or a clip on the timeline. The effects also have the colour filters. The tabs on the right are still there for fine adjustment
+- Sixteen more transitions: wipes in every direction, doors, letterbox and box, slides, pushes and zooms. A project that uses one can't be opened in older versions
 - Arrange the window to suit your work. Drag the name of a panel to the left or right of the picture or of the timeline, or out of the window to a second screen. Drag the edges to make parts bigger or smaller. The new **Window** menu opens and closes panels, has ready-made layouts, keeps your own, and puts everything back
 
 ## Version 0.10.0

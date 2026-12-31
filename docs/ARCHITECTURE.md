@@ -54,6 +54,12 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
   Use `IconButton`, `PushButton`, `SlimSlider` and `Tick` instead of the plain controls. Every command needs something to click; add a key only if every editor has it.
 - **Words on screen** are plain and short. New features add to a page in `help/` and to `help/20-window.md`, and a line in `packaging/RELEASE_NOTES.md`.
 
+## Libraries
+
+`Library.qml` lists the transitions and effects; `TransitionLibrary` and `EffectLibrary` show them as panels. Something dragged from there reaches the timeline through `carryOver` like a clip does, and
+`LibraryDrop` decides which cut or section it lands on. The pictures of the effects and filters in `src/app/library` are drawn by the program itself: after a change, run
+`build/tests/library_pictures landscape.osv src/app/library`. Those that are there come from a panorama of Poly Haven (alps_field, CC0).
+
 ## Several clips
 
 `ProjectState` has two lists of `Section`: `media`, the clips to choose from, and `sections`, the timeline. Both hold the same thing, a
@@ -71,9 +77,10 @@ moves the project on. The clip before stays open too, so two are held in memory.
 `Exporter` gets the sections as a list of `ExportPart`. The sound is one line across all of them (`SoundLine`), so rounding at the cuts never adds up.
 
 How a section takes over from the one before is its `entrance` (`src/render/Blend.h`). The change is centred on the cut and moves nothing:
-`Project::joint()` says how long it can be, `mixAt()` how the pictures mix at a moment, `soundAt()` how loud each sound is. A dissolve or
-wipe needs both clips at once, so `DecodeThread` reads a second one alongside (`Frame::beside`), and `PartReader` does the same for export.
-Both draw through `LayerPair`, so the preview is what you get. Sounds are separate lines that `SoundQueue` and `SoundMixer` add together.
+`Project::joint()` says how long it can be, `mixAt()` how the pictures mix at a moment and where each lies (`Place`), `soundAt()` how loud each sound is. All but the fades (`showsBoth`)
+need both clips at once, so `DecodeThread` reads a second one alongside (`Frame::beside`), and `PartReader` does the same for export.
+Both draw through `LayerPair`, so the preview is what you get. A new kind goes at the end of `Blend`, with a name for projects, a case in `mixAt` and
+a line in `Library.qml`; the small pictures move by `mixAt` too. A project with one after `Wipe` is written as format 5. Sounds are separate lines that `SoundQueue` and `SoundMixer` add together.
 
 A project with several clips is written as format 3. One clip used once is still written as 1 or 2, which older versions can open.
 `test_timeline` measures the pauses at the cuts.

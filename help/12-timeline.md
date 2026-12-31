@@ -1,5 +1,5 @@
 # Putting clips together
-<!-- also: delete remove right-click context menu edit cut split join merge clips order sequence drag drop reorder gap space park insert crossfade fade transition dissolve wipe -->
+<!-- also: delete remove right-click context menu edit cut split join merge clips order sequence drag drop reorder gap space park insert crossfade fade transition dissolve wipe slide push zoom library -->
 
 One project can hold many clips, 360 and ordinary video together. You choose parts of them, put the parts in order on the timeline, and export the whole as one video.
 
@@ -67,13 +67,24 @@ To delete something, click it and press **Delete**. That takes away a section, t
 
 ## Transitions and fades
 
-There is a round marker on every cut, at the very start and at the very end. Click one to choose what happens there.
+The **Transitions** panel on the left shows them all. Rest the mouse on one to see it move. There are two ways to use it:
+
+- Click a transition. It goes on the cut nearest the playhead.
+- Drag it onto the cut where you want it. The cut lights up.
+
+**Length** at the bottom of the panel makes it quicker or slower, **Every cut** gives all cuts the same one, and **Remove** takes it off.
+
+There is also a round marker on every cut, at the very start and at the very end. Click one to choose what happens there.
 
 | Choice | What you see |
 | --- | --- |
 | Straight cut | The next section starts at once |
 | Dissolve | One picture turns into the other |
-| Wipe | The next picture is uncovered from the left |
+| Zoom in, Zoom out | The picture comes closer until the next one shows, or the next one starts close by |
+| Wipe, and Wipe left, up or down | The next picture is uncovered from one side |
+| Doors, Letterbox, Box | The next picture opens from the middle |
+| Slide left, right, up or down | The next picture comes in over the old one |
+| Push left, right, up or down | The next picture pushes the old one out |
 | Through black, Through white | The picture fades away, and the next one appears |
 | Fade in from black, Fade in from white | How the video can start |
 | Fade out to black | How the video can end |
@@ -84,9 +95,11 @@ Drag **Length** to make it quicker or slower. A short section gives at most half
 
 The light band on the timeline shows how long the change takes. Half of it comes before the cut and half after, so nothing on the timeline moves. The sound changes over with the picture.
 
-A dissolve or a wipe shows both clips at once, so it uses a little of what you filmed outside the trim. If there is nothing left there, the first or last picture stands still for that moment. Trim the clip a little shorter to avoid that.
+All but the fades through black and white show both clips at once. That uses a little of what you filmed outside the trim. If there is nothing left there, the first or last picture stands still for that moment. Trim the clip a little shorter to avoid that.
 
 The same choices are in the **Edit** menu, under **Transition at the nearest cut**.
+
+A project with a transition other than a dissolve, a wipe or a fade can't be opened in version 0.10.0 or older.
 
 ## Settings belong to a section
 

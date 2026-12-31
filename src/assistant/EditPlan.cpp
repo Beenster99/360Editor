@@ -25,8 +25,6 @@ constexpr std::array kAdjustments{
     Adjustment{"glow", "effect.glow", 0, 1},             Adjustment{"vignette", "effect.vignette", 0, 1},
     Adjustment{"grain", "effect.grain", 0, 1},
 };
-// In the order of Blend.
-constexpr std::array<const char*, kBlendCount> kChanges{"none", "dissolve", "black", "white", "wipe"};
 constexpr std::array<std::pair<const char*, Ease>, 5> kMoves{{{"smooth", Ease::Smooth}, {"steady", Ease::Linear}, {"ease_in", Ease::EaseIn}, {"ease_out", Ease::EaseOut}, {"jump", Ease::Hold}}};
 
 QJsonObject type(const char* t, const char* about = nullptr) {
@@ -89,7 +87,7 @@ std::vector<Pin> pinsOf(const Project& project, const std::vector<Section>& sect
 }  // namespace
 
 QJsonObject editSchema() {
-    QStringList adjustments, moves, changes(kChanges.begin(), kChanges.end());
+    QStringList adjustments, moves, changes(std::begin(kBlendNames), std::end(kBlendNames));
     for (const auto& a : kAdjustments) adjustments << a.name;
     for (const auto& m : kMoves) moves << m.first;
     const QJsonObject key = object({{"time", type("number", "seconds of the clip")}, {"pan", type("number")}, {"tilt", type("number")}, {"roll", type("number")},
@@ -150,8 +148,8 @@ EditPlan readPlan(const QJsonObject& o) {
         part.speed = number(p, "speed", kSlowest, kFastest, 1);
         part.speedAtEnd = number(p, "speed_at_end", kSlowest, kFastest, part.speed);
         part.volume = number(p, "volume", 0, 2, 1);
-        const auto change = std::find(kChanges.begin(), kChanges.end(), p["transition"].toString());
-        part.entrance = change == kChanges.end() ? Blend::None : Blend(change - kChanges.begin());
+        const auto change = std::find(std::begin(kBlendNames), std::end(kBlendNames), p["transition"].toString());
+        part.entrance = change == std::end(kBlendNames) ? Blend::None : Blend(change - std::begin(kBlendNames));
         part.entranceSeconds = number(p, "transition_seconds", 0.1, 5, 1);
         for (const auto& k : p["keyframes"].toArray()) {
             const QJsonObject q = k.toObject();

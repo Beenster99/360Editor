@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
     // Settings, one tab at a time.
     check(find("Barrel roll") && find("Look where I'm going") && find("Blur while the view moves"), "the View tab, which shows first, has the ready-made moves");
     for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Start voice tracking"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Effects", "Take out picture noise"}, {"Effects", "Take out a shadow"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
-        click(tab);
+        clickRight(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
     check(!find("Remove shake"), "only one tab shows");
@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
     QTest::qWaitForWindowActive(window, 3000);
 
     // An effect goes on with a button, has a strength, and comes off again.
-    click("Effects");
+    clickRight("Effects");
     click("Vignette");
     check(player.view()->effects()[Effect::Vignette] == 0.5, "a button adds an effect to the picture");
     check(find("Strength") != nullptr, "with a slider for how strong it is");

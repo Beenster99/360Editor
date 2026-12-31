@@ -199,6 +199,16 @@ ApplicationWindow {
                 MediaPanel { anchors.fill: parent; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open(); onFindWanted: clip => files.findClip(clip); onLooked: desk.done("media"); onCarried: (thing, x, y) => timeline.carryOver(thing, x, y); onDropped: put => timeline.letGo(put) }
             }
             DockPanel {
+                name: "transitions"; title: qsTr("Transitions"); symbol: "transition"; shows: qsTr("Show the transitions"); hides: qsTr("Fold the transitions away")
+                available: player.loaded || project.mediaCount > 0
+                TransitionLibrary { anchors.fill: parent; timeline: timeline; onCarried: (thing, x, y) => timeline.carryOver(thing, x, y); onDropped: put => timeline.letGo(put) }
+            }
+            DockPanel {
+                name: "effects"; title: qsTr("Effects"); symbol: "effects"; shows: qsTr("Show the effects"); hides: qsTr("Fold the effects away")
+                available: player.loaded || project.mediaCount > 0
+                EffectLibrary { anchors.fill: parent; timeline: timeline; onCarried: (thing, x, y) => timeline.carryOver(thing, x, y); onDropped: put => timeline.letGo(put); onSettingsWanted: tab => window.showSettings(() => inspector.openTab(tab)) }
+            }
+            DockPanel {
                 name: "settings"; title: qsTr("Inspector"); symbol: "settings"; shows: qsTr("Show the inspector"); hides: qsTr("Fold the inspector away")
                 least: 320
                 available: player.loaded

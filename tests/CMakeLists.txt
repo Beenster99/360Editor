@@ -102,6 +102,11 @@ target_link_libraries(help_pictures PRIVATE e360_session Qt6::Quick Qt6::QuickCo
 e360_needs_tracker(help_pictures)
 e360_add_window(help_pictures)
 
+# Takes the pictures of the transition and effect libraries. Built and run by hand: see docs/ARCHITECTURE.md.
+qt_add_executable(library_pictures EXCLUDE_FROM_ALL library_pictures.cpp)
+target_link_libraries(library_pictures PRIVATE e360_session Qt6::Quick Qt6::Test)
+e360_needs_tracker(library_pictures)
+
 # Several clips on one timeline, with everything behind the window joined up. Needs a display.
 qt_add_executable(test_timeline test_timeline.cpp)
 target_link_libraries(test_timeline PRIVATE e360_session Qt6::Test)

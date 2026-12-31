@@ -26,7 +26,7 @@ Item {
     readonly property var usual: ({
         order: { left: ["media", "transitions", "effects"], right: ["settings"], lowerLeft: [], lowerRight: [] },  // every panel, wherever it shows
         front: {}, folded: {}, hidden: [], floating: {}, tall: {},
-        size: { left: 264, right: 326, lowerLeft: 264, lowerRight: 326, lower: 0 }  // 0: as high as the timeline likes
+        size: { left: 304, right: 326, lowerLeft: 304, lowerRight: 326, lower: 0 }  // 0: as high as the timeline likes
     })
     readonly property var ready: [
         { name: qsTr("Standard"), state: {} },
@@ -231,7 +231,7 @@ Item {
                     width: parent.width; height: root.bar
                     readonly property real room: width - tools.width - 8
                     // Those behind lose their words when there is no room for all.
-                    readonly property bool tight: words.width + side.shown.length * 25 > room
+                    readonly property bool tight: words.width + side.shown.length * 15 > room
                     Row { id: words; visible: false; Repeater { model: side.shown; Label { required property string modelData; text: root.panel(modelData)?.title ?? ""; font.pixelSize: 13 } } }
                     Row {
                         id: tabs
@@ -247,7 +247,7 @@ Item {
                                 readonly property bool wordless: head.tight && !front
                                 text: wordless ? "" : panel?.title ?? ""
                                 readonly property string tip: wordless ? panel?.title ?? "" : ""
-                                height: 34; width: wordless ? 34 : Math.min(name.implicitWidth + 24, head.room - (side.shown.length - 1) * 35)
+                                height: 34; width: wordless ? 34 : Math.min(name.implicitWidth + 14, head.room - (side.shown.length - 1) * 35)
                                 Accessible.role: Accessible.PageTab
                                 Accessible.name: panel?.title ?? ""
                                 ToolTip.text: tip || qsTr("Drag it to move this panel")
@@ -255,7 +255,7 @@ Item {
                                 ToolTip.delay: 700
                                 background: Rectangle {
                                     radius: 5; color: tab.hovered && !tab.front ? Theme.raised : "transparent"
-                                    Rectangle { visible: tab.front && side.shown.length > 1; anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } width: parent.width - 16; height: 2; radius: 1; color: Theme.accent }
+                                    Rectangle { visible: tab.front && side.shown.length > 1; anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } width: parent.width - 14; height: 2; radius: 1; color: Theme.accent }
                                 }
                                 contentItem: Item {
                                     Icon { visible: tab.wordless; anchors.centerIn: parent; name: tab.panel?.symbol ?? "clip"; color: Theme.quiet }

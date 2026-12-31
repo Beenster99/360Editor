@@ -7,17 +7,7 @@ import "."
 ColumnLayout {
     id: root
     spacing: 8
-    // The names after "effect." are those of render/Effects.h. `usual` is how strong it starts, in percent.
-    readonly property var all: [
-        { id: "blur", name: qsTr("Blur"), usual: 30, about: qsTr("Makes the whole picture soft") },
-        { id: "softEdges", name: qsTr("Soft edges"), usual: 50, about: qsTr("Blurs everything but the middle") },
-        { id: "sharpen", name: qsTr("Sharpen"), usual: 40, about: qsTr("Brings out fine detail") },
-        { id: "glow", name: qsTr("Glow"), usual: 50, about: qsTr("Bright parts shine into what is around them") },
-        { id: "vignette", name: qsTr("Vignette"), usual: 50, about: qsTr("Darkens the corners") },
-        { id: "grain", name: qsTr("Film grain"), usual: 30, about: qsTr("Adds the moving grain of film") },
-        { id: "fringe", name: qsTr("Colour fringe"), usual: 50, about: qsTr("Splits colours towards the edges, like a cheap lens") },
-        { id: "pixelate", name: qsTr("Pixelate"), usual: 40, about: qsTr("Turns the picture into blocks") }
-    ]
+    readonly property var all: Library.effects
     function amount(effect) { project.settingsVersion; return project.setting("effect." + effect.id) }
     readonly property bool any: all.some(e => amount(e) !== undefined)
 

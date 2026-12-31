@@ -52,6 +52,13 @@ Welcome 1.0 Welcome.qml
 CleanPanel 1.0 CleanPanel.qml
 ThumbnailDialog 1.0 ThumbnailDialog.qml
 FirstStepsCard 1.0 FirstStepsCard.qml
+singleton Library 1.0 Library.qml
+LibraryPanel 1.0 LibraryPanel.qml
+LibraryCard 1.0 LibraryCard.qml
+LibraryDrop 1.0 LibraryDrop.qml
+TransitionLibrary 1.0 TransitionLibrary.qml
+TransitionPicture 1.0 TransitionPicture.qml
+EffectLibrary 1.0 EffectLibrary.qml
 Workspace 1.0 Workspace.qml
 DockPanel 1.0 DockPanel.qml
 FloatingPanel 1.0 FloatingPanel.qml

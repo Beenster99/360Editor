@@ -15,10 +15,9 @@
 namespace e360 {
 namespace {
 
-// 2 added the followed subject, 3 several clips, 4 empty space between them. A project is written as the lowest that holds it, so that older
+// 2 added the followed subject, 3 several clips, 4 empty space between them, 5 more transitions than a dissolve and a wipe. A project is written as the lowest that holds it, so that older
 // versions can open what they understand.
-constexpr int kFormat = 4;
-constexpr const char* kBlendNames[kBlendCount] = {"none", "dissolve", "black", "white", "wipe"};
+constexpr int kFormat = 5;
 constexpr double kLongestBlend = 10;
 constexpr const char* kEaseNames[kEaseCount] = {"smooth", "linear", "easeIn", "easeOut", "hold", "curve"};
 
@@ -326,6 +325,7 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
                         s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.sounds.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
     int format = apart || std::any_of(s.sections.begin(), s.sections.end(), isEmpty) ? 4 : 3;
+    if (std::any_of(s.sections.begin(), s.sections.end(), [](const Section& x) { return x.entrance > Blend::Wipe; })) format = 5;
     if (single) {
         root = writeSection(s.sections[0], folder);
         format = s.sections[0].follow ? 2 : 1;

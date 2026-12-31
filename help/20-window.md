@@ -6,7 +6,7 @@
 | Number | What it is |
 | --- | --- |
 | 1 | The menus, the name of your project, and **Open**, **Save**, **Thumbnail** and **Export** |
-| 2 | Your clips |
+| 2 | Your clips, and behind them the transitions and effects |
 | 3 | The picture |
 | 4 | The buttons that play it |
 | 5 | The inspector: the settings, in tabs |
@@ -58,6 +58,17 @@ Everything you can use in the project: clips, photos and music.
 | The plus on music | Puts it [under the video](14-sound). You can also drag it there |
 | Music marked **used** | Click it to see where it is on the timeline |
 | The folder on a clip | [Finds the clip](08-projects#when-a-clip-is-gone) when its file is gone. It shows on clips that can't be opened |
+
+## Transitions and effects
+
+Two more panels in the same place as the media base. Click their names to see them.
+
+| Panel | What it does |
+| --- | --- |
+| **Transitions** | [Ways to go from one clip to the next](12-timeline#transitions-and-fades). Click one for the cut nearest the playhead, or drag it onto a cut |
+| **Effects** | [Effects](16-effects) and [colour filters](11-colour). Click one for the clip at the playhead, or drag it onto a clip |
+
+Type in the search field at the top to find one by its name.
 
 ## Above the picture
 

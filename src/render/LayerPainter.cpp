@@ -118,8 +118,8 @@ bool LayerPainter::startBetween(const Layer& layer, QSize size, QRhiCommandBuffe
     if (!m_end) return false;
     aim(layer, size, batch);
     m_after->aim(endOf(layer), size, batch);
-    m_between->run(cb, batch, [&] { draw(cb, m_end.get(), m_bindings.get(), size, 1, 1); },
-                   [&] { draw(cb, m_end.get(), m_after->m_bindings.get(), size, 1, 1); });
+    m_between->run(cb, batch, [&] { draw(cb, m_end.get(), m_bindings.get(), size); },
+                   [&] { draw(cb, m_end.get(), m_after->m_bindings.get(), size); });
     return true;
 }
 
@@ -150,8 +150,8 @@ bool LayerPainter::applyEffects(const Layer& layer, QSize size, QRhiCommandBuffe
     }
     // A frame made in between comes this way even without effects.
     m_effects.run(cb, batch, [&] {
-        if (m_made) draw(cb, m_mixed.get(), m_between->result(), size, 1, 1);
-        else draw(cb, m_first.get(), m_bindings.get(), size, 1, 1);
+        if (m_made) draw(cb, m_mixed.get(), m_between->result(), size);
+        else draw(cb, m_first.get(), m_bindings.get(), size);
     });
     return true;
 }
@@ -182,18 +182,27 @@ LayerPipelines LayerPainter::pipelines(QRhi* rhi, LayerPainter& any, QRhiRenderP
     return p;
 }
 
-void LayerPainter::draw(QRhiCommandBuffer* cb, const LayerPipelines& p, QSize size, double strength, double part) {
-    if (m_changed) draw(cb, p.effects.get(), m_effects.result(), size, strength, part);
-    else draw(cb, p.plain.get(), m_bindings.get(), size, strength, part);
+void LayerPainter::draw(QRhiCommandBuffer* cb, const LayerPipelines& p, QSize size, double strength, const Place& place) {
+    if (m_changed) draw(cb, p.effects.get(), m_effects.result(), size, strength, place);
+    else draw(cb, p.plain.get(), m_bindings.get(), size, strength, place);
 }
 
 void LayerPainter::draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QRhiShaderResourceBindings* bindings, QSize size,
-                        double strength, double part) {
-    const int width = int(std::lround(part * size.width()));
-    if (strength <= 0 || width <= 0) return;
+                        double strength, const Place& at) {
+    // The picture fills the viewport, wherever that lies. Its edges and those of what shows are rounded alike, so that two pictures meet.
+    const auto edges = [](double whole, double moved, double grown, double from, double to) {
+        const double begin = moved + (1 - grown) / 2;
+        const int a = int(std::lround(whole * std::clamp(std::max(from, begin), 0.0, 1.0))), b = int(std::lround(whole * std::clamp(std::min(to, begin + grown), 0.0, 1.0)));
+        return std::pair{a, b - a};
+    };
+    const double w = size.width(), h = size.height();
+    const auto [x, width] = edges(w, at.x, at.size, at.left, at.right);
+    const auto [y, height] = edges(h, at.y, at.size, at.top, at.bottom);
+    if (strength <= 0 || width <= 0 || height <= 0) return;
     cb->setGraphicsPipeline(pipeline);
-    cb->setViewport({0, 0, float(size.width()), float(size.height())});
-    cb->setScissor({0, 0, width, size.height()});
+    // Both count from the bottom.
+    cb->setViewport({float(w * (at.x + (1 - at.size) / 2)), float(h * ((1 - at.size) / 2 - at.y)), float(w * at.size), float(h * at.size)});
+    cb->setScissor({x, size.height() - y - height, width, height});
     cb->setBlendConstants(QColor::fromRgbF(float(strength), float(strength), float(strength), float(strength)));
     cb->setShaderResources(bindings);
     cb->draw(3);
@@ -201,13 +210,9 @@ void LayerPainter::draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, Q
 
 void LayerPair::draw(QRhiCommandBuffer* cb, const LayerPipelines& p, QSize size, int own, bool two, const Mix& mix) {
     LayerPainter &mine = m_painter[own], &other = m_painter[1 - own];
-    if (mix.ownOnTop) {
-        if (two) other.draw(cb, p, size, mix.other, 1);
-        mine.draw(cb, p, size, mix.own, mix.wiping && two ? mix.wipe : 1);
-    } else {
-        mine.draw(cb, p, size, mix.own, 1);
-        if (two) other.draw(cb, p, size, mix.other, mix.wiping ? mix.wipe : 1);
-    }
+    if (two && mix.ownOnTop) other.draw(cb, p, size, mix.other, mix.otherPlace);
+    mine.draw(cb, p, size, mix.own, two ? mix.ownPlace : Place{});
+    if (two && !mix.ownOnTop) other.draw(cb, p, size, mix.other, mix.otherPlace);
 }
 
 }  // namespace e360
