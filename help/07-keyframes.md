@@ -13,7 +13,7 @@ Keyframes are the diamonds in the **Camera** row of the timeline. The blue one i
 | --- | --- |
 | Change a keyframe | Click it, then turn the view |
 | Move it in time | Drag it left or right |
-| Remove it | Click it, then choose **Remove keyframe** |
+| Remove it | Click it, then press **Delete** or choose **Remove keyframe** |
 | Go to the one before or after | Choose the arrows beside **Add keyframe** |
 
 Once a clip has a keyframe, turning the view anywhere else makes another one. If you didn't mean to, choose **Undo**.
