@@ -959,6 +959,10 @@ void Project::setSetting(const QString& name, const QVariant& value) {
     edit("setting " + name, [&](Section& s) { s.settings[name] = value; });
 }
 
+void Project::setSettings(const QVariantMap& values) {
+    edit("", [&](Section& s) { for (auto i = values.begin(); i != values.end(); ++i) s.settings[i.key()] = i.value(); });
+}
+
 void Project::settingsEverywhere(const QString& prefix) {
     const QVariantMap mine = here().settings;
     editAll("", [&](ProjectState& s) {

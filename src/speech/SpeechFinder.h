@@ -21,6 +21,13 @@ using Heard = std::vector<uint8_t>;
 using Loudness = std::vector<float>;
 inline constexpr float kSilent = -90;
 
+// Seconds of the clip, and which person speaks: 0 is the first.
+struct Speech {
+    double start = 0, end = 0;
+    int who = 0;
+    bool operator==(const Speech&) const = default;
+};
+
 // Listens to every microphone in the file and keeps the surest answer. Reads only the sound, so it is quick even for a
 // very large clip. `progress` gets 0..1. Nothing, with `error` set to a sentence fit to show a person, when it can't;
 // nothing and no error when cancelled.

@@ -42,7 +42,8 @@ bool AutoReframe::looked() const {
 
 int AutoReframe::carrierIn(const View& view) const {
     // Where they said they are settles it.
-    if (const auto me = m_voice->plan().speaker) {
+    if (const auto speakers = m_voice->plan().speakers; !speakers.empty()) {
+        const Aim* me = &speakers.front();
         int best = -1;
         double most = 2;
         for (size_t i = 0; i < view.subjects.size(); ++i) {
@@ -170,13 +171,13 @@ void AutoReframe::make() {
     const double frame = m_player->fps() > 0 ? 1 / m_player->fps() : 1.0 / 30, start = m_project->trimStart(), end = m_project->trimEnd();
 
     // Speech comes first. What to show in between is chosen from what was seen.
-    const bool talk = chosen["speech"].toBool() && plan.speaker.has_value();
+    const bool talk = chosen["speech"].toBool() && !plan.speakers.empty();
     const auto outline = planShots(talk ? plan.speech : std::vector<Speech>{}, start, end, 1, plan.how);
     std::vector<Shot> shots;
     std::vector<Aim> aims{plan.views.front()};
     int looks = 0;
     for (size_t i = 0; i < outline.size(); ++i) {
-        if (outline[i].view == Shot::kSpeaker) {
+        if (outline[i].onSpeaker()) {
             shots.push_back(outline[i]);
             continue;
         }
@@ -203,7 +204,7 @@ void AutoReframe::make() {
             ++looks;
         }
     }
-    CameraTrack track = directShots(shots, std::max(start, end - frame), frame, plan.speaker.value_or(Aim{}), aims, plan.how, m_player->stabilizer().get(), s.stabilize);
+    CameraTrack track = directShots(shots, std::max(start, end - frame), frame, plan.speakers, aims, plan.how, m_player->stabilizer().get(), s.stabilize);
     for (const Keyframe& k : s.track.keys)
         if (k.time < start - frame / 2 || k.time > end - frame / 2) track.insert(k);
     const int keys = int(track.keys.size()), talks = int(std::count_if(shots.begin(), shots.end(), [](const Shot& x) { return x.view == Shot::kSpeaker; }));

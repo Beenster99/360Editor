@@ -330,7 +330,7 @@ std::optional<Aim> Highlights::aimOf(const Found& f) const {
     const int i = mediaOf(f.clip);
     if (i < 0 || !m_settings["turn"].toBool() || !m_project->facts(f.clip).is360) return {};
     const Section& media = m_project->state().media[size_t(i)];
-    if (f.moment.why == Reason::Speech) return VoiceSwitch::speakerOf(media);
+    if (f.moment.why == Reason::Speech) return VoiceSwitch::speakerOf(media, f.moment.start, f.moment.end);
     if (f.moment.why != Reason::Company || f.moment.company < 0) return {};
     const Subject& s = m_known.at(f.clip)->seen.company[size_t(f.moment.company)];
     auto path = std::make_shared<SubjectPath>();

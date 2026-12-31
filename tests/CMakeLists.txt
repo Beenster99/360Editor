@@ -104,10 +104,11 @@ set_tests_properties(timeline PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
 # Speech in noise, and the view that turns to it. Needs a display.
 qt_add_executable(test_speech test_speech.cpp)
-target_compile_definitions(test_speech PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac")
+target_compile_definitions(test_speech PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac"
+  E360_TWO_VOICES="${CMAKE_CURRENT_SOURCE_DIR}/data/two-voices.flac")
 target_link_libraries(test_speech PRIVATE e360_speech Qt6::Test)
 e360_needs_tracker(test_speech)
-add_test(NAME speech COMMAND test_speech "${E360_TEST_CLIP}")
+add_test(NAME speech COMMAND test_speech "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(speech PROPERTIES FIXTURES_REQUIRED clip)
 
 # Effects on a section's picture: one by one, in a transition, in the preview and in an export. Needs a display.

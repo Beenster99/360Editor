@@ -26,7 +26,7 @@ Copy-Item "$($crt.FullName)\*.dll" $out
 foreach ($dll in 'onnxruntime.dll', 'DirectML.dll') { Copy-Item "$($exe.DirectoryName)\$dll" $out }
 if (-not (Test-Path "$root\tracker\sam2-see.onnx")) { throw 'Make the tracker files first: tools/get_tracker.py' }
 New-Item -ItemType Directory "$out\tracker" | Out-Null
-Copy-Item "$root\tracker\sam2-*.onnx", "$root\tracker\dfine-s.onnx", "$root\tracker\between.onnx", "$root\tracker\voice.onnx" "$out\tracker"
+Copy-Item "$root\tracker\sam2-*.onnx", "$root\tracker\dfine-s.onnx", "$root\tracker\between.onnx", "$root\tracker\voice.onnx", "$root\tracker\speakers.onnx" "$out\tracker"
 
 Copy-Item "$root\packaging\RELEASE_NOTES.md" "$out\Release notes.md"
 $lic = New-Item -ItemType Directory "$out\licenses"
@@ -36,6 +36,7 @@ Copy-Item "$root\third_party\openosv\NOTICE" "$lic\OpenOSV-NOTICE.txt"
 Copy-Item "$root\tracker\SAM2-LICENSE.txt" $lic
 Copy-Item "$root\third_party\openosv\LICENSE" "$lic\D-FINE-LICENSE.txt"  # the same text, Apache 2.0
 Copy-Item "$root\third_party\openosv\LICENSE" "$lic\DPDFNet-LICENSE.txt"  # and again
+Copy-Item "$root\third_party\openosv\LICENSE" "$lic\CAMPlusPlus-LICENSE.txt"  # and again
 Copy-Item "$root\third_party\silero\LICENSE" "$lic\SileroVAD-LICENSE.txt"
 Copy-Item "$root\third_party\beat_this\LICENSE" "$lic\BeatThis-LICENSE.txt"
 $deps = "$Build\_deps"

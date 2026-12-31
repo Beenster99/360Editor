@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
         {"suggest", 1, [&] { session.reframe.running() ? session.reframe.stop() : session.reframe.suggest(); }},
         {"travel", 1, [&] { session.travel.running() ? session.travel.stop() : session.travel.find(); }},
         {"listen", 1, [&] { upTo(2) ? session.voice.stop() : session.voice.listen(); }},
-        {"voice", 1, [&] { session.voice.speakerHere(); session.voice.make(); }},
+        {"voice", 1, [&] { session.voice.personHere(1); session.voice.make(); }},
         {"highlights", 1, [&] { session.highlights.running() ? session.highlights.stop() : session.highlights.find(); }},
         {"addHighlights", 1, [&] { if (project.sectionCount() < 12) session.highlights.add(); }},
         {"evenOut", 1, [&] { session.colors.evenOut(upTo(2)); }},
