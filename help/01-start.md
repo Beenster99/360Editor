@@ -6,12 +6,13 @@
 Is this your first time? [Your first video](19-first-video) takes you through a whole film, step by step.
 
 1. Choose **Open**, or drop files on the window.
-2. Drag the picture to look around. Turn the mouse wheel to zoom.
-3. Choose the play button under the picture.
+2. They appear in the **media base** on the left. Nothing goes on the timeline until you put it there.
+3. Drag the picture to look around. Turn the mouse wheel to zoom.
+4. Choose **Add to timeline** above the picture, or drag the clip from the media base onto the timeline.
 
 ## First steps
 
-With your first clip, a small card in the corner of the picture says what to do next: look around, trim, make the view move, save, and export. Each step is ticked off when you have done it, in any order. **More about this** opens the page about it, **Skip** goes to the next one, and the cross puts the card away. **First steps** in the **Help** menu brings it back.
+With your first clip, a small card in the corner of the picture says what to do next: look around, put the clip in your video, trim, make the view move, save, and export. Each step is ticked off when you have done it, in any order. **More about this** opens the page about it, **Skip** goes to the next one, and the cross puts the card away. **First steps** in the **Help** menu brings it back.
 
 ![The first steps, in the corner of the picture](pictures/first-steps.jpg)
 

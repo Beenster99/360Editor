@@ -262,7 +262,7 @@ int main(int argc, char** argv) {
     Project& project = session.project;
     GpsOverlay& gps = session.gps;
     session.player.setView(view);
-    project.open(QUrl::fromLocalFile(clip));
+    project.openAsVideo(QUrl::fromLocalFile(clip));
     const auto ready = [&] { return QTest::qWaitFor([&] { return session.player.loaded() && !session.player.loading() && project.timelineReady() && view->shown() && view->shown()->clip == session.player.clip(); }, 20000); };
     CHECK(ready(), "clip opens");
     CHECK(view->overlays().empty(), "nothing at first");

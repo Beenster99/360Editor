@@ -206,7 +206,7 @@ static void inClip(size_t samples) {
     Player player;
     player.setView(view);
     Project project(&player);
-    project.open(QUrl::fromLocalFile(folder.filePath("ride.mp4")));
+    project.openAsVideo(QUrl::fromLocalFile(folder.filePath("ride.mp4")));
     CHECK(QTest::qWaitFor([&] { return player.loaded() && player.settled(); }, 10000), "opens");
     const auto played = [&] {
         project.goTo(0.5);

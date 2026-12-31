@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
     };
 
     // The ready-made views, side by side.
-    project.open(QUrl::fromLocalFile(argv[1]));
+    project.openAsVideo(QUrl::fromLocalFile(argv[1]));
     settle();
     session.steps.begin();
     QTest::qWait(300);
@@ -334,7 +334,7 @@ int main(int argc, char** argv) {
     // A ride where something happens, looked through for real. Set E360_TRACKER_DIR.
     if (!eventful.isEmpty()) {
         project.create("16:9", 2160, 0);
-        project.open(QUrl::fromLocalFile(eventful));
+        project.openAsVideo(QUrl::fromLocalFile(eventful));
         settle();
         QTest::qWaitFor([&] { return session.highlights.ready(); }, 20000);
         session.highlights.set("each", 5);
