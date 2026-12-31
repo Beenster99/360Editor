@@ -1151,6 +1151,15 @@ void Project::removeKeyframe(int i) {
     if (done) showCamera();
 }
 
+void Project::clearKeyframes() {
+    if (keyCount() == 0) return;
+    const bool done = edit({}, [&](Section& s) {
+        s.track.still = s.track.at(m_player->position());
+        s.track.keys.clear();
+    });
+    if (done) showCamera();
+}
+
 void Project::moveKeyframe(int i, double t) {
     if (i < 0 || i >= keyCount()) return;
     const auto& keys = here().track.keys;

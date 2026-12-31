@@ -18,8 +18,9 @@ The title gets a purple block on a row of its own, above the video.
 | Put it somewhere else in the picture | Pause, then drag it in the picture. It holds on to the middle |
 | Show it earlier or later | Drag its block on the timeline |
 | Show it longer or shorter | Drag an end of its block |
-| Change its words or looks | Click its block, or click it in the picture |
-| Take it out | Click it, then choose **Remove title** at the bottom of its settings |
+| Change its looks | Click its block, or click it in the picture |
+| Change its words | Double-click its block, or click the words in its settings |
+| Take it out | Click it, then press **Delete** or choose **Remove title** at the bottom of its settings |
 
 ![A title and its settings](pictures/title.jpg)
 
