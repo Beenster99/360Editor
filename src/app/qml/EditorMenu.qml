@@ -21,6 +21,8 @@ MenuBar {
     signal uploadsWanted()
     signal handoffWanted()
     signal musicWanted()
+    signal cutWanted()
+    property bool canCut: project.canSplit
     signal transcriptWanted()
     signal aiWanted(string page)
     signal changeWanted()
@@ -106,7 +108,8 @@ MenuBar {
         Action { text: qsTr("Undo"); shortcut: "Ctrl+Z"; enabled: project.canUndo; onTriggered: project.undo() }
         Action { text: qsTr("Redo"); shortcut: "Ctrl+Y"; enabled: project.canRedo; onTriggered: project.redo() }
         Line {}
-        Action { text: qsTr("Split at the playhead"); enabled: project.canSplit; onTriggered: project.split() }
+        Action { text: qsTr("Split at the playhead"); enabled: root.canCut; onTriggered: root.cutWanted() }
+        Action { text: qsTr("Split the sound from the picture"); enabled: { project.settingsVersion; return project.canSplitSound(project.section) } onTriggered: project.splitSound(project.section) }
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
         Action { text: qsTr("End here"); enabled: player.loaded; onTriggered: project.trimEndHere() }
         Action { text: qsTr("Clear trim"); enabled: project.trimmed; onTriggered: project.clearTrim() }

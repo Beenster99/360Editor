@@ -1,4 +1,4 @@
-// Music on the timeline, and how loud each section is.
+// Music on the timeline, the sound that was split from clips, and how loud each section is.
 #include "project/Project.h"
 
 #include <QFileInfo>
@@ -9,8 +9,19 @@ namespace e360 {
 
 constexpr double kShortestMusic = 0.2, kLoudest = 2;
 
+SoundSpan Project::musicReach(const Music& m) const {
+    if (m.link) {
+        const Pace pace = m.pace();
+        const double length = m_library.facts(m.file).duration;
+        return {pace.watched(0), length > 0 ? pace.watched(length) : m.from + m.seconds};
+    }
+    const auto& sound = m_sounds.entry(m).sound;
+    return {0, sound ? sound->seconds() : 0};
+}
+
 double Project::musicLength(const Music& m) const {
-    const auto& sound = m_sounds.entry(m.file).sound;
+    if (m.link) return std::clamp(musicReach(m).to - m.from, 0.0, m.seconds);
+    const auto& sound = m_sounds.entry(m).sound;
     const double have = sound ? std::max(0.0, sound->seconds() - m.from) : 0;
     // Left alone, it stops with the video.
     return m.seconds < 0 ? std::min(have, std::max(0.0, timelineLength() - m.start)) : sound ? std::min(m.seconds, have) : m.seconds;
@@ -18,26 +29,63 @@ double Project::musicLength(const Music& m) const {
 
 QVariantList Project::makeMusics() const {
     QVariantList out;
-    for (const Music& m : m_state.music) {
-        const auto& e = m_sounds.entry(m.file);
+    const auto lanes = soundLanes();
+    for (size_t i = 0; i < m_state.music.size(); ++i) {
+        const Music& m = m_state.music[i];
+        const auto& e = m_sounds.entry(m);
         const double length = musicLength(m);
+        const SoundSpan reach = musicReach(m);
         out << QVariantMap{{"name", QFileInfo(m.file).completeBaseName()}, {"start", m.start}, {"seconds", std::max(length, kShortestMusic)}, {"from", m.from},
-                           {"whole", e.sound ? e.sound->seconds() : 0.0}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut},
-                           {"problem", e.error}, {"reading", !e.known}, {"beat", m.beat}, {"beatRate", m.beatRate}, {"beatShift", m.beatShift}};
+                           {"low", reach.from}, {"whole", reach.to - reach.from}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut},
+                           {"problem", e.error}, {"reading", !e.known && !e.sound}, {"beat", m.beat}, {"beatRate", m.beatRate}, {"beatShift", m.beatShift},
+                           {"link", m.link}, {"row", lanes[i]}, {"wind", m.clean.wind}, {"others", m.clean.others}};
     }
     return out;
+}
+
+// Every piece of music has a row. The sounds of clips share one, as long as they don't lie over each other.
+std::vector<int> Project::soundLanes() const {
+    std::vector<int> out(m_state.music.size());
+    std::vector<size_t> sounds;
+    int music = 0;
+    for (size_t i = 0; i < out.size(); ++i) {
+        if (m_state.music[i].link) sounds.push_back(i);
+        else out[i] = music++;
+    }
+    std::stable_sort(sounds.begin(), sounds.end(), [&](size_t a, size_t b) { return m_state.music[a].start < m_state.music[b].start; });
+    std::vector<double> until;
+    for (size_t i : sounds) {
+        const Music& m = m_state.music[i];
+        const auto lane = std::find_if(until.begin(), until.end(), [&](double t) { return t <= m.start + 1e-6; });
+        out[i] = int(lane - until.begin());
+        if (lane == until.end()) until.push_back(m.start + m.seconds);
+        else *lane = m.start + m.seconds;
+    }
+    return out;
+}
+
+int Project::musicRows() const {
+    return int(std::count_if(m_state.music.begin(), m_state.music.end(), [](const Music& m) { return !m.link; }));
+}
+
+int Project::soundRows() const {
+    const auto lanes = soundLanes();
+    int most = 0;
+    for (size_t i = 0; i < lanes.size(); ++i)
+        if (m_state.music[i].link) most = std::max(most, lanes[i] + 1);
+    return most;
 }
 
 QVariantList Project::musicPeaks(int i, double from, double to, int count) const {
     QVariantList out;
     if (i < 0 || i >= int(m_state.music.size()) || count <= 0 || to <= from) return out;
-    const auto& sound = m_sounds.entry(m_state.music[size_t(i)].file).sound;
+    const auto& sound = m_sounds.entry(m_state.music[size_t(i)]).sound;
     if (!sound) return out;
     const auto& peaks = sound->peaks;
-    const double step = (to - from) / count * SoundFile::kPeaksASecond, first = from * SoundFile::kPeaksASecond;
+    const double step = (to - from) / count * SoundFile::kPeaksASecond, first = (from - double(sound->first) / SoundFile::kRate) * SoundFile::kPeaksASecond;
     out.reserve(count);
     for (int k = 0; k < count; ++k) {
-        const auto a = size_t(std::clamp(first + k * step, 0.0, double(peaks.size()))), b = std::min(peaks.size(), std::max(a + 1, size_t(std::max(0.0, first + (k + 1) * step))));
+        const auto a = size_t(std::clamp(first + k * step, 0.0, double(peaks.size()))), b = std::min(peaks.size(), std::max(first + k * step < 0 ? a : a + 1, size_t(std::max(0.0, first + (k + 1) * step))));
         int most = 0;
         for (size_t p = a; p < b; ++p) most = std::max(most, int(peaks[p]));
         out << most / 255.0;
@@ -62,7 +110,7 @@ void Project::addMusic(const QList<QUrl>& files) {
             m.file = f.toLocalFile();
             if (m.file.isEmpty()) continue;
             // The first goes under the whole video. Another begins where the person is.
-            if (!s.music.empty()) m.start = previewing() ? 0 : now();
+            if (std::any_of(s.music.begin(), s.music.end(), [](const Music& x) { return !x.link; })) m.start = previewing() ? 0 : now();
             s.music.push_back(m);
         }
     });
@@ -86,11 +134,12 @@ void Project::setMusic(int i, const QVariantMap& v) {
     editAll(QString("music %1 %2").arg(i).arg(v.keys().join(' ')), [&](ProjectState& s) {
         Music& m = s.music[size_t(i)];
         const auto number = [&](const char* name, double was, double low, double high) { return std::clamp(v.value(name, was).toDouble(), low, high); };
-        const auto& sound = m_sounds.entry(m.file).sound;
-        const double whole = sound ? sound->seconds() : 0;
-        m.start = number("start", m.start, 0, std::max(0.0, timelineLength() - kShortestMusic));
-        m.from = number("from", m.from, 0, std::max(m.from, whole - kShortestMusic));
-        if (v.contains("seconds")) m.seconds = std::clamp(v["seconds"].toDouble(), kShortestMusic, std::max(kShortestMusic, whole - m.from));
+        const SoundSpan reach = musicReach(m);
+        // A clip's sound may begin before the video does, where its picture was trimmed.
+        if (!m.link || v.contains("start")) m.start = number("start", m.start, 0, std::max(0.0, timelineLength() - kShortestMusic));
+        m.from = number("from", m.from, std::min(m.from, reach.from), std::max(m.from, reach.to - kShortestMusic));
+        if (v.contains("seconds")) m.seconds = std::clamp(v["seconds"].toDouble(), kShortestMusic, std::max(kShortestMusic, reach.to - m.from));
+        if (m.link) m.clean = {number("wind", m.clean.wind, 0, 1), number("others", m.clean.others, 0, 1)};
         m.volume = number("volume", m.volume, 0, kLoudest);
         m.fadeIn = number("fadeIn", m.fadeIn, 0, 10);
         m.fadeOut = number("fadeOut", m.fadeOut, 0, 10);
@@ -100,20 +149,100 @@ void Project::setMusic(int i, const QVariantMap& v) {
     });
 }
 
+bool Project::canCutMusic(int i, double at) const {
+    if (previewing() || i < 0 || i >= int(m_state.music.size())) return false;
+    const Music& m = m_state.music[size_t(i)];
+    return at > m.start + 0.02 && at < m.start + musicLength(m) - 0.02;
+}
+
+void Project::cutMusic(int i, double at) {
+    if (!canCutMusic(i, at)) return;
+    editAll({}, [&](ProjectState& s) {
+        Music& m = s.music[size_t(i)];
+        Music rest = m;
+        const double length = musicLength(m);
+        // Music that ends with the video goes on doing that.
+        if (m.seconds >= 0) rest.seconds = length - (at - m.start);
+        rest.start = at;
+        rest.from += at - m.start;
+        rest.fadeIn = 0;
+        // The beat counts on from the start of the piece, which is now elsewhere.
+        rest.beat = false;
+        rest.beatRate = rest.beatShift = 0;
+        m.seconds = at - m.start;
+        m.fadeOut = 0;
+        s.music.insert(s.music.begin() + i + 1, rest);
+    });
+    selectMusic(i + 1);
+}
+
+bool Project::canSplitSound(int i) const {
+    if (previewing() || i < 0 || i >= sectionCount()) return false;
+    const Section& s = m_state.sections[size_t(i)];
+    const ClipFacts& f = m_library.facts(s.clip);
+    return f.usable() && f.hasAudio && !soundLink(s);
+}
+
+void Project::splitSound(int i) {
+    if (!canSplitSound(i)) return;
+    const Section& s = m_state.sections[size_t(i)];
+    Music m;
+    m.file = s.clip;
+    m.link = 1;
+    for (const Section& x : m_state.sections) m.link = std::max(m.link, soundLink(x) + 1);
+    for (const Music& x : m_state.music) m.link = std::max(m.link, x.link + 1);
+    if (!s.speed.plain()) {
+        m.speed = s.speed;
+        m.paceFrom = s.trimStart;
+        m.paceTo = endOf(s);
+    }
+    m.volume = volumeOf(s);
+    m.clean = cleaningOf(s);
+    // It is heard as before: while the section shows beside another, it also was, and it came and went with the picture.
+    const Joint in = joint(i), out = joint(i + 1);
+    const SoundSpan reach = musicReach(m);
+    m.from = std::max(reach.from, s.trimStart - (in.both() ? in.half : 0));
+    const double end = std::min(reach.to, s.trimStart + lengthOf(s) + (out.both() ? out.half : 0));
+    m.start = startOf(i) + m.from - s.trimStart;
+    m.seconds = std::max(kShortestMusic, end - m.from);
+    m.fadeIn = in.both() ? 2 * in.half : in.half;
+    m.fadeOut = out.both() ? 2 * out.half : out.half;
+    editAll({}, [&](ProjectState& state) {
+        state.sections[size_t(i)].settings["soundLink"] = m.link;
+        state.music.push_back(m);
+    });
+    selectMusic(int(m_state.music.size()) - 1);
+}
+
+static void join(ProjectState& s, const std::function<bool(int link)>& which) {
+    for (Section& x : s.sections)
+        if (const int link = Project::soundLink(x); link && which(link)) x.settings.remove("soundLink");
+    std::erase_if(s.music, [&](const Music& m) { return m.link && which(m.link); });
+}
+
+void Project::joinSound(int link) {
+    if (link <= 0) return;
+    if (editAll({}, [&](ProjectState& s) { join(s, [&](int l) { return l == link; }); })) selectMusic(-1);
+}
+
+void Project::forgetSplitSounds(ProjectState& s) {
+    join(s, [](int) { return true; });
+}
+
 std::shared_ptr<const SoundFile> Project::soundOf(int i) const {
-    return i < 0 || i >= int(m_state.music.size()) ? nullptr : m_sounds.entry(m_state.music[size_t(i)].file).sound;
+    return i < 0 || i >= int(m_state.music.size()) ? nullptr : m_sounds.entry(m_state.music[size_t(i)]).sound;
 }
 
 std::vector<MusicPiece> Project::musicPieces() const {
     std::vector<MusicPiece> pieces;
     const auto samples = [](double seconds) { return int64_t(std::llround(seconds * SoundFile::kRate)); };
     for (const Music& m : m_state.music) {
-        const auto& sound = m_sounds.entry(m.file).sound;
+        const auto& sound = m_sounds.entry(m).sound;
         const double length = std::min(musicLength(m), timelineLength() - m.start);
         if (!sound || length <= 0) continue;
         // The fades give way to each other in a short piece.
         const double fit = std::min(1.0, length / std::max(1e-6, m.fadeIn + m.fadeOut));
-        pieces.push_back({sound, samples(m.start), samples(m.from), samples(length), samples(m.fadeIn * fit), samples(m.fadeOut * fit), m.volume, m.file});
+        pieces.push_back({sound, samples(m.start), samples(m.from) - sound->first, samples(length), samples(m.fadeIn * fit), samples(m.fadeOut * fit), m.volume, m.file, m.link > 0});
     }
     return pieces;
 }
@@ -129,16 +258,16 @@ SoundBed Project::soundBed() const {
 QStringList Project::unreadableMusic() const {
     QStringList out;
     for (const Music& m : m_state.music)
-        if (!m_sounds.entry(m.file).error.isEmpty()) out << QFileInfo(m.file).fileName();
+        if (!m_sounds.entry(m).error.isEmpty()) out << QFileInfo(m.file).fileName();
     return out;
 }
 
 double Project::volumeOf(const Section& s) const {
-    return s.settings.value("muted", false).toBool() ? 0 : std::clamp(s.settings.value("volume", 1.0).toDouble(), 0.0, kLoudest);
+    return s.settings.value("muted", false).toBool() || soundLink(s) ? 0 : std::clamp(s.settings.value("volume", 1.0).toDouble(), 0.0, kLoudest);
 }
 
 SoundCleaning Project::cleaningOf(const Section& s) {
-    if (s.settings.value("muted", false).toBool()) return {};
+    if (s.settings.value("muted", false).toBool() || soundLink(s)) return {};
     const auto part = [&](const char* name) { const double v = s.settings.value(name).toDouble(); return v > 0 ? std::min(v, 1.0) : 0; };
     return {part("clean.wind"), part("clean.others")};
 }

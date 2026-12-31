@@ -85,6 +85,8 @@ ApplicationWindow {
                 onQueueWanted: exportQueue.open()
                 onUploadsWanted: uploadDialog.look()
                 onMusicWanted: files.addMusic()
+                canCut: timeline.canCut
+                onCutWanted: timeline.cut()
                 onTranscriptWanted: inspector.openTranscript()
                 onAiWanted: page => inspector.openAi(page)
                 onChangeWanted: timeline.editNearestCut()

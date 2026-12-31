@@ -140,6 +140,11 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
 QJsonObject writeMusic(const Music& m, const QDir& folder) {
     QJsonObject o{{"file", writeFile(m.file, folder)}, {"start", m.start}, {"from", m.from}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut}};
     if (m.seconds >= 0) o["seconds"] = m.seconds;
+    if (m.link) {
+        o["link"] = m.link;
+        if (!m.speed.plain()) o["speed"] = QJsonObject{{"start", m.speed.start}, {"end", m.speed.end}, {"from", m.paceFrom}, {"to", m.paceTo}};
+        if (m.clean.any()) o["clean"] = QJsonObject{{"wind", m.clean.wind}, {"others", m.clean.others}};
+    }
     if (m.beat) o["beat"] = QJsonObject{{"rate", m.beatRate}, {"shift", m.beatShift}};
     return o;
 }
@@ -147,9 +152,19 @@ QJsonObject writeMusic(const Music& m, const QDir& folder) {
 Music readMusic(const QJsonObject& o, const QDir& folder) {
     Music m;
     m.file = readFile(o["file"].toObject(), folder);
-    m.start = std::max(0.0, o["start"].toDouble());
-    m.from = std::max(0.0, o["from"].toDouble());
+    m.link = std::max(0, o["link"].toInt());
+    m.start = m.link ? o["start"].toDouble() : std::max(0.0, o["start"].toDouble());
     m.seconds = o["seconds"].toDouble(-1);
+    if (m.link) {
+        m.seconds = std::max(0.0, m.seconds);
+        const QJsonObject speed = o["speed"].toObject(), clean = o["clean"].toObject();
+        m.speed = {std::clamp(speed["start"].toDouble(1), kSlowest, kFastest), std::clamp(speed["end"].toDouble(1), kSlowest, kFastest)};
+        m.paceFrom = speed["from"].toDouble();
+        m.paceTo = speed["to"].toDouble();
+        m.clean = {std::clamp(clean["wind"].toDouble(), 0.0, 1.0), std::clamp(clean["others"].toDouble(), 0.0, 1.0)};
+    }
+    // In a clip that plays slower, watched time can begin below 0.
+    m.from = m.link ? o["from"].toDouble() : std::max(0.0, o["from"].toDouble());
     m.volume = std::clamp(o["volume"].toDouble(1), 0.0, 2.0);
     m.fadeIn = std::clamp(o["fadeIn"].toDouble(), 0.0, kLongestBlend);
     m.fadeOut = std::clamp(o["fadeOut"].toDouble(), 0.0, kLongestBlend);
@@ -299,10 +314,13 @@ bool usable(const Output& o) {
 
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
-    const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
+    // Versions before 1.0 would play a sound that was split twice: with its picture as well.
+    const bool apart = std::any_of(s.music.begin(), s.music.end(), [](const Music& m) { return m.link > 0; }) ||
+                       std::any_of(s.sections.begin(), s.sections.end(), [](const Section& x) { return x.settings.value("soundLink", 0).toInt() > 0; });
+    const bool single = !apart && s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
                         s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
-    int format = std::any_of(s.sections.begin(), s.sections.end(), isEmpty) ? 4 : 3;
+    int format = apart || std::any_of(s.sections.begin(), s.sections.end(), isEmpty) ? 4 : 3;
     if (single) {
         root = writeSection(s.sections[0], folder);
         format = s.sections[0].follow ? 2 : 1;
@@ -419,6 +437,11 @@ void moveClip(ProjectState& s, const QString& from, const QString& to) {
             else if (!isEmpty(x) && !QFileInfo::exists(x.clip))
                 if (const QFileInfo beside(folder, QFileInfo(x.clip).fileName()); beside.isFile()) x.clip = beside.absoluteFilePath();
         }
+    for (Music& m : s.music) {
+        if (!m.link) continue;
+        if (m.file == from) m.file = to;
+        else if (const QFileInfo beside(folder, QFileInfo(m.file).fileName()); !QFileInfo::exists(m.file) && beside.isFile()) m.file = beside.absoluteFilePath();
+    }
     if (s.thumbnail) {
         if (s.thumbnail->clip == from) s.thumbnail->clip = to;
         else if (const QFileInfo beside(folder, QFileInfo(s.thumbnail->clip).fileName()); !QFileInfo::exists(s.thumbnail->clip) && beside.isFile()) s.thumbnail->clip = beside.absoluteFilePath();

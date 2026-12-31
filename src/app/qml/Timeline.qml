@@ -147,6 +147,10 @@ Rectangle {
     readonly property int currentKey: project.currentKey
     readonly property int title: project.title
     readonly property int music: project.music
+    // Split cuts the music or sound that is chosen, when the playhead is in it, and otherwise the section.
+    readonly property bool cutsMusic: { project.now; return music >= 0 && project.canCutMusic(music, project.now) }
+    readonly property bool canCut: cutsMusic || project.canSplit
+    function cut() { cutsMusic ? project.cutMusic(music, project.now) : project.split() }
     readonly property real whole: project.timelineLength
     readonly property real fadeOut: project.fadeOut
     readonly property real fadeHalf: project.fadeHalf
@@ -372,7 +376,7 @@ Rectangle {
             IconButton { symbol: "undo"; tip: qsTr("Undo"); enabled: project.canUndo; onClicked: project.undo() }
             IconButton { symbol: "redo"; tip: qsTr("Redo"); enabled: project.canRedo; onClicked: project.redo() }
             Divider {}
-            IconButton { visible: !project.previewing; symbol: "split"; text: root.width >= 1240 ? qsTr("Split") : ""; tip: qsTr("Cut this section in two at the playhead"); enabled: project.canSplit; onClicked: project.split() }
+            IconButton { visible: !project.previewing; symbol: "split"; text: root.width >= 1240 ? qsTr("Split") : ""; tip: !root.cutsMusic ? qsTr("Cut this section in two at the playhead") : root.pieces[root.music]?.link ? qsTr("Cut this sound in two at the playhead") : qsTr("Cut this music in two at the playhead"); enabled: root.canCut; onClicked: root.cut() }
             IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; readonly property bool other: things.words !== "" && things.kind !== "section"; tip: other ? things.words : project.inSpace ? qsTr("Close this empty space") : qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: other ? things.removeChosen() : project.removeSection(project.section) }
             IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1240 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
             IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1320 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
@@ -438,10 +442,11 @@ Rectangle {
                 Row { id: chaptersRow; heading: qsTr("Chapters"); symbol: "chapter"; height: 22; visible: !project.previewing && root.flags.length > 0 }
                 Row { id: titlesRow; heading: qsTr("Titles"); symbol: "title"; height: 26 * project.titleLanes; visible: !project.previewing && root.titles.length > 0 }
                 Row { id: clipRow; heading: project.previewing ? qsTr("Clip") : qsTr("Video"); symbol: "clip"; height: 56 }
-                Row { heading: qsTr("Camera"); symbol: "view"; height: 30 }
+                Row { id: soundRow; heading: qsTr("Sound"); symbol: "sound"; height: 38 * Math.max(1, project.soundRows); visible: !project.previewing && project.soundRows > 0 }
+                Row { id: cameraRow; heading: qsTr("Camera"); symbol: "view"; height: 30 }
                 Row { id: trackingRow; heading: qsTr("Tracking"); symbol: "track"; height: 22; visible: root.blocks.some(b => b.following) }
                 Row { id: speechRow; heading: qsTr("Speech"); symbol: "speech"; height: 22; visible: root.spoken.length > 0 }
-                Row { id: musicRow; heading: qsTr("Music"); symbol: "music"; height: 38 * Math.max(1, root.pieces.length); visible: !project.previewing && root.pieces.length > 0 }
+                Row { id: musicRow; heading: qsTr("Music"); symbol: "music"; height: 38 * Math.max(1, project.musicRows); visible: !project.previewing && project.musicRows > 0 }
                 Row { id: videoRow; heading: qsTr("Timeline"); symbol: "clip"; height: 30; visible: project.previewing }
             }
             Label { visible: !root.busy; x: root.headings + 16; y: ruler.height; height: 56; verticalAlignment: Text.AlignVCenter; text: qsTr("Your clip appears here when you open it"); color: Theme.quiet }
@@ -653,7 +658,7 @@ Rectangle {
 
                     Item {
                         id: camera
-                        y: video.y + video.height + 4; width: parent.width; height: 30
+                        y: rows.y + cameraRow.y; width: parent.width; height: 30
                         Label {
                             visible: player.is360 && root.blocks.every(b => b.keys.length === 0)
                             x: view.contentX + 24; height: parent.height
@@ -885,17 +890,18 @@ Rectangle {
                     }
 
                     Repeater {
-                        model: musicRow.visible ? root.pieces.length : 0
+                        model: musicRow.visible || soundRow.visible ? root.pieces.length : 0
                         Strip {
                             id: tune
                             required property int index
-                            readonly property var piece: root.pieces[index] ?? ({ start: 0, seconds: 1, from: 0, name: "", volume: 1, problem: "", reading: false })
-                            y: rows.y + musicRow.y + index * 38 + 1; height: 36
+                            readonly property var piece: root.pieces[index] ?? ({ start: 0, seconds: 1, from: 0, low: 0, name: "", volume: 1, problem: "", reading: false, link: 0, row: 0 })
+                            readonly property bool ofClip: piece.link > 0  // split from its picture
+                            y: rows.y + (ofClip ? soundRow.y : musicRow.y) + piece.row * 38 + 1; height: 36
                             start: piece.start; seconds: piece.seconds
                             words: piece.problem ? qsTr("%1: can't be opened").arg(piece.name) : piece.reading ? qsTr("Reading %1…").arg(piece.name) : piece.name
-                            readonly property var thing: ({ kind: "music", index: index })
-                            label: qsTr("Music %1").arg(index + 1)
-                            color: piece.problem ? Theme.raised : Theme.music
+                            readonly property var thing: ({ kind: ofClip ? "sound" : "music", index: index })
+                            label: ofClip ? qsTr("Sound %1").arg(root.pieces.slice(0, index + 1).filter(p => p.link > 0).length) : qsTr("Music %1").arg(piece.row + 1)
+                            color: piece.problem ? Theme.raised : ofClip ? Theme.sound : Theme.music
                             titled: true
                             itself: index
                             chosen: root.music === index
@@ -905,7 +911,7 @@ Rectangle {
                                 if (Math.abs(seconds - piece.seconds) < 1e-6) project.setMusic(index, { start: start })
                                 else if (Math.abs(start - piece.start) < 1e-6) project.setMusic(index, { seconds: seconds })
                                 else {
-                                    const to = Math.max(start, piece.start - piece.from)
+                                    const to = Math.max(start, piece.start - piece.from + piece.low)
                                     project.setMusic(index, { start: to, from: piece.from + to - piece.start, seconds: start + seconds - to })
                                 }
                             }

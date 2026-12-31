@@ -81,7 +81,7 @@ ExportTask Session::handoff(const ExportSettings& base, const QString& folder) {
         p.end += double(after) / fps * s.speed.end;
         if (p.in.both()) p.in = {};
         if (p.out.both()) p.out = {};
-        clip.sound = base.sound && project.facts(s.clip).hasAudio;
+        clip.sound = base.sound && project.facts(s.clip).hasAudio && !Project::soundLink(s);
         clip.file = task.folder / toPath(QStringLiteral("%1 %2%3").arg(++number, 2, 10, QChar('0')).arg(isEmpty(s) ? QStringLiteral("empty") : plain(s.clip), suffix));
         one.output = clip.file;
         one.sound = clip.sound;
@@ -106,10 +106,15 @@ ExportTask Session::handoff(const ExportSettings& base, const QString& folder) {
     }
     std::vector<MusicPiece> music;
     if (base.sound) music = project.musicPieces();
+    for (MusicPiece& m : music) {
+        // A clip's sound can reach out before the video, or before what was read of it.
+        const int64_t skip = std::max({int64_t(0), -m.at, -m.from});
+        m.at += skip, m.from += skip, m.length = std::max<int64_t>(0, m.length - skip), m.fadeIn = std::max<int64_t>(0, m.fadeIn - skip);
+    }
     for (size_t i = 0; i < music.size(); ++i) {
         const MusicPiece& m = music[i];
         const auto frames = [&](int64_t samples) { return int64_t(std::llround(double(samples) / SoundFile::kRate * fps)); };
-        const auto file = task.folder / toPath(QStringLiteral("music %1 %2.wav").arg(i + 1, 2, 10, QChar('0')).arg(plain(m.file)));
+        const auto file = task.folder / toPath(QStringLiteral("%1 %2 %3.wav").arg(m.clip ? "sound" : "music").arg(i + 1, 2, 10, QChar('0')).arg(plain(m.file)));
         const int64_t whole = int64_t(double(m.sound->length()) / SoundFile::kRate * fps), from = std::min(frames(m.from), whole);
         plan.sounds.push_back({file, whole, frames(m.at), from, std::min(frames(m.length), whole - from), frames(m.fadeIn), frames(m.fadeOut), m.volume});
     }

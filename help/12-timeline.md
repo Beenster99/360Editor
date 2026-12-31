@@ -34,6 +34,7 @@ Each block is a section of a clip.
 | Put a section out of the way | Drag it past the end. [More](12-timeline#empty-space) |
 | Make it shorter or longer | Click it, then drag its yellow handles |
 | Cut it in two | Move the playhead to the place and choose **Split** |
+| Edit its sound apart from the picture | Click it with the right mouse button and choose **Split the sound from the picture**. [More](14-sound#split-the-sound-from-the-picture) |
 | Take it out | Click it and press **Delete**, or choose **Remove**. The clip stays in the list |
 | Everything else | Click it with the right mouse button |
 
@@ -58,7 +59,7 @@ Click anything on the timeline with the right mouse button to see what you can d
 | A section | Split, trim, its settings, the transitions on both sides, move earlier or later, remove |
 | An empty space | Close it |
 | A keyframe | How the view moves to the next one, remove this one or all of them |
-| A title or music | Move it to the playhead, or start or end it there, remove |
+| A title, music or the sound of a clip | Move it to the playhead, or start or end it there, remove. Music and sound can be split too |
 | A transition | Change it, use it for every cut, remove |
 | A chapter | Rename, begin at the playhead, remove |
 
