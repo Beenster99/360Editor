@@ -319,7 +319,11 @@ int main(int argc, char** argv) {
             const QString twice = folder.filePath("twice.360project");
             if (back) saveProject(twice, *back, error);
             const auto bytes = [](const QString& f) { QFile file(f); return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray(); };
-            holds(bytes(copy) == bytes(twice), "and is the same then");
+            const QByteArray once = bytes(copy), again = bytes(twice);
+            qsizetype apart = 0;
+            while (apart < std::min(once.size(), again.size()) && once[apart] == again[apart]) ++apart;
+            const auto near = [&](const QByteArray& b) { return QString::fromUtf8(b.mid(std::max<qsizetype>(0, apart - 150), 300)); };
+            holds(once == again, "and is the same then, not\n" + near(once) + "\nand\n" + near(again));
         }
         if (!complaints.isEmpty()) {
             holds(false, "the window complains: " + complaints.join(" | "));
