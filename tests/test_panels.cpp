@@ -285,9 +285,17 @@ int main(int argc, char** argv) {
         picture("effects");
         click("Glow");
         check(effect(0, "glow") == 0, "and again takes it off");
-        drag(middle(need("Vignette")), middle(video) + QPoint(60, -30));
+        // It can lie under the edge of the list, as fonts differ.
+        QQuickItem* const vignette = need("Vignette");
+        const double low = vignette->mapToScene({0, vignette->height() / 2}).y();
+        reveal("Vignette");
+        const QPoint from = middle(vignette);
+        drag(from, middle(video) + QPoint(60, -30));
         still();
-        check(effect(1, "vignette") == 0.5 && effect(0, "vignette") == 0 && project.sectionIndex() == 1, "dropped on another section it goes there, and that one shows");
+        check(effect(1, "vignette") == 0.5 && effect(0, "vignette") == 0 && project.sectionIndex() == 1,
+              QString("dropped on another section it goes there, and that one shows: %1 and %2, section %3; the card was at %4, then at %5")
+                  .arg(effect(0, "vignette")).arg(effect(1, "vignette")).arg(project.sectionIndex() + 1).arg(low).arg(from.y()));
+        std::printf("the card was at %g, then at %d\n", low, from.y());
         click("Search effects");
         for (char c : std::string("cinema")) QTest::keyClick(window, c);
         QTest::qWait(150);

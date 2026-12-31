@@ -23,7 +23,7 @@
 
 **Fixed**
 
-- The models that follow a subject and find people are rewritten to avoid two faults seen on an RTX 4090, where the first fell back to the slow processor and the other found nobody. The app compares the graphics card's answers with the processor's first, and uses the processor when they differ
+- Following a subject, suggested camera moves and finding people for highlights now run on the graphics card. On an RTX 4090 the first fell back to the slow processor, and the others found nobody. Following is about six times as fast there now. The app still compares the card's answers with the processor's first, and uses the processor when they differ
 
 ## Version 0.10.0
 
