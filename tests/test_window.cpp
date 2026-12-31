@@ -298,9 +298,9 @@ int main(int argc, char** argv) {
     check(std::abs(project.trimEnd() - 2.5) < 0.05, QString("dragging the end handle trims to 2.5 s, not %1").arg(project.trimEnd()));
     QTest::mouseClick(window, Qt::LeftButton, {}, {xOf(1), ruler});
     QTest::qWaitFor([&] { return std::abs(player.position() - 1) < 0.05; }, 3000);
-    click("Start here");
+    click("Cut everything before the playhead");
     check(std::abs(project.trimStart() - 1) < 0.05, QString("Start here trims to 1 s, not %1").arg(project.trimStart()));
-    click("Clear trim");
+    click("Use the whole clip again");
     check(!project.trimmed(), "Clear trim");
 
     // How the view travels between keyframes: the marker on a move, ready-made ways, and a curve pulled into shape.
@@ -1116,7 +1116,7 @@ int main(int argc, char** argv) {
         // The buttons above the timeline fit at every width where some of them get words, also while a part is marked.
         const ProjectState plain = project.state();
         project.setTrimEnd(project.trimEnd() - 0.2);
-        for (int wide : {945, 1060, 1130, 1230, 1290, 1370, 1400, 1520, 1575}) {
+        for (int wide : {945, 1020, 1060, 1130, 1230, 1290, 1370, 1400, 1520, 1575}) {
             window->resize(wide, 800);
             QTest::qWait(150);
             check(box(need("Fit the whole timeline")).right() <= window->width(), QString("the buttons above the timeline fit in %1 pixels, up to %2").arg(window->width()).arg(box(need("Fit the whole timeline")).right()));
