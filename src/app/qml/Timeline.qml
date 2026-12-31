@@ -12,6 +12,9 @@ Rectangle {
     // A press on the timeline takes the keyboard away from the words of a title, so that Space plays again.
     readonly property real frameTime: player.fps > 0 ? 1 / player.fps : 1 / 30
     signal musicWanted()
+    signal settingsWanted(string tab)
+    readonly property alias objects: things
+    TimelineMenu { id: things; timeline: root; onSettingsWanted: tab => root.settingsWanted(tab) }
     readonly property int headings: 104
     readonly property real wantedHeight: Math.max(232, 51 + tall.wanted)  // so that every row shows
     readonly property int inset: 14  // room for the handles at both ends
@@ -87,6 +90,7 @@ Rectangle {
     readonly property int cutCount: project.previewing || !busy || project.sectionCount === 0 ? 0 : project.sectionCount + 1
     function cutTime(cut) { return cut === count ? whole : parts[cut]?.start ?? 0 }
     function editCut(cut) {
+        things.pick("cut", cut)
         change.cut = cut
         const x = view.x + xOf(cutTime(cut)) - view.contentX
         change.x = Math.max(8, Math.min(width - change.width - 8, x - change.width / 2))
@@ -108,6 +112,9 @@ Rectangle {
         move.open()
     }
     MovePopup { id: move; y: -height + 40; onAboutToShow: player.pause() }
+
+    // Choosing a title anew puts the keyboard in its words.
+    function editWords(index) { project.title = -1; project.title = index }
 
     // The chapters, as flags along the top.
     function addChapter() { editChapter(project.addChapter()) }
@@ -212,6 +219,7 @@ Rectangle {
         property string label
         property bool chosen
         signal picked()
+        signal opened()
         signal changed(real start, real seconds)
         x: root.xOf(start); width: Math.max(12, seconds * root.scaleX - 1)
         radius: 4
@@ -241,6 +249,7 @@ Rectangle {
             cursorShape: (pressed ? part : partAt(mouseX)) ? Qt.SizeHorCursor : Qt.ArrowCursor
             onPressed: mouse => {
                 strip.picked()
+                root.forceActiveFocus()
                 player.pause()
                 root.hold()
                 part = partAt(mouse.x)
@@ -264,6 +273,7 @@ Rectangle {
                     strip.changed(Math.max(0, Math.abs(begin - from - by) > 0 ? begin : end), length)
                 }
             }
+            onDoubleClicked: strip.opened()
             // Goes to where it shows, so that what is chosen can be seen.
             onReleased: if (project.now < strip.start || project.now >= strip.start + strip.seconds) project.goTo(strip.start + Math.min(strip.seconds / 2, 0.6))
             ToolTip.text: strip.label
@@ -285,7 +295,7 @@ Rectangle {
             IconButton { symbol: "redo"; tip: qsTr("Redo"); enabled: project.canRedo; onClicked: project.redo() }
             Divider {}
             IconButton { visible: !project.previewing; symbol: "split"; text: root.width >= 1240 ? qsTr("Split") : ""; tip: qsTr("Cut this section in two at the playhead"); enabled: project.canSplit; onClicked: project.split() }
-            IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; tip: qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: project.removeSection(project.section) }
+            IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; readonly property bool other: things.words !== "" && things.kind !== "section"; tip: other ? things.words : qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: other ? things.removeChosen() : project.removeSection(project.section) }
             IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1240 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
             IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1320 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
             IconButton { visible: !project.previewing; symbol: "gps"; text: root.width >= 1320 ? qsTr("GPS") : ""; tip: qsTr("Show speed, route and elevation from a GPS file"); enabled: project.section >= 0; onClicked: gps.open = true }
@@ -414,7 +424,15 @@ Rectangle {
                         id: scrub
                         anchors.fill: parent
                         property bool wasPlaying
-                        onPressed: mouse => { root.forceActiveFocus(); wasPlaying = player.playing; player.pause(); project.goTo(root.timeAt(mouse.x), true) }
+                        onPressed: mouse => {
+                            root.forceActiveFocus()
+                            wasPlaying = player.playing
+                            player.pause()
+                            const on = things.find(sheet, mouse.x, mouse.y)?.thing
+                            project.goTo(root.timeAt(mouse.x), true)
+                            if (on?.kind === "section" || on?.kind === "following") things.pick(on.kind, on.index)
+                            else things.unpick()
+                        }
                         onPositionChanged: mouse => project.goTo(root.timeAt(mouse.x), true)
                         onReleased: mouse => { project.goTo(root.timeAt(mouse.x)); if (wasPlaying) player.play() }
                     }
@@ -431,6 +449,7 @@ Rectangle {
                                 required property int index
                                 readonly property var part: root.blocks[index] ?? ({ start: 0, end: 0 })
                                 readonly property bool current: root.current === index
+                                readonly property var thing: ({ kind: root.previewing ? "clip" : "section", index: index })
                                 property string label: root.previewing ? "" : qsTr("Section %1").arg(index + 1)
                                 property bool moving: false
                                 property real moved: 0
@@ -479,17 +498,21 @@ Rectangle {
                                         const to = slot.to
                                         slot.to = -1
                                         if (block.moving) { block.moving = false; project.moveSection(block.index, to) }
-                                        else project.goTo(root.timeAt(mapToItem(sheet, mouse.x, 0).x))
+                                        else {
+                                            project.goTo(root.timeAt(mapToItem(sheet, mouse.x, 0).x))
+                                            things.pick("section", block.index)
+                                        }
                                     }
                                     onCanceled: { block.moving = false; slot.to = -1 }
                                 }
                             }
                         }
                         Rectangle {
-                            visible: root.blockCount > 1 && root.current >= 0
+                            readonly property bool picked: things.chosen("section", root.current)
+                            visible: root.current >= 0 && (root.blockCount > 1 || picked)
                             readonly property var part: root.blocks[root.current] ?? ({ start: 0, end: 0 })
                             x: root.xOf(part.start) + edges.of(root.current); width: (part.end - part.start) * root.scaleX - 1; height: parent.height
-                            radius: 4; color: "transparent"; border { width: 2; color: Theme.accent }
+                            radius: 4; color: "transparent"; border { width: 2; color: picked ? "white" : Theme.accent }
                         }
                         // Where a dragged section will land.
                         Rectangle {
@@ -525,6 +548,8 @@ Rectangle {
                             AbstractButton {
                                 id: marker
                                 required property int index
+                                readonly property var thing: ({ kind: "cut", index: index })
+                                readonly property bool lit: hovered || things.chosen("cut", index) || (change.visible && change.cut === index)
                                 readonly property int kind: index === root.count ? (root.fadeOut > 0 ? 2 : 0) : (root.parts[index]?.half ?? 0) > 0 ? root.parts[index].entrance : 0
                                 readonly property string label: index === 0 ? qsTr("How the video starts") : index === root.count ? qsTr("How the video ends") : qsTr("Transition from section %1 to %2").arg(index).arg(index + 1)
                                 visible: !edges.held && slot.to < 0
@@ -539,14 +564,14 @@ Rectangle {
                                 ToolTip.delay: 500
                                 background: Rectangle {
                                     radius: 11
-                                    color: marker.hovered || (change.visible && change.cut === marker.index) ? "white" : marker.kind ? Theme.accent : Theme.raised
+                                    color: marker.lit ? "white" : marker.kind ? Theme.accent : Theme.raised
                                     border { width: 1.5; color: marker.kind ? Theme.window : Theme.quiet }
                                 }
                                 contentItem: Item {
                                     Icon {
                                         anchors.centerIn: parent; width: 14; height: 14
                                         name: ["add", "dissolve", "fade", "fade", "wipe"][marker.kind]
-                                        color: marker.hovered || marker.kind || (change.visible && change.cut === marker.index) ? "#0b1a2b" : Theme.text
+                                        color: marker.lit || marker.kind ? "#0b1a2b" : Theme.text
                                     }
                                 }
                             }
@@ -587,6 +612,7 @@ Rectangle {
                                     AbstractButton {
                                         id: travel
                                         required property int index
+                                        readonly property var thing: ({ kind: "move", index: index })
                                         readonly property var way: root.ways[index] ?? null
                                         readonly property real from: moves.part.keys[index] ?? 0
                                         readonly property real to: moves.part.keys[index + 1] ?? 0
@@ -611,6 +637,8 @@ Rectangle {
                                     Item {
                                         id: key
                                         required property int index
+                                        readonly property var thing: ({ kind: "key", index: index })
+                                        function goHere() { moves.mine ? player.seek(project.keyTimes[index] ?? 0) : project.goTo(time) }
                                         readonly property real time: moves.part.keys[index] ?? 0
                                         readonly property bool current: moves.mine && root.currentKey === index
                                         visible: time >= moves.from && time < moves.to
@@ -618,7 +646,8 @@ Rectangle {
                                         width: 22; height: camera.height
                                         z: current ? 1 : 0
                                         opacity: moves.mine ? 1 : 0.6
-                                        Accessible.name: qsTr("Keyframe %1").arg(index + 1)
+                                        property string label: qsTr("Keyframe %1").arg(index + 1)
+                                        Accessible.name: label
                                         Rectangle {
                                             anchors.centerIn: parent
                                             width: 13; height: 13; rotation: 45; radius: 2
@@ -632,12 +661,12 @@ Rectangle {
                                             preventStealing: true
                                             property real from: 0
                                             property bool moving: false
-                                            function goHere() { moves.mine ? player.seek(project.keyTimes[key.index] ?? 0) : project.goTo(key.time) }
                                             onPressed: mouse => {
                                                 from = mapToItem(sheet, mouse.x, 0).x
                                                 moving = false
                                                 player.pause()
-                                                goHere()
+                                                key.goHere()
+                                                things.pick("key", key.index)
                                             }
                                             onPositionChanged: mouse => {
                                                 if (!pressed || !moves.mine) return
@@ -645,7 +674,7 @@ Rectangle {
                                                 if (Math.abs(x - from) > 3) moving = true
                                                 if (moving) project.moveKeyframe(key.index, project.inClip(root.toBeat(root.timeAt(x))))
                                             }
-                                            onReleased: if (moving) goHere()
+                                            onReleased: if (moving) key.goHere()
                                             ToolTip.text: qsTr("Click to go here, drag to move it in time")
                                             ToolTip.visible: containsMouse && !pressed
                                             ToolTip.delay: 700
@@ -660,6 +689,7 @@ Rectangle {
                         model: root.blockCount
                         Rectangle {
                             required property int index
+                            readonly property var thing: root.previewing ? null : ({ kind: "following", index: index })
                             readonly property var part: root.blocks[index] ?? ({ following: false })
                             readonly property real from: Math.max(root.previewing ? 0 : part.start ?? 0, part.followStart ?? 0)
                             readonly property real to: Math.min(root.previewing ? player.duration : part.end ?? 0, part.followEnd ?? 0)
@@ -667,9 +697,11 @@ Rectangle {
                             x: root.xOf(from) + edges.of(index); width: Math.max(4, (to - from) * root.scaleX)
                             y: camera.y + camera.height + 4; height: 22; radius: 4
                             color: Theme.follow
+                            border { width: things.chosen("following", index) ? 2 : 0; color: "white" }
                             opacity: root.current === index ? 1 : 0.6
                             clip: true
-                            Accessible.name: qsTr("The view follows the subject here")
+                            property string label: qsTr("The view follows the subject here")
+                            Accessible.name: label
                             Label { x: 10; height: parent.height; verticalAlignment: Text.AlignVCenter; text: qsTr("Follows the subject"); color: "white"; font.pixelSize: 11 }
                         }
                     }
@@ -680,6 +712,7 @@ Rectangle {
                             id: star
                             required property int index
                             readonly property var moment: root.best[index] ?? ({ start: 0, end: 0, why: "", on: false, index: -1 })
+                            readonly property var thing: ({ kind: "highlight", index: moment.index })
                             property string label: qsTr("%1. Click to mark this moment").arg(moment.why)
                             x: root.xOf(moment.start); width: Math.max(6, (moment.end - moment.start) * root.scaleX)
                             y: rows.y + highlightRow.y; height: 22
@@ -698,6 +731,7 @@ Rectangle {
                             id: speech
                             required property int index
                             readonly property var part: root.spoken[index] ?? ({ start: 0, end: 0, section: -1, time: 0, off: false, mine: false })
+                            readonly property var thing: ({ kind: "speech", index: index })
                             property string label: !part.mine ? qsTr("Speech. Click to go here") : part.off ? qsTr("Left out. Click to turn to the speaker here again") : qsTr("Speech. Click to leave it out")
                             x: root.xOf(part.start) + edges.of(part.section); width: Math.max(4, (part.end - part.start) * root.scaleX)
                             y: rows.y + speechRow.y; height: 22
@@ -720,11 +754,13 @@ Rectangle {
                             id: flag
                             required property int index
                             readonly property var part: root.flags[index] ?? ({ start: 0, seconds: 1, name: "" })
+                            readonly property var thing: ({ kind: "chapter", index: index })
                             property string label: qsTr("Chapter %1").arg(index + 1)
                             x: root.xOf(part.start); y: rows.y + chaptersRow.y + 1
                             width: Math.max(6, part.seconds * root.scaleX - 2); height: 20; radius: 3
                             color: chapterArea.containsMouse || (chapter.visible && chapter.index === index) ? Theme.line : Theme.raised
                             clip: true
+                            border { width: things.chosen("chapter", index) ? 1 : 0; color: "white" }
                             Accessible.name: label + " " + part.name
                             Rectangle { width: 3; height: parent.height; color: Theme.accent }
                             Label {
@@ -749,7 +785,7 @@ Rectangle {
                                     if (Math.abs(by * root.scaleX) > 3) moving = true
                                     if (moving) project.setChapter(flag.index, { start: root.snap(from + by) })
                                 }
-                                onReleased: { if (!moving) root.editChapter(flag.index); moving = false }
+                                onReleased: { if (!moving) root.editChapter(flag.index); things.pick("chapter", flag.index); moving = false }
                                 onCanceled: moving = false
                                 ToolTip.text: flag.part.name || flag.label
                                 ToolTip.visible: containsMouse && !pressed
@@ -765,10 +801,12 @@ Rectangle {
                             y: rows.y + titlesRow.y + title.lane * 26 + 1; height: 24
                             start: title.start; seconds: title.seconds
                             words: title.text.replace(/\s+/g, " ")
+                            readonly property var thing: ({ kind: "title", index: index })
                             label: qsTr("Title %1").arg(index + 1)
                             color: Theme.title
                             chosen: root.title === index
                             onPicked: project.title = index
+                            onOpened: root.editWords(index)
                             onChanged: (start, seconds) => project.setTitle(index, { start: start, seconds: seconds })
                         }
                     }
@@ -782,6 +820,7 @@ Rectangle {
                             y: rows.y + musicRow.y + index * 38 + 1; height: 36
                             start: piece.start; seconds: piece.seconds
                             words: piece.problem ? qsTr("%1: can't be opened").arg(piece.name) : piece.reading ? qsTr("Reading %1…").arg(piece.name) : piece.name
+                            readonly property var thing: ({ kind: "music", index: index })
                             label: qsTr("Music %1").arg(index + 1)
                             color: piece.problem ? Theme.raised : Theme.music
                             titled: true
@@ -880,6 +919,7 @@ Rectangle {
                         required property int index
                         readonly property var part: root.parts[index] ?? ({ start: 0, end: 0 })
                         readonly property real scaleX: soFar.width / Math.max(0.01, project.timelineLength)
+                        readonly property var thing: ({ kind: "used", index: index })
                         property string label: qsTr("Go to section %1").arg(index + 1)
                         x: part.start * scaleX; width: Math.max(2, (part.end - part.start) * scaleX - 2); y: 3; height: 24; radius: 3
                         color: over.containsMouse ? Qt.lighter(Theme.clip, 1.3) : Theme.clip
@@ -888,6 +928,14 @@ Rectangle {
                         MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: project.backToTimeline(parent.index); ToolTip.text: parent.label; ToolTip.visible: containsMouse; ToolTip.delay: 500 }
                     }
                 }
+            }
+            // Over everything, for the right button only: what can be done with whatever lies here.
+            MouseArea {
+                x: root.headings; width: parent.width - x; height: parent.height
+                enabled: root.busy
+                acceptedButtons: Qt.RightButton
+                onPressed: root.forceActiveFocus()
+                onClicked: mouse => things.open(tall.contentItem, x + mouse.x, mouse.y, root.timeAt(mouse.x + view.contentX))
             }
         }
     }

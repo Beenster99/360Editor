@@ -11,7 +11,7 @@ You never need a key: everything has a button or a place in the menus. These sav
 | **Left**, **Right** | One frame back or forward |
 | **Home**, **End** | Go to the start or the end |
 | **Ctrl+Z**, **Ctrl+Y** | Undo, redo |
-| **Delete** | Remove the title or music you clicked, otherwise the keyframe under the playhead |
+| **Delete** | Remove what you clicked on the timeline, otherwise the keyframe under the playhead |
 | **Ctrl+N** | New project |
 | **Ctrl+O** | Open clips or a project |
 | **Ctrl+I** | Import clips |
@@ -36,7 +36,8 @@ While you type a title, these keys type and move in the text as usual.
 | Do this | To |
 | --- | --- |
 | Click or drag along the ruler | Move the playhead |
-| Click a section | Go there |
+| Click a section | Go there and choose it, for **Delete** |
+| Click anything with the right button | See [what you can do with it](12-timeline#right-click-and-delete) |
 | Drag a section | Change the order |
 | Drag a yellow handle | Trim |
 | Drag a diamond | Move a keyframe in time |

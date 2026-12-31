@@ -742,6 +742,144 @@ int main(int argc, char** argv) {
         click("Take this section off the timeline");
         check(project.sectionCount() == 2, "removes");
         QTest::qWait(300);
+
+        // The right mouse button on the timeline: what can be done with what lies there. And Delete, for what was clicked.
+        {
+            const ProjectState as = project.state();
+            const auto settled = [&] { return QTest::qWaitFor([&] { return !player.loading(); }, 5000) && (QTest::qWait(200), true); };
+            const auto del = [&] { QTest::keyClick(window, Qt::Key_Delete); return settled(); };
+            const auto put = [&] { while (project.canUndo() && !(project.state() == as)) { project.undo(); settled(); } check(project.state() == as, "undo puts all of it back"); };
+            const auto shut = [&] { QTest::keyClick(window, Qt::Key_Escape); QTest::qWait(200); };
+
+            project.goTo(0);
+            settled();
+            rightClick("Section 2");
+            check(settled() && project.sectionIndex() == 1, "the right button goes to another section");
+            check(QRectF(0, 0, window->width(), window->height()).contains(box(need("Remove this section"))) && QRectF(0, 0, window->width(), window->height()).contains(box(need("Split at the playhead"))), "its menu fits in the window");
+            const double stays = project.now();
+            shut();
+            rightClick("Section 2");
+            check(settled() && std::abs(project.now() - stays) < 1e-6, "in the same section the playhead stays");
+            click("Split at the playhead");
+            check(settled() && project.sectionCount() == 3, "splits from the menu");
+            put();
+            rightClick("Section 2");
+            click("Move earlier");
+            check(settled() && project.sections()[0].toMap()["name"].toString() == other, "moves a section from the menu");
+            put();
+            rightClick("Section 1");
+            click("Settings");
+            QTest::qWait(300);
+            click("Speed");
+            check(settled() && find("2×") != nullptr, "the menu leads to the speed");
+            rightClick("Section 1");
+            click("Transition after it…");
+            check(find("Dissolve") != nullptr, "and to the transition");
+            click("Dissolve");
+            shut();
+            check(del() && !project.joint(1).both() && project.sectionCount() == 2, "Delete takes off the transition that was just changed, not a section");
+            project.setEntrance(1, 1, 0.5);
+            rightClick("Transition from section 1 to 2");
+            click("Remove this transition");
+            check(project.state().sections[1].entrance == Blend::None, "a transition goes from its menu");
+            project.setEntrance(1, 1, 0.5);
+            click("Transition from section 1 to 2");
+            shut();
+            check(del() && project.state().sections[1].entrance == Blend::None && project.sectionCount() == 2, "and with Delete once clicked");
+            put();
+
+            click("Section 2");
+            settled();
+            check(del() && project.sectionCount() == 1, "Delete takes off the section that was clicked");
+            put();
+            rightClick("Section 1");
+            click("Remove this section");
+            check(settled() && project.sectionCount() == 1 && project.sections()[0].toMap()["name"].toString() == other, "so does its menu");
+            // The only section left has no neighbours to change places with, but goes in the same way.
+            click("Section 1");
+            check(settled() && del() && project.sectionCount() == 0, "the last one too");
+            put();
+            project.goTo(0);
+            settled();
+
+            // Keyframes: the click decides, not what was chosen before.
+            project.addKeyframe();
+            project.goTo(0.8);
+            settled();
+            project.addKeyframe();
+            project.addTitle();
+            settled();
+            click("Keyframe 1");
+            check(settled() && del() && project.keyCount() == 1 && project.titles().size() == 1, "Delete takes the keyframe that was clicked, not the title chosen before");
+            project.undo();
+            settled();
+            rightClick("Keyframe 2");
+            click("Remove this keyframe");
+            check(settled() && project.keyCount() == 1, "from the menu too");
+            project.undo();
+            settled();
+            rightClick("Keyframe 1");
+            click("How it moves to the next one…");
+            check(find("Overshoot") != nullptr, "the menu opens the move");
+            shut();
+            rightClick("Keyframe 1");
+            click("Remove all keyframes of the section");
+            check(settled() && project.keyCount() == 0, "or all at once");
+            project.goTo(1);
+            settled();
+            const double end = project.titles()[0].toMap()["end"].toDouble();
+            rightClick("Title 1");
+            check(project.title() == 0, "the right button chooses a title");
+            click("Start at the playhead");
+            check(std::abs(project.titles()[0].toMap()["start"].toDouble() - 1) < 0.05 && std::abs(project.titles()[0].toMap()["end"].toDouble() - end) < 1e-6, "a title begins at the playhead and ends where it did");
+            rightClick("Title 1");
+            click("Change the words");
+            QTest::keyClick(window, 'B');
+            check(project.titles()[0].toMap()["text"].toString() == "B", "the menu leads to its words");
+            click("Title 1");
+            check(del() && project.titles().isEmpty(), "Delete takes off a title that was clicked, not its words");
+            project.undo();
+            settled();
+            rightClick("Title 1");
+            click("Remove this title");
+            check(project.titles().isEmpty(), "a title goes from its menu");
+            put();
+
+            project.goTo(0.8);
+            settled();
+            project.addChapter();
+            settled();
+            rightClick("Chapter 2");
+            click("Rename…");
+            check(find("Name of the chapter") != nullptr, "a chapter can be renamed");
+            shut();
+            click("Chapter 2");
+            shut();
+            check(del() && project.chapters().size() == 1, "Delete takes off the chapter that was clicked");
+            put();
+
+            auto path = std::make_shared<SubjectPath>();
+            for (int i = 0; i < 20; ++i) path->points.push_back({i * 0.1, {std::sin(i * 0.02), std::cos(i * 0.02), 0}, 10});
+            path->end = 2;
+            project.goTo(0.5);
+            settled();
+            project.setPath(path);
+            settled();
+            check(project.following(), "follows a subject");
+            rightClick("The view follows the subject here");
+            click("Stop following the subject");
+            check(settled() && !project.following(), "the menu of the green bar ends that");
+            put();
+
+            // Where nothing lies: what can be added.
+            const QPoint clear = middle(need("Section 1")) + QPoint(0, 60);
+            QTest::mouseClick(window, Qt::RightButton, {}, clear);
+            QTest::qWait(150);
+            click("Add a keyframe at the playhead");
+            check(settled() && project.keyCount() == 1, "an empty place offers what can be added");
+            put();
+            if (need("Fit the whole timeline")->isEnabled()) click("Fit the whole timeline");  // dragging and choosing leave the scale alone
+        }
         if (folded) click("Show the clips");
         click("Fold the clips away");
         check(!find("Import"), "the clips fold away");
