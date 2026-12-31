@@ -27,7 +27,7 @@ This makes 360 footage cut together with footage from another camera.
 2. Choose **Choose a clip to match** and pick a clip, or a picture, from the other camera. One filmed in the same place and light works best.
 3. Use **Strength** if the change is too much, then fine-tune with the sliders.
 
-It compares brightness, contrast, white balance and how strong colours are. The two need not show the same thing. The other clip is only read, never changed. HDR is recognised. If this clip was filmed in a log profile, choose that under **Filmed in** first. The clip you match to must say so itself: log footage from most cameras doesn't, so convert that before you match to it, or add it to the project and use **Even out all clips**.
+It compares brightness, contrast, white balance and how strong colours are. The more alike the two scenes are, the further it goes. When they show different things, such as a beach and a street, it only makes a small change, because most of the difference is then in the scene and not in the camera. The other clip is only read, never changed. HDR is recognised. If this clip was filmed in a log profile, choose that under **Filmed in** first. The clip you match to must say so itself: log footage from most cameras doesn't, so convert that before you match to it, or add it to the project and use **Even out all clips**.
 
 ## Even out all clips
 
@@ -40,6 +40,8 @@ When a project has clips from several cameras, match them all in one go.
 Each clip has a **Strength** of its own, and the cross beside it brings back its own colours. A clip's match counts everywhere you use it, also in parts you add later. You can still change the colours of each section in the **Colour** tab.
 
 If the clip you chose has a filter, a LUT or adjustments, the others get those as well. They replace what those clips had. Clear the tick to match only the camera's colours.
+
+Clips of the same place meet closely. A clip that shows something quite different only moves a little towards the one you chose.
 
 360Editor looks at a few moments of each clip, in the view you use. If one comes out wrong, lower its strength, or go to a section of it that shows a typical scene and use **Match another clip** there.
 
