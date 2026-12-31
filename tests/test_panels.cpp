@@ -206,9 +206,12 @@ int main(int argc, char** argv) {
         QTest::qWait(300);
         menu({"Window", "Layouts"});
         check(!find("Mine"), "and can be deleted");
-        QTest::keyClick(window, Qt::Key_Escape);
-        QTest::keyClick(window, Qt::Key_Escape);
-        QTest::qWait(300);
+        // One Escape for each menu that is open, once the last has closed: a click on Window would only close what is left open.
+        for (int i = 0; i < 4 && find("Reset the layout"); ++i) {
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTest::qWait(300);
+        }
+        check(!find("Reset the layout"), "Escape closes the menus");
         menu({"Window", "Reset the layout"});
 
         // In a small window the left side folds by itself, and opens over the picture.
