@@ -1,6 +1,8 @@
 # Release notes
 
-## Next version
+## Version 0.10.0
+
+From the first test on a PC with an RTX 4090, and the wishes that came with it.
 
 **New**
 
@@ -14,22 +16,21 @@
 - Drag clips and music from the media base onto the timeline, to any place. What comes after moves along to make room
 - Zoom out past the end of the video, and park a section there while you work elsewhere. You can leave empty space between sections: the video is black there, and the export window reminds you of it. A project with empty space can't be opened in older versions
 - The list on the left is now called **Media base** and holds your music too. Import music together with your clips, and put it under the video with its plus. It stays there when you take it off the timeline
+- App settings, for everything that is not about one project: what new projects start with, how exports start, limits for memory, what the graphics card does, the folders where your files go, your accounts, and what this version brings. Choose the two sliders at the top, or **App settings** in the **File** menu
 
 **Changed**
 
 - A sound file that you import or drop on the window goes in the media base, like a clip, and no longer straight under the video. The **Music** button still does both
 
+**Improved**
+
+- Matching colour is much gentler between clips that show different scenes: roads no longer turn orange beside a beach. Clips of one scene still match closely
+- The keys for Claude, ElevenLabs and YouTube are together in the app settings. The AI panel leads there
+
 **Fixed**
 
 - Music added while you looked at a single clip didn't show anywhere. Now the timeline comes back and scrolls to it, also when the timeline is too low to show every row
 - After the computer's clock was put back, a crash could be reported again and again, and problem reports listed runs in the wrong order
-
-**Improved**
-
-- Matching colour is much gentler between clips that show different scenes: roads no longer turn orange beside a beach. Clips of one scene still match closely
-
-**Fixed**
-
 - On some graphics cards, such as an RTX 4090, Suggested moves and Find highlights saw no people or vehicles. The app now checks the card's answers against the processor's and uses the processor when they differ. Highlights looks through your clips once more
 
 ## Version 0.9.0

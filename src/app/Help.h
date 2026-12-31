@@ -15,6 +15,8 @@ public:
     QVariantList pages() const;
     // A page in pieces, each {text, picture, about, anchor}: Markdown from one heading to the next, or a picture.
     Q_INVOKABLE QVariantList pieces(const QString& id) const;
+    // What the release notes say about a version, as Markdown; about the newest when it isn't there.
+    Q_INVOKABLE QString release(const QString& version) const;
     // The pages that have every word, best first: each {id, title, anchor, excerpt}.
     Q_INVOKABLE QVariantList search(const QString& words) const;
 

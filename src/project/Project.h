@@ -296,6 +296,9 @@ public:
     // How the picture at the playhead is mixed, and with which section's (-1 for none).
     Mix mixNow(int& neighbour) const;
 
+    // What a project starts with when a clip is opened, and how clips new to a project are steadied.
+    void setFresh(const Output& output, const StabilizeSettings& stabilize) { m_fresh = {output, stabilize}; }
+    void setFolder(const QString& folder) { m_folder = folder; }  // where new projects are saved
     Q_INVOKABLE void create(const QString& shape, int lines, double fps);  // an empty project, waiting for clips
     // Opens a project or clips. Clips start a new project, or fill an empty one; one alone goes straight on its timeline.
     Q_INVOKABLE void open(const QUrl& file) { openAll({file}); }
@@ -503,6 +506,8 @@ private:
         CameraTrack track;
         std::shared_ptr<const FollowCamera> camera;
     } m_made;
+    std::optional<std::pair<Output, StabilizeSettings>> m_fresh;  // see setFresh
+    QString m_folder;
     bool m_begun = false;
     bool m_live = false;  // tracking is running and turns the view
     int m_settingsVersion = 0;

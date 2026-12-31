@@ -187,6 +187,12 @@ void Player::filesChanged() {
     m_playWhenOpen = play;
 }
 
+void Player::readAgain() {
+    if (!m_path.empty()) reopen(m_position, true);
+}
+
+void Player::setLimits(int megabytes, int keepOpen) { m_thread->setLimits(megabytes, keepOpen); }
+
 void Player::reopen(double at, bool anew) {
     pause();
     m_filesChanged = false;
@@ -467,7 +473,7 @@ void Player::tick() {
     if (!m_clockRunning) {
         // Let a few frames build up so playback starts smoothly.
         auto [waiting, ended] = m_thread->state();
-        if (waiting < DecodeThread::kAhead - 1 && !ended) return;
+        if (!m_thread->plenty() && !ended) return;
         startClock(m_now.pace.watched(m_position) + m_shift);
     }
     if (m_health.sound && !m_clock.follow(m_audio.heard(), wall())) m_audio.skipTo(clock());

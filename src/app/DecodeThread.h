@@ -6,6 +6,7 @@
 #include "media/ClipReader.h"
 #include "media/SoundPacer.h"
 
+#include <atomic>
 #include <QString>
 #include <QThread>
 #include <condition_variable>
@@ -46,8 +47,12 @@ struct Course {
 // before it stays open too, so that going back is quick.
 class DecodeThread : public QThread {
 public:
-    // Eight 8K frame pairs take about 350 MB.
+    // How many frames are decoded ahead, as long as they fit in the memory that setLimits allows.
     static constexpr size_t kAhead = 8;
+    // Eight 10-bit 8K frame pairs take about 710 MB.
+    static constexpr int kMegabytes = 750;
+    // For the frames that wait, and how many clips stay open besides those being played. More memory lets more frames wait.
+    void setLimits(int megabytes, int keepOpen);
 
     // Playing time runs on from one stretch into the next. It is watched time plus `shift`, which a seek puts back to 0.
     struct Frame {
@@ -85,6 +90,8 @@ public:
     std::vector<Sound> takeSound();
     // How many frames wait, and whether no more will come.
     std::pair<size_t, bool> state();
+    bool plenty();  // enough wait to start playing
+    size_t depth();  // how many may wait
 
 protected:
     void run() override;
@@ -129,6 +136,7 @@ private:
     void bringSide(const Stretch& s, double t, bool exact);
     void hear(Feed& feed, const Stretch& s, double shift, std::vector<Sound>& out, bool last = false);
     void discard();
+    size_t room() const;  // the same as depth(), with the mutex held
     bool ended() const { return m_done && !(m_next && m_exact); }
 
     // Only for this thread's own use.
@@ -151,6 +159,8 @@ private:
     std::deque<Frame> m_frames;
     std::vector<Sound> m_sound;
     int m_generation = 0;
+    int m_megabytes = kMegabytes;
+    std::atomic<size_t> m_keepOpen = 1;  // read with and without the mutex
     bool m_quit = false;
 };
 

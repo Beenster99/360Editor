@@ -14,7 +14,7 @@ Dialog {
     property int lines: 2160
     property real fps: 0
 
-    function openNew() { fresh = true; shape = "16:9"; lines = 2160; fps = 0; open() }
+    function openNew() { fresh = true; shape = appSettings.shape; lines = appSettings.lines; fps = appSettings.fps; open() }
     function openCurrent() { fresh = false; shape = project.shape; lines = project.lines; fps = project.fps; open() }
 
     readonly property var shapes: ["16:9", "9:16", "1:1"]

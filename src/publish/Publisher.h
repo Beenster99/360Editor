@@ -53,7 +53,7 @@ public:
     QVariantList problems() const;
     bool ready() const;
     QUrl place() const;
-    void setPlace(const QUrl& folder);
+    void setPlace(const QUrl& folder);  // an empty one goes back to the exporter's
 
     // As it goes up, with the chapters.
     QString wholeDescription() const;

@@ -39,6 +39,7 @@ add_subdirectory(src/youtube)
 add_subdirectory(src/publish)
 add_subdirectory(src/light)
 add_subdirectory(src/assistant)
+add_subdirectory(src/settings)
 
 if(E360_BUILD_TESTS)
   enable_testing()

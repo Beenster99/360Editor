@@ -8,8 +8,9 @@ import "."
 ColumnLayout {
     id: root
     signal publishWanted()
-    property string page: "edit"  // or search, write, voice, settings
-    readonly property bool claudeNeeded: page !== "voice" && page !== "settings" && !ai.ready
+    signal settingsWanted()  // where the keys are, and the choice of the model
+    property string page: "edit"  // or search, write, voice
+    readonly property bool claudeNeeded: page !== "voice" && !ai.ready
     readonly property bool shown: visible
     onShownChanged: loadVoices()
     onPageChanged: { loadVoices(); scroller.contentItem.contentY = 0 }
@@ -62,15 +63,6 @@ ColumnLayout {
             background: Box { of: area }
         }
     }
-    component KeyLine: TextField {
-        id: line
-        property string label
-        Accessible.name: label
-        echoMode: TextInput.Password
-        color: Theme.text
-        background: Box { of: line }
-        Layout.fillWidth: true
-    }
     // What is going on, with a way to stop it. Without a number the bar only shows that something is.
     component Busy: ColumnLayout {
         property string doing
@@ -82,22 +74,6 @@ ColumnLayout {
         ProgressBar { indeterminate: parent.done < 0; value: Math.max(0, parent.done); palette.dark: Theme.accent; Accessible.name: parent.doing; Layout.fillWidth: true }
         PushButton { text: qsTr("Stop"); onClicked: parent.stopWanted(); Layout.fillWidth: true }
     }
-    component ClaudeKey: ColumnLayout {
-        spacing: 8
-        Layout.fillWidth: true
-        KeyLine { id: claudeKey; label: qsTr("Your Claude key"); placeholderText: qsTr("Paste your key here"); onAccepted: { ai.useKey(text); clear() } }
-        PushButton { text: ai.checking ? qsTr("Checking the key…") : qsTr("Connect"); highlighted: true; enabled: !ai.checking && claudeKey.text.trim() !== ""; onClicked: { ai.useKey(claudeKey.text); claudeKey.clear() } Layout.fillWidth: true }
-        PushButton { text: qsTr("Get a key from Claude"); onClicked: Qt.openUrlExternally("https://platform.claude.com/settings/keys"); Layout.fillWidth: true }
-        Quiet { text: qsTr("You pay Anthropic, the maker of Claude, for what you use, and you see the price before you ask. A monthly Claude plan does not include this.") }
-    }
-    component VoiceKey: ColumnLayout {
-        spacing: 8
-        Layout.fillWidth: true
-        KeyLine { id: voiceKey; label: qsTr("Your ElevenLabs key"); placeholderText: qsTr("Paste your key here"); onAccepted: { voiceOver.useKey(text); clear() } }
-        PushButton { text: voiceOver.running ? qsTr("Checking the key…") : qsTr("Connect ElevenLabs"); highlighted: true; enabled: !voiceOver.running && voiceKey.text.trim() !== ""; onClicked: { voiceOver.useKey(voiceKey.text); voiceKey.clear() } Layout.fillWidth: true }
-        PushButton { text: qsTr("Get a key from ElevenLabs"); onClicked: Qt.openUrlExternally("https://elevenlabs.io/app/settings/api-keys"); Layout.fillWidth: true }
-    }
-
     RowLayout {
         spacing: 4
         Layout.fillWidth: true
@@ -105,7 +81,7 @@ ColumnLayout {
         Choice { text: qsTr("Search"); chosen: root.page === "search"; onClicked: root.page = "search" }
         Choice { text: qsTr("Write"); chosen: root.page === "write"; onClicked: root.page = "write" }
         Choice { text: qsTr("Voice"); chosen: root.page === "voice"; onClicked: root.page = "voice" }
-        IconButton { symbol: "settings"; tip: qsTr("Keys, model and cost"); checked: root.page === "settings"; onClicked: root.page = "settings" }
+        IconButton { symbol: "settings"; tip: qsTr("Keys, model and cost"); onClicked: root.settingsWanted() }
     }
 
     ScrollView {
@@ -126,7 +102,7 @@ ColumnLayout {
                 Heading { text: root.page === "edit" ? qsTr("Edit by saying what you want") : root.page === "search" ? qsTr("Find moments by describing them") : qsTr("Titles, descriptions and chapters") }
                 Quiet { font.pixelSize: 13; text: root.page === "edit" ? qsTr("Say what the video should be, and get ordinary cuts, camera moves and titles that you can change by hand.") : root.page === "search" ? qsTr("Type “red tractor” or “where we stop for lunch”, and go straight to it.") : qsTr("From your video and a few words of yours, ready for the Publish screen.") }
                 Quiet { font.pixelSize: 13; text: qsTr("This uses Claude, with a key of your own. Everything else in 360Editor works without it.") }
-                ClaudeKey { visible: root.claudeNeeded }
+                PushButton { text: qsTr("Connect Claude…"); highlighted: true; onClicked: root.settingsWanted(); Layout.fillWidth: true }
                 Warning { text: ai.problem }
             }
 
@@ -294,7 +270,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Heading { visible: !voiceOver.ready; text: qsTr("A voice for your video") }
                 Quiet { visible: !voiceOver.ready; font.pixelSize: 13; text: qsTr("ElevenLabs reads your words aloud, with a key of your own. The sound goes on the timeline like music.") }
-                VoiceKey { visible: !voiceOver.ready }
+                PushButton { visible: !voiceOver.ready; text: qsTr("Connect ElevenLabs…"); highlighted: true; onClicked: root.settingsWanted(); Layout.fillWidth: true }
                 ColumnLayout {
                     visible: voiceOver.ready
                     spacing: 8
@@ -327,54 +303,6 @@ ColumnLayout {
                 }
                 Warning { text: voiceOver.message; color: voiceOver.failed ? Theme.warning : Theme.text }
                 Connections { target: writer; function onSpoken(text) { speech.typed = text } }
-            }
-
-            // Keys, model and cost.
-            ColumnLayout {
-                visible: root.page === "settings"
-                spacing: 8
-                Layout.fillWidth: true
-                Heading { text: qsTr("Claude") }
-                ClaudeKey { visible: !ai.ready }
-                RowLayout {
-                    visible: ai.ready
-                    Layout.fillWidth: true
-                    Quiet { text: qsTr("Connected. Your key ends in %1.").arg(ai.keyEnd) }
-                    PushButton { text: qsTr("Forget the key"); onClicked: ai.forgetKey() }
-                }
-                Warning { text: ai.problem }
-                Repeater {
-                    model: ai.models
-                    AbstractButton {
-                        id: kind
-                        required property var modelData
-                        required property int index
-                        text: modelData.name
-                        checked: ai.model === index
-                        Accessible.role: Accessible.RadioButton
-                        onClicked: ai.model = index
-                        padding: 8
-                        Layout.fillWidth: true
-                        contentItem: ColumnLayout {
-                            spacing: 2
-                            Label { text: kind.text; color: Theme.text; font.pixelSize: 13; Layout.fillWidth: true }
-                            Quiet { text: kind.modelData.about }
-                        }
-                        background: Rectangle { color: Theme.window; radius: 6; border { width: kind.checked || kind.visualFocus ? 2 : 1; color: kind.checked ? Theme.accent : Theme.line } }
-                    }
-                }
-                Quiet { text: qsTr("Since you opened 360Editor: %1. The exact amount is on your Claude account.").arg(ai.price(ai.spent)) }
-                Heading { text: qsTr("ElevenLabs"); Layout.topMargin: 10 }
-                VoiceKey { visible: !voiceOver.ready }
-                RowLayout {
-                    visible: voiceOver.ready
-                    Layout.fillWidth: true
-                    Quiet { text: qsTr("Connected. Your key ends in %1.").arg(voiceOver.keyEnd) }
-                    PushButton { text: qsTr("Forget this key"); onClicked: voiceOver.forgetKey() }
-                }
-                Warning { text: voiceOver.failed ? voiceOver.message : "" }
-                Heading { text: qsTr("What leaves this computer"); Layout.topMargin: 10 }
-                Quiet { text: qsTr("Only when you ask: small still pictures, the names and lengths of your clips, your titles, and the transcript if there is one. Never your video files or their sound. Your keys are kept in your Windows account, not in your projects.") }
             }
         }
     }
