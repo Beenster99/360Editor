@@ -10,6 +10,8 @@ Item {
     signal importWanted()
     signal highlightsWanted()
     signal findWanted(string clip)
+    signal carried(var thing, real x, real y)  // something is dragged, and now at this point of the window
+    signal dropped(bool put)
     property bool roomy: true
     readonly property var clips: project.media  // asked for once for each change, not by every card
     property bool open: roomy
@@ -63,10 +65,19 @@ Item {
                     Accessible.role: Accessible.ListItem
                     Accessible.name: label
                     HoverHandler { id: hover }
-                    ToolTip.text: bad ? clip_.problem : (clip_.photo ? qsTr("%1\nClick to choose its view and colours") : qsTr("%1\nClick to look at it and choose a part")).arg(label) + (light.ready > 0 && light.has(clip_.clip) ? "\n" + qsTr("Has a light copy") : "")
+                    ToolTip.text: bad ? clip_.problem : (clip_.photo ? qsTr("%1\nClick to choose its view and colours, or drag it onto the timeline") : qsTr("%1\nClick to look at it and choose a part, or drag it onto the timeline")).arg(label) + (light.ready > 0 && light.has(clip_.clip) ? "\n" + qsTr("Has a light copy") : "")
                     ToolTip.visible: hover.hovered && !add.hovered && !remove.hovered && !find.hovered
                     ToolTip.delay: 700
-                    MouseArea { anchors.fill: parent; enabled: !card.bad; cursorShape: Qt.PointingHandCursor; onClicked: { project.lookAt(card.index); if (!root.roomy) root.open = false } }
+                    CarryArea {
+                        anchors.fill: parent
+                        enabled: !card.bad
+                        thing: card.clip_.length > 0 ? { kind: "clip", index: card.index } : null
+                        words: card.label
+                        picture: card.clip_.picture ?? ""
+                        onChosen: { project.lookAt(card.index); if (!root.roomy) root.open = false }
+                        onCarried: (thing, x, y) => root.carried(thing, x, y)
+                        onDropped: put => root.dropped(put)
+                    }
                     Rectangle {
                         id: picture
                         x: 6; anchors.verticalCenter: parent.verticalCenter

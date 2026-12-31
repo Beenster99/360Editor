@@ -43,6 +43,7 @@ class Exporter : public QObject {
     // False until every clip and its motion data have been read.
     Q_PROPERTY(bool ready READ ready NOTIFY settingsChanged)
     Q_PROPERTY(QString missing READ missing NOTIFY settingsChanged)  // see Subject
+    Q_PROPERTY(double emptyAt READ emptyAt NOTIFY settingsChanged)  // see Subject
     // In the order they are made. Each has: name, folder, detail, state (waiting, running, done, failed or stopped), problem, file.
     Q_PROPERTY(QVariantList queue READ queue NOTIFY queueChanged)
     Q_PROPERTY(int waiting READ waiting NOTIFY queueChanged)
@@ -68,6 +69,7 @@ public:
         bool sphere = false;  // some of it is 360 footage
         int sections = 1;
         QString missing = {};  // the name of a clip that can't be opened, which is why it isn't ready
+        double emptyAt = -1;   // where the first empty space on the timeline is, or -1
         bool operator==(const Subject&) const = default;
     };
     void setSubject(const Subject& s);
@@ -116,6 +118,7 @@ public:
     double megabytes() const;
     bool ready() const { return m_subject.ready; }
     QString missing() const { return m_subject.missing; }
+    double emptyAt() const { return m_subject.emptyAt; }
 
     // An unused name in the Videos folder.
     Q_INVOKABLE QUrl suggestedFile() const;

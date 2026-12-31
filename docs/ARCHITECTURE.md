@@ -56,6 +56,10 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 clip with its trim, camera, tracking, stabilisation and settings, so adding to the timeline is a copy. The person is always in one place: a section, or a
 clip on its own (`previewing`). `Project::here()` is that place, and everything in the inspector reads and changes it. The playhead decides the section.
 
+A gap on the timeline is a section too, of `kEmptyClip`: not a file, but a clip that `ClipReader` makes up, black and silent. So sections always lie end to end, and
+playing, transitions and export know nothing of gaps. `isEmpty(section)` tells; skip those wherever you go through the sections for what is in them. `Project::editAll` joins
+gaps that meet and drops one at the end (`tidySpaces`). `Project::landing` decides where something dragged will land. A project with a gap is written as format 4.
+
 `Player` knows one clip at a time and counts in clip time. `Project` tells it which part to play and which comes next (`setCourse`).
 `DecodeThread` opens the next part two seconds early with its own reader and runs on into it; when its first picture is due, `Player::crossed`
 moves the project on. The clip before stays open too, so two are held in memory.

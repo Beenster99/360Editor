@@ -38,6 +38,8 @@ Rectangle {
     property bool clever: false
     readonly property bool aided: clever && !titled && !musical && !riding && !reading
     readonly property bool apart: titled || musical || riding || reading || aided
+    // Empty space on the timeline has nothing to set.
+    readonly property bool nothing: project.inSpace && !apart
     signal subtitlesWanted()
     signal publishWanted()
     function openTab(id) { project.title = project.music = -1; gps.open = wordy = clever = false; chosen = id }
@@ -69,10 +71,10 @@ Rectangle {
             elide: Text.ElideMiddle
             color: Theme.quiet
             font.pixelSize: 12
-            text: project.previewing ? qsTr("Clip: %1").arg(player.title) : qsTr("Section %1 of %2: %3").arg(project.section + 1).arg(project.sectionCount).arg(player.title)
+            text: project.previewing ? qsTr("Clip: %1").arg(player.title) : project.inSpace ? qsTr("Empty space") : qsTr("Section %1 of %2: %3").arg(project.sections[project.section]?.number ?? 1).arg(project.clipCount).arg(player.title)
         }
         RowLayout {
-            visible: !root.apart
+            visible: !root.apart && !root.nothing
             Layout.fillWidth: true
             Layout.margins: 6
             spacing: 2
@@ -95,8 +97,14 @@ Rectangle {
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         TranscriptPanel { visible: root.reading; onSubtitlesWanted: root.subtitlesWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
         AiPanel { id: aiPanel; visible: root.aided; onPublishWanted: root.publishWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
+        Label {
+            visible: root.nothing
+            Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 16
+            wrapMode: Text.Wrap; color: Theme.quiet; font.pixelSize: 12
+            text: qsTr("The video is black and silent here. Drag a clip into this space, drag its yellow handle to change how long it is, or press Delete to close it.")
+        }
         ScrollView {
-            visible: !root.reading && !root.aided
+            visible: !root.reading && !root.aided && !root.nothing
             // Every page starts at its top, also when the one before was scrolled down.
             readonly property string page: root.titled ? "title" : root.musical ? "music" : root.tab.id
             onPageChanged: contentItem.contentY = 0

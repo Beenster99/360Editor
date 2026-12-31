@@ -47,7 +47,7 @@ void GpsOverlay::update() {
     std::vector<RidePart> parts;
     for (int i = 0; !s.gps.files.empty() && i < int(s.sections.size()); ++i) {
         const Section& one = s.sections[size_t(i)];
-        if (one.settings.value(kHide).toBool()) continue;
+        if (isEmpty(one) || one.settings.value(kHide).toBool()) continue;
         const Fit fit = fitOf(one);
         if (!fit.ride) continue;
         const double end = m_project->endOfSection(i);

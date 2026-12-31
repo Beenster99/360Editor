@@ -1,5 +1,6 @@
 #include "project/Library.h"
 
+#include "media/PhotoFile.h"
 #include "render/SphereWindow.h"
 
 #include <QBuffer>
@@ -39,7 +40,7 @@ ClipFacts look(const QString& clip) {
     f.filmed = c.filmed;
     f.stamp = c.stamp;
     // Opening a photo reads all of it, which is too slow to do twice.
-    if (c.photo) f.picture = drawPicture(reader.get());
+    if (c.photo && c.path != kEmptyClip) f.picture = drawPicture(reader.get());
     return f;
 }
 
@@ -91,7 +92,8 @@ Library::~Library() {
 }
 
 const ClipFacts& Library::facts(const QString& clip) const {
-    static const ClipFacts none;
+    static const ClipFacts none, empty = look(QString::fromStdU16String(kEmptyClip.u16string()));
+    if (clip == QString::fromStdU16String(kEmptyClip.u16string())) return empty;
     const auto it = m_facts.find(clip);
     return it == m_facts.end() ? none : it->second;
 }

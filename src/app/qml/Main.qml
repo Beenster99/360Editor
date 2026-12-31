@@ -144,7 +144,7 @@ ApplicationWindow {
                 spacing: 0
                 SplitView.fillHeight: true
                 SplitView.minimumHeight: 260
-                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open(); onFindWanted: clip => files.findClip(clip) }
+                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open(); onFindWanted: clip => files.findClip(clip); onCarried: (thing, x, y) => timeline.carryOver(thing, x, y); onDropped: put => timeline.letGo(put) }
                 ColumnLayout {
                     spacing: 0
                     Layout.fillWidth: true

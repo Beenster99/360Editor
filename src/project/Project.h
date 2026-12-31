@@ -17,6 +17,7 @@
 #include <QUrl>
 #include <QVariantMap>
 #include <QVariantList>
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -56,12 +57,15 @@ class Project : public QObject {
     Q_PROPERTY(QVariantList media READ media NOTIFY mediaChanged)
     // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
     // left where they would be), speed, speedAtEnd,
+    // empty (space between clips; see isEmpty), number (from 1, not counting empty ones),
     // following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY sectionsChanged)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
     Q_PROPERTY(int photoCount READ photoCount NOTIFY changed)  // those among the media
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
     Q_PROPERTY(int section READ sectionIndex NOTIFY changed)  // where the playhead is, or -1 while looking at a clip
+    Q_PROPERTY(bool inSpace READ inSpace NOTIFY changed)  // the playhead is in empty space, which has no settings
+    Q_PROPERTY(int clipCount READ clipCount NOTIFY changed)  // the sections that are not empty
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
     Q_PROPERTY(double fadeOut READ fadeOut WRITE setFadeOut NOTIFY changed)
     Q_PROPERTY(double fadeHalf READ fadeHalf NOTIFY changed)  // as long as it fits
@@ -135,7 +139,7 @@ public:
     void setTrimStart(double seconds);
     double trimEnd() const;
     void setTrimEnd(double seconds);
-    bool trimmed() const { return here().trimStart > 0 || here().trimEnd >= 0; }
+    bool trimmed() const { return !isEmpty(here()) && (here().trimStart > 0 || here().trimEnd >= 0); }
     QVariantList keyTimes() const { return kept(m_lists.keyTimes); }
     int keyCount() const { return int(here().track.keys.size()); }
     int currentKey() const;
@@ -172,6 +176,8 @@ public:
     int photoCount() const;
     int sectionCount() const { return int(m_state.sections.size()); }
     bool previewing() const { return m_place.media && !m_state.media.empty(); }
+    bool inSpace() const { return !previewing() && isEmpty(here()); }
+    int clipCount() const { return int(std::count_if(m_state.sections.begin(), m_state.sections.end(), [](const Section& s) { return !isEmpty(s); })); }
     int sectionIndex() const { return m_place.media || m_state.sections.empty() ? -1 : m_place.index; }
     double timelineLength() const { return startOf(sectionCount()); }
     bool canSplit() const;
@@ -194,6 +200,15 @@ public:
     void markPart(int media, double start, double end, const std::optional<CameraPose>& view = {});
     Q_INVOKABLE void removeMedia(int media);    // only when it isn't used
     Q_INVOKABLE void moveSection(int from, int to);  // `to` counts places after the move
+    // Dragging. With the mouse at `pointer` and the clip's start at `start`, both in seconds of the timeline: on another clip it goes
+    // before or after that one and the rest makes room; in empty space or past the end it goes right there. What is closer to a
+    // neighbour than `snap` seconds joins it.
+    Q_INVOKABLE void dropSection(int section, double pointer, double start, double snap);
+    Q_INVOKABLE int dropMedia(int media, double pointer, double start, double snap);  // returns which section it is now, or -1
+    Q_INVOKABLE void dropMusic(const QUrl& file, double seconds);
+    // Where it would land: at and length (seconds of the timeline as it is), between (two clips, so the rest makes room), stays (nothing
+    // would change). Empty when it can't be dropped.
+    Q_INVOKABLE QVariantMap dropSpot(int section, int media, double pointer, double start, double snap) const;
     Q_INVOKABLE void removeSection(int index);
     Q_INVOKABLE void split();  // in two at the playhead
 
@@ -394,6 +409,17 @@ private:
     double lengthOf(const Section& s) const { return std::max(0.0, paceOf(s).watched(endOf(s)) - s.trimStart); }
     double startOf(int section) const;
     double musicLength(const Music& m) const;
+    Section newSection(int media) const;  // a clip as it goes on the timeline
+    // The sections from `first` up to `last` make way for `before` seconds of space, the clip, and `after` seconds of space.
+    struct Landing {
+        int first = 0, last = 0;
+        double before = 0, after = 0;
+        double at = 0;
+        bool between = false, stays = false;
+    };
+    Landing landing(int from, double length, double pointer, double start, double snap) const;
+    static void land(ProjectState& s, const Landing& l, int from, Section dropped);
+    bool tidySpaces(ProjectState& s);
     double lastFrameOf(const Section& s) const;  // the time of the last frame shown
     void keepFacts();
     void goThere(Place place, double clipTime, bool scrubbing = false);

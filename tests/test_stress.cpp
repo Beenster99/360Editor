@@ -98,6 +98,8 @@ int main(int argc, char** argv) {
         {"split", 5, [&] { project.split(); }},
         {"moveSection", 4, [&] { project.moveSection(section(), section()); }},
         {"removeSection", 3, [&] { project.removeSection(section()); }},
+        {"dropSection", 5, [&] { const double t = between(-1, project.timelineLength() + 4); project.dropSection(section(), t, t - between(0, 2), between(0, 0.5)); }},
+        {"dropMedia", 3, [&] { if (project.sectionCount() < 12) project.dropMedia(upTo(project.mediaCount() + 1), between(-1, project.timelineLength() + 4), between(-1, 9), 0.1); }},
         {"addToTimeline", 5, [&] { if (project.sectionCount() < 12) project.addToTimeline(upTo(project.mediaCount())); }},
         {"lookAt", 4, [&] { project.lookAt(upTo(project.mediaCount() + 1)); }},
         {"backToTimeline", 5, [&] { project.backToTimeline(section()); }},

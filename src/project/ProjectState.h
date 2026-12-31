@@ -73,11 +73,16 @@ struct CaptionStyle {
     bool operator==(const CaptionStyle&) const = default;
 };
 
+// Empty space between two sections is a section too, of a clip that isn't a file: black and silent (see media/PhotoFile.h).
+// So everything lies end to end, and playing and exporting need to know nothing of it. Only its length is saved.
+bool isEmpty(const Section& s);
+Section emptySpace(double seconds);
+
 struct ProjectState {
     Output output;
     // The clips to choose from, each once. What is set on one of these is what a new section of it starts with.
     std::vector<Section> media;
-    std::vector<Section> sections;  // the timeline, in order, without gaps
+    std::vector<Section> sections;  // the timeline, in order; see isEmpty for the gaps
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;

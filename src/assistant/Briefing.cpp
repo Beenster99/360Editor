@@ -71,6 +71,10 @@ QString describeProject(const Project& project) {
     for (int i = 0; i < int(state.sections.size()); ++i) {
         const Section& s = state.sections[size_t(i)];
         const double end = project.endOfSection(i);
+        if (isEmpty(s)) {
+            out << QString("Section %1: empty space, black and silent for %2 s").arg(i + 1).arg(num(end - s.trimStart));
+            continue;
+        }
         QStringList about{QString("Section %1: clip %2, %3 to %4 of the clip").arg(i + 1).arg(clipOf(project, s)).arg(num(s.trimStart), num(end))};
         if (!s.speed.plain()) about << (s.speed.start == s.speed.end ? "speed " + num(s.speed.start) : QString("speed %1 to %2").arg(num(s.speed.start), num(s.speed.end)));
         if (s.entrance != Blend::None) about << QString("transition %1 of %2 s").arg(changes[int(s.entrance)], num(s.entranceSeconds));
@@ -136,7 +140,7 @@ std::vector<Glance> spreadGlances(const Project& project, int most) {
         const Section& s = state.sections[size_t(i)];
         const int clip = clipOf(project, s) - 1;
         const double end = project.endOfSection(i);
-        if (!project.facts(s.clip).usable() || photo(s) || clip >= int(state.media.size())) continue;
+        if (!project.facts(s.clip).usable() || photo(s) || isEmpty(s) || clip >= int(state.media.size())) continue;
         if (std::none_of(out.begin(), out.end(), [&](const Glance& g) { return g.media == clip && g.time >= s.trimStart && g.time < end; })) out.push_back({clip, (s.trimStart + end) / 2});
     }
     std::sort(out.begin(), out.end(), [](const Glance& a, const Glance& b) { return a.media != b.media ? a.media < b.media : a.time < b.time; });

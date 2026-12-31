@@ -7,6 +7,8 @@
 - Right-click anything on the timeline to see what you can do with it: sections, transitions, keyframes, titles, music, chapters, speech and followed subjects
 - **Delete** takes away whatever you clicked on the timeline, also sections, transitions and chapters. Before, it removed only titles, music and keyframes
 - Remove all keyframes of a section at once, from the menu of a keyframe
+- Drag clips from the list onto the timeline, to any place. What comes after moves along to make room
+- Zoom out past the end of the video, and park a section there while you work elsewhere. You can leave empty space between sections: the video is black there, and the export window reminds you of it. A project with empty space can't be opened in older versions
 
 ## Version 0.9.0
 

@@ -103,7 +103,7 @@ When you click a title, a piece of music or a GPS gauge, or open the transcript 
 | **Add keyframe** | Remembers the [view](07-keyframes) at the playhead. On a keyframe it says **Remove keyframe** |
 | The two arrows | Go to the keyframe before or after |
 | **Smooth**, or another name | How the view travels to the next keyframe |
-| The magnifying glasses and slider | Show the timeline in more or less detail |
+| The magnifying glasses and slider | Show the timeline in more or less detail. Zoomed out far enough, there is [empty space](12-timeline#empty-space) after the end |
 | The last button | Fits the whole timeline in the window |
 
 In a small window these buttons show only their pictures.
@@ -114,7 +114,7 @@ In a small window these buttons show only their pictures.
 | --- | --- |
 | The ruler | Click or drag to move the red playhead |
 | **Titles** | A purple block for each title |
-| **Video** | Your sections in order. The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
+| **Video** | Your sections in order. Drag them, or clips from the list on the left, to [where you want them](12-timeline#arrange-the-timeline). The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
 | **Camera** | Diamonds are keyframes. The round markers between them choose [how the view travels](07-keyframes#how-the-view-travels) |
 | **Tracking** | A green bar where the view follows a subject |
 | **Speech** | Where [someone speaks](17-speech) |

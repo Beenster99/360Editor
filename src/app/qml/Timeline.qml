@@ -30,7 +30,7 @@ Rectangle {
     // The blocks on the video row. A clip on its own is one block: the part between its trim marks.
     readonly property var blocks: previewing
         ? [{ name: player.title, picture: "", start: project.trimStart, end: project.trimEnd, keys: project.keyTimes,
-             following: project.following, followStart: project.followStart, followEnd: project.followEnd, problem: "" }]
+             following: project.following, followStart: project.followStart, followEnd: project.followEnd, problem: "", empty: false, number: 1 }]
         : parts
     readonly property int blockCount: !busy ? 0 : previewing ? 1 : count
     readonly property int current: previewing ? 0 : project.section
@@ -42,6 +42,7 @@ Rectangle {
     property real chosen: 1
     readonly property real fitScale: Math.max(1, view.width - 2 * inset) * (project.previewing ? 1 : 0.95) / Math.max(0.01, project.length)
     readonly property real maxScale: Math.max(fitScale, view.width / 2)
+    readonly property real minScale: previewing ? fitScale : fitScale / 12  // further out, there is empty space after the video
     readonly property real scaleX: fitted ? fitScale : chosen  // pixels a second
     function xOf(t) { return inset + t * scaleX }
     function timeAt(x) { return Math.max(0, Math.min(project.length, (x - inset) / scaleX)) }
@@ -52,8 +53,9 @@ Rectangle {
     function zoomBy(factor) {
         const seen = xOf(project.now) - view.contentX
         const x = seen >= 0 && seen <= view.width ? seen : view.width / 2
-        const t = timeAt(view.contentX + x), scale = Math.min(maxScale, scaleX * factor)
-        if (scale <= fitScale) { fit(); return }
+        const t = timeAt(view.contentX + x), scale = Math.max(minScale, Math.min(maxScale, scaleX * factor))
+        // The scale that just fits is a stop on the way, in both directions.
+        if (previewing ? scale <= fitScale : Math.abs(scale / fitScale - 1) < 0.001 || (scale < fitScale) !== (scaleX < fitScale * 0.999) && Math.abs(scaleX / fitScale - 1) >= 0.001) { fit(); return }
         chosen = scale
         fitted = false
         zoomed = true
@@ -64,6 +66,74 @@ Rectangle {
         if (view.contentWidth > view.width && !scrub.pressed && !edges.held && (x < 0 || x > view.width - inset))
             scrollTo(xOf(project.now) - (player.playing ? inset : view.width / 2))
     }
+    // Dragging a section, or something from the list of clips, to its new place. The scale stays as it is meanwhile, and there is
+    // room past the end. The `thing` that comes from elsewhere is { kind: "clip", index } or { kind: "music", file }.
+    QtObject {
+        id: carry
+        property int section: -1
+        property var thing: null
+        readonly property int media: thing?.kind === "clip" ? thing.index : -1
+        readonly property bool on: section >= 0 || thing !== null
+        property real grab: 0   // seconds from its start to the mouse
+        property real seenX: 0  // the mouse, in what is in sight
+        property real by: 0     // how far a section has been moved, in pixels
+        property real from: 0
+        property var spot: ({})
+        function begin(what, i, x) {
+            root.hold()
+            section = what === null ? i : -1
+            thing = what
+            from = x
+            grab = what === null ? (x - root.xOf(root.parts[i].start)) / root.scaleX : 0
+        }
+        function aim(x) {
+            seenX = x - view.contentX
+            by = x - from
+            const t = Math.max(0, (x - root.inset) / root.scaleX)
+            if (root.previewing) spot = {}
+            else if (thing?.kind === "music") spot = { at: Math.min(t, project.timelineLength), length: 0, between: true, stays: false }
+            else spot = project.dropSpot(section, media, t, t - grab, 9 / root.scaleX)
+        }
+        function drop() {
+            const t = Math.max(0, (view.contentX + seenX - root.inset) / root.scaleX), snap = 9 / root.scaleX
+            const i = section, what = thing
+            end()
+            if (i >= 0) project.dropSection(i, t, t - grab, snap)
+            else if (what.kind === "music") project.dropMusic(what.file, project.previewing ? 0 : t)
+            else if (project.sectionCount > 0) project.dropMedia(what.index, t, t, snap)
+            else if (project.dropMedia(what.index, 0, 0, snap) >= 0) project.backToTimeline(0)
+            if (!root.zoomed) root.fit()
+        }
+        function end() {
+            section = -1
+            thing = null
+            spot = {}
+            if (!root.zoomed) root.fit()
+            else root.scrollTo(view.contentX)
+        }
+    }
+    // Close to either side, the timeline comes along.
+    Timer {
+        interval: 30; repeat: true
+        running: carry.on && !root.previewing && (carry.seenX < 24 && view.contentX > 0 || carry.seenX > view.width - 24)
+        onTriggered: {
+            const x = carry.seenX
+            root.scrollTo(view.contentX + (x < 24 ? -14 : 14))
+            carry.aim(view.contentX + x)
+        }
+    }
+    // For things from outside: the mouse has moved to a point of the window. False while that is not on the timeline.
+    function carryOver(thing, x, y) {
+        const p = tall.mapFromItem(null, x, y)
+        if (p.x < 0 || p.y < 0 || p.x > tall.width || p.y > tall.height || !busy) { if (carry.on) carry.end(); return false }
+        if (previewing && project.sectionCount > 0) project.backToTimeline()
+        const at = Math.max(0, view.mapFromItem(null, x, y).x) + view.contentX
+        if (!carry.on) carry.begin(thing, -1, at)
+        carry.aim(at)
+        return true
+    }
+    function letGo(put) { if (carry.on) put ? carry.drop() : carry.end() }
+
     function speedWords(part) {
         const a = part.speed ?? 1, b = part.speedAtEnd ?? 1, name = v => Number(v.toFixed(2)) + "×"
         return a === 1 && b === 1 ? "" : " · " + (a === b ? name(a) : qsTr("%1 to %2").arg(name(a)).arg(name(b)))
@@ -85,6 +155,9 @@ Rectangle {
     onPreviewingChanged: fit()
     readonly property string onlyClip: project.previewing ? player.title : ""
     onOnlyClipChanged: fit()
+
+    // What a section is called on screen.
+    function nameOf(i) { return parts[i]?.empty ? qsTr("Empty space") : qsTr("Section %1").arg(parts[i]?.number ?? i + 1) }
 
     // How sections turn into each other: a marker on every cut, and at both ends of the video.
     readonly property int cutCount: project.previewing || !busy || project.sectionCount === 0 ? 0 : project.sectionCount + 1
@@ -154,7 +227,8 @@ Rectangle {
         id: handle
         property bool atEnd
         property string label
-        visible: root.current >= 0 && player.loaded
+        visible: root.current >= 0 && player.loaded && !carry.on && !(space && !atEnd)
+        readonly property bool space: !root.previewing && (root.blocks[root.current]?.empty ?? false)
         x: root.xOf(root.current < 0 ? 0 : root.previewing ? (atEnd ? project.trimEnd : project.trimStart) : atEnd ? root.blocks[root.current]?.end ?? 0 : root.blocks[root.current]?.start ?? 0) + edges.of(root.current) - (atEnd ? width : 0)
         width: 10; height: parent.height; radius: 3
         z: 3
@@ -295,7 +369,7 @@ Rectangle {
             IconButton { symbol: "redo"; tip: qsTr("Redo"); enabled: project.canRedo; onClicked: project.redo() }
             Divider {}
             IconButton { visible: !project.previewing; symbol: "split"; text: root.width >= 1240 ? qsTr("Split") : ""; tip: qsTr("Cut this section in two at the playhead"); enabled: project.canSplit; onClicked: project.split() }
-            IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; readonly property bool other: things.words !== "" && things.kind !== "section"; tip: other ? things.words : qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: other ? things.removeChosen() : project.removeSection(project.section) }
+            IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; readonly property bool other: things.words !== "" && things.kind !== "section"; tip: other ? things.words : project.inSpace ? qsTr("Close this empty space") : qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: other ? things.removeChosen() : project.removeSection(project.section) }
             IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1240 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
             IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1320 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
             IconButton { visible: !project.previewing; symbol: "gps"; text: root.width >= 1320 ? qsTr("GPS") : ""; tip: qsTr("Show speed, route and elevation from a GPS file"); enabled: project.section >= 0; onClicked: gps.open = true }
@@ -324,15 +398,15 @@ Rectangle {
                 onClicked: root.editMove(project.moveKey)
             }
             Item { Layout.fillWidth: true }
-            IconButton { symbol: "zoomOut"; tip: qsTr("Show more of the timeline"); enabled: root.scaleX > root.fitScale; onClicked: root.zoomBy(1 / 1.5) }
+            IconButton { symbol: "zoomOut"; tip: qsTr("Show more of the timeline"); enabled: root.scaleX > root.minScale * 1.001; onClicked: root.zoomBy(1 / 1.5) }
             SlimSlider {
                 Accessible.name: qsTr("Timeline zoom")
                 visible: root.width >= 1400  // the buttons beside it do the same
-                readonly property real range: Math.log(root.maxScale / root.fitScale)
+                readonly property real range: Math.log(root.maxScale / root.minScale)
                 enabled: range > 0.01
-                function place() { return range > 0.01 ? Math.max(0, Math.log(root.scaleX / root.fitScale) / range) : 0 }
+                function place() { return range > 0.01 ? Math.max(0, Math.log(root.scaleX / root.minScale) / range) : 0 }
                 value: place()
-                onMoved: { root.zoomBy(root.fitScale * Math.exp(value * range) / root.scaleX); value = Qt.binding(place) }
+                onMoved: { root.zoomBy(root.minScale * Math.exp(value * range) / root.scaleX); value = Qt.binding(place) }
                 Layout.preferredWidth: 100
             }
             IconButton { symbol: "zoomIn"; tip: qsTr("Show the timeline in more detail"); enabled: root.scaleX < root.maxScale; onClicked: root.zoomBy(1.5) }
@@ -375,7 +449,7 @@ Rectangle {
                 visible: root.busy
                 clip: true
                 interactive: false
-                contentWidth: Math.max(width, project.length * root.scaleX + 2 * root.inset + (project.previewing ? 0 : 60))
+                contentWidth: Math.max(width, project.length * root.scaleX + 2 * root.inset + (project.previewing ? 0 : carry.on ? view.width : root.zoomed ? view.width / 2 : 60))
                 contentHeight: height
                 ScrollBar.horizontal: ScrollBar { policy: view.contentWidth > view.width + 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
                 WheelHandler {
@@ -398,7 +472,7 @@ Rectangle {
                         id: ruler
                         width: parent.width; height: 28
                         readonly property real step: [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(s => s * root.scaleX >= 80) ?? 3600
-                        readonly property int first: Math.floor(root.timeAt(view.contentX) / step)
+                        readonly property int first: Math.floor(Math.max(0, view.contentX - root.inset) / root.scaleX / step)
                         function name(t) {
                             const m = Math.floor(t / 60 + 1e-6), s = t - m * 60
                             return m + ":" + (ruler.step < 1 ? s.toFixed(1).padStart(4, "0") : String(Math.round(s)).padStart(2, "0"))
@@ -408,7 +482,7 @@ Rectangle {
                             Item {
                                 required property int index
                                 readonly property real time: (ruler.first + index) * ruler.step
-                                visible: time <= project.length
+                                visible: !root.previewing || time <= project.length
                                 x: root.xOf(time); height: ruler.height
                                 Rectangle { y: 16; width: 1; height: 8; color: Theme.quiet }
                                 Label { x: 5; y: 5; visible: parent.x + 5 + width <= sheet.width; text: ruler.name(time); color: Theme.quiet; font { pixelSize: 11; features: { "tnum": 1 } } }
@@ -430,7 +504,7 @@ Rectangle {
                             player.pause()
                             const on = things.find(sheet, mouse.x, mouse.y)?.thing
                             project.goTo(root.timeAt(mouse.x), true)
-                            if (on?.kind === "section" || on?.kind === "following") things.pick(on.kind, on.index)
+                            if (on?.kind === "section" || on?.kind === "space" || on?.kind === "following") things.pick(on.kind, on.index)
                             else things.unpick()
                         }
                         onPositionChanged: mouse => project.goTo(root.timeAt(mouse.x), true)
@@ -449,16 +523,17 @@ Rectangle {
                                 required property int index
                                 readonly property var part: root.blocks[index] ?? ({ start: 0, end: 0 })
                                 readonly property bool current: root.current === index
-                                readonly property var thing: ({ kind: root.previewing ? "clip" : "section", index: index })
-                                property string label: root.previewing ? "" : qsTr("Section %1").arg(index + 1)
-                                property bool moving: false
-                                property real moved: 0
-                                x: root.xOf(part.start) + edges.of(index) + (moving ? moved : 0)
+                                readonly property var thing: ({ kind: root.previewing ? "clip" : part.empty ? "space" : "section", index: index })
+                                property string label: root.previewing ? "" : root.nameOf(index)
+                                readonly property bool space: part.empty ?? false  // nothing between two clips
+                                readonly property bool moving: carry.section === index
+                                x: root.xOf(part.start) + edges.of(index) + (moving ? carry.by : 0)
                                 width: Math.max(2, (part.end - part.start) * root.scaleX - (root.previewing ? 0 : 1)); height: parent.height
                                 z: moving ? 2 : 0
                                 opacity: moving ? 0.8 : 1
                                 radius: 4; clip: true
-                                color: root.previewing ? Theme.looking : current ? Theme.clip : Qt.darker(Theme.clip, 1.35)
+                                color: space ? "transparent" : root.previewing ? Theme.looking : current ? Theme.clip : Qt.darker(Theme.clip, 1.35)
+                                border { width: space ? 1 : 0; color: Theme.line }
                                 Accessible.name: label + " " + (part.name ?? "")
                                 Image {
                                     id: still
@@ -471,7 +546,7 @@ Rectangle {
                                     readonly property real edge: still.visible ? 102 : 18
                                     x: Math.min(Math.max(edge, view.contentX - block.x + 8), Math.max(edge, block.width - 90)); y: 8
                                     width: Math.max(0, block.width - x - 14)
-                                    text: block.part.name ?? ""; color: Theme.text; font.pixelSize: 12; elide: Text.ElideMiddle
+                                    text: block.space ? qsTr("Empty") : block.part.name ?? ""; color: block.space ? Theme.quiet : Theme.text; font.pixelSize: 12; elide: Text.ElideMiddle
                                 }
                                 Label {
                                     x: still.visible ? 102 : 18; y: 28
@@ -480,7 +555,7 @@ Rectangle {
                                     text: block.part.problem ? qsTr("Can't be opened") : qsTr("%1 s").arg((block.part.end - block.part.start).toFixed(1)) + root.speedWords(block.part)
                                     color: block.part.problem ? Theme.warning : Theme.quiet; font.pixelSize: 11; elide: Text.ElideRight
                                 }
-                                // Clicking goes there. Dragging changes the order, when there is an order to change.
+                                // Clicking goes there. Dragging puts it elsewhere, once there is more than one.
                                 MouseArea {
                                     anchors.fill: parent
                                     enabled: !root.previewing && root.blockCount > 1
@@ -490,43 +565,35 @@ Rectangle {
                                     onPressed: mouse => { root.forceActiveFocus(); pressX = mapToItem(sheet, mouse.x, 0).x; player.pause() }
                                     onPositionChanged: mouse => {
                                         const x = mapToItem(sheet, mouse.x, 0).x
-                                        if (Math.abs(x - pressX) > 6) block.moving = true
-                                        block.moved = x - pressX
-                                        if (block.moving) slot.aim(block.index, x)
+                                        if (!block.moving && !block.space && Math.abs(x - pressX) > 6) carry.begin(null, block.index, pressX)
+                                        if (block.moving) carry.aim(x)
                                     }
                                     onReleased: mouse => {
-                                        const to = slot.to
-                                        slot.to = -1
-                                        if (block.moving) { block.moving = false; project.moveSection(block.index, to) }
-                                        else {
-                                            project.goTo(root.timeAt(mapToItem(sheet, mouse.x, 0).x))
-                                            things.pick("section", block.index)
-                                        }
+                                        if (block.moving) return carry.drop()
+                                        project.goTo(root.timeAt(mapToItem(sheet, mouse.x, 0).x))
+                                        things.pick(block.thing.kind, block.index)
                                     }
-                                    onCanceled: { block.moving = false; slot.to = -1 }
+                                    onCanceled: if (block.moving) carry.end()
                                 }
                             }
                         }
                         Rectangle {
-                            readonly property bool picked: things.chosen("section", root.current)
-                            visible: root.current >= 0 && (root.blockCount > 1 || picked)
+                            readonly property bool picked: (things.chosen("section", root.current) || things.chosen("space", root.current))
+                            visible: root.current >= 0 && carry.section !== root.current && (root.blockCount > 1 || picked)
                             readonly property var part: root.blocks[root.current] ?? ({ start: 0, end: 0 })
                             x: root.xOf(part.start) + edges.of(root.current); width: (part.end - part.start) * root.scaleX - 1; height: parent.height
                             radius: 4; color: "transparent"; border { width: 2; color: picked ? "white" : Theme.accent }
                         }
-                        // Where a dragged section will land.
+                        // Where what is dragged will land: a line between two clips, or its outline in empty space.
                         Rectangle {
-                            id: slot
-                            property int from: -1
-                            property int to: -1
-                            function aim(index, x) {
-                                const t = (x - root.inset) / root.scaleX
-                                from = index
-                                to = root.blocks.filter((b, i) => i !== index && (b.start + b.end) / 2 < t).length
-                            }
-                            visible: to >= 0 && to !== from
-                            x: visible ? root.xOf(to > from ? root.blocks[to].end : root.blocks[to].start) - 2 : 0
+                            visible: carry.on && (carry.spot.between ?? false) && !carry.spot.stays
+                            x: root.xOf(carry.spot.at ?? 0) - 2
                             y: -4; width: 4; height: parent.height + 8; radius: 2; color: "white"; z: 4
+                        }
+                        Rectangle {
+                            visible: carry.on && carry.spot.between === false && !carry.spot.stays
+                            x: root.xOf(carry.spot.at ?? 0); width: Math.max(4, (carry.spot.length ?? 0) * root.scaleX); height: parent.height
+                            radius: 4; color: "#30ffffff"; border { width: 2; color: "white" } z: 4
                         }
                         // How long each change takes.
                         Repeater {
@@ -535,14 +602,14 @@ Rectangle {
                                 required property int index
                                 readonly property bool last: index === root.count
                                 readonly property real half: last ? root.fadeHalf : root.parts[index]?.half ?? 0
-                                visible: half > 0 && !edges.held
+                                visible: half > 0 && !edges.held && !carry.on
                                 x: root.xOf(root.cutTime(index) - (index === 0 ? 0 : half)); width: (index === 0 || last ? 1 : 2) * half * root.scaleX
                                 height: parent.height; radius: 3
                                 color: "white"; opacity: 0.22
                             }
                         }
                         TrimHandle { label: qsTr("Drag to trim the start") }
-                        TrimHandle { atEnd: true; label: qsTr("Drag to trim the end") }
+                        TrimHandle { atEnd: true; label: space ? qsTr("Drag to change how long the empty space is") : qsTr("Drag to trim the end") }
                         Repeater {
                             model: root.cutCount
                             AbstractButton {
@@ -551,8 +618,8 @@ Rectangle {
                                 readonly property var thing: ({ kind: "cut", index: index })
                                 readonly property bool lit: hovered || things.chosen("cut", index) || (change.visible && change.cut === index)
                                 readonly property int kind: index === root.count ? (root.fadeOut > 0 ? 2 : 0) : (root.parts[index]?.half ?? 0) > 0 ? root.parts[index].entrance : 0
-                                readonly property string label: index === 0 ? qsTr("How the video starts") : index === root.count ? qsTr("How the video ends") : qsTr("Transition from section %1 to %2").arg(index).arg(index + 1)
-                                visible: !edges.held && slot.to < 0
+                                readonly property string label: change.nameOf(index, qsTr("Transition from section %1 to %2"))
+                                visible: !edges.held && !carry.on
                                 x: root.xOf(root.cutTime(index)) - width / 2
                                 y: parent.height - height + 3
                                 z: 5
@@ -908,10 +975,11 @@ Rectangle {
                 id: soFar
                 visible: root.previewing
                 x: root.headings + root.inset; y: rows.y + videoRow.y; width: view.width - 2 * root.inset; height: 30
+                Rectangle { visible: carry.on; anchors.fill: parent; radius: 4; color: "transparent"; border { width: 2; color: "white" } }
                 Label {
                     visible: root.count === 0
                     x: 10; height: parent.height; verticalAlignment: Text.AlignVCenter
-                    text: qsTr("Nothing on the timeline yet. Choose Add to timeline above the picture."); color: Theme.quiet; font.pixelSize: 12
+                    text: qsTr("Nothing on the timeline yet. Drag a clip here, or choose Add to timeline above the picture."); color: Theme.quiet; font.pixelSize: 12
                 }
                 Repeater {
                     model: root.previewing ? root.count : 0
@@ -920,7 +988,8 @@ Rectangle {
                         readonly property var part: root.parts[index] ?? ({ start: 0, end: 0 })
                         readonly property real scaleX: soFar.width / Math.max(0.01, project.timelineLength)
                         readonly property var thing: ({ kind: "used", index: index })
-                        property string label: qsTr("Go to section %1").arg(index + 1)
+                        visible: !(part.empty ?? false)
+                        property string label: qsTr("Go to section %1").arg(part.number ?? index + 1)
                         x: part.start * scaleX; width: Math.max(2, (part.end - part.start) * scaleX - 2); y: 3; height: 24; radius: 3
                         color: over.containsMouse ? Qt.lighter(Theme.clip, 1.3) : Theme.clip
                         clip: true

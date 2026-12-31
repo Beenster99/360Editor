@@ -32,6 +32,13 @@ Popup {
         { kind: 2, name: qsTr("Through black"), symbol: "fade" },
         { kind: 3, name: qsTr("Through white"), symbol: "fade" }
     ]
+    // `both` is what to say of a cut between two clips, with a place for the number of each.
+    function nameOf(cut, both) {
+        const all = project.sections, before = all[cut - 1], after = all[cut]
+        return cut === 0 ? qsTr("How the video starts") : cut === all.length ? qsTr("How the video ends")
+            : before?.empty ? qsTr("How section %1 begins").arg(after?.number ?? "") : after?.empty ? qsTr("How section %1 ends").arg(before?.number ?? "")
+            : both.arg(before?.number ?? cut).arg(after?.number ?? cut + 1)
+    }
     function choose(kind) { last ? project.fadeOut = kind ? 1 : 0 : project.setEntrance(cut, kind, seconds) }
     function setSeconds(s) { last ? project.fadeOut = s : project.setEntrance(cut, kind, s) }
     function play() {
@@ -47,7 +54,7 @@ Popup {
     contentItem: ColumnLayout {
         spacing: 4
         Label {
-            text: root.first ? qsTr("How the video starts") : root.last ? qsTr("How the video ends") : qsTr("From section %1 to %2").arg(root.cut).arg(root.cut + 1)
+            text: root.nameOf(root.cut, qsTr("From section %1 to %2"))
             color: Theme.text; font { pixelSize: 13; bold: true }
             Layout.bottomMargin: 4
         }

@@ -147,6 +147,7 @@ void Project::soundEverywhere() {
     const QVariant volume = setting("volume", 1.0), muted = setting("muted", false), wind = setting("clean.wind", 0.0), others = setting("clean.others", 0.0);
     editAll({}, [&](ProjectState& s) {
         for (Section& x : s.sections) {
+            if (isEmpty(x)) continue;
             x.settings["volume"] = volume;
             x.settings["muted"] = muted;
             x.settings["clean.wind"] = wind;
