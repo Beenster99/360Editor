@@ -50,6 +50,19 @@ int main(int argc, char** argv) {
         std::printf("FAIL cannot start: %s\n", error.c_str());
         return 1;
     }
+    {
+        SubjectModel::Look a;
+        for (auto& m : a.mask) m.assign(100, -1.f);
+        std::fill_n(a.mask[1].begin(), 40, 1.f);
+        a.quality = {0.2f, 0.9f, 0.3f}, a.present = 5;
+        auto b = a;
+        b.mask[1][0] = -1, b.quality[0] = 0.8f;
+        check(SubjectModel::sameSubject(a, b), "a card may round a little");
+        b.mask[1][1] = b.mask[1][2] = -1;
+        check(!SubjectModel::sameSubject(a, b), "a card with another outline is found out");
+        b = a, b.quality[1] = NAN;
+        check(!SubjectModel::sameSubject(a, b), "a card that gives no numbers is found out");
+    }
     std::string motionError;
     const auto motion = Stabilizer::load(path, reader->info().sphere->camera, motionError);
     check(motion != nullptr, "motion data");
