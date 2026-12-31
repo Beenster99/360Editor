@@ -97,6 +97,7 @@ int main(int argc, char** argv) {
     engine.load(QUrl("qrc:/ui/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
     window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    window->resize(1028, 749);  // as on the build server
     window->requestActivate();
     if (!QTest::qWaitForWindowExposed(window)) return 2;
     const auto until = [](auto&& f) { return QTest::qWaitFor(f, 20000); };
@@ -225,7 +226,7 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
     need("Let Claude write it");
     claude.answer = [](const Asked&) { return said(QJsonObject{{"text", "We set off early, before the heat. The coast road was ours alone."}}); };
-    click("Let Claude write it");
+    reach("Let Claude write it");  // the timeline leaves the panel little room
     check(until([&] { return !session.writer.running(); }), "words");
     QTest::qWait(200);
     picture("ai-voice");
