@@ -27,7 +27,8 @@ class Highlights : public QObject {
     Q_PROPERTY(bool failed READ failed NOTIFY changed)
     Q_PROPERTY(bool onProcessor READ onProcessor NOTIFY changed)
     Q_PROPERTY(bool looked READ looked NOTIFY changed)    // every clip that counts has been looked through
-    // Each has: clip (its path), media (its place in the list), name, start, end (clip time), why (in words), picture, on.
+    // Each has: clip (its path), media (its place in the list), name, start, end (clip time), why (in words), picture, on, used (some
+    // of it is on the timeline).
     Q_PROPERTY(QVariantList moments READ moments NOTIFY changed)
     Q_PROPERTY(int count READ count NOTIFY changed)       // how many there are, and how many are on
     Q_PROPERTY(int chosen READ chosen NOTIFY changed)
@@ -61,9 +62,12 @@ public:
     Q_INVOKABLE void find();
     Q_INVOKABLE void stop();
     Q_INVOKABLE void set(const QString& name, const QVariant& value);
-    Q_INVOKABLE void toggle(int index);  // leaves a moment out, or takes it back
+    Q_INVOKABLE void toggle(int index);  // chooses a moment, or leaves it out
+    Q_INVOKABLE void chooseAll(bool on);
     Q_INVOKABLE void show(int index);    // in its clip, marked with Start here and End here
-    Q_INVOKABLE void add();              // those that are on, at the end of the timeline
+    Q_INVOKABLE void add();              // those that are on, one after the other at the end of the timeline; they are off then
+    std::optional<Section> sectionOf(int index) const;  // what add() makes of a moment
+    std::shared_ptr<const Stabilizer> motionOf(const QString& clip) const;  // null without motion data, or when it wasn't looked through
 
 signals:
     void changed();
@@ -79,7 +83,7 @@ private:
         QString clip;
         Moment moment;
         QString picture;  // the name it has in m_pictures
-        bool on = true;
+        bool on = false;
     };
     struct Job;
     QStringList wanted() const;  // the clips that count
