@@ -7,7 +7,7 @@ One project can hold many clips, 360 and ordinary video together. You choose par
 
 The **media base** on the left holds everything you can use in the project: clips, photos and music. Choose **Import** at its top, or drop files on the window. You can choose several files at once.
 
-If the media base is folded away, choose the arrow at its top to show it.
+If the media base is folded away, choose its button at the edge of the window to show it.
 
 To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted. The same goes for music, which lies below the clips. [More about music](14-sound)
 

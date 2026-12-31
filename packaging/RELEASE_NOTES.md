@@ -1,5 +1,11 @@
 # Release notes
 
+## Next version
+
+**New**
+
+- Arrange the window to suit your work. Drag the name of a panel to the left or right of the picture or of the timeline, or out of the window to a second screen. Drag the edges to make parts bigger or smaller. The new **Window** menu opens and closes panels, has ready-made layouts, keeps your own, and puts everything back
+
 ## Version 0.10.0
 
 From the first test on a PC with an RTX 4090, and the wishes that came with it.

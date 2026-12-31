@@ -28,6 +28,9 @@ class AppSettings : public QObject {
     // Each has: id, name, about, path (for display), url, chosen (by the person), missing (chosen, but not there now), there.
     Q_PROPERTY(QVariantList folders READ folders NOTIFY changed)
     Q_PROPERTY(QUrl dataFolder READ dataFolder CONSTANT)  // of the program itself
+    // How the panels of the window lie, and the layouts with a name. JSON that only Workspace.qml reads. Not part of reset().
+    Q_PROPERTY(QString panels READ panels CONSTANT)
+    Q_PROPERTY(QString panelLayouts READ panelLayouts CONSTANT)
     // The sliders' ends.
     Q_PROPERTY(int leastMemory READ leastMemory CONSTANT)
     Q_PROPERTY(int mostMemory READ mostMemory CONSTANT)
@@ -75,6 +78,9 @@ public:
     Q_INVOKABLE void setFolder(const QString& id, const QUrl& folder);
     Q_INVOKABLE void usualFolder(const QString& id) { setFolder(id, {}); }
     Q_INVOKABLE void reset();  // everything here as it was in a new installation
+    QString panels() const;
+    QString panelLayouts() const;
+    Q_INVOKABLE void keepPanels(const QString& now, const QString& layouts);
 
 signals:
     void changed();

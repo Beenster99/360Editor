@@ -23,6 +23,8 @@ ApplicationWindow {
 
     function showHelp(page) { helpWindow.open(page || (!player.loaded ? "01-start" : project.previewing ? (player.photo ? "25-photos" : "12-timeline") : inspector.titled ? "13-titles" : inspector.musical ? "14-sound" : inspector.riding ? "25-gps" : inspector.reading ? "25-transcript" : inspector.aided ? "27-ai" : inspector.chosen === "view" && project.keyCount > 0 ? "07-keyframes" : inspector.tab.help)) }
 
+    function showSettings(at) { desk.show("settings"); at() }
+
     ProjectDialogs { id: files; onHelpWanted: helpWindow.open("08-projects") }
     readonly property alias dialogs: files
     property bool leaving: false
@@ -41,8 +43,8 @@ ApplicationWindow {
         id: publishDialog
         onHelpWanted: helpWindow.open("26-publish")
         onThumbnailWanted: { thumbnail.active = false; thumbnailDialog.open() }
-        onTranscriptWanted: inspector.openTranscript()
-        onAiWanted: inspector.openAi("write")
+        onTranscriptWanted: window.showSettings(() => inspector.openTranscript())
+        onAiWanted: window.showSettings(() => inspector.openAi("write"))
         onChapterWanted: index => timeline.editChapter(index)
         onQueueWanted: exportQueue.open()
         onUploadWanted: uploadDialog.offer()
@@ -51,6 +53,7 @@ ApplicationWindow {
     PhotoDialog { id: photoDialog; onHelpWanted: helpWindow.open("25-photos") }
     HighlightsDialog { id: highlightsDialog; onHelpWanted: helpWindow.open("25-highlights") }
     ExportDialog { id: exportDialog; onHelpWanted: helpWindow.open("06-export"); onQueueWanted: exportQueue.open() }
+    SaveLayout { id: saveLayout; workspace: desk }
     ExportQueue { id: exportQueue; onHelpWanted: helpWindow.open("06-export#the-queue"); onQuitWanted: window.close() }
 
     Shortcut { sequence: "Escape"; enabled: shadow.picking; onActivated: shadow.picking = false }
@@ -69,6 +72,8 @@ ApplicationWindow {
             implicitHeight: 46
             EditorMenu {
                 id: menu
+                workspace: desk
+                onSaveLayoutWanted: saveLayout.open()
                 anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
                 onNewWanted: files.newProject()
                 onSettingsWanted: files.settings()
@@ -88,8 +93,8 @@ ApplicationWindow {
                 onMusicWanted: files.addMusic()
                 canCut: timeline.canCut
                 onCutWanted: timeline.cut()
-                onTranscriptWanted: inspector.openTranscript()
-                onAiWanted: page => inspector.openAi(page)
+                onTranscriptWanted: window.showSettings(() => inspector.openTranscript())
+                onAiWanted: page => window.showSettings(() => inspector.openAi(page))
                 onAppSettingsWanted: page => appSettingsDialog.show(page)
                 onChangeWanted: timeline.editNearestCut()
                 onEvenColorsWanted: evenDialog.open()
@@ -137,69 +142,68 @@ ApplicationWindow {
                 IconButton { symbol: "export"; text: qsTr("Export"); tip: project.sectionCount > 0 ? qsTr("Make the finished video") : qsTr("Save your photos"); strong: true; enabled: project.sectionCount > 0 || project.photoCount > 0; onClicked: project.sectionCount > 0 ? exportDialog.open() : photoDialog.open() }
             }
         }
-        SplitView {
-            orientation: Qt.Vertical
+        Workspace {
+            id: desk
             Layout.fillWidth: true
             Layout.fillHeight: true
-            handle: Item {
-                implicitHeight: 6
-                Rectangle { anchors.centerIn: parent; width: 40; height: 2; radius: 1; color: parent.SplitHandle.hovered || parent.SplitHandle.pressed ? Theme.accent : Theme.line }
-            }
-            RowLayout {
+            picture: ColumnLayout {
                 spacing: 0
-                SplitView.fillHeight: true
-                SplitView.minimumHeight: 260
-                MediaPanel { id: media; roomy: window.width >= 1180; visible: project.mediaCount > 0 || project.begun; Layout.fillHeight: true; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open(); onFindWanted: clip => files.findClip(clip); onCarried: (thing, x, y) => timeline.carryOver(thing, x, y); onDropped: put => timeline.letGo(put) }
-                ColumnLayout {
-                    spacing: 0
+                PreviewBar { visible: project.previewing; onPhotosWanted: photoDialog.open(); Layout.fillWidth: true }
+                Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    PreviewBar { visible: project.previewing; onPhotosWanted: photoDialog.open(); Layout.fillWidth: true }
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        SphereView {
-                            id: sphere
-                            // Takes the shape of the finished picture.
-                            visible: player.loaded
-                            anchors.centerIn: parent
-                            width: Math.min(parent.width, parent.height * project.aspect)
-                            height: width / project.aspect
-                            Component.onCompleted: player.view = sphere
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: player.is360
-                            cursorShape: !enabled ? Qt.ArrowCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                            property point last
-                            onPressed: mouse => { sphere.forceActiveFocus(); last = Qt.point(mouse.x, mouse.y) }
-                            onPositionChanged: mouse => { sphere.drag(mouse.x - last.x, mouse.y - last.y); last = Qt.point(mouse.x, mouse.y); steps.did("look") }
-                            onWheel: wheel => sphere.fov *= Math.pow(0.999, wheel.angleDelta.y)
-                            onDoubleClicked: project.resetView()
-                        }
-                        GaugeOverlay { anchors.fill: sphere }
-                        TitleOverlay { anchors.fill: sphere }
-                        TrackOverlay { view: sphere; anchors.fill: sphere }
-                        BoxPicker { visible: shadow.picking; view: sphere; anchors.fill: sphere; onPicked: (x0, y0, x1, y1) => shadow.pick(x0, y0, x1, y1) }
-                        FirstStepsCard { anchors { left: parent.left; bottom: parent.bottom; margins: 12 } onHelpWanted: page => window.showHelp(page) }
-                        Welcome {
-                            anchors.centerIn: parent
-                            width: Math.min(parent.width - 48, 460)
-                            visible: !player.loaded
-                            onOpenWanted: files.open()
-                            onNewWanted: files.newProject()
-                            onHelpWanted: page => window.showHelp(page)
-                            onImportWanted: files.importClips()
-                            onFindWanted: files.findClip(project.clip)
-                            onRecentWanted: file => files.openFiles([file])
-                        }
+                    clip: true
+                    SphereView {
+                        id: sphere
+                        // Takes the shape of the finished picture.
+                        visible: player.loaded
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width, parent.height * project.aspect)
+                        height: width / project.aspect
+                        Component.onCompleted: player.view = sphere
                     }
-                    Transport { Layout.fillWidth: true }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: player.is360
+                        cursorShape: !enabled ? Qt.ArrowCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        property point last
+                        onPressed: mouse => { sphere.forceActiveFocus(); last = Qt.point(mouse.x, mouse.y) }
+                        onPositionChanged: mouse => { sphere.drag(mouse.x - last.x, mouse.y - last.y); last = Qt.point(mouse.x, mouse.y); steps.did("look") }
+                        onWheel: wheel => sphere.fov *= Math.pow(0.999, wheel.angleDelta.y)
+                        onDoubleClicked: project.resetView()
+                    }
+                    GaugeOverlay { anchors.fill: sphere }
+                    TitleOverlay { anchors.fill: sphere }
+                    TrackOverlay { view: sphere; anchors.fill: sphere }
+                    BoxPicker { visible: shadow.picking; view: sphere; anchors.fill: sphere; onPicked: (x0, y0, x1, y1) => shadow.pick(x0, y0, x1, y1) }
+                    FirstStepsCard { anchors { left: parent.left; bottom: parent.bottom; margins: 12 } onHelpWanted: page => window.showHelp(page) }
+                    Welcome {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width - 48, 460)
+                        visible: !player.loaded
+                        onOpenWanted: files.open()
+                        onNewWanted: files.newProject()
+                        onHelpWanted: page => window.showHelp(page)
+                        onImportWanted: files.importClips()
+                        onFindWanted: files.findClip(project.clip)
+                        onRecentWanted: file => files.openFiles([file])
+                    }
                 }
-                Inspector { id: inspector; onAccountsWanted: appSettingsDialog.show("accounts"); onPublishWanted: publishDialog.open(); onSubtitlesWanted: files.saveSubtitles(); onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
+                Transport { Layout.fillWidth: true }
             }
-            Timeline { id: timeline; onMusicWanted: files.addMusic(); onSettingsWanted: tab => inspector.openTab(tab); SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
+            timeline: Timeline { id: timeline; onMusicWanted: files.addMusic(); onSettingsWanted: tab => window.showSettings(() => inspector.openTab(tab)) }
+
+            DockPanel {
+                name: "media"; title: qsTr("Media base"); symbol: "clip"; shows: qsTr("Show the media base"); hides: qsTr("Fold the media base away")
+                available: project.mediaCount > 0 || project.begun
+                MediaPanel { anchors.fill: parent; onImportWanted: files.importClips(); onHighlightsWanted: highlightsDialog.open(); onFindWanted: clip => files.findClip(clip); onLooked: desk.done("media"); onCarried: (thing, x, y) => timeline.carryOver(thing, x, y); onDropped: put => timeline.letGo(put) }
+            }
+            DockPanel {
+                name: "settings"; title: qsTr("Inspector"); symbol: "settings"; shows: qsTr("Show the inspector"); hides: qsTr("Fold the inspector away")
+                least: 320
+                available: player.loaded
+                Inspector { id: inspector; anchors.fill: parent; view: sphere; onApartChanged: if (apart) desk.turnTo("settings"); onAccountsWanted: appSettingsDialog.show("accounts"); onPublishWanted: publishDialog.open(); onSubtitlesWanted: files.saveSubtitles(); onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides() }
+            }
         }
     }
 }

@@ -46,7 +46,9 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 - **Settings of the program**, which hold for every project, are in `AppSettings`. It only keeps them: `Session::useSettings` hands them on, so no other module knows of it. Add the window's part in `AppSettingsDialog.qml`. Keys stay in `src/keys`.
 - **`CameraPose::wide`** runs from 0 (straight lines) through 1 (stereographic) to 2 (crystal ball). Get the zoom from `halfHeight`, not from `tan(fov / 2)`.
 - **LGPL only.** Never ship a GPL FFmpeg (no x264 or x265). Encode with the graphics card or Media Foundation.
-- **The window.** `Main.qml` only places the parts: `EditorMenu`, `MediaPanel` (clips, left), `Transport`, `Inspector` (settings, right) and `Timeline`. A new kind of
+- **The window.** `Main.qml` only names the parts: `EditorMenu`, the picture with `Transport`, `Timeline`, and the panels, such as `MediaPanel` and `Inspector`. `Workspace` places them.
+  A new panel is a `DockPanel` there with a name that never changes, and its usual place in `Workspace.usual`; the menu, tabs, dragging and folding follow. It must work at any size from its `least` width up,
+  in another window too, so never ask for the width of the main window. To bring one in sight call `Workspace.show(name)`; for settings, `window.showSettings`. A new kind of
   setting is a tab in `Inspector.qml`, which also names its help page. A new kind of thing in time is a row in `Timeline.qml`, placed with `xOf(seconds)`.
   Give it a property `thing`, a kind and an index, and a list of commands under that kind in `TimelineMenu.qml`: that is its right-click menu. What Delete takes away is there too.
   Use `IconButton`, `PushButton`, `SlimSlider` and `Tick` instead of the plain controls. Every command needs something to click; add a key only if every editor has it.

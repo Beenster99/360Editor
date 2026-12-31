@@ -82,6 +82,13 @@ add_test(NAME color COMMAND test_color "${E360_TEST_CLIP}")
 set_tests_properties(color PROPERTIES FIXTURES_REQUIRED clip)
 
 # The whole window, used with a mouse. Needs a display.
+qt_add_executable(test_panels test_panels.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_panels PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_panels)
+e360_add_window(test_panels)
+add_test(NAME panels COMMAND test_panels "${E360_TEST_CLIP}")
+set_tests_properties(panels PROPERTIES FIXTURES_REQUIRED clip)
+
 qt_add_executable(test_window test_window.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
 target_link_libraries(test_window PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 e360_needs_tracker(test_window)

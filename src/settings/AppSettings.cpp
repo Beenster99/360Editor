@@ -78,6 +78,14 @@ void AppSettings::take(const Values& wanted) {
     emit changed();
 }
 
+QString AppSettings::panels() const { return QSettings().value("window/panels").toString(); }
+QString AppSettings::panelLayouts() const { return QSettings().value("window/layouts").toString(); }
+void AppSettings::keepPanels(const QString& now, const QString& layouts) {
+    QSettings s;
+    s.setValue("window/panels", now);
+    s.setValue("window/layouts", layouts);
+}
+
 QString AppSettings::folder(const QString& id) const {
     const QString chosen = m_now.chosen.value(id).toString();
     return !chosen.isEmpty() && QDir(chosen).exists() ? chosen : usual(id);

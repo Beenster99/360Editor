@@ -3,6 +3,12 @@
 
 Short answers to common wishes, with a link to the page that says more.
 
+## The window
+
+**Give the picture more room.** Fold the sides away with the arrows at their tops, or choose **Big picture** under **Layouts** in the **Window** menu. [More](29-layout)
+
+**Put the settings on my second screen.** Drag the word **Inspector** out of the window. [More](29-layout#move-a-panel)
+
 ## The view
 
 **Show the road and then my face.** Point the view at the road and choose **Add keyframe**. Go on a little and turn the view to yourself. For a quick turn, put the keyframes close together. To have it happen whenever you talk, use [voice tracking](17-speech).

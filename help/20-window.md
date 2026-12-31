@@ -9,9 +9,11 @@
 | 2 | Your clips |
 | 3 | The picture |
 | 4 | The buttons that play it |
-| 5 | The settings, in tabs |
+| 5 | The inspector: the settings, in tabs |
 | 6 | The buttons that edit |
 | 7 | The timeline |
+
+This is how it looks at first. You can [move the panels, resize them and close them](29-layout).
 
 Rest the mouse on any button to see what it does. A button that is grey can't be used where you are now.
 
@@ -25,6 +27,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | **Tools** | [Finding highlights](25-highlights), [evening out colour](11-colour#even-out-all-clips), making [light copies](03-playback#light-copies), and giving all photos the same look |
 | **View** | The [ready-made views](02-look-around#ready-made-views) |
 | **Playback** | Playing, and moving frame by frame |
+| **Window** | Opens and closes panels, and keeps [layouts](29-layout) |
 | **AI** | [Editing by describing, searching, writing and a voice](27-ai), with an account of your own |
 | **Help** | This help, the [first steps](01-start#first-steps), and a [report](04-problems#reporting-a-problem) for when something goes wrong, and the version you have |
 | The project's name | Opens the [project settings](08-projects) |
@@ -47,7 +50,8 @@ Everything you can use in the project: clips, photos and music.
 | --- | --- |
 | **Import** | Adds clips, photos and music to choose from |
 | **Find highlights** | At the bottom. [Picks the best moments](25-highlights) of your clips |
-| The arrow | Folds the media base away, and shows it again |
+| The three dots | [Move or close](29-layout) the panel. Every panel has them |
+| The arrow | Folds the side away, and shows it again |
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |
 | The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
@@ -75,9 +79,9 @@ This bar shows while you look at a clip or a photo on its own.
 | **16:9 wide** | The [picture shape](07-keyframes#picture-shape) |
 | The speaker and its slider | How loud you hear it. The exported video does not change |
 
-## The settings
+## The inspector
 
-They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs, and photos have no **Track**, **Steady** or **Sound**.
+The settings on the right. They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs, and photos have no **Track**, **Steady** or **Sound**.
 
 | Tab | What is there |
 | --- | --- |

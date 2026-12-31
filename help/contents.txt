@@ -37,6 +37,7 @@
 04-problems
 22-keys
 23-words
+29-layout
 28-settings
 24-program
 RELEASE_NOTES

@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import "."
 
 // The clips, photos and music of the project. Choosing a clip shows it on its own; a plus button puts it on the timeline.
-// Folds to a strip. In a narrow window it opens over the picture instead of beside it.
 Item {
     id: root
     signal importWanted()
@@ -12,39 +11,22 @@ Item {
     signal findWanted(string clip)
     signal carried(var thing, real x, real y)  // something is dragged, and now at this point of the window
     signal dropped(bool put)
-    property bool roomy: true
+    signal looked()  // a clip was chosen
     readonly property var clips: project.media  // asked for once for each change, not by every card
     readonly property var sounds: project.sounds
-    property bool open: roomy
-    onRoomyChanged: open = roomy
-    readonly property int full: 224
-    implicitWidth: open && roomy ? full : 44
-    z: 2
 
     function lengthText(s) { return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") }
 
     Rectangle {
-        width: root.open ? root.full : parent.width
-        height: parent.height
+        anchors.fill: parent
         color: Theme.panel
-        MouseArea { anchors.fill: parent }  // nothing underneath should feel a click
 
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.margins: 5
-                spacing: 2
-                Label { visible: root.open; text: qsTr("Media base"); color: Theme.text; font.bold: true; Layout.leftMargin: 8; Layout.fillWidth: true }
-                IconButton { visible: root.open; symbol: "add"; text: qsTr("Import"); tip: qsTr("Add clips, photos and music to choose from"); onClicked: root.importWanted() }
-                IconButton { symbol: root.open ? "previous" : "next"; tip: root.open ? qsTr("Fold the media base away") : qsTr("Show the media base"); onClicked: root.open = !root.open }
-            }
-            IconButton { visible: !root.open; symbol: "add"; tip: qsTr("Add clips, photos and music to choose from"); Layout.leftMargin: 5; onClicked: root.importWanted() }
-            Rectangle { visible: root.open; Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+            IconButton { symbol: "add"; text: qsTr("Import"); tip: qsTr("Add clips, photos and music to choose from"); Layout.margins: 5; Layout.bottomMargin: 0; onClicked: root.importWanted() }
             ListView {
                 id: list
-                visible: root.open
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: 8
@@ -75,7 +57,7 @@ Item {
                         thing: card.clip_.length > 0 ? { kind: "clip", index: card.index } : null
                         words: card.label
                         picture: card.clip_.picture ?? ""
-                        onChosen: { project.lookAt(card.index); if (!root.roomy) root.open = false }
+                        onChosen: { project.lookAt(card.index); root.looked() }
                         onCarried: (thing, x, y) => root.carried(thing, x, y)
                         onDropped: put => root.dropped(put)
                     }
@@ -146,10 +128,9 @@ Item {
                     }
                 }
             }
-            PushButton { visible: root.open && project.mediaCount > 0; enabled: highlights.ready || highlights.running; text: qsTr("Find highlights…"); onClicked: root.highlightsWanted(); Layout.fillWidth: true; Layout.margins: 8 }
-            Item { visible: !root.open; Layout.fillHeight: true }
+            PushButton { visible: project.mediaCount > 0; enabled: highlights.ready || highlights.running; text: qsTr("Find highlights…"); onClicked: root.highlightsWanted(); Layout.fillWidth: true; Layout.margins: 8 }
             ColumnLayout {
-                visible: root.open && light.making
+                visible: light.making
                 Layout.fillWidth: true
                 Layout.margins: 10
                 spacing: 4
@@ -161,5 +142,4 @@ Item {
             }
         }
     }
-    Rectangle { x: root.open ? root.full - 1 : parent.width - 1; width: 1; height: parent.height; color: Theme.window }
 }
