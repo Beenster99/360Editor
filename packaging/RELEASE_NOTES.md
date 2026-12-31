@@ -1,5 +1,14 @@
 # Release notes
 
+## Next version
+
+**New**
+
+- Voice tracking for two people: the app tells the two voices apart and turns the view to whoever is speaking, and forwards, backwards or both when nobody does. Choose **Static framing** or **Auto-tracking** for each person. If it has the wrong person somewhere, click that speech on the timeline: it learns from what you say. It takes the place of **Turn to me when I speak**, with fewer steps
+- Right-click anything on the timeline to see what you can do with it: sections, transitions, keyframes, titles, music, chapters, speech and followed subjects
+- **Delete** takes away whatever you clicked on the timeline, also sections, transitions and chapters. Before, it removed only titles, music and keyframes
+- Remove all keyframes of a section at once, from the menu of a keyframe
+
 ## Version 0.9.0
 
 The test version before 1.0. It holds everything in the plan, and also what was meant for 0.5.0.

@@ -120,6 +120,7 @@ int main(int argc, char** argv) {
         {"setChapter", 1, [&] { project.setChapter(upTo(4), {{"start", between(-1, 20)}, {"name", "Pass"}}); }},
         {"addKeyframe", 6, [&] { project.addKeyframe(); }},
         {"removeKeyframe", 3, [&] { project.removeKeyframe(upTo(5)); }},
+        {"clearKeyframes", 1, [&] { project.clearKeyframes(); }},
         {"moveKeyframe", 3, [&] { project.moveKeyframe(upTo(5), between(-1, 5)); }},
         {"setMove", 3, [&] { project.setMove(upTo(5) - 1, upTo(kEaseCount), {between(-1, 2), between(-1, 2), between(-1, 2), between(-1, 2)}); }},
         {"readyMove", 2, [&] { project.addReadyMove(upTo(kReadyMoveCount), between(0, 4), upTo(2)); }},
@@ -181,6 +182,7 @@ int main(int argc, char** argv) {
              if (args.isSet(tell)) std::printf("    \"%s\" \"%s\"\n", qPrintable(item->property("text").toString()), qPrintable(item->property("tip").toString()));
              if (window->contentItem()->contains(at)) QTest::mouseClick(window, Qt::LeftButton, {}, at);
          }},
+        {"rightClick", 8, [&] { QTest::mouseClick(window, Qt::RightButton, {}, {upTo(window->width()), window->height() - 5 - upTo(230)}); }},
         {"drag", 6, [&] { const QPoint a(upTo(window->width()), 50 + upTo(window->height() - 60)); drag(a, {upTo(window->width()), std::clamp(a.y() + upTo(60) - 30, 50, window->height() - 5)}); }},
         {"key", 5, [&] { const Qt::Key keys[]{Qt::Key_Space, Qt::Key_Delete, Qt::Key_Left, Qt::Key_Right, Qt::Key_Home, Qt::Key_End, Qt::Key_Escape, Qt::Key_Tab, Qt::Key_Return, Qt::Key_A}; QTest::keyClick(window, keys[upTo(10)]); }},
         {"escape", 6, [&] { QTest::keyClick(window, Qt::Key_Escape); }},

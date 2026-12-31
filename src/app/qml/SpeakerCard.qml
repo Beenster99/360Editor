@@ -21,8 +21,8 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         enabled: !tracker.running
-        PushButton { text: qsTr("Stays put"); highlighted: !root.follow; onClicked: root.wish = 0; Layout.fillWidth: true; Layout.preferredWidth: 1; Accessible.name: qsTr("Person %1 stays put").arg(root.person) }
-        PushButton { text: qsTr("Moves around"); highlighted: root.follow; onClicked: root.wish = 1; Layout.fillWidth: true; Layout.preferredWidth: 1; Accessible.name: qsTr("Person %1 moves around").arg(root.person) }
+        PushButton { text: qsTr("Static framing"); highlighted: !root.follow; onClicked: root.wish = 0; Layout.fillWidth: true; Layout.preferredWidth: 1; Accessible.name: qsTr("Static framing of person %1").arg(root.person) }
+        PushButton { text: qsTr("Auto-tracking"); highlighted: root.follow; onClicked: root.wish = 1; Layout.fillWidth: true; Layout.preferredWidth: 1; Accessible.name: qsTr("Auto-tracking of person %1").arg(root.person) }
     }
     Quiet {
         color: tracker.failed && tracker.person === root.person && tracker.message ? Theme.warning : Theme.quiet

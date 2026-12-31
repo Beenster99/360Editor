@@ -42,7 +42,7 @@ ColumnLayout {
 
         RowLayout {
             Layout.topMargin: 8
-            Label { text: qsTr("Person 2"); color: Theme.text; font.bold: true; Layout.fillWidth: true }
+            Label { text: voice.two ? qsTr("Person 2") : qsTr("Person 2 (optional)"); color: Theme.text; font.bold: true; Layout.fillWidth: true }
             IconButton { visible: voice.two; symbol: "clear"; implicitHeight: 28; tip: qsTr("Remove person 2"); onClicked: voice.two = false }
         }
         PushButton { visible: !voice.two; text: qsTr("Add person 2"); enabled: !voice.running; onClicked: voice.two = true; Layout.fillWidth: true }
@@ -57,7 +57,7 @@ ColumnLayout {
             Quiet {
                 visible: voice.told
                 color: voice.alike ? Theme.warning : Theme.quiet
-                text: voice.alike ? qsTr("Only one voice stands out here. Click a stretch of speech on the timeline and say who it is. The app learns from that.")
+                text: voice.alike ? qsTr("The two voices sound much alike, so check who speaks when. Click a stretch on the timeline to correct it. The app learns from that.")
                     : qsTr("Person 1 speaks %1 times, person 2 %2 times. If the app has a stretch wrong, click it on the timeline.").arg(voice.people[0].count).arg(voice.people[1].count)
             }
             PushButton { visible: voice.told; text: qsTr("Swap the two voices"); onClicked: voice.swapVoices(); Layout.fillWidth: true }
