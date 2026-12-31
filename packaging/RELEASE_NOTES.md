@@ -8,6 +8,10 @@
 - **Delete** takes away whatever you clicked on the timeline, also sections, transitions and chapters. Before, it removed only titles, music and keyframes
 - Remove all keyframes of a section at once, from the menu of a keyframe
 
+**Improved**
+
+- Matching colour is much gentler between clips that show different scenes: roads no longer turn orange beside a beach. Clips of one scene still match closely
+
 ## Version 0.9.0
 
 The test version before 1.0. It holds everything in the plan, and also what was meant for 0.5.0.

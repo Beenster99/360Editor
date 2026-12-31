@@ -166,6 +166,45 @@ static std::vector<uint8_t> scene(int seed, const LookSettings& camera) {
     return out;
 }
 
+// A place made of a few materials, each a share of the picture and lit unevenly.
+struct Material { Rgb colour; int share; };
+static std::vector<uint8_t> place(std::initializer_list<Material> materials, const LookSettings& camera) {
+    std::vector<uint8_t> out;
+    int seed = 0;
+    for (const Material& m : materials)
+        for (int i = 0; i < m.share * 50; ++i) {
+            const float light = 0.7f + 0.5f * float(++seed * 37 % 101) / 100;
+            Rgb c = m.colour;
+            for (float& v : c) v = std::min(1.0f, v * light);
+            c = applyLook(camera, c);
+            for (float v : c) out.push_back(uint8_t(std::clamp(v, 0.0f, 1.0f) * 255 + 0.5f));
+        }
+    return out;
+}
+
+// What a scene is made of must not be taken for the look of the camera.
+static void checkScenes() {
+    const Material sky{{0.35f, 0.58f, 0.88f}, 45}, sand{{0.78f, 0.7f, 0.58f}, 30}, dune{{0.4f, 0.42f, 0.24f}, 25};
+    const Material road{{0.33f, 0.34f, 0.37f}, 50}, trees{{0.2f, 0.32f, 0.12f}, 30}, cloud{{0.8f, 0.84f, 0.9f}, 20};
+    const auto beach = measureColor(place({sky, sand, dune}, {})), street = measureColor(place({road, trees, cloud}, {}));
+    for (const auto& m : {ColorMatch(street, beach), ColorMatch(beach, street)})
+        for (const Rgb& c : {road.colour, trees.colour, cloud.colour, sky.colour, sand.colour, grey(0.5f)})
+            CHECK(apart(m.apply(c), c) < 0.08f, "%f %f %f became %f %f %f", c[0], c[1], c[2], m.apply(c)[0], m.apply(c)[1], m.apply(c)[2]);
+    CHECK(ColorMatch(street, beach).apply(grey(1))[1] > 0.99f && ColorMatch(beach, street).apply(grey(1))[1] > 0.95f, "white stays white");
+    // The same street from another camera, which stands a little further along, still matches in full.
+    LookSettings other;
+    other.exposure = 0.6, other.temperature = 0.4, other.saturation = 0.2;
+    const auto again = measureColor(place({{road.colour, 45}, {trees.colour, 33}, {cloud.colour, 22}}, other));
+    std::printf("scenes: another camera %.2f alike, another place %.2f\n", alike(street, again), alike(street, beach));
+    CHECK(alike(street, again) > 0.8f && alike(street, beach) < 0.6f, "told apart");
+    const Rgb wanted = applyLook(other, road.colour), got = ColorMatch(street, again).apply(road.colour);
+    CHECK(apart(road.colour, wanted) > 0.08f && apart(got, wanted) < 0.045f, "the road is %f off, was %f", apart(got, wanted), apart(road.colour, wanted));
+    // Projects from before scenes were compared look as they did.
+    auto oldFrom = street, oldTo = beach;
+    oldFrom.shows = oldTo.shows = {};
+    CHECK(apart(ColorMatch(oldFrom, oldTo).apply(road.colour), road.colour) > 0.15f, "older matches stay");
+}
+
 static void checkMatch() {
     LookSettings other;
     other.exposure = 0.7;
@@ -357,6 +396,7 @@ int main(int argc, char** argv) {
     checkProfiles();
     checkLuts(dir.path());
     checkMatch();
+    checkScenes();
 
     // ---- in a project, on screen and in an export ----
     QQuickWindow window;
