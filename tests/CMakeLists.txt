@@ -82,6 +82,13 @@ add_test(NAME color COMMAND test_color "${E360_TEST_CLIP}")
 set_tests_properties(color PROPERTIES FIXTURES_REQUIRED clip)
 
 # The whole window, used with a mouse. Needs a display.
+qt_add_executable(test_panels test_panels.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_panels PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_panels)
+e360_add_window(test_panels)
+add_test(NAME panels COMMAND test_panels "${E360_TEST_CLIP}")
+set_tests_properties(panels PROPERTIES FIXTURES_REQUIRED clip)
+
 qt_add_executable(test_window test_window.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
 target_link_libraries(test_window PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 e360_needs_tracker(test_window)
@@ -94,6 +101,11 @@ qt_add_executable(help_pictures EXCLUDE_FROM_ALL help_pictures.cpp "${CMAKE_SOUR
 target_link_libraries(help_pictures PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 e360_needs_tracker(help_pictures)
 e360_add_window(help_pictures)
+
+# Takes the pictures of the transition and effect libraries. Built and run by hand: see docs/ARCHITECTURE.md.
+qt_add_executable(library_pictures EXCLUDE_FROM_ALL library_pictures.cpp)
+target_link_libraries(library_pictures PRIVATE e360_session Qt6::Quick Qt6::Test)
+e360_needs_tracker(library_pictures)
 
 # Several clips on one timeline, with everything behind the window joined up. Needs a display.
 qt_add_executable(test_timeline test_timeline.cpp)

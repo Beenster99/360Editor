@@ -69,6 +69,9 @@ Item {
         list: "M4 6 H4.01 M4 12 H4.01 M4 18 H4.01 M8 6 H20 M8 12 H20 M8 18 H20",
         settings: "M4 7 H11 M17 7 H20 M14 4.5 A2.5 2.5 0 1 1 13.99 4.5 Z M4 17 H7 M13 17 H20 M10 14.5 A2.5 2.5 0 1 1 9.99 14.5 Z",
         help: "M12 3.5 A8.5 8.5 0 1 1 11.99 3.5 Z M9.5 9.5 A2.5 2.5 0 1 1 12 12 V13.8 M12 16.8 H12.01",
+        more: "M5 12 H5.01 M12 12 H12.01 M19 12 H19.01",
+        dock: "M4 5 H20 V19 H4 Z M10 5 V19 M17 12 H13 M15 10 L13 12 L15 14",
+        transition: "M4 6 H20 V18 H4 Z M9 18 L15 6 M4 6 L9 18 M15 6 L20 18",
         open: "M3 19 V5 H9 L11 8 H20 V19 Z"
     })
     implicitWidth: 20; implicitHeight: 20

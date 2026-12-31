@@ -25,13 +25,7 @@ Popup {
     ] : last ? [
         { kind: 0, name: qsTr("End at once"), symbol: "cut" },
         { kind: 2, name: qsTr("Fade out to black"), symbol: "fade" }
-    ] : [
-        { kind: 0, name: qsTr("Straight cut"), symbol: "cut" },
-        { kind: 1, name: qsTr("Dissolve"), symbol: "dissolve" },
-        { kind: 4, name: qsTr("Wipe"), symbol: "wipe" },
-        { kind: 2, name: qsTr("Through black"), symbol: "fade" },
-        { kind: 3, name: qsTr("Through white"), symbol: "fade" }
-    ]
+    ] : [{ kind: 0, name: qsTr("Straight cut"), symbol: "cut" }].concat(Library.transitions)
     // `both` is what to say of a cut between two clips, with a place for the number of each.
     function nameOf(cut, both) {
         const all = project.sections, before = all[cut - 1], after = all[cut]
@@ -48,9 +42,10 @@ Popup {
         player.play()
     }
 
+    onOpened: list.positionViewAtIndex(Math.max(0, choices.findIndex(c => c.kind === kind)), ListView.Contain)
     focus: true  // for Escape
     padding: 14
-    width: 250
+    width: 264
     background: Rectangle { color: Theme.panel; border.color: Theme.line; radius: 8 }
     contentItem: ColumnLayout {
         spacing: 4
@@ -59,21 +54,32 @@ Popup {
             color: Theme.text; font { pixelSize: 13; bold: true }
             Layout.bottomMargin: 4
         }
-        Repeater {
+        ListView {
+            id: list
+            Layout.fillWidth: true
+            implicitHeight: Math.min(contentHeight, 7.5 * 36)  // half a row more says that there is more
+            clip: true
+            spacing: 4
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
             model: root.choices
-            AbstractButton {
+            delegate: AbstractButton {
                 id: choice
                 required property var modelData
                 text: modelData.name
                 checked: root.kind === modelData.kind
                 Accessible.role: Accessible.RadioButton
-                Layout.fillWidth: true
+                width: list.width - (list.contentHeight > list.height ? 12 : 0)
                 implicitHeight: 32
                 onClicked: root.choose(modelData.kind)
                 background: Rectangle { radius: 5; color: choice.checked ? Theme.clip : choice.hovered ? Theme.line : "transparent"; border { width: choice.visualFocus ? 2 : 0; color: Theme.accent } }
                 contentItem: RowLayout {
                     spacing: 10
-                    Icon { name: choice.modelData.symbol; Layout.leftMargin: 8; Layout.preferredWidth: 20; Layout.preferredHeight: 20 }
+                    Item {
+                        Layout.leftMargin: 8; Layout.preferredWidth: 32; Layout.preferredHeight: 20
+                        Icon { visible: !picture.visible; anchors.centerIn: parent; name: choice.modelData.symbol ?? "" }
+                        TransitionPicture { id: picture; visible: !choice.modelData.symbol; anchors.fill: parent; kind: choice.modelData.kind; playing: choice.hovered }
+                    }
                     Label { text: choice.text; color: Theme.text; font.pixelSize: 13; Layout.fillWidth: true }
                     Icon { visible: choice.checked; name: "tick"; Layout.rightMargin: 8; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
                 }

@@ -502,6 +502,19 @@ Mix Project::mixNow(int& neighbour) const {
     return mix;
 }
 
+QVariantMap Project::mixShown(int kind, double p) {
+    if (kind < 0 || kind >= kBlendCount) return {};
+    // Before the cut the old section is the one with the playhead, and after it the new one.
+    const bool before = p < 0.5;
+    const Joint j{Blend(kind), 1}, none;
+    const Mix m = kind == 0 ? Mix{} : before ? mixAt(none, j, 10, 1 - 2 * p) : mixAt(j, none, 2 * p - 1, 10);
+    const auto side = [](double strength, const e360::Place& at) {
+        return QVariantMap{{"strength", strength}, {"left", at.left}, {"top", at.top}, {"right", at.right}, {"bottom", at.bottom}, {"x", at.x}, {"y", at.y}, {"size", at.size}};
+    };
+    const QVariantMap own = side(m.own, m.ownPlace), other = side(m.other, m.otherPlace);
+    return {{"old", before ? own : other}, {"fresh", before ? other : own}, {"white", m.white}};
+}
+
 void Project::setEntrance(int i, int kind, double seconds) {
     if (i < 0 || i >= sectionCount() || kind < 0 || kind >= kBlendCount) return;
     editAll(QString("entrance %1 %2").arg(i).arg(kind), [&](ProjectState& s) {

@@ -217,6 +217,36 @@ int main(int argc, char** argv) {
     l = draw(one, &two, wipe);
     CHECK(apart(l, left, {0, 0, 319, 360}) < 0.2 && apart(l, right, {321, 0, 319, 360}) < 0.2, "a wipe keeps effects apart: %.2f, %.2f",
           apart(l, left, {0, 0, 319, 360}), apart(l, right, {321, 0, 319, 360}));
+    // Every transition starts with the old picture and ends with the new one, and its middle is the same seen from both sides of the cut.
+    for (int kind = int(Blend::Dissolve); kind < kBlendCount; ++kind) {
+        const Blend b = Blend(kind);
+        if (!showsBoth(b)) continue;
+        const Luma start = draw(one, &two, mixAt({}, {b, 0.5}, 5, 0.4999)), before = draw(one, &two, mixAt({}, {b, 0.5}, 5, 1e-9)),
+                   after = draw(two, &one, mixAt({b, 0.5}, {}, 0, 5)), end = draw(two, &one, mixAt({b, 0.5}, {}, 0.4999, 5));
+        CHECK(apart(start, right) < 0.6 && apart(end, left) < 0.6, "%s: starts %.2f from the old picture and ends %.2f from the new one", kBlendNames[kind], apart(start, right), apart(end, left));
+        CHECK(apart(before, after) < 0.3, "%s: %.2f apart at the cut", kBlendNames[kind], apart(before, after));
+        CHECK(apart(before, right) > 0.5 && apart(before, left) > 0.5, "%s: something of both in the middle", kBlendNames[kind]);
+    }
+    // Which way things go. Half way through a push, the right half of the new picture is on the left when it goes right.
+    const auto half = [&](Blend b) { return draw(one, &two, mixAt({}, {b, 0.5}, 5, 0)); };
+    const auto shifted = [](const Luma& a, QRect at, const Luma& b, QPoint from) {
+        double sum = 0;
+        int n = 0;
+        for (int y = 4; y < at.height() - 4; y += 3)
+            for (int x = 4; x < at.width() - 4; x += 3) sum += std::abs(a.at(at.x() + x, at.y() + y) - b.at(from.x() + x, from.y() + y)), ++n;
+        return sum / n;
+    };
+    l = half(Blend::PushRight);
+    CHECK(shifted(l, {0, 0, 320, 360}, left, {320, 0}) < 0.5 && shifted(l, {320, 0, 320, 360}, right, {0, 0}) < 0.5, "a push to the right moves both");
+    l = half(Blend::PushUp);
+    CHECK(shifted(l, {0, 180, 640, 180}, left, {0, 0}) < 0.5 && shifted(l, {0, 0, 640, 180}, right, {0, 180}) < 0.5, "a push upwards moves both");
+    l = half(Blend::SlideLeft);
+    CHECK(shifted(l, {320, 0, 320, 360}, left, {0, 0}) < 0.5 && shifted(l, {0, 0, 320, 360}, right, {0, 0}) < 0.5, "a slide leaves the old one where it is");
+    l = half(Blend::WipeDown);
+    CHECK(apart(l, left, {0, 0, 640, 179}) < 0.2 && apart(l, right, {0, 181, 640, 179}) < 0.2, "a wipe downwards starts at the top");
+    l = half(Blend::Box);
+    CHECK(apart(l, left, {162, 92, 316, 176}) < 0.2 && apart(l, right, {0, 0, 640, 88}) < 0.2 && apart(l, right, {0, 92, 158, 176}) < 0.2, "a box grows out of the middle");
+
     // One with and one without.
     Layer bare = plain;
     bare.clip = two.clip;

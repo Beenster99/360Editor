@@ -6,12 +6,14 @@
 | Number | What it is |
 | --- | --- |
 | 1 | The menus, the name of your project, and **Open**, **Save**, **Thumbnail** and **Export** |
-| 2 | Your clips |
+| 2 | Your clips, and behind them the transitions and effects |
 | 3 | The picture |
 | 4 | The buttons that play it |
-| 5 | The settings, in tabs |
+| 5 | The inspector: the settings, in tabs |
 | 6 | The buttons that edit |
 | 7 | The timeline |
+
+This is how it looks at first. You can [move the panels, resize them and close them](29-layout).
 
 Rest the mouse on any button to see what it does. A button that is grey can't be used where you are now.
 
@@ -25,6 +27,7 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | **Tools** | [Finding highlights](25-highlights), [evening out colour](11-colour#even-out-all-clips), making [light copies](03-playback#light-copies), and giving all photos the same look |
 | **View** | The [ready-made views](02-look-around#ready-made-views) |
 | **Playback** | Playing, and moving frame by frame |
+| **Window** | Opens and closes panels, and keeps [layouts](29-layout) |
 | **AI** | [Editing by describing, searching, writing and a voice](27-ai), with an account of your own |
 | **Help** | This help, the [first steps](01-start#first-steps), and a [report](04-problems#reporting-a-problem) for when something goes wrong, and the version you have |
 | The project's name | Opens the [project settings](08-projects) |
@@ -48,13 +51,25 @@ Everything you can use in the project: clips, photos and music.
 | **Import** | Adds clips, photos and music to choose from. They don't go on the timeline yet |
 | **Search**, the funnel, the arrow with lines, and the last button | [Find, narrow down, sort, and show as a list or as pictures](12-timeline#find-sort-and-show) |
 | **Find highlights** | At the bottom. [Picks the best moments](25-highlights) of your clips |
-| The arrow | Folds the media base away, and shows it again |
+| The three dots | [Move or close](29-layout) the panel. Every panel has them |
+| The arrow | Folds the side away, and shows it again |
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |
 | The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
 | The plus on music | Puts it [under the video](14-sound). You can also drag it there |
 | Music marked **used** | Click it to see where it is on the timeline |
 | The folder on a clip | [Finds the clip](08-projects#when-a-clip-is-gone) when its file is gone. It shows on clips that can't be opened |
+
+## Transitions and effects
+
+Two more panels in the same place as the media base. Click their names to see them.
+
+| Panel | What it does |
+| --- | --- |
+| **Transitions** | [Ways to go from one clip to the next](12-timeline#transitions-and-fades). Click one for the cut nearest the playhead, or drag it onto a cut |
+| **Effects** | [Effects](16-effects) and [colour filters](11-colour). Click one for the clip at the playhead, or drag it onto a clip |
+
+Type in the search field at the top to find one by its name.
 
 ## Above the picture
 
@@ -76,9 +91,9 @@ This bar shows while you look at a clip or a photo on its own.
 | **16:9 wide** | The [picture shape](07-keyframes#picture-shape) |
 | The speaker and its slider | How loud you hear it. The exported video does not change |
 
-## The settings
+## The inspector
 
-They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs, and photos have no **Track**, **Steady** or **Sound**.
+The settings on the right. They belong to the section under the playhead, or to the clip you are looking at. Ordinary video has only the last four tabs, and photos have no **Track**, **Steady** or **Sound**.
 
 | Tab | What is there |
 | --- | --- |
@@ -92,7 +107,7 @@ They belong to the section under the playhead, or to the clip you are looking at
 
 When you click a title, a piece of music or a GPS gauge, or open the transcript or **AI**, its own settings take the place of the tabs. The cross at the top brings the tabs back.
 
-**Help with this**, at the bottom, opens the page for what you see.
+The question mark at the top opens the page for what you see.
 
 ## Above the timeline
 

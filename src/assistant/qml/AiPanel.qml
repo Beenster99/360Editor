@@ -18,15 +18,15 @@ ColumnLayout {
     // Scrolls to what has just arrived, once it has its place.
     Timer {
         id: reveal
-        property Item what
+        property Item arrived
         interval: 60
         onTriggered: {
             const flick = scroller.contentItem
-            flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, what.mapToItem(flick.contentItem, 0, 0).y - 4))
+            flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, arrived.mapToItem(flick.contentItem, 0, 0).y - 4))
         }
     }
-    Connections { target: wordEdit; function onArrived() { reveal.what = offers; reveal.restart() } }
-    Connections { target: writer; function onArrived() { reveal.what = written; reveal.restart() } }
+    Connections { target: wordEdit; function onArrived() { reveal.arrived = offers; reveal.restart() } }
+    Connections { target: writer; function onArrived() { reveal.arrived = written; reveal.restart() } }
     function clock(s) { return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") }
     spacing: 8
 

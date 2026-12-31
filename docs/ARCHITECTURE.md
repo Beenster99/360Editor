@@ -46,12 +46,20 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 - **Settings of the program**, which hold for every project, are in `AppSettings`. It only keeps them: `Session::useSettings` hands them on, so no other module knows of it. Add the window's part in `AppSettingsDialog.qml`. Keys stay in `src/keys`.
 - **`CameraPose::wide`** runs from 0 (straight lines) through 1 (stereographic) to 2 (crystal ball). Get the zoom from `halfHeight`, not from `tan(fov / 2)`.
 - **LGPL only.** Never ship a GPL FFmpeg (no x264 or x265). Encode with the graphics card or Media Foundation.
-- **The window.** `Main.qml` only places the parts: `EditorMenu`, `MediaPanel` (clips, left), `Transport`, `Inspector` (settings, right) and `Timeline`. A new kind of
+- **The window.** `Main.qml` only names the parts: `EditorMenu`, the picture with `Transport`, `Timeline`, and the panels, such as `MediaPanel` and `Inspector`. `Workspace` places them.
+  A new panel is a `DockPanel` there with a name that never changes, and its usual place in `Workspace.usual`; the menu, tabs, dragging and folding follow. It must work at any size from its `least` width up,
+  in another window too, so never ask for the width of the main window. To bring one in sight call `Workspace.show(name)`; for settings, `window.showSettings`. A new kind of
   setting is a tab in `Inspector.qml`, which also names its help page. A new kind of thing in time is a row in `Timeline.qml`, placed with `xOf(seconds)`.
   Give it a property `thing`, a kind and an index, and a list of commands under that kind in `TimelineMenu.qml`: that is its right-click menu. What Delete takes away is there too, and the cut tool (`cutting`).
   What can be done to a section, title or piece of music alike (cut in two, copy, paste, length, colour, out of the media base) is in `ProjectClip.cpp`, by the name of its kind and its index. A colour is kept as `label`, an id from `Theme.labels`.
   Use `IconButton`, `PushButton`, `SlimSlider` and `Tick` instead of the plain controls. Every command needs something to click; add a key only if every editor has it.
 - **Words on screen** are plain and short. New features add to a page in `help/` and to `help/20-window.md`, and a line in `packaging/RELEASE_NOTES.md`.
+
+## Libraries
+
+`Library.qml` lists the transitions and effects; `TransitionLibrary` and `EffectLibrary` show them as panels. Something dragged from there reaches the timeline through `carryOver` like a clip does, and
+`LibraryDrop` decides which cut or section it lands on. The pictures of the effects and filters in `src/app/library` are drawn by the program itself: after a change, run
+`build/tests/library_pictures landscape.osv src/app/library`. Those that are there come from a panorama of Poly Haven (alps_field, CC0).
 
 ## Several clips
 
@@ -70,9 +78,10 @@ moves the project on. The clip before stays open too, so two are held in memory.
 `Exporter` gets the sections as a list of `ExportPart`. The sound is one line across all of them (`SoundLine`), so rounding at the cuts never adds up.
 
 How a section takes over from the one before is its `entrance` (`src/render/Blend.h`). The change is centred on the cut and moves nothing:
-`Project::joint()` says how long it can be, `mixAt()` how the pictures mix at a moment, `soundAt()` how loud each sound is. A dissolve or
-wipe needs both clips at once, so `DecodeThread` reads a second one alongside (`Frame::beside`), and `PartReader` does the same for export.
-Both draw through `LayerPair`, so the preview is what you get. Sounds are separate lines that `SoundQueue` and `SoundMixer` add together.
+`Project::joint()` says how long it can be, `mixAt()` how the pictures mix at a moment and where each lies (`Place`), `soundAt()` how loud each sound is. All but the fades (`showsBoth`)
+need both clips at once, so `DecodeThread` reads a second one alongside (`Frame::beside`), and `PartReader` does the same for export.
+Both draw through `LayerPair`, so the preview is what you get. A new kind goes at the end of `Blend`, with a name for projects, a case in `mixAt` and
+a line in `Library.qml`; the small pictures move by `mixAt` too. A project with one after `Wipe` is written as format 5. Sounds are separate lines that `SoundQueue` and `SoundMixer` add together.
 
 ### Tracks
 

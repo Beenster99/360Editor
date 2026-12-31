@@ -41,6 +41,8 @@ function(e360_add_window target)
     FILES "${CMAKE_SOURCE_DIR}/src/youtube/qml/ChannelPanel.qml" "${CMAKE_SOURCE_DIR}/src/youtube/qml/UploadDialog.qml")
   qt_add_resources(${target} "settings_ui" PREFIX "/ui" BASE "${CMAKE_SOURCE_DIR}/src/settings/qml"
     FILES "${CMAKE_SOURCE_DIR}/src/settings/qml/AppSettingsDialog.qml")
+  file(GLOB samples CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/app/library/*.jpg")
+  qt_add_resources(${target} "library" PREFIX "/library" BASE "${CMAKE_SOURCE_DIR}/src/app/library" FILES ${samples})
   file(GLOB pages CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/help/*.md" "${CMAKE_SOURCE_DIR}/help/pictures/*")
   qt_add_resources(${target} "help" PREFIX "/help" BASE "${CMAKE_SOURCE_DIR}/help"
     FILES ${pages} "${CMAKE_SOURCE_DIR}/help/contents.txt")

@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
     // Settings, one tab at a time.
     check(find("Barrel roll") && find("Look where I'm going") && find("Blur while the view moves"), "the View tab, which shows first, has the ready-made moves");
     for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Start voice tracking"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Effects", "Take out picture noise"}, {"Effects", "Take out a shadow"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
-        click(tab);
+        clickRight(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
     check(!find("Remove shake"), "only one tab shows");
@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
     QTest::qWaitForWindowActive(window, 3000);
 
     // An effect goes on with a button, has a strength, and comes off again.
-    click("Effects");
+    clickRight("Effects");
     click("Vignette");
     check(player.view()->effects()[Effect::Vignette] == 0.5, "a button adds an effect to the picture");
     check(find("Strength") != nullptr, "with a slider for how strong it is");
@@ -722,9 +722,9 @@ int main(int argc, char** argv) {
             const QRectF block = box(need("Music 1"));
             check(block.bottom() <= window->height() && block.top() > box(need("Undo")).bottom(), QString("its block is in sight, from %1 to %2 of %3").arg(block.top()).arg(block.bottom()).arg(window->height()));
             check(find("Remove music") != nullptr, "with its settings");
-            // Adding it made the timeline higher. Lowered again, the row lies out of sight until the music is chosen.
-            handle = under();
-            drag(handle, handle + QPoint(0, 90));
+            // Back at the top of the low timeline, the row lies out of sight until the music is chosen.
+            const QPoint heading = middle(need("Undo")) + QPoint(300, 70);
+            QTest::wheelEvent(window, heading, QPoint(0, 3000));
             QTest::qWait(200);
             check(box(need("Music 1")).bottom() > window->height(), QString("a low timeline hides the music: %1 of %2").arg(box(need("Music 1")).bottom()).arg(window->height()));
             project.selectMusic(-1);

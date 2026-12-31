@@ -9,7 +9,7 @@ The **media base** on the left holds everything you can use in the project: 360 
 
 What you import goes in the media base only. Nothing goes on the timeline until you put it there.
 
-If the media base is folded away, choose the arrow at its top to show it.
+If the media base is folded away, choose its button at the edge of the window to show it.
 
 To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted. The same goes for [music](14-sound).
 

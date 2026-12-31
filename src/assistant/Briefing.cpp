@@ -62,7 +62,6 @@ bool hasAny(const Project& project, const QStringList& clips) {
 }
 
 QString describeProject(const Project& project) {
-    static const char* const changes[] = {"none", "dissolve", "black", "white", "wipe"};
     const ProjectState& state = project.state();
     QStringList out;
     out << QString("The video has the shape %1 and is %2 s long. Captions are %3. Fade out at the end: %4 s.")
@@ -77,7 +76,7 @@ QString describeProject(const Project& project) {
         }
         QStringList about{QString("Section %1: clip %2, %3 to %4 of the clip").arg(i + 1).arg(clipOf(project, s)).arg(num(s.trimStart), num(end))};
         if (!s.speed.plain()) about << (s.speed.start == s.speed.end ? "speed " + num(s.speed.start) : QString("speed %1 to %2").arg(num(s.speed.start), num(s.speed.end)));
-        if (s.entrance != Blend::None) about << QString("transition %1 of %2 s").arg(changes[int(s.entrance)], num(s.entranceSeconds));
+        if (s.entrance != Blend::None) about << QString("transition %1 of %2 s").arg(kBlendNames[int(s.entrance)], num(s.entranceSeconds));
         if (Project::soundLink(s)) about << "its sound lies apart";
         else if (const double v = project.volumeOf(s); v != 1) about << "volume " + num(v);
         if (const auto adjusted = adjustmentsOf(s); !adjusted.isEmpty()) about << "adjusted: " + adjusted.join(", ");

@@ -11,6 +11,9 @@
 - Right-click a clip and choose **Remove from the media base** to take it out of the project, with every piece of it on the timeline
 - Media base: search it, show only some kinds of media or only what you have not used yet, sort it by name, kind, length or date, and show it as a list or as small or large pictures
 - The media base takes more kinds of files, among them .avi, .wmv, .webm, .mts and .bmp, and **Open** and **Import** take clips, photos, music and GPS recordings together
+- Arrange the window to suit your work. Drag the name of a panel to the left or right of the picture or of the timeline, or out of the window to a second screen. Drag the edges to make parts bigger or smaller. The new **Window** menu opens and closes panels, has ready-made layouts, keeps your own, and puts everything back
+- Libraries on the left, beside the media base: **Transitions** and **Effects**, each with a picture of what it does. Click one, or drag it onto a cut or a clip on the timeline. The effects also have the colour filters. The tabs on the right are still there for fine adjustment
+- Sixteen more transitions: wipes in every direction, doors, letterbox and box, slides, pushes and zooms. A project that uses one can't be opened in older versions
 
 **Changed**
 

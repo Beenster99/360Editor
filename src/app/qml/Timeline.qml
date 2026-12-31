@@ -177,7 +177,14 @@ Rectangle {
         }
     }
     // For things from outside: the mouse has moved to a point of the window. False while that is not on the timeline.
+    readonly property alias library: library  // what comes from the libraries: transitions for a cut, effects for a clip
+    // The time under a point of the window, or -1 where the timeline is not.
+    function timeAtPoint(x, y) {
+        const p = tall.mapFromItem(null, x, y)
+        return p.x < 0 || p.y < 0 || p.x > tall.width || p.y > tall.height ? -1 : (view.mapFromItem(null, x, y).x + view.contentX - inset) / scaleX
+    }
     function carryOver(thing, x, y) {
+        if (library.wants(thing)) return library.over(thing, x, y)
         const p = tall.mapFromItem(null, x, y)
         if (p.x < 0 || p.y < 0 || p.x > tall.width || p.y > tall.height || !busy) { if (carry.on) carry.end(); return false }
         if (previewing && project.sectionCount > 0) project.backToTimeline()
@@ -186,7 +193,7 @@ Rectangle {
         carry.aim(at, tall.contentY + p.y)
         return true
     }
-    function letGo(put) { if (carry.on) put ? carry.drop() : carry.end() }
+    function letGo(put) { if (library.thing) library.drop(put); else if (carry.on) put ? carry.drop() : carry.end() }
 
     function speedWords(part) {
         const a = part.speed ?? 1, b = part.speedAtEnd ?? 1, name = v => Number(v.toFixed(2)) + "×"
@@ -803,6 +810,7 @@ Rectangle {
                             x: root.xOf(carry.spot.at ?? 0); width: Math.max(4, (carry.spot.length ?? 0) * root.scaleX); y: parent.target.y; height: parent.target.height
                             radius: 4; color: "#30ffffff"; border { width: 2; color: "white" } z: 4
                         }
+                        LibraryDrop { id: library; timeline: root; anchors.fill: parent; z: 6 }
                         // How long each change takes.
                         Repeater {
                             model: root.cutCount
@@ -847,7 +855,7 @@ Rectangle {
                                 contentItem: Item {
                                     Icon {
                                         anchors.centerIn: parent; width: 14; height: 14
-                                        name: ["add", "dissolve", "fade", "fade", "wipe"][marker.kind]
+                                        name: marker.kind === 0 ? "add" : marker.kind === 1 ? "dissolve" : marker.kind < 4 ? "fade" : "wipe"
                                         color: marker.lit || marker.kind ? "#0b1a2b" : Theme.text
                                     }
                                 }

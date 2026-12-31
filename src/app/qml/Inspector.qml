@@ -11,7 +11,6 @@ Rectangle {
     signal musicWanted()
     signal ridesWanted()
     signal evenColorsWanted()
-    signal helpWanted()
     readonly property var tabs: [
         { id: "view", name: qsTr("View"), help: "02-look-around", only360: true },
         { id: "track", name: qsTr("Track"), help: "09-track", only360: true, moving: true },
@@ -151,7 +150,5 @@ Rectangle {
                 }
             }
         }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
-        IconButton { symbol: "help"; text: qsTr("Help with this"); tip: qsTr("Opens the help page for these settings"); onClicked: root.helpWanted(); Layout.margins: 4; Layout.leftMargin: 8 }
     }
 }
