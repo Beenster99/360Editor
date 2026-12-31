@@ -201,6 +201,7 @@ public:
     // The same for many, as one change. A clip that is still on the timeline whole, just as it was opened, makes room for them.
     // Returns which section the first of them is.
     int addParts(const std::vector<ClipPart>& parts);
+    std::optional<Section> sectionFor(const ClipPart& part) const;  // what that makes of one, or nothing when it can't be used
     // Sets the trim marks of the clip being looked at, and goes there. A 360 clip without keyframes also turns to `view`.
     void markPart(int media, double start, double end, const std::optional<CameraPose>& view = {});
     Q_INVOKABLE void removeMedia(int media);    // only when it isn't used
@@ -222,6 +223,7 @@ public:
     QString unreadableClip() const;  // the name of the first on the timeline that can't be opened, or empty
     std::vector<SectionJob> jobs() const;
     SectionJob job(int section) const;
+    SectionJob jobOf(const Section& section, std::shared_ptr<const Stabilizer> stabilizer) const;  // the same for one that isn't on the timeline
     double mainFps() const;  // the rate most of the timeline has
     double outputFps() const { return fps() > 0 ? fps() : mainFps(); }
 

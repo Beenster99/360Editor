@@ -171,6 +171,14 @@ static void wholeThing(const QString& clip, const QString& other, const std::fil
     check(!moments.isEmpty() && QDir(kept.path()).entryList({"*.seen"}).size() == 2, "moments, and a file for each clip");
     if (moments.isEmpty()) return;
     check(QTest::qWaitFor([&] { const auto all = highlights->moments(); return std::all_of(all.begin(), all.end(), [](const QVariant& m) { return m.toMap()["picture"].toString().startsWith("data:image/png"); }); }, 20000), "each has a picture");
+    check(highlights->chosen() == 0 && highlights->seconds() == 0, "none is chosen at first");
+    const int whole = project.sectionCount();
+    highlights->add();
+    check(project.sectionCount() == whole, "and nothing is added then");
+    highlights->toggle(0);
+    highlights->set("together", 62.0);
+    check(highlights->chosen() == 1 && highlights->moments()[0].toMap()["on"].toBool(), "one that was chosen stays so when they are chosen again");
+    highlights->chooseAll(true);
     const double sum = highlights->seconds();
     highlights->toggle(0);
     check(highlights->chosen() == int(moments.size()) - 1 && highlights->seconds() < sum, "one left out");
@@ -182,10 +190,13 @@ static void wholeThing(const QString& clip, const QString& other, const std::fil
     highlights->show(0);
     check(project.previewing() && project.here().clip == first["clip"].toString() && std::abs(project.trimStart() - first["start"].toDouble()) < 0.05 && std::abs(project.trimEnd() - first["end"].toDouble()) < 0.05, "shows it marked in its clip");
     check(QTest::qWaitFor([&] { return !player.loading() && std::abs(player.position() - first["start"].toDouble()) < 0.1; }, 10000), "and goes there");
-    const int had = project.sectionCount();
+    const int had = project.sectionCount(), chosen = highlights->chosen();
+    const double together = highlights->seconds();
     highlights->add();
-    check(!project.previewing() && project.sectionCount() == had + highlights->chosen() && project.sectionIndex() == had, "on the timeline");
-    check(std::abs(project.timelineLength() - highlights->seconds()) < 0.2, QString("%1 s of them").arg(project.timelineLength()));
+    check(!project.previewing() && project.sectionCount() == had + chosen && project.sectionIndex() == had, "on the timeline");
+    const auto now = highlights->moments();
+    check(highlights->chosen() == 0 && std::all_of(now.begin(), now.end(), [](const QVariant& m) { return m.toMap()["used"].toBool(); }), "the next ones don't bring them along, and they say where they are");
+    check(std::abs(project.timelineLength() - together) < 0.2, QString("%1 s of them").arg(project.timelineLength()));
     QTest::qWaitFor([&] { return !player.loading(); }, 10000);
     project.undo();
     check(project.sectionCount() == had, "one undo takes them all off");
@@ -233,6 +244,7 @@ static void company(const QString& clip, const std::filesystem::path& folder) {
     if (!again.count()) return;
     check(again.moments()[0].toMap()["why"].toString() == "A motorbike or bicycle", "says what it is");
     again.set("turn", false);
+    again.chooseAll(true);
     again.add();
     check(project.state().sections.back().track == project.state().media[0].track, "the view can stay as it is");
     check(project.sectionCount() == 1, "the whole clip makes room for its best part");
@@ -240,6 +252,8 @@ static void company(const QString& clip, const std::filesystem::path& folder) {
     project.goTo(1);
     project.setTrimStart(0.5);
     again.set("turn", true);
+    again.chooseAll(true);
+    check(again.sectionOf(0) && !again.sectionOf(0)->track.keys.empty() && !again.sectionOf(1), "it can be seen before");
     again.add();
     check(project.sectionCount() == 2, "one that was worked on stays");
     const auto& track = project.state().sections.back().track;
@@ -252,6 +266,7 @@ static void company(const QString& clip, const std::filesystem::path& folder) {
     own.insert({1, {-70, 0, 0, 60, 0}});
     project.setTrack(own);
     check(project.keyCount() == 1, "a keyframe of their own");
+    again.chooseAll(true);
     again.add();
     check(project.state().sections.back().track == project.state().media[0].track, "their own keyframes stay");
 }

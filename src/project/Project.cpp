@@ -678,18 +678,21 @@ int Project::addParts(const std::vector<ClipPart>& parts) {
             s.sections.clear();
             first = 0;
         }
-        for (const ClipPart& p : parts) {
-            if (p.media < 0 || p.media >= mediaCount() || !m_library.facts(s.media[size_t(p.media)].clip).usable()) continue;
-            Section x = s.media[size_t(p.media)];
-            const double length = clipLength(x);
-            x.trimStart = std::clamp(p.start, 0.0, std::max(0.0, length - 0.1));
-            x.trimEnd = p.end >= length ? -1 : std::max(p.end, x.trimStart + 0.1);
-            if (p.track) x.track = *p.track;
-            x.id = SectionId::fresh();
-            s.sections.push_back(std::move(x));
-        }
+        for (const ClipPart& p : parts)
+            if (auto x = sectionFor(p)) s.sections.push_back(std::move(*x));
     });
     return first;
+}
+
+std::optional<Section> Project::sectionFor(const ClipPart& p) const {
+    if (p.media < 0 || p.media >= mediaCount() || !m_library.facts(m_state.media[size_t(p.media)].clip).usable()) return {};
+    Section x = m_state.media[size_t(p.media)];
+    const double length = clipLength(m_state.media[size_t(p.media)]);
+    x.trimStart = std::clamp(p.start, 0.0, std::max(0.0, length - 0.1));
+    x.trimEnd = p.end >= length ? -1 : std::max(p.end, x.trimStart + 0.1);
+    if (p.track) x.track = *p.track;
+    x.id = SectionId::fresh();
+    return x;
 }
 
 void Project::markPart(int i, double start, double end, const std::optional<CameraPose>& view) {
@@ -796,7 +799,14 @@ QString Project::unreadableClip() const {
 
 SectionJob Project::job(int i) const {
     const Section& s = m_state.sections[size_t(i)];
-    SectionJob j{s, {}, m_player->stabilizerFor(std::filesystem::path(s.clip.toStdU16String())), m_library.facts(s.clip).filmed, joint(i), joint(i + 1)};
+    SectionJob j = jobOf(s, m_player->stabilizerFor(std::filesystem::path(s.clip.toStdU16String())));
+    j.in = joint(i);
+    j.out = joint(i + 1);
+    return j;
+}
+
+SectionJob Project::jobOf(const Section& s, std::shared_ptr<const Stabilizer> stabilizer) const {
+    SectionJob j{s, {}, std::move(stabilizer), m_library.facts(s.clip).filmed, {}, {}};
     j.section.trimEnd = endOf(s);
     if (s.follow) {
         const auto trail = makeTrail(*s.follow->path, j.stabilizer.get(), s.stabilize);

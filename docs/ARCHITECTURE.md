@@ -256,6 +256,9 @@ move it goes back and looks every half second. `withoutFixtures` drops whatever 
 `worthOf` turns evidence into one number from 0 to 1 for each reason, on scales that are the same for every clip, so that a dull clip gives nothing.
 `pickMoments` is quick enough to run again for every change of taste. The result goes on the timeline as ordinary sections, through `Project::addParts`.
 
+`MomentViewer` plays one of them in the window before it is added. It has a `Player` of its own for as long as the window is open, and draws the section
+that `Highlights::sectionOf` says it would become, so the project and its undo steps stay as they are.
+
 `360Editor-v… clip.osv --highlight-test report.txt` writes down what it found and how long that took. It has only been tried on made-up clips.
 
 ## The beat of the music
