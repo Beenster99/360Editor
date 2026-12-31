@@ -10,7 +10,7 @@ The music goes under the video and is also listed in the **media base** on the l
 
 MP3, WAV, M4A, FLAC and most other sound files work. The first one starts with the video. It plays until the video ends and fades out over the last two seconds.
 
-The music gets a row of its own at the bottom of the timeline. The bars show how loud it is.
+The music goes on an audio track, at the bottom of the timeline. The bars show how loud it is.
 
 | To do this | Do this |
 | --- | --- |
@@ -32,10 +32,10 @@ At 200% a clip that was already loud can sound harsh. Turn it down again if it d
 
 ## Split the sound to its own track
 
-You can put the sound of a section on a row of its own and edit it apart from the picture.
+You can put the sound of a section on an audio track and edit it apart from the picture.
 
 1. Click the section with the right mouse button and choose **Split the sound to its own track**. It is also in the **Edit** menu and in the **Sound** tab.
-2. The sound shows as a green block on the **Sound** row, under the video. It sounds the same as before.
+2. The sound shows as a green block on an audio track, under the video. It sounds the same as before.
 
 ![The sound of a clip on its own row, cut in two](pictures/split-sound.jpg)
 

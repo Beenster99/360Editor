@@ -118,13 +118,16 @@ In a small window these buttons show only their pictures, and **GPS** is in the 
 
 | Row | What is in it |
 | --- | --- |
+| **Add track** | Adds a [track](12-timeline#tracks) for video, photos, text or sound |
 | The ruler | Click or drag to move the red playhead |
-| **Titles** | A purple block for each title |
-| **Video** | Your sections in order. Drag them, or clips from the media base, to [where you want them](12-timeline#arrange-the-timeline). The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
-| **Sound** | A green block for the sound of a clip that you [split from its picture](14-sound#split-the-sound-to-its-own-track) |
+| **Text 1** | A purple block for each title |
+| **Photo 1** | Photos that show over the video |
+| **Video 1** | Your sections in order. Drag them, or clips from the media base, to [where you want them](12-timeline#arrange-the-timeline). The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
 | **Camera** | Diamonds are keyframes. The round markers between them choose [how the view travels](07-keyframes#how-the-view-travels) |
 | **Tracking** | A green bar where the view follows a subject |
 | **Speech** | Where [someone speaks](17-speech), with a number and a colour for each of two people |
-| **Music** | A block for each piece of music, with its [beat](26-beat) if you asked for it |
+| **Audio 1** | A block for each piece of music, with its [beat](26-beat) if you asked for it. The sound of a clip that you [split from its picture](14-sound#split-the-sound-to-its-own-track) is green |
 
-Click anything here with the right mouse button to see [what you can do with it](12-timeline#right-click-and-delete). Rows appear when there is something in them.
+The eye beside a track hides it, and the lock keeps what is on it as it is. Drag the name of a track to change the order. While you look at a clip on its own, it lies in the row **Preview**, above the tracks.
+
+Click anything here with the right mouse button to see [what you can do with it](12-timeline#right-click-and-delete). The rows that are not tracks appear when there is something in them.

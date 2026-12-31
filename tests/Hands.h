@@ -66,6 +66,18 @@ static void click(const QString& words) {
     QTest::mouseClick(window, Qt::LeftButton, {}, middle(item));
     QTest::qWait(60);
 }
+// From a menu that is open, which can lie over a button with the same words.
+static void choose(const QString& words) {
+    QQuickItem* over = nullptr;
+    for (auto* child : window->contentItem()->parentItem() ? window->contentItem()->parentItem()->childItems() : window->contentItem()->childItems())
+        if (child->inherits("QQuickOverlay")) over = child;
+    QQuickItem* item = nullptr;
+    check(over && QTest::qWaitFor([&] { return (item = find(over, words)) != nullptr; }, 5000), "the menu has \"" + words + "\"");
+    if (!item) return;
+    QTest::mouseMove(window, middle(item));
+    QTest::mouseClick(window, Qt::LeftButton, {}, middle(item));
+    QTest::qWait(60);
+}
 static void rightClick(const QString& words) {
     QTest::mouseClick(window, Qt::RightButton, {}, middle(need(words)));
     QTest::qWait(150);

@@ -638,7 +638,7 @@ int main(int argc, char** argv) {
         check(find("Track") != nullptr && project.title() == -1, "back to the settings of the clip");
         click("Title 1");
         click("Edit");
-        click("Remove this title");
+        choose("Remove this title");
         check(project.titles().empty(), "removes it");
         click("Add");
         click("Title");
@@ -649,7 +649,7 @@ int main(int argc, char** argv) {
         QTest::keyClick(window, Qt::Key_Escape);
         project.addKeyframe();
         click("Edit");
-        click("Remove this title");
+        choose("Remove this title");
         check(project.titles().empty() && project.keyCount() == 1, "what is chosen goes, not the keyframe under the playhead");
         project.undo();
         project.undo();

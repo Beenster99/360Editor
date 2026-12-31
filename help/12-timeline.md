@@ -1,5 +1,5 @@
 # Putting clips together
-<!-- also: razor blade scissors knife copy paste duplicate duration length label colour color tag delete remove right-click context menu edit cut split join merge clips order sequence drag drop reorder gap space park insert crossfade fade transition dissolve wipe -->
+<!-- also: track tracks layer layers row overlay b-roll picture over picture cutaway hide mute lock solo razor blade scissors knife copy paste duplicate duration length label colour color tag delete remove right-click context menu edit cut split join merge clips order sequence drag drop reorder gap space park insert crossfade fade transition dissolve wipe -->
 
 One project can hold many clips, 360 and ordinary video together. You choose parts of them, put the parts in order on the timeline, and export the whole as one video.
 
@@ -22,14 +22,45 @@ To take a clip out of the project, rest the mouse on it and choose the cross. It
 
 You can then mark another part of the same clip and add that too. **Back to timeline** shows the finished video again. The plus button on a clip in the media base adds it without looking at it first.
 
+## Tracks
+
+The timeline has a row for each track. A new project has four: one for text, one for photos, one for video and one for sound. You can add as many as you need.
+
+| Track | What goes on it |
+| --- | --- |
+| **Text** | Titles |
+| **Photo** | Photos |
+| **Video** | Clips, and photos too |
+| **Audio** | Music, and sound that you split from a clip |
+
+**What lies higher covers what lies below it.** A photo on the photo track hides the video under it for as long as it lasts, and then the video goes on where it would have been. The sound of the clip below goes on all the while. That is how you show a map, a photo or another camera while the ride goes on.
+
+**Video 1** is the main track. Its clips lie end to end and make room for each other, and it can't be removed. On every other track, a clip stays where you put it.
+
+| To do this | Do this |
+| --- | --- |
+| Add a track | Choose **Add track** at the top left of the timeline |
+| Put something on a track | Drag it from the media base to that track. The white outline shows where it will land |
+| Move something to another track | Drag it up or down. Or click it with the right mouse button and choose **Move to track** |
+| Change the order of the tracks | Drag the name of a track up or down |
+| Hide a track | Click its eye. It is not in the video then, nor in the export. An audio track falls silent |
+| Lock a track | Click its lock. Nothing on it can be changed until you click it again |
+| Remove a track | Click its name with the right mouse button and choose **Remove this track** |
+
+The plus on a photo in the media base puts it on the photo track at the playhead, over the video. To put a photo between two clips instead, drag it to the video track.
+
+Click a clip that is covered, and you see that clip, so that you can work on it. A message at the bottom says that it is not in the video there. When you play, you see the video as it will be.
+
+A text track that you put below a video track is covered like everything else.
+
 ## Arrange the timeline
 
-Each block is a section of a clip.
+Each block is a section of a clip. This is how the main track works.
 
 | To do this | Do this |
 | --- | --- |
 | Go to a section | Click it |
-| Put in a clip from the media base | Drag it onto the timeline. The clips move apart to show where it will go |
+| Put in a clip from the media base | Drag it onto the video track. The clips move apart to show where it will go |
 | Change the order | Drag a section. The white line shows where it will land |
 | Put a section out of the way | Drag it past the end. [More](12-timeline#empty-space) |
 | Make it shorter or longer | Click it, then drag its yellow handles |

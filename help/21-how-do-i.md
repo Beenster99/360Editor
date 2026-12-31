@@ -25,6 +25,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Show my speed and route.** Choose **GPS** above the timeline and add the recording of your ride. [More](25-gps)
 
+**Show a photo or another camera while the ride goes on.** Drag it to a track above the video. The sound of the ride goes on. [More](12-timeline#tracks)
+
 **Use two parts of one long clip.** Click the clip in the media base, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
 **Get the best parts out of an hour of riding.** Import the clips and choose **Find highlights** at the bottom of the media base. [More](25-highlights)
