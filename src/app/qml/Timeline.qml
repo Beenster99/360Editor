@@ -489,7 +489,7 @@ Rectangle {
                                 visible: !root.previewing || time <= project.length
                                 x: root.xOf(time); height: ruler.height
                                 Rectangle { y: 16; width: 1; height: 8; color: Theme.quiet }
-                                Label { x: 5; y: 5; visible: parent.x + 5 + width <= sheet.width; text: ruler.name(time); color: Theme.quiet; font { pixelSize: 11; features: { "tnum": 1 } } }
+                                Label { x: 5; y: 5; visible: parent.x + 5 + width <= Math.min(sheet.width, view.contentX + view.width); text: ruler.name(time); color: Theme.quiet; font { pixelSize: 11; features: { "tnum": 1 } } }
                                 Repeater {
                                     model: 4
                                     Rectangle { required property int index; x: (index + 1) * ruler.step * root.scaleX / 5; y: 20; width: 1; height: 4; color: Theme.line }
