@@ -18,7 +18,7 @@ Rectangle {
             color: "white"
             text: player.photo ? (player.is360 ? qsTr("Turn the picture to the view you want to keep") : qsTr("An ordinary photo. You can change its colours and add effects"))
                 : project.trimmed ? qsTr("The marked part is %1 s long").arg((project.trimEnd - project.trimStart).toFixed(1))
-                                  : qsTr("Mark a part with Start here and End here, or add the whole clip")
+                                  : qsTr("Mark a part with Start here and End here, or add the whole clip to the timeline")
         }
         IconButton {
             visible: player.photo && project.photoCount > 1

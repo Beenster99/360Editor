@@ -9,9 +9,12 @@
 - Cut, copy and paste sections, titles, music and sound, from the right-click menu, the **Edit** menu or with Ctrl+X, Ctrl+C and Ctrl+V
 - Right-click a clip to change its speed, type its length, or give its block a colour
 - Right-click a clip and choose **Remove from the media base** to take it out of the project, with every piece of it on the timeline
+- Media base: search it, show only some kinds of media or only what you have not used yet, sort it by name, kind, length or date, and show it as a list or as small or large pictures
+- The media base takes more kinds of files, among them .avi, .wmv, .webm, .mts and .bmp, and **Open** and **Import** take clips, photos, music and GPS recordings together
 
 **Changed**
 
+- What you open or import goes in the media base only. Before, a single clip went straight on the timeline. Drag it there, or choose **Add to timeline** or its plus
 - The plus on a photo puts it on the photo track at the playhead, over the video. Before, it went at the end. Drag it to the video track to put it between two clips
 - While you look at a clip on its own, it lies in a slim row above the tracks, so that the timeline shows only what is in your video
 

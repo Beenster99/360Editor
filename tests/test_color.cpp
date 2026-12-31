@@ -359,7 +359,7 @@ static void checkFilmed(const QString& folder, QQuickWindow& window, SphereView*
     Colors colors(&player, &project);
     const auto settle = [&] { return QTest::qWaitFor([&] { return player.loaded() && !player.loading() && view->shown() && view->shown()->clip == player.clip(); }, 20000); };
     project.openAll({QUrl::fromLocalFile(folder + "/plain.mp4"), QUrl::fromLocalFile(folder + "/hdr.mp4")});
-    CHECK(settle() && QTest::qWaitFor([&] { return project.mediaCount() == 2; }, 20000), "both open");
+    CHECK(settle() && QTest::qWaitFor([&] { return project.media()[1].toMap()["length"].toDouble() > 0; }, 20000), "both open");
     while (project.sectionCount() > 0) project.removeSection(0);
     for (int i : {0, 1, 1}) project.addToTimeline(i);
     project.lookAt(0);
@@ -409,7 +409,7 @@ int main(int argc, char** argv) {
     player.setView(view);
     Project project(&player);
     Colors colors(&player, &project);
-    project.open(QUrl::fromLocalFile(argv[1]));
+    project.openAsVideo(QUrl::fromLocalFile(argv[1]));
     CHECK(QTest::qWaitFor([&] { return player.loaded() && !player.loading() && view->shown(); }, 20000), "clip opens");
     if (!player.loaded()) return 1;
     const QColor plain = centre(window);

@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
     session.player.setView(&view);
     window.show();
     const QString still = QString::fromLocal8Bit(argv[1]), moving = QString::fromLocal8Bit(argv[2]);
-    project.openAll({QUrl::fromLocalFile(still)});
+    project.openAsVideo(QUrl::fromLocalFile(still));
     if (!QTest::qWaitFor([&] { return project.timelineReady() && session.player.settled(); }, 20000)) return std::printf("FAIL no clip\n"), 1;
     QTemporaryDir dir;
 

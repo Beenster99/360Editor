@@ -217,7 +217,7 @@ static void wholeThing(const QString& clip, const QString& folder, bool real) {
     player.setView(view);
     Project project(&player);
     Transcript transcript(&player, &project);
-    project.open(QUrl::fromLocalFile(clip));
+    project.openAsVideo(QUrl::fromLocalFile(clip));
     const auto ready = [&] { return QTest::qWaitFor([&] { return player.loaded() && !player.loading() && project.timelineReady(); }, 20000); };
     check(ready(), "clip opens");
     if (!player.loaded()) return;

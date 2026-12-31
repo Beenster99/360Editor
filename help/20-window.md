@@ -45,7 +45,8 @@ Everything you can use in the project: clips, photos and music.
 
 | Button | What it does |
 | --- | --- |
-| **Import** | Adds clips, photos and music to choose from |
+| **Import** | Adds clips, photos and music to choose from. They don't go on the timeline yet |
+| **Search**, the funnel, the arrow with lines, and the last button | [Find, narrow down, sort, and show as a list or as pictures](12-timeline#find-sort-and-show) |
 | **Find highlights** | At the bottom. [Picks the best moments](25-highlights) of your clips |
 | The arrow | Folds the media base away, and shows it again |
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |

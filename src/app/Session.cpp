@@ -180,6 +180,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("appSettings", &settings);
     context->setContextProperty("machine", &machine);
     context->setContextProperty("project", &project);
+    context->setContextProperty("shelf", &shelf);
     context->setContextProperty("exporter", &exporter);
     context->setContextProperty("photos", &photos);
     context->setContextProperty("recent", &recent);

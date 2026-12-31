@@ -174,7 +174,7 @@ static std::vector<QString> clipsIn(const QList<QUrl>& files) {
     return out;
 }
 
-void Project::openAll(const QList<QUrl>& files) {
+void Project::openThese(const QList<QUrl>& files, bool asVideo) {
     const auto project = std::find_if(files.begin(), files.end(), [](const QUrl& f) { return isProject(f.toLocalFile()); });
     if (project == files.end()) {
         const bool filling = m_begun && m_state.media.empty();
@@ -182,6 +182,7 @@ void Project::openAll(const QList<QUrl>& files) {
         if (m_fresh) fresh.output = m_fresh->first;
         if (filling) fresh.output = m_state.output;
         std::vector<QString> clips = clipsIn(files);
+        const bool alone = asVideo && clips.size() == 1;
         if (filling) fresh.sounds = m_state.sounds;
         std::erase_if(clips, [&](const QString& file) {
             if (!isSoundFile(file)) return false;
@@ -194,8 +195,7 @@ void Project::openAll(const QList<QUrl>& files) {
             if (m_fresh) s.stabilize = m_fresh->second;
             fresh.media.push_back(s);
             if (!m_fresh) s.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
-            // A photo is more often wanted as a photo than as a video of it.
-            if (clips.size() == 1 && !isPhoto(clip)) fresh.sections.push_back(s);
+            if (alone) fresh.sections.push_back(s);
         }
         if (fresh.media.empty() && fresh.sounds.isEmpty()) return;
         const bool waiting = filling || fresh.media.empty();  // sound alone is a project that waits for clips
@@ -345,6 +345,7 @@ void Project::start(ProjectState state, const QString& file) {
             setCourse();
         }
     }
+    emit started();
     stateChanged();
     if (hasFile()) emit fileUsed(m_file);
 }
@@ -599,8 +600,8 @@ QVariantList Project::makeMedia() const {
         const ClipFacts& f = m_library.facts(m.clip);
         const bool used = std::any_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) { return s.clip == m.clip; });
         out << QVariantMap{{"clip", m.clip}, {"name", QFileInfo(m.clip).fileName()}, {"picture", f.picture}, {"length", f.duration},
-                           {"fps", f.fps}, {"is360", f.is360}, {"photo", isPhoto(m.clip)}, {"high", f.height}, {"used", used}, {"problem", f.error},
-                           {"current", previewing() && m_place.index == i}};
+                           {"fps", f.fps}, {"is360", f.is360}, {"photo", isPhoto(m.clip)}, {"wide", f.width}, {"high", f.height}, {"used", used}, {"problem", f.error},
+                           {"stamp", f.stamp.value_or(0)}, {"current", previewing() && m_place.index == i}};
     }
     return out;
 }
@@ -678,17 +679,20 @@ void Project::backToTimeline(int section) {
 
 void Project::addToTimeline(int i) {
     if (i < 0 || i >= mediaCount() || !m_library.facts(m_state.media[size_t(i)].clip).usable()) return;
-    Section added = newSection(i);
-    if (!isPhoto(added.clip)) {
-        editAll({}, [&](ProjectState& s) { append(s, added); });
-        return;
-    }
+    const Section added = newSection(i);
+    // With a whole clip there, it is the video that is worked on from now on. Someone who marks parts may want another one.
+    const Section& m = m_state.media[size_t(i)];
+    const bool begins = m_state.sections.empty() && m.trimStart <= 0 && m.trimEnd < 0;
     const double at = std::min(previewing() ? m_back : now(), timelineLength());
     editAll({}, [&](ProjectState& s) {
-        added.onTrack = freeTrack(s, TrackKind::Photo);
-        added.at = fit(added.onTrack, at, lengthOf(added), -1, true);
-        s.sections.push_back(added);
+        if (!isPhoto(added.clip)) return append(s, added);
+        Section over = added;
+        over.onTrack = freeTrack(s, TrackKind::Photo);
+        over.at = fit(over.onTrack, at, lengthOf(over), -1, true);
+        s.sections.push_back(over);
     });
+    const auto it = std::find_if(m_state.sections.begin(), m_state.sections.end(), [&](const Section& x) { return x.id.value == added.id.value; });
+    if (begins && it != m_state.sections.end()) backToTimeline(int(it - m_state.sections.begin()));
 }
 
 Section Project::newSection(int media) const {

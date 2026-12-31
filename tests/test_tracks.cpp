@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
     QStringList refused;
     QObject::connect(&project, &Project::refused, [&](const QString& track) { refused << track; });
 
-    project.open(QUrl::fromLocalFile(red));
+    project.openAsVideo(QUrl::fromLocalFile(red));
     check(QTest::qWaitFor([&] { return player.loaded(); }, 10000), "opens");
     project.importClips({QUrl::fromLocalFile(blue), QUrl::fromLocalFile(green)});
     check(QTest::qWaitFor([&] { return project.mediaCount() == 3 && project.media()[1].toMap()["length"].toDouble() > 0 && !project.media()[2].toMap()["picture"].toString().isEmpty(); }, 15000), "imports");

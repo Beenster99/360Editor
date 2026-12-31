@@ -119,7 +119,7 @@ static void wholeThing(const QString& clip, const std::filesystem::path& folder)
     AutoReframe reframe(&player, &project, &voice);
     reframe.setModelFolder(folder);
     reframe.useProcessor(true);
-    project.open(QUrl::fromLocalFile(clip));
+    project.openAsVideo(QUrl::fromLocalFile(clip));
     check(QTest::qWaitFor([&] { return reframe.ready() && view->shown(); }, 20000), "clip opens");
     if (!reframe.ready()) return;
     project.setTrimEnd(1.2);

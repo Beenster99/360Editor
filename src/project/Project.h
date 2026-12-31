@@ -229,7 +229,8 @@ public:
     Q_INVOKABLE void importClips(const QList<QUrl>& files);
     Q_INVOKABLE void lookAt(int media);        // shows one clip on its own, to choose a part of it
     Q_INVOKABLE void backToTimeline(int section = -1);  // to where the playhead was, or to the start of a section
-    // The part between its trim marks: a clip at the end of the main track, a photo over the video at the playhead.
+    // The part between its trim marks: a clip at the end of the main track, a photo over the video at the playhead. A whole one shows
+    // there if it is the first.
     Q_INVOKABLE void addToTimeline(int media);
     // Gives every photo of the project the view of the one being looked at, or its colours and effects, or both.
     Q_INVOKABLE void photosLikeThis(bool view, bool look);
@@ -352,9 +353,11 @@ public:
     void setFresh(const Output& output, const StabilizeSettings& stabilize) { m_fresh = {output, stabilize}; }
     void setFolder(const QString& folder) { m_folder = folder; }  // where new projects are saved
     Q_INVOKABLE void create(const QString& shape, int lines, double fps);  // an empty project, waiting for clips
-    // Opens a project or clips. Clips start a new project, or fill an empty one; one alone goes straight on its timeline.
+    // Opens a project or clips. Clips start a new project, or fill an empty one; they wait in the media base until
+    // someone puts them on the timeline.
     Q_INVOKABLE void open(const QUrl& file) { openAll({file}); }
-    Q_INVOKABLE void openAll(const QList<QUrl>& files);
+    Q_INVOKABLE void openAll(const QList<QUrl>& files) { openThese(files, false); }
+    void openAsVideo(const QUrl& clip) { openThese({clip}, true); }  // a new project with this clip on its timeline, for runs without a person and for tests
     // Answers clipMissing with the footage's new place.
     Q_INVOKABLE void locateClip(const QUrl& file);
     Q_INVOKABLE void openWithout();  // or opens without the footage that is gone, which stays in its place and can be found later
@@ -423,6 +426,7 @@ public:
     const ClipFacts& facts(const QString& clip) const { return m_library.facts(clip); }
 
 signals:
+    void started();  // another project, or a new one: before `changed`
     void changed();
     // Before `changed`, for those of the lists that are different.
     void mediaChanged();
@@ -452,6 +456,7 @@ private:
     };
     const QVariantList& kept(KeptList& k) const { return k.list ? *k.list : k.list.emplace((this->*k.make)()); }
     void renewLists();
+    void openThese(const QList<QUrl>& files, bool asVideo);
     mutable struct {
         KeptList media{&Project::makeMedia, &Project::mediaChanged};
         KeptList sections{&Project::makeSections, &Project::sectionsChanged};

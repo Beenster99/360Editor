@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
     const auto idOf = [&](const QString& name) { for (const auto& t : project.tracks()) if (t.toMap()["name"] == name) return t.toMap()["id"].toInt(); return 0; };
     const auto rowOf = [&](const QString& track) { return box(need("Hide " + track)); };  // its button to hide, for its height
 
-    project.open(QUrl::fromLocalFile(one));
+    project.openAsVideo(QUrl::fromLocalFile(one));
     idle();
     project.importClips({QUrl::fromLocalFile(two), QUrl::fromLocalFile(leaf), QUrl::fromLocalFile(tune)});
     check(QTest::qWaitFor([&] { return project.mediaCount() == 3 && project.media()[1].toMap()["length"].toDouble() > 0 && !project.media()[2].toMap()["picture"].toString().isEmpty(); }, 15000), "imports");

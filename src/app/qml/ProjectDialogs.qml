@@ -20,9 +20,10 @@ Item {
     }
     // Clips opened into an empty project are its first clips, so nothing is lost.
     function openFiles(files) {
-        const list = Array.from(files)
-        if (project.begun && project.mediaCount === 0 && !list.some(isProject)) project.openAll(list)
-        else ifSafe(() => project.openAll(list))
+        const list = Array.from(files), clips = list.filter(f => !isRide(f)), found = list.filter(isRide)
+        const go = () => { if (clips.length > 0) project.openAll(clips); if (found.length > 0) gps.add(found) }
+        if (clips.length === 0 || project.begun && project.mediaCount === 0 && !list.some(isProject)) go()
+        else ifSafe(go)
     }
     function newProject() { ifSafe(() => settingsDialog.openNew()) }
     function settings() { settingsDialog.openCurrent() }
@@ -35,8 +36,8 @@ Item {
     }
     function findClip(clip) { finder.lost = clip; finder.open() }
     function addRides() { rides.open() }
-    function isRide(file) { return /\.(gpx|fit|tcx)$/i.test(file) }
-    // Clips join the project that is open. A project replaces it.
+    function isRide(file) { return /\.(gpx|fit|tcx)$/i.test(file.toString()) }
+    // What is imported or dropped joins the project that is open, in the media base. A project replaces it.
     function drop(files) {
         const list = Array.from(files), clips = list.filter(f => !isRide(f)), found = list.filter(isRide)
         if (list.some(isProject)) openFiles(list)
@@ -66,11 +67,18 @@ Item {
         if (action) action()
     }
 
-    readonly property string clipFilter: qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)")
-    readonly property string photoFilter: qsTr("Photos (*.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
-    readonly property string bothFilter: qsTr("Clips and photos (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
-    readonly property string soundFilter: qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)")
-    readonly property string anyFilter: qsTr("Clips, photos and music (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG *.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)")
+    readonly property string video: "osv lrf mp4 mov m4v mkv avi wmv webm mts m2ts ts mpg mpeg 3gp"
+    readonly property string pictures: "jpg jpeg png tif tiff webp bmp"  // those that can be opened, see loadPhoto
+    readonly property string sounds: "mp3 wav m4a aac flac ogg opus wma aif aiff"  // as in isSoundFile
+    readonly property string recordings: "gpx fit tcx"
+    function endings(kinds) { return kinds.split(" ").map(k => "*." + k + " *." + k.toUpperCase()).join(" ") }
+    readonly property string clipFilter: qsTr("Video") + " (" + endings(video) + ")"
+    readonly property string photoFilter: qsTr("Photos") + " (" + endings(pictures) + ")"
+    readonly property string bothFilter: qsTr("Clips and photos") + " (" + endings(video + " " + pictures) + ")"
+    readonly property string soundFilter: qsTr("Sound") + " (" + endings(sounds) + ")"
+    readonly property string rideFilter: qsTr("GPS recordings") + " (" + endings(recordings) + ")"
+    readonly property string anyFilter: qsTr("All media") + " (" + endings([video, pictures, sounds, recordings].join(" ")) + ")"
+    readonly property string openFilter: qsTr("Projects and all media") + " (*.360project " + endings([video, pictures, sounds, recordings].join(" ")) + ")"
     readonly property string projectFilter: qsTr("360Editor project (*.360project)")
 
     ProjectSettings { id: settingsDialog; onHelpWanted: root.helpWanted() }
@@ -78,15 +86,15 @@ Item {
         id: picker
         title: qsTr("Open clips or a project")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [qsTr("Clips, photos and projects (*.360project *.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)"), root.projectFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
+        nameFilters: [root.openFilter, root.projectFilter, root.clipFilter, root.photoFilter, root.soundFilter, qsTr("All files (*)")]
         onAccepted: root.openFiles(selectedFiles)
     }
     FileDialog {
         id: importer
         title: qsTr("Import clips, photos and music")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [root.anyFilter, root.clipFilter, root.photoFilter, root.soundFilter, qsTr("All files (*)")]
-        onAccepted: project.importClips(selectedFiles)
+        nameFilters: [root.anyFilter, root.clipFilter, root.photoFilter, root.soundFilter, root.rideFilter, qsTr("All files (*)")]
+        onAccepted: root.drop(selectedFiles)
     }
     FileDialog {
         id: music
@@ -107,7 +115,7 @@ Item {
         id: rides
         title: qsTr("Add a recorded ride")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [qsTr("GPS recordings (*.gpx *.fit *.tcx *.GPX *.FIT *.TCX)"), qsTr("All files (*)")]
+        nameFilters: [root.rideFilter, qsTr("All files (*)")]
         onAccepted: gps.add(selectedFiles)
     }
     FileDialog {

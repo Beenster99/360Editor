@@ -18,6 +18,7 @@
 #include "gps/GpsOverlay.h"
 #include "highlights/Highlights.h"
 #include "light/LightCopies.h"
+#include "project/MediaShelf.h"
 #include "project/Project.h"
 #include "project/Recent.h"
 #include "project/Recovery.h"
@@ -47,6 +48,7 @@ public:
     Machine machine;
     Player player;
     Project project{&player};
+    MediaShelf shelf{&project};
     Exporter exporter;
     PhotoExporter photos;
     FirstSteps steps{&player, &project, &exporter};  // not shown until begun
