@@ -197,6 +197,7 @@ int main(int argc, char** argv) {
     check(player.view()->effects()[Effect::Vignette] == 0 && player.view()->effects()[Effect::Grain] > 0, "only that one goes");
     click("Undo");
     check(player.view()->effects()[Effect::Vignette] == 0.5, "undo brings it back");
+    reveal("Remove all effects");  // the timeline leaves the panel little room
     click("Remove all effects");
     check(!player.view()->effects().any() && !find("Strength"), "all can go at once");
 
