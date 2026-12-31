@@ -10,6 +10,9 @@
 **Changed**
 
 - What you open or import goes in the media base only. Before, a single clip went straight on the timeline. Drag it there, or choose **Add to timeline** or its plus
+**Fixed**
+
+- Following a subject, suggested camera moves and finding people for highlights now run on the graphics card. On an RTX 4090 the first fell back to the slow processor, and the others found nobody
 
 ## Version 0.10.0
 

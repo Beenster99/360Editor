@@ -40,6 +40,8 @@ public:
 
     // `folder` holds the sam2-*.onnx files. Slow: a second or more. Null with `error` set when it can't.
     static std::unique_ptr<SubjectModel> load(const std::filesystem::path& folder, bool graphicsCard, std::string& error);
+    // Whether a graphics card sees the same subject as the processor.
+    static bool sameSubject(const Look& right, const Look& other);
 };
 
 }  // namespace e360

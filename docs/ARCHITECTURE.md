@@ -253,7 +253,7 @@ carries the camera: large, there most of the time and always in the same place, 
 `chooseShots` picks what to show, plain maths that is quick enough to run again for every change of taste. Where the speaker was set, `planShots` goes first
 and only the silences are filled. `directShots` writes the keyframes for both.
 
-The model, `dfine-s.onnx`, comes with the tracker's files from `tools/get_tracker.py`. It uses the graphics card on Windows and falls back to the processor.
+The model, `dfine-s.onnx`, comes with the tracker's files from `tools/get_tracker.py`. `tools/ready_for_cards.py` rewrites what DirectML gets wrong in it and the tracker's models; run it on any new model that goes on the card. It uses the graphics card on Windows and falls back to the processor.
 
 ## Finding highlights
 
