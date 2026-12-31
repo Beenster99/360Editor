@@ -720,8 +720,15 @@ int main(int argc, char** argv) {
             if (folded) click("Show the clips");
             QTest::qWait(300);
             const QPoint card = middle(need(other)), cut(int(box(need("Section 2")).left()) + 20, middle(need("Section 2")).y());
-            drag(card, cut);
+            const double from = box(need("Section 2")).left(), wide = box(need("Section 1")).width() / project.sections()[0].toMap()["end"].toDouble();
+            QTest::mousePress(window, Qt::LeftButton, {}, card);
+            for (int i = 1; i <= 6; ++i) QTest::mouseMove(window, card + (cut - card) * i / 6, 20);
+            QTest::qWait(400);
+            const double aside = box(need("Section 2")).left() - from;
+            QTest::mouseRelease(window, Qt::LeftButton, {}, cut);
             idle();
+            const QVariantMap put = project.sections()[1].toMap();
+            check(std::abs(aside - (put["end"].toDouble() - put["start"].toDouble()) * wide) < 4, "the clips make room while one is held over them");
             check(project.sectionCount() == 3 && project.sections()[1].toMap()["name"].toString() == other && !project.previewing(), "a clip from the list goes where it is dropped");
             click("Undo");
             idle();

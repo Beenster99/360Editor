@@ -29,7 +29,7 @@ Each block is a section of a clip.
 | To do this | Do this |
 | --- | --- |
 | Go to a section | Click it |
-| Put in a clip from the list | Drag it from the **Clips** list onto the timeline. The rest moves along to make room |
+| Put in a clip from the list | Drag it from the **Clips** list onto the timeline. The clips move apart to show where it will go |
 | Change the order | Drag a section. The white line shows where it will land |
 | Put a section out of the way | Drag it past the end. [More](12-timeline#empty-space) |
 | Make it shorter or longer | Click it, then drag its yellow handles |

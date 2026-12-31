@@ -79,8 +79,11 @@ Rectangle {
         property real by: 0     // how far a section has been moved, in pixels
         property real from: 0
         property var spot: ({})
+        readonly property bool parting: media >= 0 && (spot.between ?? false)  // the clips make room for one from the list
+        property bool glides: false  // off before it lands, or the clips would slide twice
         function begin(what, i, x) {
             root.hold()
+            glides = true
             section = what === null ? i : -1
             thing = what
             from = x
@@ -105,6 +108,7 @@ Rectangle {
             if (!root.zoomed) root.fit()
         }
         function end() {
+            glides = false
             section = -1
             thing = null
             spot = {}
@@ -527,7 +531,9 @@ Rectangle {
                                 property string label: root.previewing ? "" : root.nameOf(index)
                                 readonly property bool space: part.empty ?? false  // nothing between two clips
                                 readonly property bool moving: carry.section === index
-                                x: root.xOf(part.start) + edges.of(index) + (moving ? carry.by : 0)
+                                property real aside: carry.parting && part.start > carry.spot.at - 0.001 ? carry.spot.length * root.scaleX : 0
+                                Behavior on aside { enabled: carry.glides; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                x: root.xOf(part.start) + edges.of(index) + (moving ? carry.by : 0) + aside
                                 width: Math.max(2, (part.end - part.start) * root.scaleX - (root.previewing ? 0 : 1)); height: parent.height
                                 z: moving ? 2 : 0
                                 opacity: moving ? 0.8 : 1
@@ -584,14 +590,14 @@ Rectangle {
                             x: root.xOf(part.start) + edges.of(root.current); width: (part.end - part.start) * root.scaleX - 1; height: parent.height
                             radius: 4; color: "transparent"; border { width: 2; color: picked ? "white" : Theme.accent }
                         }
-                        // Where what is dragged will land: a line between two clips, or its outline in empty space.
+                        // Where what is dragged will land: a line between two clips, or its outline where there is room.
                         Rectangle {
-                            visible: carry.on && (carry.spot.between ?? false) && !carry.spot.stays
+                            visible: carry.on && (carry.spot.between ?? false) && !carry.parting && !carry.spot.stays
                             x: root.xOf(carry.spot.at ?? 0) - 2
                             y: -4; width: 4; height: parent.height + 8; radius: 2; color: "white"; z: 4
                         }
                         Rectangle {
-                            visible: carry.on && carry.spot.between === false && !carry.spot.stays
+                            visible: carry.on && (carry.spot.between === false || carry.parting) && !carry.spot.stays
                             x: root.xOf(carry.spot.at ?? 0); width: Math.max(4, (carry.spot.length ?? 0) * root.scaleX); height: parent.height
                             radius: 4; color: "#30ffffff"; border { width: 2; color: "white" } z: 4
                         }
