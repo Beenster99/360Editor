@@ -33,6 +33,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Find the moment where something happens.** Choose **Search your clips** in the **AI** menu and describe it. [More](27-ai#search-your-clips)
 
+**Edit the sound apart from the picture.** Click the section with the right mouse button and choose **Split the sound from the picture**. [More](14-sound#split-the-sound-from-the-picture)
+
 **Cut out the middle of a section.** Choose **Split** where the bad part begins and again where it ends. Click the piece between and choose **Remove**.
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)

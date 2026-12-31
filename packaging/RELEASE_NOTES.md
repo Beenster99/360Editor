@@ -4,8 +4,11 @@
 
 **New**
 
+- Find highlights: watch each highlight in a big picture before you choose it, then tick the ones you want. They go on the timeline one after the other, each as a clip of its own. Nothing is ticked at first; **Tick all** takes them all
 - Right-click anything on the timeline to see what you can do with it: sections, transitions, keyframes, titles, music, chapters, speech and followed subjects
 - **Delete** takes away whatever you clicked on the timeline, also sections, transitions and chapters. Before, it removed only titles, music and keyframes
+- Split the sound of a clip from its picture. It gets a row of its own on the timeline, where you can move, trim, cut, fade, clean up or delete it apart from the picture
+- **Split** also cuts music in two, when you have clicked it
 - Remove all keyframes of a section at once, from the menu of a keyframe
 - App settings, for everything that is not about one project: what new projects start with, how exports start, limits for memory, what the graphics card does, the folders where your files go, your accounts, and what this version brings. Choose the two sliders at the top, or **App settings** in the **File** menu
 

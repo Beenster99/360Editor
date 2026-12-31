@@ -451,19 +451,60 @@ int main(int argc, char** argv) {
         if (argc > 4) {
             session.highlights.setModelFolder(std::filesystem::path(QString::fromLocal8Bit(argv[4]).toStdU16String()));
             session.highlights.useProcessor(true);
+            session.highlights.set("each", 2.0);
+            session.highlights.set("together", 60.0);
             click("Find the best moments");
             check(QTest::qWaitFor([&] { return !session.highlights.running(); }, 60000) && session.highlights.count() > 0, "finds something: " + session.highlights.message());
             const int all = session.highlights.count(), had = project.sectionCount();
-            click("Highlight 1");
-            check(session.highlights.chosen() == all - 1, "a click leaves one out");
-            click("Highlight 1");
-            click("Watch this moment in its clip");
+            auto& viewer = session.momentViewer;
+            check(QTest::qWaitFor([&] { return viewer.index() == 0 && !viewer.loading(); }, 5000) && !viewer.playing(), "the first one shows, and waits");
+            check(viewer.view()->height() > window->height() * 0.5, "in a big picture");
+            const auto wanted = session.highlights.moments();
+            const int last = all - 1;
+            const auto place = [&] { return viewer.view()->shown() ? viewer.view()->shown()->frames.time : -1.0; };
+            check(QTest::qWaitFor([&] { return std::abs(place() - wanted[0].toMap()["start"].toDouble()) < 0.1; }, 5000), "at its start");
+            const double was = player.position();
+            const ProjectState before = project.state();
+            click(QString("Highlight %1").arg(all));
+            check(QTest::qWaitFor([&] { return viewer.index() == last && viewer.playing() && viewer.now() > 0.3; }, 10000), "a click plays another");
+            const double from = wanted[last].toMap()["start"].toDouble(), to = wanted[last].toMap()["end"].toDouble();
+            check(place() >= from - 0.1 && place() < to, "its own part of the clip");
+            check(QTest::qWaitFor([&] { return !viewer.playing(); }, 30000) && place() > to - 0.3 && place() < to + 0.05, QString("it stops at its end, %1 of %2").arg(place()).arg(to));
+            click("Play this highlight");
+            check(QTest::qWaitFor([&] { return viewer.playing() && viewer.now() < viewer.length() / 2; }, 3000), "and starts again");
+            click("Pause this highlight");
+            check(!viewer.playing() && project.state() == before && player.position() == was, "the project stays as it was");
+            check(session.highlights.chosen() == 0 && !need("Put them on the timeline")->isEnabled(), "watching is not choosing");
+            click("Add this one to the timeline");
+            check(session.highlights.chosen() == 1 && session.highlights.moments()[last].toMap()["on"].toBool(), "a tick chooses it");
+            QTest::keyClick(window, Qt::Key_Return);
+            check(session.highlights.chosen() == 0, "Enter does so too");
+            QTest::keyClick(window, Qt::Key_Return);
+            if (all > 1) {
+                QTest::keyClick(window, Qt::Key_Up);
+                check(viewer.index() == last - 1, "the arrows go through them");
+            }
+            if (!qEnvironmentVariable("E360_SHOT").isEmpty()) QTest::qWait(1500), window->grabWindow().save(qEnvironmentVariable("E360_SHOT"));
+            click("What counts");
+            check(find("New scenery") && !find("Highlight 1"), "what counts is a page of its own");
+            click(QString("Highlights (%1)").arg(all));
+            click("Put them on the timeline");
+            check(QTest::qWaitFor([&] { return !player.loading(); }, 5000) && !project.previewing() && project.sectionCount() == had + 1, "only the chosen one is added");
+            check(std::abs(project.state().sections.back().trimStart - from) < 0.05, "at the end of the timeline");
+            check(viewer.index() == -1 && !viewer.playing(), "the viewer lets go");
+            project.undo();
+            QTest::qWaitFor([&] { return !player.loading(); }, 5000);
+            click("Find highlights…");
+            QTest::qWaitFor([&] { return viewer.index() == 0 && !viewer.loading(); }, 5000);
+            click("Open in its clip");
             check(QTest::qWaitFor([&] { return project.previewing() && !player.loading(); }, 5000) && project.trimEnd() - project.trimStart() > 0.5, "shows it in its clip");
             QTest::qWait(300);
             check(find("Highlights") != nullptr, "with a row for the highlights");
             click("Find highlights…");
+            click("Tick all");
             click("Put them on the timeline");
-            check(QTest::qWaitFor([&] { return !player.loading(); }, 5000) && !project.previewing() && project.sectionCount() == had + all, "they go on the timeline");
+            check(QTest::qWaitFor([&] { return !player.loading(); }, 5000) && !project.previewing() && project.sectionCount() == had + all, "they go on the timeline, each as its own section");
+            for (int i = 1; i < all; ++i) check(std::abs(project.startOfSection(had + i) - project.startOfSection(had + i - 1) - (project.endOfSection(had + i - 1) - project.state().sections[size_t(had + i - 1)].trimStart)) < 0.01, "one right after the other");
             project.undo();  // the sections
             QTest::qWaitFor([&] { return !player.loading(); }, 5000);
             project.undo();  // the marks
@@ -829,6 +870,32 @@ int main(int argc, char** argv) {
             click("Stop following the subject");
             check(settled() && !project.following(), "the menu of the green bar ends that");
             put();
+
+            // The sound of a clip on a row of its own.
+            rightClick("Section 1");
+            click("Split the sound from the picture");
+            check(settled() && project.soundRows() == 1 && project.music() == 0, "the menu of a section splits its sound");
+            check(need("Sound 1")->mapToScene({0, 0}).y() > need("Section 1")->mapToScene({0, 0}).y() + 50 && box(need("Sound 1")).left() < box(need("Section 1")).left() + 2, "it lies under its picture");
+            check(find("Take out wind") && find("Remove sound") && !find("Beat"), "with settings of its own");
+            const double was = project.musics()[0].toMap()["start"].toDouble();
+            drag(middle(need("Sound 1")), middle(need("Sound 1")) + QPoint(60, 0));
+            check(project.musics()[0].toMap()["start"].toDouble() > was + 0.05 && project.state().sections.size() == as.sections.size(), "dragging it leaves the picture");
+            project.undo();
+            const auto sound = project.musics()[0].toMap();
+            project.goTo(sound["start"].toDouble() + sound["seconds"].toDouble() / 2);
+            settled();
+            click("Cut this sound in two at the playhead");
+            check(settled() && project.musics().size() == 2 && project.sectionCount() == int(as.sections.size()), "Split cuts the sound that is chosen, not the picture");
+            click("Sound 2");
+            check(del() && project.musics().size() == 1, "Delete takes off the piece that was clicked");
+            click("Section 1");
+            settled();
+            click("Sound");
+            check(find("This sound is on a row of its own under the video. Click it there to change it.") != nullptr, "the clip says where its sound is");
+            click("Put the sound back into the clip");
+            check(settled() && project.state().music.empty() && !find("Sound 1"), "and takes it back");
+            put();
+            click("View");
 
             // Where nothing lies: what can be added.
             const QPoint clear = middle(need("Section 1")) + QPoint(0, 60);

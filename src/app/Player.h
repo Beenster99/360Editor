@@ -105,6 +105,7 @@ public:
     void setLightCopies(std::function<std::filesystem::path(const std::filesystem::path&)> find) { m_findLight = std::move(find); }
     void readAgain();     // opens the clip on screen afresh, for example to decode it in another way
     void setLimits(int megabytes, int keepOpen);  // see DecodeThread
+    const std::function<std::filesystem::path(const std::filesystem::path&)>& lightCopies() const { return m_findLight; }
     void filesChanged();  // lets go of files that are no longer wanted; waits for a pause
     // What plays along with the timeline, such as music. May be empty.
     void setMusic(SoundBed music) { m_music = std::move(music); }
@@ -138,6 +139,8 @@ public:
     std::shared_ptr<const Stabilizer> stabilizerFor(const std::filesystem::path& clip) const;
     // Reads a clip's motion ahead of time; stabilizeChanged says when any clip is done.
     void readMotion(const std::filesystem::path& clip, CameraModel camera, bool urgent = false);
+    // When someone has read it already. Null for a clip without motion data.
+    void giveMotion(const std::filesystem::path& clip, std::shared_ptr<const Stabilizer> motion) { m_motions[clip] = {std::move(motion), {}, true}; }
     bool motionRead(const std::filesystem::path& clip) const;
     const StabilizeSettings& stabilizeSettings() const { return m_stabilize; }
     void setStabilizeSettings(const StabilizeSettings& s);

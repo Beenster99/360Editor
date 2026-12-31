@@ -10,7 +10,7 @@ target_include_directories(e360_journal PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(e360_journal PUBLIC Qt6::Core PRIVATE ${CMAKE_DL_LIBS})
 
 # Everything behind the window, for the app and for the tests of the whole.
-qt_add_library(e360_session STATIC Session.h Session.cpp Handoff.cpp FirstSteps.h FirstSteps.cpp ShadowMarker.h ShadowMarker.cpp ToolTest.h ToolTest.cpp)
+qt_add_library(e360_session STATIC Session.h Session.cpp Handoff.cpp FirstSteps.h FirstSteps.cpp ShadowMarker.h ShadowMarker.cpp MomentViewer.h MomentViewer.cpp ToolTest.h ToolTest.cpp)
 target_link_libraries(e360_session PUBLIC e360_player e360_project e360_render e360_track e360_speech e360_reframe e360_words e360_slow e360_highlights e360_beat e360_color e360_export e360_thumbnail e360_publish e360_light Qt6::Quick)
 target_link_libraries(e360_session PUBLIC e360_assistant e360_settings e360_gps_overlay e360_journal PRIVATE Qt6::GuiPrivate)
 

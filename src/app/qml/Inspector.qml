@@ -59,7 +59,7 @@ Rectangle {
         RowLayout {
             visible: root.apart
             Layout.margins: 8; Layout.leftMargin: 16
-            Label { text: root.titled ? qsTr("Title") : root.musical ? qsTr("Music") : root.riding ? qsTr("GPS") : root.reading ? qsTr("Transcript and captions") : qsTr("AI"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
+            Label { text: root.titled ? qsTr("Title") : root.musical ? (project.musics[project.music]?.link ? qsTr("Sound of a clip") : qsTr("Music")) : root.riding ? qsTr("GPS") : root.reading ? qsTr("Transcript and captions") : qsTr("AI"); color: Theme.text; font { pixelSize: 14; bold: true } Layout.fillWidth: true }
             IconButton { symbol: "clear"; tip: qsTr("Back to the settings of the clip"); onClicked: { if (root.reading) root.wordy = false; else if (root.aided) root.clever = false; project.title = project.music = -1; gps.open = false } }
         }
         // With several clips, everything below belongs to one of them.

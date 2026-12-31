@@ -3,6 +3,7 @@
 
 #include "app/FirstSteps.h"
 #include "app/Journal.h"
+#include "app/MomentViewer.h"
 #include "app/Player.h"
 #include "app/ShadowMarker.h"
 #include "assistant/Account.h"
@@ -60,6 +61,7 @@ public:
     ThumbnailMaker thumbnail{&project};
     LightCopies light{&player, &project};
     Highlights highlights{&player, &project};
+    MomentViewer momentViewer{&player, &highlights};
     Rhythm rhythm{&project};
     TravelView travel{&player, &project};
 
