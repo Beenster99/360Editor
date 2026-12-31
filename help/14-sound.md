@@ -17,7 +17,7 @@ The music gets a row of its own at the bottom of the timeline. The bars show how
 | Begin with a later part of the music | Click it, then move **Skip the first part of the music** |
 | Make it softer, or fade it | Click it, then use **Volume**, **Fades in** and **Fades out** |
 | Add another | Choose **Music** again. It starts at the playhead |
-| Take it out | Click it and choose **Remove music** |
+| Take it out | Click it, then press **Delete** or choose **Remove music** |
 | Put cuts on its beat | Click it and choose **Beat**. [More](26-beat) |
 
 ## The sound of your clips

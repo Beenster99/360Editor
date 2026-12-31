@@ -1,5 +1,5 @@
 # Putting clips together
-<!-- also: edit cut split join merge clips order sequence crossfade fade transition dissolve wipe -->
+<!-- also: delete remove right-click context menu edit cut split join merge clips order sequence crossfade fade transition dissolve wipe -->
 
 One project can hold many clips, 360 and ordinary video together. You choose parts of them, put the parts in order on the timeline, and export the whole as one video.
 
@@ -32,9 +32,24 @@ Each block is a section of a clip.
 | Change the order | Drag a section. The white line shows where it will land |
 | Make it shorter or longer | Click it, then drag its yellow handles |
 | Cut it in two | Move the playhead to the place and choose **Split** |
-| Take it out | Click it and choose **Remove**. The clip stays in the list |
+| Take it out | Click it and press **Delete**, or choose **Remove**. The clip stays in the list |
+| Everything else | Click it with the right mouse button |
 
 In a small window, **Split**, **Remove** and other buttons show only their pictures. Hold the mouse on one to see what it does. They are in the **Edit** and **Add** menus too.
+
+## Right-click and delete
+
+Click anything on the timeline with the right mouse button to see what you can do with it: a section, a transition, a keyframe, a move between keyframes, a title, music, a chapter, speech, or the green bar where the view follows a subject. An empty place offers what you can add.
+
+| Right-click on | Some of what is there |
+| --- | --- |
+| A section | Split, trim, its settings, the transitions on both sides, move earlier or later, remove |
+| A keyframe | How the view moves to the next one, remove this one or all of them |
+| A title or music | Move it to the playhead, or start or end it there, remove |
+| A transition | Change it, use it for every cut, remove |
+| A chapter | Rename, begin at the playhead, remove |
+
+To delete something, click it and press **Delete**. That takes away a section, title, piece of music, keyframe, transition or chapter, or ends following a subject. A white or blue edge shows what is chosen. If you have clicked nothing, **Delete** removes the keyframe under the playhead. **Undo** brings everything back, and your files are never deleted.
 
 ## Transitions and fades
 

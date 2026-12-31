@@ -288,6 +288,7 @@ public:
 
     Q_INVOKABLE void addKeyframe();
     Q_INVOKABLE void removeKeyframe(int index);
+    Q_INVOKABLE void clearKeyframes();  // the view stays as it is at the playhead
     Q_INVOKABLE void moveKeyframe(int index, double seconds);  // never past its neighbours
     // How the view travels from keyframe `index` to the next. `ease` is an Ease; with Ease::Curve goes a MoveCurve.
     Q_INVOKABLE void setMove(int index, int ease, const QVariantList& curve = {});

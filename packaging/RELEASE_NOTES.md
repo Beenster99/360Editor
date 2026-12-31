@@ -1,9 +1,12 @@
 # Release notes
 
-## Coming next
+## Next version
 
 **New**
 
+- Right-click anything on the timeline to see what you can do with it: sections, transitions, keyframes, titles, music, chapters, speech and followed subjects
+- **Delete** takes away whatever you clicked on the timeline, also sections, transitions and chapters. Before, it removed only titles, music and keyframes
+- Remove all keyframes of a section at once, from the menu of a keyframe
 - App settings, for everything that is not about one project: what new projects start with, how exports start, limits for memory, what the graphics card does, the folders where your files go, your accounts, and what this version brings. Choose the two sliders at the top, or **App settings** in the **File** menu
 
 **Improved**

@@ -31,6 +31,8 @@ MenuBar {
     signal helpWanted(string page)
     signal reportWanted()
     signal quitWanted()
+    property string removal  // what Delete takes off the timeline, or empty for a keyframe
+    signal removeWanted()
 
     background: null
     spacing: 0
@@ -44,13 +46,14 @@ MenuBar {
 
     component Entry: MenuItem {
         id: entry
+        property string keys: action?.shortcut ?? ""
         implicitWidth: 260
         implicitHeight: 32
         opacity: enabled ? 1 : 0.4
         arrow: null
         contentItem: Item {
             Text { anchors.verticalCenter: parent.verticalCenter; text: entry.text; color: Theme.text; font.pixelSize: 13 }
-            Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: entry.subMenu ? "›" : entry.action?.shortcut ?? ""; color: Theme.quiet; font.pixelSize: 12 }
+            Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: entry.subMenu ? "›" : entry.keys; color: Theme.quiet; font.pixelSize: 12 }
         }
         background: Rectangle { color: entry.highlighted ? Theme.line : "transparent"; radius: 4 }
     }
@@ -102,8 +105,6 @@ MenuBar {
     Drop {
         id: editing
         title: qsTr("Edit")
-        readonly property bool titled: project.title >= 0 && !project.previewing
-        readonly property bool musical: project.music >= 0 && !project.previewing
         Action { text: qsTr("Undo"); shortcut: "Ctrl+Z"; enabled: project.canUndo; onTriggered: project.undo() }
         Action { text: qsTr("Redo"); shortcut: "Ctrl+Y"; enabled: project.canRedo; onTriggered: project.redo() }
         Line {}
@@ -117,12 +118,12 @@ MenuBar {
         Line {}
         // What is chosen on the timeline goes before the keyframe under the playhead.
         Action {
-            text: editing.titled ? qsTr("Remove this title") : editing.musical ? qsTr("Remove this music") : qsTr("Remove keyframe")
+            text: root.removal || qsTr("Remove keyframe")
             shortcut: "Delete"
-            enabled: editing.titled || editing.musical || project.currentKey >= 0
-            onTriggered: editing.titled ? project.removeTitle(project.title) : editing.musical ? project.removeMusic(project.music) : project.removeKeyframe(project.currentKey)
+            enabled: root.removal !== "" || project.currentKey >= 0
+            onTriggered: root.removeWanted()
         }
-        Action { text: qsTr("Remove this section"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
+        Action { text: qsTr("Remove the section at the playhead"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
     }
     Drop {
         id: adding

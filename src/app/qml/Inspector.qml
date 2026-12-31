@@ -41,6 +41,7 @@ Rectangle {
     signal subtitlesWanted()
     signal publishWanted()
     signal accountsWanted()
+    function openTab(id) { project.title = project.music = -1; gps.open = wordy = clever = false; chosen = id }
     function openTranscript() { project.title = project.music = -1; gps.open = clever = false; wordy = true }
     function openAi(page) { project.title = project.music = -1; gps.open = wordy = false; clever = true; aiPanel.page = page }
 

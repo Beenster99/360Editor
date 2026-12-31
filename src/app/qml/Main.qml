@@ -93,6 +93,8 @@ ApplicationWindow {
                 onEvenColorsWanted: evenDialog.open()
                 onHighlightsWanted: highlightsDialog.open()
                 onMoveWanted: timeline.editMove(project.moveKey)
+                removal: timeline.objects.words
+                onRemoveWanted: timeline.objects.removeChosen()
                 onHelpWanted: page => window.showHelp(page)
                 onReportWanted: files.saveReport()
                 onQuitWanted: window.close()
@@ -195,7 +197,7 @@ ApplicationWindow {
                 }
                 Inspector { id: inspector; onAccountsWanted: appSettingsDialog.show("accounts"); onPublishWanted: publishDialog.open(); onSubtitlesWanted: files.saveSubtitles(); onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
             }
-            Timeline { id: timeline; onMusicWanted: files.addMusic(); SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
+            Timeline { id: timeline; onMusicWanted: files.addMusic(); onSettingsWanted: tab => inspector.openTab(tab); SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
         }
     }
 }

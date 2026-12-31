@@ -66,6 +66,10 @@ static void click(const QString& words) {
     QTest::mouseClick(window, Qt::LeftButton, {}, middle(item));
     QTest::qWait(60);
 }
+static void rightClick(const QString& words) {
+    QTest::mouseClick(window, Qt::RightButton, {}, middle(need(words)));
+    QTest::qWait(150);
+}
 static void drag(QPoint from, QPoint to) {
     QTest::mousePress(window, Qt::LeftButton, {}, from);
     for (int i = 1; i <= 5; ++i) QTest::mouseMove(window, from + (to - from) * i / 5, 15);

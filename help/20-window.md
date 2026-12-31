@@ -95,7 +95,7 @@ When you click a title, a piece of music or a GPS gauge, or open the transcript 
 | --- | --- |
 | The curved arrows | Undo and redo |
 | **Split** | Cuts the section in two at the playhead |
-| **Remove** | Takes the section off the timeline |
+| **Remove** | Takes the section off the timeline, or the title, music, transition or chapter you clicked |
 | **Title** | Adds a [title](13-titles) at the playhead |
 | **Music** | Adds [music](14-sound) under the video |
 | **GPS** | Shows [speed, route and elevation](25-gps) from the recording of a ride |
@@ -121,4 +121,4 @@ In a small window these buttons show only their pictures.
 | **Speech** | Where [someone speaks](17-speech) |
 | **Music** | A block for each piece of music, with its [beat](26-beat) if you asked for it |
 
-Rows appear when there is something in them.
+Click anything here with the right mouse button to see [what you can do with it](12-timeline#right-click-and-delete). Rows appear when there is something in them.
