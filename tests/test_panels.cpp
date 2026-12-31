@@ -28,6 +28,15 @@ static void picture(const QString& name) {
 }
 static QRectF box(QQuickItem* i) { return i ? i->mapRectToScene({0, 0, i->width(), i->height()}) : QRectF(); }
 
+// Room for both sides, which fold in a narrow window. The build server's screen is only 1024 wide, and Windows makes no window
+// larger than the screen unless it has a largest size of its own.
+static void wide() {
+    window->setMaximumSize({1600, 1000});
+    window->resize(1360, 820);
+    QTest::qWait(200);
+    check(window->width() == 1360 && window->height() == 820, QString("the window is 1360 x 820, not %1 x %2").arg(window->width()).arg(window->height()));
+}
+
 // The program from start to end, as often as wanted.
 struct Program {
     Session session;
@@ -89,19 +98,18 @@ int main(int argc, char** argv) {
         QSettings().setValue("window/panels", R"({"order":{"left":["settings","settings","gone"],"right":7},"size":{"left":-5,"lower":"x"},"folded":3,"hidden":[1,null]})");
         Program p(clip);
         if (!p.ok) return 1;
-        window->resize(1360, 820);
-        QTest::qWait(200);
+        wide();
         check(side(settingsThing) == "left" && !find("Barrel roll") == false, "a layout from elsewhere is made whole");
         menu({"Window", "Reset the layout"});
         check(side(mediaThing) == "left" && side(settingsThing) == "right", "Reset puts everything where it was");
         picture("standard");
 
         // The edges.
-        const double wide = p.view()->width(), high = box(find("Undo")).top();
+        const double before = p.view()->width(), high = box(find("Undo")).top();
         const QPoint edge = middle(need("Drag to make the left side wider or narrower"));
         drag(edge, edge + QPoint(80, 0));
         check(std::abs(middle(find("Drag to make the left side wider or narrower")).x() - edge.x() - 80) < 3, "the edge stays under the mouse");
-        check(p.view()->width() < wide, "and the picture gets what is left");
+        check(p.view()->width() < before, "and the picture gets what is left");
         drag(middle(find("Drag to make the left side wider or narrower")), {5, edge.y()});
         check(box(find("Drag to make the left side wider or narrower")).left() >= 199, "a panel never gets too narrow to use");
         const QPoint sill = middle(need("Drag to make the timeline higher or lower"));
@@ -134,8 +142,7 @@ int main(int argc, char** argv) {
     {
         Program p(clip);
         if (!p.ok) return 1;
-        window->resize(1360, 820);
-        QTest::qWait(200);
+        wide();
         check(side(mediaThing) == "left" && lower(mediaThing), "the layout is there again in the next run");
         rightClick("Media base");
         click("Move to the left");
@@ -218,8 +225,7 @@ int main(int argc, char** argv) {
             check(!find(mediaThing), "until it is folded again");
         }
         check(!kept()["folded"].toObject().contains("left"), "that is not kept as a wish");
-        window->resize(1360, 820);
-        QTest::qWait(200);
+        wide();
         check(find(mediaThing) != nullptr, "in a big window it is back");
     }
     QSettings().remove("window");
@@ -228,7 +234,7 @@ int main(int argc, char** argv) {
         Program p(clip);
         if (!p.ok) return 1;
         Project& project = p.session.project;
-        window->resize(1360, 820);
+        wide();
         const auto still = [&] { QTest::qWaitFor([&] { return !p.session.player.loading(); }, 5000); QTest::qWait(150); };
         const auto kind = [&](int cut) { return int(project.state().sections[size_t(cut)].entrance); };
         click("Transitions");
