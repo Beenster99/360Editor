@@ -199,9 +199,17 @@ int Highlights::mediaOf(const QString& clip) const {
 
 QVariantList Highlights::moments() const {
     QVariantList out;
+    const auto used = [this](const Found& f) {
+        const auto& sections = m_project->state().sections;
+        return std::any_of(sections.begin(), sections.end(), [&](const Section& s) {
+            // A long section that happens to run past it doesn't count, such as the whole clip.
+            const double end = s.trimEnd < 0 ? m_project->facts(s.clip).duration : s.trimEnd, both = std::min(end, f.moment.end) - std::max(s.trimStart, f.moment.start);
+            return s.clip == f.clip && both > std::max(end - s.trimStart, f.moment.end - f.moment.start) / 2;
+        });
+    };
     for (const Found& f : m_moments)
         out << QVariantMap{{"clip", f.clip}, {"media", mediaOf(f.clip)}, {"name", QFileInfo(f.clip).fileName()}, {"start", f.moment.start}, {"end", f.moment.end},
-                           {"why", inWords(m_known.at(f.clip)->seen, f.moment)}, {"picture", m_pictures.value(f.picture)}, {"on", f.on}};
+                           {"why", inWords(m_known.at(f.clip)->seen, f.moment)}, {"picture", m_pictures.value(f.picture)}, {"on", f.on}, {"used", used(f)}};
     return out;
 }
 
@@ -225,6 +233,11 @@ void Highlights::set(const QString& name, const QVariant& value) {
 void Highlights::toggle(int i) {
     if (i < 0 || i >= count()) return;
     m_moments[size_t(i)].on = !m_moments[size_t(i)].on;
+    emit changed();
+}
+
+void Highlights::chooseAll(bool on) {
+    for (Found& f : m_moments) f.on = on;
     emit changed();
 }
 
@@ -311,11 +324,12 @@ void Highlights::pick() {
         if (const auto k = m_known.find(c); k != m_known.end()) clips << c, seen.push_back(&k->second->seen);
     std::vector<Found> before = std::move(m_moments);
     m_moments.clear();
+    const bool all = !before.empty() && std::all_of(before.begin(), before.end(), [](const Found& b) { return b.on; });
     for (const Moment& m : pickMoments(seen, taste)) {
-        Found f{clips[m.clip], m, {}, true};
-        // What was left out stays out, also when a slider moves it a little.
+        Found f{clips[m.clip], m, {}, all};
+        // What was chosen or left out stays so, also when a slider moves it a little.
         for (const Found& b : before)
-            if (!b.on && b.clip == f.clip && std::min(b.moment.end, m.end) - std::max(b.moment.start, m.start) > (m.end - m.start) / 2) f.on = false;
+            if (b.clip == f.clip && std::min(b.moment.end, m.end) - std::max(b.moment.start, m.start) > (m.end - m.start) / 2) f.on = b.on;
         m_moments.push_back(std::move(f));
     }
     if (m_moments.empty() && !seen.empty() && m_message.isEmpty()) {
@@ -410,11 +424,23 @@ void Highlights::show(int i) {
     m_project->markPart(media, f.moment.start, f.moment.end);
 }
 
+std::optional<Section> Highlights::sectionOf(int i) const {
+    if (i < 0 || i >= count()) return {};
+    const Found& f = m_moments[size_t(i)];
+    return m_project->sectionFor({mediaOf(f.clip), f.moment.start, f.moment.end, trackOf(f)});
+}
+
+std::shared_ptr<const Stabilizer> Highlights::motionOf(const QString& clip) const {
+    const auto k = m_known.find(clip);
+    return k == m_known.end() ? nullptr : k->second->motion;
+}
+
 void Highlights::add() {
     std::vector<ClipPart> parts;
     for (const Found& f : m_moments)
         if (const int media = mediaOf(f.clip); f.on && media >= 0) parts.push_back({media, f.moment.start, f.moment.end, trackOf(f)});
     if (parts.empty()) return;
+    for (Found& f : m_moments) f.on = false;  // so that the next ones don't bring these along again
     m_project->backToTimeline(m_project->addParts(parts));
 }
 

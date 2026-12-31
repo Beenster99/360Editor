@@ -15,7 +15,7 @@ Item {
     function chosen(what, i) { return kind === what && index === i }
     function pick(what, i) {
         project.title = what === "title" ? i : -1
-        project.music = what === "music" ? i : -1
+        project.music = what === "music" || what === "sound" ? i : -1
         index = i
         kind = ["section", "cut", "chapter", "following"].includes(what) ? what : ""
         timeline.forceActiveFocus()  // or Delete would go to the words of a title
@@ -26,7 +26,7 @@ Item {
     onPlaceChanged: unpick()
 
     // What Delete takes away, in words. Empty when nothing is chosen: then it is the keyframe under the playhead.
-    readonly property string words: project.previewing ? "" : project.title >= 0 ? qsTr("Remove this title") : project.music >= 0 ? qsTr("Remove this music")
+    readonly property string words: project.previewing ? "" : project.title >= 0 ? qsTr("Remove this title") : project.music >= 0 ? (timeline.pieces[project.music]?.link ? qsTr("Remove this sound") : qsTr("Remove this music"))
         : kind === "section" ? qsTr("Remove this section") : kind === "chapter" ? qsTr("Remove this chapter") : kind === "following" ? qsTr("Stop following the subject")
         : kind === "cut" && changes(index) ? qsTr("Remove this transition") : ""
     function removeChosen() {
@@ -101,10 +101,13 @@ Item {
                 null
             ]
         }
+        const cut = { text: qsTr("Split at the playhead"), when: () => project.canCutMusic(i, now), run: () => project.cutMusic(i, now) }
+        const back = link => ({ text: qsTr("Put the sound back into the clip"), run: () => project.joinSound(link) })
         switch (what) {
         case "section":
             return [
                 { text: qsTr("Split at the playhead"), when: () => project.canSplit, run: () => project.split() },
+                t.parts[i].soundLink ? back(t.parts[i].soundLink) : { text: qsTr("Split the sound from the picture"), when: () => project.canSplitSound(i), run: () => project.splitSound(i) },
                 ...trims, null, keyframe,
                 { text: qsTr("Settings"), items: [
                     { text: qsTr("View"), when: () => player.is360, run: () => settingsWanted("view") },
@@ -173,7 +176,8 @@ Item {
                 { text: qsTr("Remove all chapters"), when: () => t.flags.length > 1, run: () => project.clearChapters() }
             ]
         case "title": return [{ text: qsTr("Change the words"), run: () => t.editWords(i) }, ...strip(), last(qsTr("Remove this title"), () => project.removeTitle(i))]
-        case "music": return [...strip(), last(qsTr("Remove this music"), () => project.removeMusic(i))]
+        case "sound": return [cut, ...strip(), back(t.pieces[i].link), last(qsTr("Remove this sound"), () => project.removeMusic(i))]
+        case "music": return [cut, ...strip(), last(qsTr("Remove this music"), () => project.removeMusic(i))]
         }
         const add = project.previewing ? [] : [
             { text: qsTr("Add a title at the playhead"), when: () => project.section >= 0, run: () => project.addTitle() },

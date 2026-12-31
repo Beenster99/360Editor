@@ -56,7 +56,7 @@ class Project : public QObject {
     Q_PROPERTY(QVariantList media READ media NOTIFY mediaChanged)
     // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
     // left where they would be), speed, speedAtEnd,
-    // following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
+    // sound (it has any), soundLink (0 while its sound is with the picture), following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY sectionsChanged)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
     Q_PROPERTY(int photoCount READ photoCount NOTIFY changed)  // those among the media
@@ -71,8 +71,11 @@ class Project : public QObject {
     Q_PROPERTY(int titleLanes READ titleLanes NOTIFY changed)
     Q_PROPERTY(int title READ title WRITE selectTitle NOTIFY changed)  // the one whose settings show, or -1
     // Each has what e360::Music has, by the same names (seconds is how long it really plays), and: name, whole (seconds
-    // of the file), problem, reading.
+    // of the file), problem, reading. The sound of a clip has a link that isn't 0, and: low (the least that `from` can be),
+    // wind, others. row counts from 0: among the music, or among the sounds of clips.
     Q_PROPERTY(QVariantList musics READ musics NOTIFY musicsChanged)
+    Q_PROPERTY(int musicRows READ musicRows NOTIFY musicsChanged)
+    Q_PROPERTY(int soundRows READ soundRows NOTIFY musicsChanged)
     Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
     // What e360::CaptionStyle has, by the same names.
     Q_PROPERTY(QVariantMap captions READ captions NOTIFY changed)
@@ -190,6 +193,7 @@ public:
     // The same for many, as one change. A clip that is still on the timeline whole, just as it was opened, makes room for them.
     // Returns which section the first of them is.
     int addParts(const std::vector<ClipPart>& parts);
+    std::optional<Section> sectionFor(const ClipPart& part) const;  // what that makes of one, or nothing when it can't be used
     // Sets the trim marks of the clip being looked at, and goes there. A 360 clip without keyframes also turns to `view`.
     void markPart(int media, double start, double end, const std::optional<CameraPose>& view = {});
     Q_INVOKABLE void removeMedia(int media);    // only when it isn't used
@@ -202,6 +206,7 @@ public:
     QString unreadableClip() const;  // the name of the first on the timeline that can't be opened, or empty
     std::vector<SectionJob> jobs() const;
     SectionJob job(int section) const;
+    SectionJob jobOf(const Section& section, std::shared_ptr<const Stabilizer> stabilizer) const;  // the same for one that isn't on the timeline
     double mainFps() const;  // the rate most of the timeline has
     double outputFps() const { return fps() > 0 ? fps() : mainFps(); }
 
@@ -224,6 +229,16 @@ public:
     Q_INVOKABLE void addMusic(const QList<QUrl>& files);
     void addSound(const Music& sound);  // as it is given, and chooses it
     Q_INVOKABLE void removeMusic(int index);
+    Q_INVOKABLE bool canCutMusic(int index, double seconds) const;
+    Q_INVOKABLE void cutMusic(int index, double seconds);  // in two, at a moment of the timeline
+    int musicRows() const;
+    int soundRows() const;
+    // The sound of a section on a row of its own, as Music with a link, and back into the picture it came from.
+    Q_INVOKABLE bool canSplitSound(int section) const;
+    Q_INVOKABLE void splitSound(int section);
+    Q_INVOKABLE void joinSound(int link);
+    static int soundLink(const Section& s) { return s.settings.value("soundLink", 0).toInt(); }
+    static void forgetSplitSounds(ProjectState& state);  // all of it goes back
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
     QVariantList chapters() const { return kept(m_lists.chapters); }
     Q_INVOKABLE int addChapter();  // at the playhead. Returns its number, or that of one that is there already
@@ -395,6 +410,8 @@ private:
     double lengthOf(const Section& s) const { return std::max(0.0, paceOf(s).watched(endOf(s)) - s.trimStart); }
     double startOf(int section) const;
     double musicLength(const Music& m) const;
+    SoundSpan musicReach(const Music& m) const;  // what `from` and its end can be
+    std::vector<int> soundLanes() const;
     double lastFrameOf(const Section& s) const;  // the time of the last frame shown
     void keepFacts();
     void goThere(Place place, double clipTime, bool scrubbing = false);

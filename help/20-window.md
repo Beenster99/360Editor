@@ -93,7 +93,7 @@ When you click a title, a piece of music or a GPS gauge, or open the transcript 
 | Button | What it does |
 | --- | --- |
 | The curved arrows | Undo and redo |
-| **Split** | Cuts the section in two at the playhead |
+| **Split** | Cuts the section in two at the playhead, or the music or sound you clicked |
 | **Remove** | Takes the section off the timeline, or the title, music, transition or chapter you clicked |
 | **Title** | Adds a [title](13-titles) at the playhead |
 | **Music** | Adds [music](14-sound) under the video |
@@ -115,6 +115,7 @@ In a small window these buttons show only their pictures.
 | The ruler | Click or drag to move the red playhead |
 | **Titles** | A purple block for each title |
 | **Video** | Your sections in order. The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
+| **Sound** | A green block for the sound of a clip that you [split from its picture](14-sound#split-the-sound-from-the-picture) |
 | **Camera** | Diamonds are keyframes. The round markers between them choose [how the view travels](07-keyframes#how-the-view-travels) |
 | **Tracking** | A green bar where the view follows a subject |
 | **Speech** | Where [someone speaks](17-speech), with a number and a colour for each of two people |

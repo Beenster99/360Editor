@@ -80,7 +80,7 @@ Session::Session() {
         return project.soundBed();
     });
     // Light copies are made when nothing else wants the graphics card.
-    const auto share = [this] { light.setBusy(player.playing() || exporter.running() || photos.running() || tracker.running() || reframe.running() || travel.running() || highlights.running() || wordEdit.looking() || sceneSearch.running()); };
+    const auto share = [this] { light.setBusy(player.playing() || momentViewer.playing() || exporter.running() || photos.running() || tracker.running() || reframe.running() || travel.running() || highlights.running() || wordEdit.looking() || sceneSearch.running()); };
     connect(&player, &Player::playingChanged, this, share);
     connect(&exporter, &Exporter::runningChanged, this, share);
     connect(&photos, &PhotoExporter::runningChanged, this, share);
@@ -89,6 +89,7 @@ Session::Session() {
     connect(&reframe, &AutoReframe::changed, this, share);
     connect(&travel, &TravelView::changed, this, share);
     connect(&highlights, &Highlights::changed, this, share);
+    connect(&momentViewer, &MomentViewer::changed, this, share);
     connect(&wordEdit, &WordEdit::changed, this, share);
     connect(&sceneSearch, &SceneSearch::changed, this, share);
     connect(&tracker, &Tracker::stateChanged, this, &Session::showLensAndEffects);
@@ -98,6 +99,7 @@ Session::Session() {
     photos.setPhotos([this](bool onlyCurrent, bool onlySpheres) { return photoParts(onlyCurrent, onlySpheres); });
     thumbnail.setFraming([](const QVariantMap& settings) { return framingOf(settings, "16:9"); });
     thumbnail.setPart([this](int section, double pop) { return stillPart(project.job(section), pop); });
+    momentViewer.setPart([this](const Section& s, std::shared_ptr<const Stabilizer> motion) { return part(project.jobOf(s, std::move(motion)), project.shape()); });
     wordEdit.setPart([this](int media) { return clipPart(media); });
     sceneSearch.setPart([this](int media) { return clipPart(media); });
     writer.setPart([this](int section) { return stillPart(project.job(section)); });
@@ -157,6 +159,7 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("voice", &voice);
     context->setContextProperty("reframe", &reframe);
     context->setContextProperty("highlights", &highlights);
+    context->setContextProperty("momentViewer", &momentViewer);
     context->setContextProperty("rhythm", &rhythm);
     context->setContextProperty("travel", &travel);
     context->setContextProperty("colors", &colors);

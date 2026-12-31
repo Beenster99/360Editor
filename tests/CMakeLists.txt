@@ -102,6 +102,12 @@ e360_needs_tracker(test_timeline)
 add_test(NAME timeline COMMAND test_timeline "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(timeline PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# The sound of a clip on a row of its own. It makes its own clips. Needs a display.
+qt_add_executable(test_split_sound test_split_sound.cpp)
+target_link_libraries(test_split_sound PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_split_sound)
+add_test(NAME split_sound COMMAND test_split_sound)
+
 # Speech in noise, and the view that turns to it. Needs a display.
 qt_add_executable(test_speech test_speech.cpp)
 target_compile_definitions(test_speech PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac"

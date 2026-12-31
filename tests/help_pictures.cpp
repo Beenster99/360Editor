@@ -178,6 +178,20 @@ int main(int argc, char** argv) {
         save(grab(), "gps");
         while (!session.gps.files().isEmpty()) project.undo();
     }
+    {
+        // The sound of the first ride split from its picture, cut in two, and the second half shifted.
+        at(12);
+        rightClick("Section 1");
+        click("Split the sound from the picture");
+        QTest::qWaitFor([&] { return !project.musics()[0].toMap()["reading"].toBool(); }, 20000);
+        project.cutMusic(0, 7);
+        project.setMusic(1, {{"start", 9.0}, {"fadeIn", 1.0}});
+        at(6);
+        QTest::qWait(500);
+        save(grab(), "split-sound");
+        while (!project.musics().isEmpty()) project.undo();
+        settle();
+    }
     project.addMusic({QUrl::fromLocalFile(argv[3])});
     QTest::qWait(1000);
     click("Beat");
@@ -329,9 +343,14 @@ int main(int argc, char** argv) {
         click("Find the best moments");
         QTest::qWaitFor([&] { return !session.highlights.running(); }, 300000);
         QTest::qWait(4000);  // its small pictures
+        click("Highlight 2");
+        QTest::qWait(2500);
+        click("Pause this highlight");
+        click("Add this one to the timeline");
+        click("Choose highlight 1");
         const QRectF title = box("Find highlights"), foot = box("Put them on the timeline");
-        save(grab({title.left() - 20, title.top() - 20, 762, foot.bottom() - title.top() + 42}), "highlights");
-        click("Watch this moment in its clip");
+        save(grab({title.left() - 16, title.top() - 16, foot.right() - title.left() + 32, foot.bottom() - title.top() + 32}), "highlights");
+        click("Open in its clip");
         settle();
         save(grab(), "highlights-row");
     }
