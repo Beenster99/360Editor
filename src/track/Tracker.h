@@ -21,6 +21,8 @@ class Tracker : public QObject {
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     // Waiting for the person to click the subject or drag a box round it.
     Q_PROPERTY(bool picking READ picking WRITE setPicking NOTIFY stateChanged)
+    // Whose place is being tracked: 0 is the view's own subject, 1 and 2 are the people of voice tracking.
+    Q_PROPERTY(int person READ person NOTIFY stateChanged)
     Q_PROPERTY(bool running READ running NOTIFY stateChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(double secondsLeft READ secondsLeft NOTIFY progressChanged)  // -1 until it can be told
@@ -38,6 +40,8 @@ public:
     bool ready() const { return m_player->is360() && !m_player->loading() && m_player->motion() != "reading"; }
     bool picking() const { return m_picking; }
     void setPicking(bool on);
+    int person() const { return m_person; }
+    Q_INVOKABLE void pickFor(int person);  // as `picking`, for someone who speaks. Ends in trackedPerson
     bool running() const { return m_running; }
     double progress() const { return m_progress; }
     double secondsLeft() const { return m_secondsLeft; }
@@ -71,6 +75,7 @@ signals:
     void stateChanged();
     void progressChanged();
     void finished();
+    void trackedPerson(int person, std::shared_ptr<const SubjectPath> path);
 
 private:
     struct Job {
@@ -100,6 +105,7 @@ private:
     Result m_result;
     std::string m_device, m_cardProblem;
     QString m_message;
+    int m_person = 0;
     double m_start = 0, m_end = 0, m_progress = 0, m_secondsLeft = -1, m_subjectHeight = 0;
     bool m_picking = false, m_running = false, m_hidden = false, m_failed = false, m_forceProcessor = false;
     bool m_showing = false;  // the position is changing because of us

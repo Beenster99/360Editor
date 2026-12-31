@@ -53,10 +53,17 @@ void Tracker::say(const QString& message, bool failed) {
 
 void Tracker::setPicking(bool on) {
     on = on && ready() && !m_running;
-    if (on == m_picking) return;
+    if (on == m_picking && !(on && m_person)) return;
     m_picking = on;
-    if (on) m_player->pause();
+    if (on) m_player->pause(), m_person = 0;
     say({}, false);
+}
+
+void Tracker::pickFor(int person) {
+    setPicking(true);
+    if (!m_picking) return;
+    m_person = person;
+    emit stateChanged();
 }
 
 void Tracker::pick(double x0, double y0, double x1, double y1) {
@@ -212,15 +219,17 @@ void Tracker::onFinished() {
     } else {
         auto path = std::make_shared<SubjectPath>();
         // Picking again corrects the path from here on. What came before was right.
-        if (const auto& old = m_project->here().follow)
+        if (const auto& old = m_project->here().follow; old && !m_person)
             for (const auto& p : old->path->points)
                 if (p.time < r.points.front().time) path->points.push_back(p);
         path->points.insert(path->points.end(), r.points.begin(), r.points.end());
         path->end = r.end;
         m_project->endLive();
-        m_project->setPath(std::move(path));
+        if (m_person) emit trackedPerson(m_person, std::move(path));
+        else m_project->setPath(std::move(path));
         if (r.lost)
             say(tr("The subject went out of sight at %1. Go to where it can be seen again, then pick it again.").arg(clockText(r.end)), true);
+        else if (m_person) say(r.cancelled ? tr("Stopped at %1. After that, the view stays where the person was last.").arg(clockText(r.end)) : QString(), false);
         else say(r.cancelled ? tr("Stopped at %1. The view follows the subject up to there.").arg(clockText(r.end)) : QString(), false);
         // Back to where it began, ready to play. Not when the person has already gone somewhere else.
         if (!m_player->playing() && std::abs(m_player->position() - r.end) < 1) m_player->seek(r.lost ? r.end : m_start);

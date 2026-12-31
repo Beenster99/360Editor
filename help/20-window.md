@@ -19,17 +19,18 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 
 | Button | What it does |
 | --- | --- |
-| **File** | Projects, importing and [exporting](06-export) |
+| **File** | Projects, importing, [exporting](06-export) and the [app settings](28-settings) |
 | **Edit** | Undo, cutting, trimming and removing |
 | **Add** | A keyframe, a title, music, captions, GPS gauges or a chapter |
 | **Tools** | [Finding highlights](25-highlights), [evening out colour](11-colour#even-out-all-clips), making [light copies](03-playback#light-copies), and giving all photos the same look |
 | **View** | The [ready-made views](02-look-around#ready-made-views) |
 | **Playback** | Playing, and moving frame by frame |
 | **AI** | [Editing by describing, searching, writing and a voice](27-ai), with an account of your own |
-| **Help** | This help, the [first steps](01-start#first-steps), and a [report](04-problems#reporting-a-problem) for when something goes wrong |
+| **Help** | This help, the [first steps](01-start#first-steps), and a [report](04-problems#reporting-a-problem) for when something goes wrong, and the version you have |
 | The project's name | Opens the [project settings](08-projects) |
 | The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
 | The arrow out of a tray | Shows the [uploads to YouTube](27-upload), when there are any |
+| The two sliders | Opens the [app settings](28-settings): folders, memory, accounts and what new projects start with |
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
 | **Thumbnail** | Makes the [picture people see](25-thumbnail) before they play your video |
@@ -38,16 +39,20 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 
 In a small window the buttons before **Export** show only their pictures.
 
-## The clips
+## The media base
+
+Everything you can use in the project: clips, photos and music.
 
 | Button | What it does |
 | --- | --- |
-| **Import** | Adds clips to choose from |
-| **Find highlights** | Below the list. [Picks the best moments](25-highlights) of your clips |
-| The arrow | Folds the list away, and shows it again |
+| **Import** | Adds clips, photos and music to choose from |
+| **Find highlights** | At the bottom. [Picks the best moments](25-highlights) of your clips |
+| The arrow | Folds the media base away, and shows it again |
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |
 | The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
+| The plus on music | Puts it [under the video](14-sound). You can also drag it there |
+| Music marked **used** | Click it to see where it is on the timeline |
 | The folder on a clip | [Finds the clip](08-projects#when-a-clip-is-gone) when its file is gone. It shows on clips that can't be opened |
 
 ## Above the picture
@@ -77,7 +82,7 @@ They belong to the section under the playhead, or to the clip you are looking at
 | Tab | What is there |
 | --- | --- |
 | **View** | [Where the camera looks](02-look-around), ready-made views, [framing for one shape](06-export#several-shapes-from-one-edit), [ready-made moves](07-keyframes#ready-made-moves) and [motion blur](07-keyframes#motion-blur) |
-| **Track** | [Following a subject](09-track), [turning to you when you speak](17-speech) and [suggested moves](18-suggest) |
+| **Track** | [Following a subject](09-track), [voice tracking](17-speech) and [suggested moves](18-suggest) |
 | **Steady** | [Shake and horizon](05-stabilise) |
 | **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |
 | **Effects** | [Blur, glow, grain and others](16-effects), and taking out [picture noise](16-effects#take-out-picture-noise) or [a shadow](16-effects#take-out-a-shadow) |
@@ -103,7 +108,7 @@ When you click a title, a piece of music or a GPS gauge, or open the transcript 
 | **Add keyframe** | Remembers the [view](07-keyframes) at the playhead. On a keyframe it says **Remove keyframe** |
 | The two arrows | Go to the keyframe before or after |
 | **Smooth**, or another name | How the view travels to the next keyframe |
-| The magnifying glasses and slider | Show the timeline in more or less detail |
+| The magnifying glasses and slider | Show the timeline in more or less detail. Zoomed out far enough, there is [empty space](12-timeline#empty-space) after the end |
 | The last button | Fits the whole timeline in the window |
 
 In a small window these buttons show only their pictures.
@@ -114,11 +119,11 @@ In a small window these buttons show only their pictures.
 | --- | --- |
 | The ruler | Click or drag to move the red playhead |
 | **Titles** | A purple block for each title |
-| **Video** | Your sections in order. The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
+| **Video** | Your sections in order. Drag them, or clips from the media base, to [where you want them](12-timeline#arrange-the-timeline). The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
 | **Sound** | A green block for the sound of a clip that you [split from its picture](14-sound#split-the-sound-from-the-picture) |
 | **Camera** | Diamonds are keyframes. The round markers between them choose [how the view travels](07-keyframes#how-the-view-travels) |
 | **Tracking** | A green bar where the view follows a subject |
-| **Speech** | Where [someone speaks](17-speech) |
+| **Speech** | Where [someone speaks](17-speech), with a number and a colour for each of two people |
 | **Music** | A block for each piece of music, with its [beat](26-beat) if you asked for it |
 
 Click anything here with the right mouse button to see [what you can do with it](12-timeline#right-click-and-delete). Rows appear when there is something in them.

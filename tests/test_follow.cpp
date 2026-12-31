@@ -103,6 +103,25 @@ int main(int argc, char** argv) {
     project.undo();
     check(project.following() && project.followEnd() == stopped, "undo goes back to the first path");
 
+    // Someone who speaks is followed for voice tracking. The view's own subject stays as it was.
+    std::shared_ptr<const SubjectPath> person;
+    int whose = 0;
+    QObject::connect(&tracker, &Tracker::trackedPerson, [&](int who, std::shared_ptr<const SubjectPath> p) { whose = who, person = std::move(p); });
+    player.seek(truth[12].first);
+    check(QTest::qWaitFor([&] { return view->shown() && std::abs(view->shown()->frames.time - truth[12].first) < 0.01; }, 5000), "seek for a person");
+    QTest::qWait(100);
+    tracker.setPicking(true);
+    tracker.pickFor(2);
+    check(tracker.picking() && tracker.person() == 2, "picking for person 2");
+    const QPointF c = place(12);
+    tracker.pick(c.x(), c.y(), c.x(), c.y());
+    check(finished(60000) && whose == 2 && person && person->points.size() > 5, "person 2 is followed");
+    check(person && angleBetween(person->points.back().direction, truth[size_t(std::lround(person->points.back().time * 12))].second) * 180 / M_PI < 1.5, "to the right place");
+    check(project.followEnd() == stopped, "and the view's subject is still the old one");
+    tracker.setPicking(true);
+    check(tracker.person() == 0, "the next pick is for the view again");
+    tracker.setPicking(false);
+
     // Opening another clip ends tracking quietly.
     tracker.setPicking(true);
     tracker.pick(at.x(), at.y(), at.x(), at.y());

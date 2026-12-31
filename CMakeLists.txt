@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(360Editor VERSION 0.9.0 LANGUAGES C CXX)
+project(360Editor VERSION 0.10.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +39,7 @@ add_subdirectory(src/youtube)
 add_subdirectory(src/publish)
 add_subdirectory(src/light)
 add_subdirectory(src/assistant)
+add_subdirectory(src/settings)
 
 if(E360_BUILD_TESTS)
   enable_testing()

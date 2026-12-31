@@ -8,7 +8,7 @@ A long ride has a few minutes worth showing. 360Editor can look and listen throu
 ## Find them
 
 1. Import your clips.
-2. Choose **Find highlights** below the list of clips, or in the **Tools** menu.
+2. Choose **Find highlights** at the bottom of the media base, or in the **Tools** menu.
 3. Choose **Find the best moments**. A long clip takes a few minutes. The app remembers what it found, so the next time is quick.
 4. Click a highlight in the list to watch it in the big picture. It plays from its start to its end, with the view it will have in your video.
 5. Tick the ones you want, in the list or with **Add this one to the timeline** under the picture. **Tick all** takes every one of them.
@@ -34,11 +34,11 @@ While the list has the keyboard: **Space** plays and pauses, **Up** and **Down**
 
 ## Where the view points
 
-With **Turn the view to them**, a 360 section about someone passing by looks at them, using keyframes that you can change. A section with speech looks at you, if you showed where you are under [Turn to me when I speak](17-speech). Other sections look the way the clip already does. If you made keyframes there yourself, they stay as they are.
+With **Turn the view to them**, a 360 section about someone passing by looks at them, using keyframes that you can change. A section with speech looks at whoever speaks, if you showed where they are under [Voice tracking](17-speech). Other sections look the way the clip already does. If you made keyframes there yourself, they stay as they are.
 
 ## See them in a clip
 
-To change where a highlight starts or ends before you add it, choose **Open in its clip** under the picture. It shows the clip with the moment marked. You can also click a clip in the list of clips. The **Highlights** row above it shows its moments. Click one to mark it with **Start here** and **End here**, change the ends if you like, and choose **Add to timeline**.
+To change where a highlight starts or ends before you add it, choose **Open in its clip** under the picture. It shows the clip with the moment marked. You can also click a clip in the media base. The **Highlights** row above it shows its moments. Click one to mark it with **Start here** and **End here**, change the ends if you like, and choose **Add to timeline**.
 
 ## When it misses something
 

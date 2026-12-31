@@ -24,6 +24,8 @@
 #include "publish/Publisher.h"
 #include "reframe/AutoReframe.h"
 #include "reframe/TravelView.h"
+#include "settings/AppSettings.h"
+#include "settings/Machine.h"
 #include "speech/VoiceSwitch.h"
 #include "thumbnail/ThumbnailMaker.h"
 #include "track/Tracker.h"
@@ -41,6 +43,8 @@ public:
     Session();
 
     Journal journal;  // first, so that it is the last to go. Idle until keepJournal()
+    AppSettings settings;
+    Machine machine;
     Player player;
     Project project{&player};
     Exporter exporter;
@@ -80,6 +84,7 @@ public:
     ExportTask handoff(const ExportSettings& base, const QString& folder);
 
 private:
+    void useSettings();  // hands on what the person chose for the whole program
     void describe();  // the timeline to the exporter
     void showLensAndEffects();
     void showBlur();
@@ -93,6 +98,12 @@ private:
 
     std::vector<Title> lettering(double aspect) const;  // captions, and the titles over them
 
+    // The choices as they were when last handed on.
+    struct {
+        int graphics = AppSettings::Everything, format = -1, quality = -1;
+        QString videos, photos;
+        bool begun = false;
+    } m_used;
     std::shared_ptr<const TitleSet> m_titles;
     int m_titlesVersion = -1;
     std::weak_ptr<MotionFinder> m_extraFrames;  // goes, with the memory it takes, when no export needs it

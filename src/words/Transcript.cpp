@@ -77,7 +77,7 @@ std::vector<Transcript::Said> Transcript::collect(int i) const {
 QStringList Transcript::clipsHere(bool unread) const {
     QStringList out;
     const auto add = [&](const Section& s) {
-        if (!s.clip.isEmpty() && !out.contains(s.clip) && (!unread || !s.settings.contains(kSaid))) out << s.clip;
+        if (!s.clip.isEmpty() && !isEmpty(s) && !out.contains(s.clip) && (!unread || !s.settings.contains(kSaid))) out << s.clip;
     };
     if (m_project->previewing() || m_project->state().sections.empty()) add(m_project->here());
     else for (const Section& s : m_project->state().sections) add(s);
@@ -92,6 +92,7 @@ void Transcript::refresh() {
     const auto part = [&](const QString& words) { text += (text.isEmpty() ? "" : "\n\n") + words; };
     for (int i = alone ? -1 : 0; i < (alone ? 0 : int(sections.size())); ++i) {
         const Section& s = i < 0 ? m_project->here() : sections[size_t(i)];
+        if (isEmpty(s)) continue;
         const Words words = wordsOf(s);
         if (!words) {
             // Several sections of one clip in a row need saying only once.

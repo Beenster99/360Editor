@@ -7,6 +7,7 @@ MenuBar {
     id: root
     signal newWanted()
     signal settingsWanted()
+    signal appSettingsWanted(string page)
     signal recentWanted(url file)
     signal openWanted()
     signal importWanted()
@@ -87,10 +88,11 @@ MenuBar {
             Line {}
             Action { text: qsTr("Clear this list"); onTriggered: recent.clear() }
         }
-        Action { text: qsTr("Import clips…"); shortcut: "Ctrl+I"; onTriggered: root.importWanted() }
+        Action { text: qsTr("Import clips and music…"); shortcut: "Ctrl+I"; onTriggered: root.importWanted() }
         Action { text: qsTr("Save project"); shortcut: "Ctrl+S"; enabled: project.canSave; onTriggered: root.saveWanted() }
         Action { text: qsTr("Save project as…"); enabled: project.canSave; onTriggered: root.saveAsWanted() }
         Action { text: qsTr("Project settings…"); onTriggered: filing.afterwards = () => root.settingsWanted() }
+        Action { text: qsTr("App settings…"); onTriggered: filing.afterwards = () => root.appSettingsWanted("") }
         Line {}
         Action { text: qsTr("Export video…"); shortcut: "Ctrl+E"; enabled: project.sectionCount > 0; onTriggered: root.exportWanted() }
         Action { text: qsTr("Make a thumbnail…"); enabled: project.sectionCount > 0 && exporter.ready; onTriggered: filing.afterwards = () => root.thumbnailWanted() }
@@ -124,7 +126,7 @@ MenuBar {
             enabled: root.removal !== "" || project.currentKey >= 0
             onTriggered: root.removeWanted()
         }
-        Action { text: qsTr("Remove the section at the playhead"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
+        Action { text: project.inSpace ? qsTr("Close the empty space at the playhead") : qsTr("Remove the section at the playhead"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
     }
     Drop {
         id: adding
@@ -174,9 +176,10 @@ MenuBar {
         Action { text: qsTr("Write title and chapters…"); enabled: player.loaded; onTriggered: helping.afterwards = () => root.aiWanted("write") }
         Action { text: qsTr("Make a voice-over…"); enabled: player.loaded; onTriggered: helping.afterwards = () => root.aiWanted("voice") }
         Line {}
-        Action { text: qsTr("Keys, model and cost…"); enabled: player.loaded; onTriggered: helping.afterwards = () => root.aiWanted("settings") }
+        Action { text: qsTr("Keys, model and cost…"); onTriggered: helping.afterwards = () => root.appSettingsWanted("accounts") }
     }
     Drop {
+        id: telling
         title: qsTr("Help")
         Action { text: qsTr("Help"); shortcut: "F1"; onTriggered: root.helpWanted("") }
         Line {}
@@ -190,6 +193,6 @@ MenuBar {
         Action { text: qsTr("Save a problem report…"); onTriggered: root.reportWanted() }
         Action { text: qsTr("What is new"); onTriggered: root.helpWanted("RELEASE_NOTES") }
         Line {}
-        Action { text: qsTr("Version %1").arg(appVersion); enabled: false }
+        Action { text: qsTr("About 360Editor %1…").arg(appVersion); onTriggered: telling.afterwards = () => root.appSettingsWanted("about") }
     }
 }

@@ -23,6 +23,7 @@ extern "C" {
 }
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cmath>
 #include <deque>
@@ -343,6 +344,10 @@ struct ClipReader::Impl {
     }
 };
 
+static std::atomic<bool> cardAllowed{true};
+void ClipReader::allowCard(bool on) { cardAllowed = on; }
+bool ClipReader::cardIsAllowed() { return cardAllowed; }
+
 ClipReader::ClipReader() : d(std::make_unique<Impl>()) {}
 ClipReader::~ClipReader() = default;
 const ClipInfo& ClipReader::info() const { return d->info; }
@@ -353,8 +358,8 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
     std::unique_ptr<ClipReader> reader(new ClipReader);
     Impl& d = *reader->d;
     d.info.path = path;
-    if (isPhotoFile(path)) {
-        auto photo = loadPhoto(path, error);
+    if (const bool empty = path == kEmptyClip; empty || isPhotoFile(path)) {
+        auto photo = empty ? emptyPhoto() : loadPhoto(path, error);
         if (!photo) return nullptr;
         ClipInfo& c = d.info;
         c.photo = true;
@@ -363,7 +368,7 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
         c.height = photo->height;
         c.rotation = photo->rotation;
         c.fps = kPhotoFps;
-        c.duration = kPhotoLength;
+        c.duration = empty ? kEmptyLength : kPhotoLength;
         c.filmed.fullRange = true;
         c.videoCodec = photo->codec;
         c.decoder = "Software";
@@ -451,8 +456,9 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
                           : d.info.sphere ? d.info.sphere->profile : ColorProfile::Normal;
     d.info.videoCodec = avcodec_get_name(par->codec_id);
 
+    const bool hardware = options.hardware && cardAllowed;
 #ifdef _WIN32
-    if (options.hardware) {
+    if (hardware) {
         AVBufferRef* dev = nullptr;
         if (av_hwdevice_ctx_create(&dev, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) >= 0) d.device.reset(dev);
     }
@@ -471,7 +477,7 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
     d.info.decoder = d.device ? "Direct3D 11" : "Software";
     d.video.resize(videoStreams.size());
     for (size_t i = 0; i < videoStreams.size(); ++i)
-        if (!d.openVideo(d.video[i], videoStreams[i], options.hardware, error)) return nullptr;
+        if (!d.openVideo(d.video[i], videoStreams[i], hardware, error)) return nullptr;
     d.openAudio();
 
     // Skip tracks nobody reads (camera metadata, thumbnails).

@@ -12,6 +12,7 @@ namespace e360 {
 class FirstSteps : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool showing READ showing NOTIFY changed)
+    Q_PROPERTY(bool on READ on NOTIFY changed)  // or put away
     // The one that comes next: number (from 1), of, title, words, help (a page). After the last: number 0.
     Q_PROPERTY(QVariantMap step READ step NOTIFY changed)
 
@@ -20,6 +21,7 @@ public:
 
     void begin();  // shows them, unless they were put away before. Until then nothing is shown or kept
     bool showing() const { return m_on && m_player->loaded(); }
+    bool on() const { return m_on; }
     QVariantMap step() const;
     Q_INVOKABLE void did(const QString& id);  // what only the window sees
     Q_INVOKABLE void skip();

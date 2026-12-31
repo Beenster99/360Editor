@@ -77,9 +77,11 @@ int main(int argc, char** argv) {
     e360::Project& project = session.project;
     e360::Exporter& exporter = session.exporter;
     e360::Tracker& tracker = session.tracker;
-    tracker.useProcessor(args.isSet(processor));
-    session.reframe.useProcessor(args.isSet(processor));
-    session.highlights.useProcessor(args.isSet(processor));
+    if (args.isSet(processor)) {  // otherwise as in the settings
+        tracker.useProcessor(true);
+        session.reframe.useProcessor(true);
+        session.highlights.useProcessor(true);
+    }
     session.sceneSearch.keepIn(kept + "/described");
     session.highlights.keepIn(kept + "/seen");
     e360::Help pages;
@@ -94,6 +96,9 @@ int main(int argc, char** argv) {
     if (person) {
         session.recovery.start(kept + "/unsaved");
         session.steps.begin();
+        // Unsaved work comes first, and so does a file the program was started with.
+        if (const QVariantList last = session.recent.projects(); session.settings.openLast() && !last.isEmpty() && args.positionalArguments().isEmpty() && session.recovery.found().isEmpty())
+            project.open(last.first().toMap()["url"].toUrl());
     }
 
     const bool testsProject = args.positionalArguments().value(0).endsWith(".360project", Qt::CaseInsensitive);

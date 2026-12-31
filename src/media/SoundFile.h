@@ -31,6 +31,9 @@ struct SoundFile {
     int64_t length() const { return int64_t(samples.size() / 2); }
     double seconds() const { return double(length()) / kRate; }
 
+    // How many seconds a file says it has, without reading it all: 0 if it doesn't say. `error` as below.
+    static double secondsOf(const std::filesystem::path& file, std::string& error);
+
     // Null with `error` set to a sentence fit to show a person. Stops early when `cancel` is set.
     static std::shared_ptr<const SoundFile> read(const std::filesystem::path& file, const std::atomic<bool>& cancel, std::string& error);
     // The sound of part of a clip. Every sample lies where the clip's own time stamps put it, as in ClipReader, with silence

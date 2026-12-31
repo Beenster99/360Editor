@@ -83,6 +83,38 @@ std::pair<size_t, bool> DecodeThread::state() {
     return {m_frames.size(), ended() && !m_seek};
 }
 
+void DecodeThread::setLimits(int megabytes, int keepOpen) {
+    std::lock_guard lock(m_mutex);
+    m_megabytes = megabytes;
+    m_keepOpen = size_t(std::max(0, keepOpen));
+    m_wake.notify_all();
+}
+
+size_t DecodeThread::room() const {
+    // More of them only on request: every change to the edit throws away those that wait.
+    const size_t most = m_megabytes <= kMegabytes ? kAhead : kAhead * size_t(m_megabytes) / size_t(kMegabytes);
+    if (m_frames.empty()) return most;
+    int64_t bytes = 1;
+    const auto add = [&](const FrameSet& f) {
+        for (const auto& p : f.picture)
+            if (p) bytes += int64_t(p->width()) * p->height() * (p->tenBit() ? 6 : 3) / 2;
+    };
+    add(m_frames.back().set);
+    if (m_frames.back().beside) add(*m_frames.back().beside);
+    // With fewer than three, playing would wait for every single frame.
+    return std::clamp(size_t(int64_t(m_megabytes) * 1'000'000 / bytes), size_t(3), most);
+}
+
+size_t DecodeThread::depth() {
+    std::lock_guard lock(m_mutex);
+    return room();
+}
+
+bool DecodeThread::plenty() {
+    std::lock_guard lock(m_mutex);
+    return m_frames.size() + 1 >= std::min(room(), kAhead);
+}
+
 void DecodeThread::discard() {
     ++m_generation;
     m_frames.clear();
@@ -144,14 +176,15 @@ DecodeThread::Source DecodeThread::obtain(const Stretch& s, std::string& error) 
             return found;
         }
     // More than a few open at once could be too much for the graphics card.
-    while (m_idle.size() > 1) m_idle.erase(m_idle.begin());
+    while (m_idle.size() > m_keepOpen) m_idle.erase(m_idle.begin());
     return openSource(s, error);
 }
 
 void DecodeThread::rest(Feed& f) {
     if (f.source.reader) m_idle.push_back(std::move(f.source));
     f = {};
-    while (m_idle.size() > 2) m_idle.erase(m_idle.begin());
+    // One more than that for now: a seek puts everything here first, and takes back what it needs.
+    while (m_idle.size() > m_keepOpen + 1) m_idle.erase(m_idle.begin());
 }
 
 DecodeThread::Feed DecodeThread::prepare(const Stretch& s, int line) {
@@ -206,7 +239,7 @@ void DecodeThread::hear(Feed& f, const Stretch& s, double shift, std::vector<Sou
         f.cleaner->push(samples, time);
         if (f.over) f.cleaner->finish();
         // Pictures come first while few are waiting; the sound catches up before playing starts.
-        const bool wait = last || f.over || state().first >= kAhead / 2;
+        const bool wait = last || f.over || state().first >= std::min(depth(), kAhead) / 2;
         samples = f.cleaner->take(time, wait ? 0 : 1);
     }
     if (!s.pace.plain()) {
@@ -221,7 +254,7 @@ void DecodeThread::run() {
     std::unique_lock lock(m_mutex);
     for (;;) {
         m_wake.wait(lock, [&] {
-            return m_quit || m_open || m_seek || (m_main.source.reader && (m_done ? !ended() : m_frames.size() < kAhead));
+            return m_quit || m_open || m_seek || (m_main.source.reader && (m_done ? !ended() : m_frames.size() < room()));
         });
         if (m_quit) return;
         if (m_open) {

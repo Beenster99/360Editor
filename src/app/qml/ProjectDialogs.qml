@@ -10,7 +10,14 @@ Item {
     property var afterSaving: null
     signal helpWanted()
 
-    function open() { picker.open() }
+    function open() { startIn(picker); picker.open() }
+    // Looks first in the footage folder, if there is one. After that the window remembers where the person went.
+    property var started: ({})
+    function startIn(dialog) {
+        const folder = appSettings.wanted("footage") ? appSettings.folder("footage") : ""
+        if (folder && started[dialog.title] !== folder) dialog.currentFolder = appSettings.folders.find(f => f.id === "footage").url
+        started[dialog.title] = folder
+    }
     // Clips opened into an empty project are its first clips, so nothing is lost.
     function openFiles(files) {
         const list = Array.from(files)
@@ -20,7 +27,7 @@ Item {
     function newProject() { ifSafe(() => settingsDialog.openNew()) }
     function settings() { settingsDialog.openCurrent() }
     function isProject(file) { return file.toString().toLowerCase().endsWith(".360project") }
-    function importClips() { importer.open() }
+    function importClips() { startIn(importer); importer.open() }
     function addMusic() { music.open() }
     function saveSubtitles() {
         subtitles.selectedFile = transcript.suggestedFile()
@@ -62,6 +69,8 @@ Item {
     readonly property string clipFilter: qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)")
     readonly property string photoFilter: qsTr("Photos (*.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
     readonly property string bothFilter: qsTr("Clips and photos (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
+    readonly property string soundFilter: qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)")
+    readonly property string anyFilter: qsTr("Clips, photos and music (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG *.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)")
     readonly property string projectFilter: qsTr("360Editor project (*.360project)")
 
     ProjectSettings { id: settingsDialog; onHelpWanted: root.helpWanted() }
@@ -74,16 +83,16 @@ Item {
     }
     FileDialog {
         id: importer
-        title: qsTr("Import clips")
+        title: qsTr("Import clips, photos and music")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [root.bothFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
+        nameFilters: [root.anyFilter, root.clipFilter, root.photoFilter, root.soundFilter, qsTr("All files (*)")]
         onAccepted: project.importClips(selectedFiles)
     }
     FileDialog {
         id: music
         title: qsTr("Add music")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)"), qsTr("All files (*)")]
+        nameFilters: [root.soundFilter, qsTr("All files (*)")]
         onAccepted: project.addMusic(selectedFiles)
     }
     FileDialog {

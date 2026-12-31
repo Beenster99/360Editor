@@ -77,6 +77,19 @@ QVariantList Help::pieces(const QString& id) const {
     return out;
 }
 
+QString Help::release(const QString& version) const {
+    QString newest;
+    for (const Page& p : m_pages)
+        if (p.id == "RELEASE_NOTES")
+            for (const Piece& i : p.pieces) {
+                if (i.heading.isEmpty()) continue;
+                const QString text = i.text.section('\n', 1).trimmed();
+                if (i.heading.split(' ').last() == version) return text;
+                if (newest.isEmpty()) newest = text;
+            }
+    return newest;
+}
+
 QVariantList Help::search(const QString& words) const {
     const auto wanted = words.split(' ', Qt::SkipEmptyParts);
     const auto has = [](const QString& text, const QString& word) { return text.contains(word, Qt::CaseInsensitive); };

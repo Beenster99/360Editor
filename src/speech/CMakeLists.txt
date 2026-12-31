@@ -1,5 +1,5 @@
 # Finds speech in a clip and turns the view to whoever speaks.
-add_library(e360_speech_finder STATIC SpeechFinder.h SpeechFinder.cpp Microphones.h Microphones.cpp)
+add_library(e360_speech_finder STATIC SpeechFinder.h SpeechFinder.cpp RumbleFilter.h VoicePrint.h VoicePrint.cpp Speakers.h Speakers.cpp Microphones.h Microphones.cpp)
 target_include_directories(e360_speech_finder PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_link_libraries(e360_speech_finder PRIVATE ffmpeg onnxruntime)
 

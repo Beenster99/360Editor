@@ -181,10 +181,14 @@ bool Exporter::promised(const QUrl& file) const {
     });
 }
 
+QString Exporter::folder() const {
+    for (const QString& f : {m_folder, QStandardPaths::writableLocation(QStandardPaths::MoviesLocation)})
+        if (!f.isEmpty() && QDir(f).exists()) return f;
+    return QDir::homePath();
+}
+
 QUrl Exporter::suggestedFile() const {
-    QString folder = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-    if (folder.isEmpty() || !QDir(folder).exists()) folder = QDir::homePath();
-    return QUrl::fromLocalFile(unused(folder + '/' + m_subject.name + tr(" reframed"), suffix(), [this](const QUrl& f) { return promised(f); }));
+    return QUrl::fromLocalFile(unused(folder() + '/' + m_subject.name + tr(" reframed"), suffix(), [this](const QUrl& f) { return promised(f); }));
 }
 
 QVariantList Exporter::filesFor(const QUrl& file) const {

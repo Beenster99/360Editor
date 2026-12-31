@@ -11,6 +11,7 @@
 #include <rhi/qrhi.h>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace e360 {
 namespace {
@@ -84,6 +85,7 @@ Session::Session() {
     connect(&player, &Player::playingChanged, this, share);
     connect(&exporter, &Exporter::runningChanged, this, share);
     connect(&photos, &PhotoExporter::runningChanged, this, share);
+    connect(&tracker, &Tracker::trackedPerson, &voice, &VoiceSwitch::setPath);
     connect(&tracker, &Tracker::stateChanged, this, share);
     connect(&reframe, &AutoReframe::changed, this, share);
     connect(&travel, &TravelView::changed, this, share);
@@ -106,6 +108,8 @@ Session::Session() {
     // The model comes with the tracker's files.
     const QString models = qEnvironmentVariable("E360_TRACKER_DIR", QCoreApplication::applicationDirPath() + "/tracker");
     setVoiceModel(std::filesystem::path((models + "/voice.onnx").toStdU16String()));
+    connect(&settings, &AppSettings::changed, this, &Session::useSettings);
+    useSettings();
     describe();
 }
 
@@ -119,6 +123,31 @@ ExportPart Session::clipPart(int media) {
 ExportPart Session::stillPart(SectionJob job, double pop) {
     job.section.settings.remove("extraFrames");  // a still has no use for them
     return part(std::move(job), "16:9", pop);
+}
+
+void Session::useSettings() {
+    StabilizeSettings stabilize;
+    stabilize.steady = settings.steady();
+    stabilize.level = settings.level();
+    project.setFresh({settings.shape(), settings.lines(), settings.fps()}, stabilize);
+    project.setFolder(settings.wanted("projects"));
+    voiceOver.setFolder(settings.folder("voice"));
+    exporter.setFolder(settings.wanted("videos"));
+    player.setLimits(settings.playMemory(), settings.keepOpen());
+    // What can also be chosen elsewhere only changes when it was changed here.
+    const bool first = !std::exchange(m_used.begun, true);
+    if (std::exchange(m_used.format, settings.format()) != settings.format()) exporter.setFormat(settings.format());
+    if (std::exchange(m_used.quality, settings.quality()) != settings.quality()) exporter.setQuality(settings.quality());
+    if (const QString photosIn = settings.folder("photos"); std::exchange(m_used.photos, photosIn) != photosIn) photos.setFolder(QUrl::fromLocalFile(photosIn));
+    if (const QString videosIn = settings.wanted("videos"); std::exchange(m_used.videos, videosIn) != videosIn && !first) publish.setPlace({});
+    if (const int graphics = settings.graphics(); std::exchange(m_used.graphics, graphics) != graphics) {
+        const bool ai = graphics == AppSettings::Everything, before = ClipReader::cardIsAllowed(), decode = graphics != AppSettings::AsLittleAsPossible;
+        tracker.useProcessor(!ai);
+        reframe.useProcessor(!ai);
+        highlights.useProcessor(!ai);
+        ClipReader::allowCard(decode);
+        if (before != decode) player.readAgain();
+    }
 }
 
 void Session::keepJournal(const QString& folder, const QString& about) {
@@ -148,6 +177,8 @@ void Session::give(QQmlContext* context) {
     context->setContextProperty("player", &player);
     context->setContextProperty("journal", &journal);
     context->setContextProperty("steps", &steps);
+    context->setContextProperty("appSettings", &settings);
+    context->setContextProperty("machine", &machine);
     context->setContextProperty("project", &project);
     context->setContextProperty("exporter", &exporter);
     context->setContextProperty("photos", &photos);
@@ -179,7 +210,9 @@ void Session::describe() {
     const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
     const auto& sections = project.state().sections;
     const bool sphere = std::any_of(sections.begin(), sections.end(), [&](const Section& s) { return project.facts(s.clip).is360; });
-    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount(), project.unreadableClip()});
+    const auto gap = std::find_if(sections.begin(), sections.end(), isEmpty);
+    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount(), project.unreadableClip(),
+                         gap == sections.end() ? -1 : project.startOfSection(int(gap - sections.begin()))});
     PhotoExporter::Subject p;
     p.aspect = project.aspect();
     for (const Section& m : project.state().media) {
@@ -321,7 +354,7 @@ std::vector<PhotoPart> Session::photoParts(bool onlyCurrent, bool onlySpheres) {
 
 std::shared_ptr<MotionFinder> Session::extraFrames() {
     auto finder = m_extraFrames.lock();
-    if (!finder) m_extraFrames = finder = std::make_shared<ExtraFrames>(std::filesystem::path((QCoreApplication::applicationDirPath() + "/tracker").toStdU16String()));
+    if (!finder) m_extraFrames = finder = std::make_shared<ExtraFrames>(std::filesystem::path((QCoreApplication::applicationDirPath() + "/tracker").toStdU16String()), settings.graphics() == AppSettings::Everything ? ExtraFrames::Device::Any : ExtraFrames::Device::Processor);
     return finder;
 }
 

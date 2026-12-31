@@ -110,10 +110,11 @@ add_test(NAME split_sound COMMAND test_split_sound)
 
 # Speech in noise, and the view that turns to it. Needs a display.
 qt_add_executable(test_speech test_speech.cpp)
-target_compile_definitions(test_speech PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac")
+target_compile_definitions(test_speech PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac"
+  E360_TWO_VOICES="${CMAKE_CURRENT_SOURCE_DIR}/data/two-voices.flac")
 target_link_libraries(test_speech PRIVATE e360_speech Qt6::Test)
 e360_needs_tracker(test_speech)
-add_test(NAME speech COMMAND test_speech "${E360_TEST_CLIP}")
+add_test(NAME speech COMMAND test_speech "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}" "${E360_SUBJECT_CLIP}" "${E360_TRACKER_DIR}")
 set_tests_properties(speech PROPERTIES FIXTURES_REQUIRED clip)
 
 # Effects on a section's picture: one by one, in a transition, in the preview and in an export. Needs a display.
@@ -239,6 +240,14 @@ e360_needs_tracker(test_ai_window)
 e360_add_window(test_ai_window)
 add_test(NAME ai_window COMMAND test_ai_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(ai_window PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
+# The settings of the program: kept, handed on to the parts they are for, and used in the real window. Needs a display.
+qt_add_executable(test_settings test_settings.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_settings PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_settings)
+e360_add_window(test_settings)
+add_test(NAME settings COMMAND test_settings "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(settings PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
 qt_add_executable(test_youtube test_youtube.cpp)
 target_link_libraries(test_youtube PRIVATE e360_youtube Qt6::Test)

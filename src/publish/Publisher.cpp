@@ -4,7 +4,6 @@
 #include <QOffscreenSurface>
 #include <QSaveFile>
 #include <QSettings>
-#include <QStandardPaths>
 #include <algorithm>
 
 namespace e360 {
@@ -57,8 +56,7 @@ bool Publisher::ready() const {
 
 QUrl Publisher::place() const {
     QString folder = QSettings().value(kPlace).toString();
-    if (folder.isEmpty() || !QDir(folder).exists()) folder = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-    if (folder.isEmpty() || !QDir(folder).exists()) folder = QDir::homePath();
+    if (folder.isEmpty() || !QDir(folder).exists()) folder = m_exporter->folder();
     return QUrl::fromLocalFile(folder);
 }
 

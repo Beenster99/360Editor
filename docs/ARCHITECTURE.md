@@ -11,7 +11,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
-| `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
+| `src/speech` | `SpeechFinder` (where someone speaks), `VoicePrint` (how each moment of speech sounds), `Speakers` (which of two people it is), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/clean` | `SoundCleaner`: takes wind, or everything but voices, out of a clip's sound (`WindFilter`, DPDFNet). No Qt | FFmpeg, ONNX Runtime |
 | `src/words` | `SpeechReader` (Parakeet: sound to timed words), `Words` (captions, cuts, .srt; plain maths), `ReaderFiles` (downloads the model), `Transcript` (what the person sees) | `speech`, `project`, Qt Network |
 | `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
@@ -24,6 +24,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/assistant` | What an AI service helps with, using the person's key: `KeyStore`, `Claude` (one question and its answer), `Account` (key, model, cost), `Looker` (small pictures), `Briefing` (the project in words), `EditPlan` (an answer as an edit), and what the person sees: `WordEdit`, `SceneSearch`, `Writer`, `Voice` | `project`, `thumbnail`, `publish`, `words`, `keys`, Qt Network |
 | `src/youtube` | `YouTubeAccount` (signing in with the person's own key), `Uploader` (the list of uploads, which survives a restart), and its dialog | `keys`, Qt Network |
 | `src/keys` | `KeyStore`: secrets, in Windows' Credential Manager | |
+| `src/settings` | `AppSettings` (what the person chose for the whole program), `Machine` (what this computer has), and the window for them | |
 | `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, `Journal`, `FirstSteps`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -42,6 +43,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 - **Original files are read only.** Never write beside them without asking.
 - **Edits live in `Project`.** Change them only through it, so that they undo and save. Export asks for `Project::jobs()`, copies of every section safe on any thread, and `shape`.
 - **Settings of other features** belong to a section. They go in with `project.setSetting("name", value)` and come back with `project.setting("name")`. They are saved and undone for free.
+- **Settings of the program**, which hold for every project, are in `AppSettings`. It only keeps them: `Session::useSettings` hands them on, so no other module knows of it. Add the window's part in `AppSettingsDialog.qml`. Keys stay in `src/keys`.
 - **`CameraPose::wide`** runs from 0 (straight lines) through 1 (stereographic) to 2 (crystal ball). Get the zoom from `halfHeight`, not from `tan(fov / 2)`.
 - **LGPL only.** Never ship a GPL FFmpeg (no x264 or x265). Encode with the graphics card or Media Foundation.
 - **The window.** `Main.qml` only places the parts: `EditorMenu`, `MediaPanel` (clips, left), `Transport`, `Inspector` (settings, right) and `Timeline`. A new kind of
@@ -55,6 +57,10 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 `ProjectState` has two lists of `Section`: `media`, the clips to choose from, and `sections`, the timeline. Both hold the same thing, a
 clip with its trim, camera, tracking, stabilisation and settings, so adding to the timeline is a copy. The person is always in one place: a section, or a
 clip on its own (`previewing`). `Project::here()` is that place, and everything in the inspector reads and changes it. The playhead decides the section.
+
+A gap on the timeline is a section too, of `kEmptyClip`: not a file, but a clip that `ClipReader` makes up, black and silent. So sections always lie end to end, and
+playing, transitions and export know nothing of gaps. `isEmpty(section)` tells; skip those wherever you go through the sections for what is in them. `Project::editAll` joins
+gaps that meet and drops one at the end (`tidySpaces`). `Project::landing` decides where something dragged will land. A project with a gap is written as format 4.
 
 `Player` knows one clip at a time and counts in clip time. `Project` tells it which part to play and which comes next (`setCourse`).
 `DecodeThread` opens the next part two seconds early with its own reader and runs on into it; when its first picture is due, `Player::crossed`
@@ -110,6 +116,9 @@ compares the two; where they are the same nobody knows the zone, and `startOf` l
 Once the person lines a clip up, its setting `gps.start` holds when it began in UTC, the same in all its sections. `gps.hide` leaves a section out.
 
 ## Music and sound levels
+
+`ProjectState::sounds` lists the sound files to choose from, shown in the media base below the clips; `editAll` adds whatever comes into `music`. Only how long
+they are is read (`SoundLibrary::brief`) until they are on the timeline.
 
 `ProjectState::music` is in timeline time. `SoundLibrary` reads each file whole (`SoundFile`), so any moment of it can be mixed at once.
 `Project::soundBed()` gives a function that adds all music to a stretch of the timeline; `Player` calls it for the next 0.4 s while playing, and
@@ -202,7 +211,15 @@ kept in the section's setting `speech.heard`, so changing the sensitivity needs 
 direction in body axes, with a keyframe wherever the steadied view drifts more than 2 degrees off it. Views for silences are poses in the steadied view.
 `Project::setTrack` puts all keyframes in as one change.
 
-`360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities. In mixes of recorded voices with wind and engine
+With a second person, `findVoices` reads the sound once more and gives each moment of speech, every half second, to CAM++ (`speakers.onnx`, from
+`tools/get_tracker.py`). Its 192 numbers are boiled down to 16 bytes and kept in `speech.voices`, with how much louder the first microphone is than the
+second. `tellApart` is plain maths on that: two groups, then the likeliest order of speakers. What the person corrects (`speech.marks`) is kept to the letter
+and is an example for the rest, so nothing is listened to again. Each `Speech` then has a `who`, and `planShots` shares the time out between them.
+In 18 made-up two-minute conversations between two people of the same sex, with noise from 5 dB softer to 5 dB louder than the voices, 88 to 100% of the
+speech it heard went to the right one. Real recordings have not been tried. One person's voice can look like two that are much alike, so above
+`kSameVoice` the window asks to check. `Tracker::pickFor` follows someone for voice tracking; the path goes to `VoiceSwitch::setPath`, not to the view.
+
+`360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities, and who speaks if there were two. In mixes of recorded voices with wind and engine
 noise it found nearly every sentence down to noise 5 dB louder than the voice, and few at 10 dB. No recording from a helmet microphone has been tried.
 
 ## Transcript and captions

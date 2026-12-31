@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
 
     // Settings, one tab at a time.
     check(find("Barrel roll") && find("Look where I'm going") && find("Blur while the view moves"), "the View tab, which shows first, has the ready-made moves");
-    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Find my voice"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Effects", "Take out picture noise"}, {"Effects", "Take out a shadow"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
+    for (const auto& [tab, content] : {std::pair{"Track", "Pick a subject"}, {"Track", "Start voice tracking"}, {"Track", "Suggest moves"}, {"Steady", "Remove shake"}, {"Colour", "Vivid"}, {"Effects", "Vignette"}, {"Effects", "Take out picture noise"}, {"Effects", "Take out a shadow"}, {"Sound", "Mute"}, {"Sound", "Take out wind"}, {"Clip", "Line up close objects"}, {"View", "Tiny planet"}}) {
         click(tab);
         check(find(content) != nullptr, QString("the %1 tab shows \"%2\"").arg(tab, content));
     }
@@ -398,7 +398,7 @@ int main(int argc, char** argv) {
         QTest::qWait(300);
         // On a small screen the window can't be that wide, and the clips begin folded away.
         const bool folded = !find("Import");
-        if (folded) click("Show the clips");
+        if (folded) click("Show the media base");
         click(other);
         const auto shows = [&](const QString& name) { return QTest::qWaitFor([&] { return player.title() == name && !player.loading(); }, 5000) && (QTest::qWait(150), true); };
         check(shows(other) && project.previewing(), "a click on a clip shows it");
@@ -438,13 +438,13 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 2; ++i) project.undo();
 
         // Highlights of all clips, from the menu and from below the list of clips.
-        if (!folded) click("Fold the clips away");  // the button there has the same words
+        if (!folded) click("Fold the media base away");  // the button there has the same words
         click("Tools");
         click("Find highlights…");
         check(find("New scenery") && find("Look through all 2 clips"), "the menu opens it");
         click("Close");
         QTest::qWait(300);
-        click("Show the clips");
+        click("Show the media base");
         QTest::qWait(300);
         click("Find highlights…");
         check(QRectF(0, 0, window->width(), window->height()).contains(box(need("Find the best moments"))), "it fits in the window");
@@ -517,7 +517,7 @@ int main(int argc, char** argv) {
             click("Close");
         }
         QTest::qWait(300);
-        if (folded) click("Fold the clips away");
+        if (folded) click("Fold the media base away");
         QTest::qWait(300);
 
         click("Section 2");
@@ -696,6 +696,58 @@ int main(int argc, char** argv) {
             check(project.state().sections == as.sections && project.state().music.empty(), "all as it was");
         }
 
+        // Music in the media base: imported there, put under the video with its plus, and in sight even in a low timeline.
+        {
+            for (const QString& file : QStringList(project.state().sounds)) project.removeSound(file);
+            const ProjectState as = project.state();
+            const QString tune = folder.filePath("Our song.wav");
+            writeWav(tune.toStdU16String(), 48000 * 3, [](int64_t i) { return int16_t(i % 100 * 100); });
+            if (!find("Import")) click("Show the media base");
+            check(find("Media base") != nullptr, "the panel has its name");
+            project.importClips({QUrl::fromLocalFile(tune)});
+            QTest::qWait(300);
+            check(find("Our song.wav") && project.musics().empty() && !find("Music 1"), "an imported sound file shows in the media base");
+            check(QTest::qWaitFor([&] { return find("0:03") != nullptr; }, 5000), "with its length");
+            // Lower the timeline by its handle, as far as it goes.
+            const auto under = [&] { return QPoint(window->width() / 2, box(need("Undo")).toRect().top() - 9); };
+            QPoint handle = under();
+            drag(handle, handle + QPoint(0, 90));
+            QTest::qWait(200);
+            check(under().y() > handle.y() + 60, "the timeline can be made lower");
+            project.lookAt(1);
+            check(shows(other) && project.previewing(), "looking at a clip");
+            click("Put this music under the video");
+            check(QTest::qWaitFor([&] { return !project.previewing() && !player.loading(); }, 5000) && project.musics().size() == 1, "the plus puts it under the video, and the timeline shows");
+            QTest::qWait(400);
+            const QRectF block = box(need("Music 1"));
+            check(block.bottom() <= window->height() && block.top() > box(need("Undo")).bottom(), QString("its block is in sight, from %1 to %2 of %3").arg(block.top()).arg(block.bottom()).arg(window->height()));
+            check(find("Remove music") != nullptr, "with its settings");
+            // Adding it made the timeline higher. Lowered again, the row lies out of sight until the music is chosen.
+            handle = under();
+            drag(handle, handle + QPoint(0, 90));
+            QTest::qWait(200);
+            check(box(need("Music 1")).bottom() > window->height(), "a low timeline hides the music");
+            project.selectMusic(-1);
+            if (!find("Import")) click("Show the media base");
+            click("Our song.wav");
+            QTest::qWait(200);
+            check(project.music() == 0 && box(need("Music 1")).bottom() <= window->height(), "a click on it in the media base finds it on the timeline");
+            drag(middle(need("Our song.wav")), QPoint(middle(need("Section 2")).x(), middle(need("Music 1")).y()));
+            QTest::qWait(300);
+            check(project.musics().size() == 2 && std::abs(project.musics()[1].toMap()["start"].toDouble() - (project.startOfSection(1) + project.timelineLength()) / 2) < 0.2 && project.sounds().size() == 1,
+                  QString("dragged onto the timeline, it starts where it is let go: %1 pieces, the last at %2").arg(project.musics().size()).arg(project.musics().last().toMap()["start"].toDouble()));
+            project.undo();
+            handle = under();
+            drag(handle, handle - QPoint(0, 90));
+            project.undo();
+            check(QTest::qWaitFor([&] { return !player.loading(); }, 5000) && project.state().music.empty() && find("Our song.wav"), "undo takes it off the timeline");
+            project.undo();
+            check(QTest::qWaitFor([&] { return !player.loading(); }, 5000) && !find("Our song.wav") && project.state().sections == as.sections, "and once more out of the media base");
+            project.backToTimeline();
+            check(shows(one), "back where it began");
+            if (folded && find("Fold the media base away")) click("Fold the media base away");
+        }
+
         // A ride from a GPS file: a button, the settings, and gauges to drag in the picture.
         click("Show speed, route and elevation from a GPS file");
         check(find("Add a ride…") && !find("I set off here"), "asks for a ride first");
@@ -732,6 +784,67 @@ int main(int argc, char** argv) {
         click("Undo");
         check(project.sections()[0].toMap()["name"].toString() == one, "undo puts it back");
         QTest::qWait(300);
+        // Out past the end there is room, to see and to put a clip out of the way.
+        {
+            const ProjectState as = project.state();
+            const auto idle = [&] { QTest::qWaitFor([&] { return !player.loading(); }, 5000); QTest::qWait(200); };
+            const double fits = box(need("Section 1")).width();
+            for (int i = 0; i < 3; ++i) click("Show more of the timeline");
+            check(box(need("Section 1")).width() < fits * 0.4, "it zooms out past the end");
+            const QRectF last = box(need("Section 2"));
+            const double scale = last.width() / (project.timelineLength() - project.startOfSection(1));
+            drag(middle(need("Section 1")), middle(need("Section 1")) + QPoint(int(last.right() - box(need("Section 1")).left()) + 80, 0));
+            idle();
+            check(project.sectionCount() == 3 && project.sections()[1].toMap()["empty"].toBool() && project.sections()[2].toMap()["name"].toString() == one, "a section can be parked past the end");
+            check(std::abs(project.sections()[2].toMap()["start"].toDouble() - project.sections()[0].toMap()["end"].toDouble() - 80 / scale) < 4 / scale, "where it was let go");
+            const QPoint space = middle(need("Empty space"));
+            QTest::mouseClick(window, Qt::LeftButton, {}, space);
+            idle();
+            check(project.inSpace() && find("Drag to change how long the empty space is") && !find("Colour"), "the gap has a length and no settings");
+            QTest::keyClick(window, Qt::Key_Delete);
+            idle();
+            check(project.sectionCount() == 2, "Delete closes the gap");
+            for (int i = 0; i < 9 && !(project.state() == as); ++i) { project.undo(); idle(); }
+            click("Fit the whole timeline");
+            check(std::abs(box(need("Section 1")).width() - fits) < 2, "and back to where it fits");
+
+            // From the list of clips to between two sections.
+            const bool folded = !find("Fold the media base away");
+            if (folded) click("Show the media base");
+            QTest::qWait(300);
+            const QPoint card = middle(need(other)), cut(int(box(need("Section 2")).left()) + 20, middle(need("Section 2")).y());
+            const double from = box(need("Section 2")).left(), wide = box(need("Section 1")).width() / project.sections()[0].toMap()["end"].toDouble();
+            QTest::mousePress(window, Qt::LeftButton, {}, card);
+            for (int i = 1; i <= 6; ++i) QTest::mouseMove(window, card + (cut - card) * i / 6, 20);
+            QTest::qWait(400);
+            const double aside = box(need("Section 2")).left() - from;
+            QTest::mouseRelease(window, Qt::LeftButton, {}, cut);
+            idle();
+            const QVariantMap put = project.sections()[1].toMap();
+            check(std::abs(aside - (put["end"].toDouble() - put["start"].toDouble()) * wide) < 4, "the clips make room while one is held over them");
+            check(project.sectionCount() == 3 && project.sections()[1].toMap()["name"].toString() == other && !project.previewing(), "a clip from the list goes where it is dropped");
+            click("Undo");
+            idle();
+            check(project.state() == as, "as one change");
+            // While a clip is looked at, the timeline comes back for it.
+            click(other);
+            idle();
+            check(project.previewing(), "a click still shows the clip");
+            if (!find("Fold the media base away")) click("Show the media base");  // choosing a clip folds it in a narrow window
+            QTest::qWait(300);
+            drag(middle(need(other)), cut);
+            idle();
+            check(!project.previewing() && project.sectionCount() == 3, "it can be dropped from there too");
+            click("Undo");
+            idle();
+            if (find("Fold the media base away")) drag(middle(need(other)), middle(need(other)) + QPoint(200, -40));
+            idle();
+            check(project.state() == as && !project.previewing(), "let go elsewhere, nothing happens");
+            if (folded && find("Fold the media base away")) click("Fold the media base away");
+            QTest::qWait(300);
+            project.goTo(0);
+            idle();
+        }
         const QPoint mid = middle(need("Section 1"));
         QTest::mouseClick(window, Qt::LeftButton, {}, mid);
         check(shows(one), "goes to the first section");
@@ -906,15 +1019,15 @@ int main(int argc, char** argv) {
             put();
             if (need("Fit the whole timeline")->isEnabled()) click("Fit the whole timeline");  // dragging and choosing leave the scale alone
         }
-        if (folded) click("Show the clips");
-        click("Fold the clips away");
+        if (folded) click("Show the media base");
+        click("Fold the media base away");
         check(!find("Import"), "the clips fold away");
-        click("Show the clips");
+        click("Show the media base");
         check(find("Import") != nullptr, "and come back");
-        if (folded) click("Fold the clips away");
+        if (folded) click("Fold the media base away");
         window->resize(window->minimumSize());
         QTest::qWait(300);
-        for (const char* words : {"Export", "Show the clips", "Take this section off the timeline", "Fit the whole timeline", "Picture shape"}) {
+        for (const char* words : {"Export", "Show the media base", "Take this section off the timeline", "Fit the whole timeline", "Picture shape"}) {
             QQuickItem* item = find(words);
             check(item && QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})),
                   QString("\"%1\" fits in a small window with several clips").arg(words));
@@ -1126,7 +1239,7 @@ int main(int argc, char** argv) {
         QTest::qWait(300);
         click("Use this view for all photos");
         QTest::qWait(300);
-        if (!find("two.jpg")) click("Show the clips");  // folded away on a small screen
+        if (!find("two.jpg")) click("Show the media base");  // folded away on a small screen
         click("two.jpg");
         check(QTest::qWaitFor([&] { return player.settled() && player.title() == "two.jpg"; }, 5000) && std::abs(player.view()->fov() - fov) < 1e-6, "the other photo is a tiny planet too");
         session.photos.setFolder(QUrl::fromLocalFile(folder.filePath("photos")));

@@ -22,7 +22,7 @@ Click a word to go there. The word being said has a red line under it.
 | Take words out of the video | Drag over them, then choose **Cut from the video** or press Delete |
 | Bring them back | **Undo** |
 | Go to where something was said | Click it |
-| Put one remark in the video | Click the clip in the list on the left, drag over the words, choose **Mark this part**, then **Add to timeline** |
+| Put one remark in the video | Click the clip in the media base, drag over the words, choose **Mark this part**, then **Add to timeline** |
 
 A cut takes the picture and the sound together, and the video closes up. A long view after the last word stays: only half a second goes with it. A title moves along with its picture, and goes when its whole picture goes. Music stays where it is.
 

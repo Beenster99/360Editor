@@ -37,7 +37,8 @@ QString oneOf(std::initializer_list<const char*> all) { return *(all.begin() + u
 void clickables(QQuickItem* in, QList<QQuickItem*>& out) {
     if (!in->isVisible() || !in->isEnabled()) return;
     static const QStringList leave{"Open", "Import", "Save", "Folder", "folder", "file", "Browse", "Choose a LUT", "Add music", "Music", "Add a GPS", "Exit", "Export",
-                                   "Upload", "Sign", "Download", "Find highlights", "Find the highlights", "Google", "Locate", "Get a key", "Quit", "Close 360", "Suggest", "Write down", "Drop"};
+                                   "Upload", "Sign", "Download", "Find highlights", "Find the highlights", "Google", "Locate", "Get a key", "Quit", "Close 360", "Suggest", "Write down", "Drop",
+                                   "Choose…", "Source code", "Show the program"};
     if (in->inherits("QQuickAbstractButton")) {
         const QString words = in->property("text").toString() + ' ' + in->property("tip").toString();
         if (std::none_of(leave.begin(), leave.end(), [&](const QString& w) { return words.contains(w); })) out << in;
@@ -98,6 +99,8 @@ int main(int argc, char** argv) {
         {"split", 5, [&] { project.split(); }},
         {"moveSection", 4, [&] { project.moveSection(section(), section()); }},
         {"removeSection", 3, [&] { project.removeSection(section()); }},
+        {"dropSection", 5, [&] { const double t = between(-1, project.timelineLength() + 4); project.dropSection(section(), t, t - between(0, 2), between(0, 0.5)); }},
+        {"dropMedia", 3, [&] { if (project.sectionCount() < 12) project.dropMedia(upTo(project.mediaCount() + 1), between(-1, project.timelineLength() + 4), between(-1, 9), 0.1); }},
         {"addToTimeline", 5, [&] { if (project.sectionCount() < 12) project.addToTimeline(upTo(project.mediaCount())); }},
         {"lookAt", 4, [&] { project.lookAt(upTo(project.mediaCount() + 1)); }},
         {"backToTimeline", 5, [&] { project.backToTimeline(section()); }},
@@ -164,12 +167,18 @@ int main(int argc, char** argv) {
         {"open", 1, [&] { if (QFileInfo::exists(saved)) project.open(QUrl::fromLocalFile(saved)); }},
         {"openClips", 1, [&] { project.openAll(upTo(2) ? clips : QList<QUrl>{clips[upTo(2)]}); }},
         {"create", 1, [&] { project.create("16:9", 2160, 0); }},
+        {"appSettings", 2, [&] {
+             session.settings.setPlayMemory(upTo(4500));
+             session.settings.setKeepOpen(upTo(5));
+             session.settings.setGraphics(upTo(3));
+             session.settings.setLevel(upTo(2));
+         }},
         {"lightCopies", 1, [&] { session.light.making() ? session.light.stop() : session.light.make(); }},
         {"track", 1, [&] { session.tracker.running() ? session.tracker.stop() : session.tracker.pick(0.4, 0.4, 0.6, 0.6); }},
         {"suggest", 1, [&] { session.reframe.running() ? session.reframe.stop() : session.reframe.suggest(); }},
         {"travel", 1, [&] { session.travel.running() ? session.travel.stop() : session.travel.find(); }},
         {"listen", 1, [&] { upTo(2) ? session.voice.stop() : session.voice.listen(); }},
-        {"voice", 1, [&] { session.voice.speakerHere(); session.voice.make(); }},
+        {"voice", 1, [&] { session.voice.personHere(1); session.voice.make(); }},
         {"highlights", 1, [&] { session.highlights.running() ? session.highlights.stop() : session.highlights.find(); }},
         {"addHighlights", 1, [&] { if (project.sectionCount() < 12) session.highlights.add(); }},
         {"evenOut", 1, [&] { session.colors.evenOut(upTo(2)); }},
@@ -289,13 +298,36 @@ int main(int argc, char** argv) {
     session.exporter.giveUp();
     // All the way back and forth.
     QTest::keyClick(window, Qt::Key_Escape);
-    QTest::qWaitFor([&] { return !player.loading() && !session.tracker.running(); }, 10000);
+    // What still works in the background changes the edit when it is done, and a new change leaves nothing to do again.
+    session.reframe.stop();
+    session.travel.stop();
+    session.voice.stop();
+    session.highlights.stop();
+    check(QTest::qWaitFor([&] {
+              return !player.loading() && !session.tracker.running() && !session.reframe.running() && !session.travel.running() && !session.voice.running() && !session.highlights.running() &&
+                     !session.transcript.running() && !session.rhythm.running() && !session.colors.evening() && !session.colors.matching();
+          }, 60000), "everything in the background comes to an end");
     const ProjectState end = project.state();
     const auto settle = [&] { QTest::qWaitFor([&] { return !player.loading(); }, 5000); };
     int back = 0;
     for (; back < 600 && project.canUndo(); ++back) { project.undo(); settle(); }
     for (; back > 0; --back) { project.redo(); settle(); }
     check(project.state() == end, "undoing everything and doing it again changes nothing");
+    if (project.state() != end) {  // says what is different
+        std::printf("%d of %d sections, %d of %d clips, %s to do again, %s\n", int(project.state().sections.size()), int(end.sections.size()), int(project.state().media.size()), int(end.media.size()),
+                    project.canRedo() ? "more" : "nothing", player.loading() ? "loading" : "at rest");
+        const auto text = [&](const ProjectState& s) {
+            QString error;
+            const QString name = folder.filePath("differs.360project");
+            saveProject(name, s, error);
+            QFile file(name);
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : error;
+        };
+        const QString before = text(end), after = text(project.state());
+        qsizetype at = 0;
+        while (at < std::min(before.size(), after.size()) && before[at] == after[at]) ++at;
+        std::printf("was: %s\nis:  %s\n", qPrintable(before.mid(std::max<qsizetype>(0, at - 200), 400)), qPrintable(after.mid(std::max<qsizetype>(0, at - 200), 400)));
+    }
     if (args.isSet(tell)) for (const auto& [name, ms] : longest) if (ms > 200) std::printf("%s took %d ms\n", qPrintable(name), ms);
     std::printf(failures ? "FAILED with seed %s\n" : "ok, seed %s\n", qPrintable(args.value(seed)));
     return failures ? 1 : 0;
