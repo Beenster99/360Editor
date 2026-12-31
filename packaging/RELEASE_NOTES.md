@@ -1,5 +1,14 @@
 # Release notes
 
+## Next version
+
+**New**
+
+- Cut tool: choose the scissors above the timeline and click a clip where you want to cut it. It works for titles, music and split sound too
+- Cut, copy and paste sections, titles, music and sound, from the right-click menu, the **Edit** menu or with Ctrl+X, Ctrl+C and Ctrl+V
+- Right-click a clip to change its speed, type its length, or give its block a colour
+- Right-click a clip and choose **Remove from the media base** to take it out of the project, with every piece of it on the timeline
+
 ## Version 0.10.0
 
 From the first test on a PC with an RTX 4090, and the wishes that came with it.

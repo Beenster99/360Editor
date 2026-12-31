@@ -29,6 +29,7 @@ struct Title {
     // Where it is in the picture, 0 to 1 from the top left: its left edge, middle or right edge, as its lines go, and
     // half way down.
     double x = 0.5, y = 0.5;
+    QString label = {};             // the colour of its block on the timeline, or empty
     double end() const { return start + seconds; }
     bool operator==(const Title&) const = default;
 };

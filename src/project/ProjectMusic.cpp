@@ -38,7 +38,7 @@ QVariantList Project::makeMusics() const {
         out << QVariantMap{{"name", QFileInfo(m.file).completeBaseName()}, {"start", m.start}, {"seconds", std::max(length, kShortestMusic)}, {"from", m.from},
                            {"low", reach.from}, {"whole", reach.to - reach.from}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut},
                            {"problem", e.error}, {"reading", !e.known && !e.sound}, {"beat", m.beat}, {"beatRate", m.beatRate}, {"beatShift", m.beatShift},
-                           {"link", m.link}, {"row", lanes[i]}, {"wind", m.clean.wind}, {"others", m.clean.others}};
+                           {"link", m.link}, {"label", m.label}, {"row", lanes[i]}, {"wind", m.clean.wind}, {"others", m.clean.others}};
     }
     return out;
 }

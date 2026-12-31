@@ -31,6 +31,7 @@ struct Music {
     Speed speed = {};
     double paceFrom = 0, paceTo = 0;
     SoundCleaning clean = {};
+    QString label = {};  // its colour on the timeline, or empty
     Pace pace() const { return speed.plain() ? Pace() : Pace(paceFrom, paceTo, speed); }
     QString key() const;  // the same for all that can share what was read
     bool operator==(const Music&) const = default;

@@ -48,7 +48,8 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 - **LGPL only.** Never ship a GPL FFmpeg (no x264 or x265). Encode with the graphics card or Media Foundation.
 - **The window.** `Main.qml` only places the parts: `EditorMenu`, `MediaPanel` (clips, left), `Transport`, `Inspector` (settings, right) and `Timeline`. A new kind of
   setting is a tab in `Inspector.qml`, which also names its help page. A new kind of thing in time is a row in `Timeline.qml`, placed with `xOf(seconds)`.
-  Give it a property `thing`, a kind and an index, and a list of commands under that kind in `TimelineMenu.qml`: that is its right-click menu. What Delete takes away is there too.
+  Give it a property `thing`, a kind and an index, and a list of commands under that kind in `TimelineMenu.qml`: that is its right-click menu. What Delete takes away is there too, and the cut tool (`cutting`).
+  What can be done to a section, title or piece of music alike (cut in two, copy, paste, length, colour, out of the media base) is in `ProjectClip.cpp`, by the name of its kind and its index. A colour is kept as `label`, an id from `Theme.labels`.
   Use `IconButton`, `PushButton`, `SlimSlider` and `Tick` instead of the plain controls. Every command needs something to click; add a key only if every editor has it.
 - **Words on screen** are plain and short. New features add to a page in `help/` and to `help/20-window.md`, and a line in `packaging/RELEASE_NOTES.md`.
 

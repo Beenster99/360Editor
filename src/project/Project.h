@@ -89,6 +89,7 @@ class Project : public QObject {
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
     Q_PROPERTY(double timelineLength READ timelineLength NOTIFY changed)
     Q_PROPERTY(bool canSplit READ canSplit NOTIFY placeChanged)
+    Q_PROPERTY(bool canPaste READ canPaste NOTIFY changed)
     // Clip seconds. trimEnd is the first moment left out, and always a real time.
     Q_PROPERTY(double trimStart READ trimStart WRITE setTrimStart NOTIFY changed)
     Q_PROPERTY(double trimEnd READ trimEnd WRITE setTrimEnd NOTIFY changed)
@@ -258,6 +259,23 @@ public:
     Q_INVOKABLE bool canSplitSound(int section) const;
     Q_INVOKABLE void splitSound(int section);
     Q_INVOKABLE void joinSound(int link);
+    // One thing on the timeline: `what` is "section", "title" or "music" (also the sound of a clip), `seconds` count along the timeline.
+    Q_INVOKABLE bool canCutAt(const QString& what, int index, double seconds) const;
+    Q_INVOKABLE void cutAt(const QString& what, int index, double seconds);  // in two
+    Q_INVOKABLE bool copy(const QString& what, int index);  // kept until the program ends, also for another project
+    Q_INVOKABLE void cut(const QString& what, int index);
+    bool canPaste() const;
+    Q_INVOKABLE void paste();  // at the playhead. A section goes before or after the one there
+    Q_INVOKABLE double lengthOfThing(const QString& what, int index) const;
+    Q_INVOKABLE double longest(const QString& what, int index) const;  // that its end can be moved to
+    // By moving its end, or for a section by playing the same part at another speed.
+    Q_INVOKABLE void setLength(const QString& what, int index, double seconds, bool bySpeed = false);
+    Q_INVOKABLE void setLabel(const QString& what, int index, const QString& label);  // a name from Theme.labels, or empty
+    Q_INVOKABLE QString fileOf(const QString& what, int index) const;
+    // Takes a clip or sound out of the media base, with everything on the timeline that was made from it.
+    Q_INVOKABLE int usesOf(const QString& file) const;
+    Q_INVOKABLE bool canRemoveFromBase(const QString& file) const;
+    Q_INVOKABLE void removeFromBase(const QString& file);
     static int soundLink(const Section& s) { return s.settings.value("soundLink", 0).toInt(); }
     static void forgetSplitSounds(ProjectState& state);  // all of it goes back
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
@@ -450,6 +468,10 @@ private:
     Landing landing(int from, double length, double pointer, double start, double snap) const;
     static void land(ProjectState& s, const Landing& l, int from, Section dropped);
     bool tidySpaces(ProjectState& s);
+    double cutTime(int section, double seconds) const;
+    void splitSection(int section, double clipTime);
+    void takeOut(int section, const QString& name);
+    bool isShared(int link) const;  // by more than one section
     SoundSpan musicReach(const Music& m) const;  // what `from` and its end can be
     std::vector<int> soundLanes() const;
     double lastFrameOf(const Section& s) const;  // the time of the last frame shown
@@ -489,6 +511,12 @@ private:
     Place m_place;
     SoundLibrary m_sounds;
     int m_title = -1, m_music = -1;
+    struct Copied {
+        std::optional<Section> section;
+        double length = 0;  // of the section, on the timeline
+        std::vector<Music> sounds;  // split from the section, counted from its start, or one piece on its own
+        std::optional<Title> title;
+    } m_copied;
     double m_back = 0;  // where on the timeline the playhead was before looking at a clip
     std::vector<Step> m_undo, m_redo;
     QString m_file, m_missingFile, m_missingCopy, m_missingClip, m_lastEdit;

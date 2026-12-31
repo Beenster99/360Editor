@@ -95,6 +95,7 @@ ApplicationWindow {
                 onEvenColorsWanted: evenDialog.open()
                 onHighlightsWanted: highlightsDialog.open()
                 onMoveWanted: timeline.editMove(project.moveKey)
+                objects: timeline.objects
                 removal: timeline.objects.words
                 onRemoveWanted: timeline.objects.removeChosen()
                 onHelpWanted: page => window.showHelp(page)

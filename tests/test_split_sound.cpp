@@ -303,6 +303,180 @@ int main(int argc, char** argv) {
     near(music(1).start, 0.8, 1e-6, "the second begins early");
     near(music(1).fadeIn, 0.4, 1e-6, "and comes in meanwhile");
 
+    // ---- the tools for one thing on the timeline: cut where you like, copy, length, colour, out of the media base ----
+    while (project.sectionCount() > 0) project.removeSection(0);
+    while (!project.musics().isEmpty()) project.removeMusic(0);
+    project.addParts({{0, 0.5, 1.5, {}}, {1, 1, 2, {}}, {0, 2, 3, {}}});
+    project.backToTimeline(0);
+    settled();
+    {
+        const ProjectState as = project.state();
+        const auto back = [&] {  // undo waits for the clip, so give it time
+            settled();
+            for (int i = 0; i < 30 && !(project.state() == as); ++i) { project.undo(); settled(); }
+            check(project.state() == as, "undo puts it back");
+        };
+        const auto one = [&](const QString& what) {
+            check(!(project.state() == as), what + " does something");
+            project.undo();
+            settled();
+            check(project.state() == as, what + " is one undo");
+        };
+        const auto parts = [&] { return project.state().sections; };
+        const auto section = [&](int i) { return project.sections()[i].toMap(); };
+
+        // Cutting where the playhead isn't.
+        project.goTo(2.5);
+        settled();
+        const double now = project.now();
+        check(project.canCutAt("section", 1, 1.4) && !project.canCutAt("section", 1, 2) && !project.canCutAt("section", 1, 0.5) && !project.canCutAt("section", 9, 1) && !project.canCutAt("", 0, 0.5), "where a cut can be");
+        project.cutAt("section", 1, 1.4);
+        settled();
+        check(project.sectionCount() == 4 && project.sectionIndex() == 3 && std::abs(project.now() - now) < 1e-6, "a cut leaves the playhead");
+        near(section(1)["end"].toDouble(), 1.4, 0.02, "cut there");
+        near(parts()[2].trimStart, parts()[1].trimEnd, 1e-9, "nothing is lost");
+        near(project.timelineLength(), 3, 1e-6, "as long as before");
+        one("a cut");
+
+        // Copy and paste a section.
+        project.goTo(0);
+        settled();
+        check(!project.canPaste(), "nothing to paste yet");
+        check(project.copy("section", 0) && project.canPaste() && project.state() == as, "copying changes nothing");
+        project.goTo(2.9);
+        settled();
+        project.paste();
+        settled();
+        check(project.sectionCount() == 4 && parts()[3].clip == parts()[0].clip && project.sectionIndex() == 3, "the copy goes after the section it is nearest to the end of");
+        check(parts()[3].id.value != parts()[0].id.value && std::abs(parts()[3].trimStart - 0.5) < 1e-9, "with its own number and the same part");
+        one("paste");
+        project.goTo(0);
+        settled();
+        project.cut("section", 0);
+        settled();
+        check(project.sectionCount() == 2 && project.canPaste(), "cut takes it out");
+        one("cut");
+
+        // With its split sound.
+        project.splitSound(0);
+        const ProjectState split = project.state();
+        project.cut("section", 0);
+        settled();
+        check(project.sectionCount() == 2 && project.musics().isEmpty(), "its split sound goes with it");
+        project.goTo(1.9);
+        settled();
+        project.paste();
+        settled();
+        check(project.sectionCount() == 3 && project.musics().size() == 1, "and comes back with it");
+        near(music(0).start, section(2)["start"].toDouble(), 1e-6, "under its picture");
+        check(parts()[2].settings["soundLink"].toInt() == music(0).link && music(0).link > 0, "and belongs to it");
+        project.undo();
+        settled();
+        check(project.sectionCount() == 2 && project.musics().isEmpty(), "paste with sound is one undo");
+        project.undo();
+        settled();
+        check(project.state() == split, "cut with sound too");
+        // Two halves share one sound: only what lies under this half goes along.
+        project.cutAt("section", 0, 0.4);
+        project.copy("section", 1);
+        project.goTo(2.9);
+        settled();
+        project.paste();
+        settled();
+        check(project.musics().size() == 2, "half the sound");
+        near(music(1).seconds, 0.6, 0.03, "as long as its half");
+        near(music(1).from, 0.9, 0.03, "from where that begins");
+        back();
+
+        // A piece of sound on its own, and a title.
+        project.splitSound(0);
+        project.copy("music", 0);
+        project.goTo(1);
+        settled();
+        project.paste();
+        check(project.musics().size() == 2 && music(1).link != music(0).link && std::abs(music(1).start - 1) < 0.02, "sound goes to the playhead");
+        back();
+        project.goTo(0);
+        settled();
+        project.addTitle();
+        project.setTitle(0, {{"seconds", 2}, {"text", "Pass"}});
+        const auto title = [&](int i) { return project.titles()[i].toMap(); };
+        project.cutAt("title", 0, 0.8);
+        check(project.titles().size() == 2 && title(1)["text"] == "Pass", "a title is cut in two");
+        near(title(0)["end"].toDouble(), 0.8, 1e-6, "ends at the cut");
+        near(title(1)["end"].toDouble(), 2, 0.03, "the rest ends where it did");
+        project.undo();
+        project.copy("title", 0);
+        project.goTo(1.5);
+        settled();
+        project.paste();
+        check(project.titles().size() == 2 && project.title() == 1, "a pasted title is chosen");
+        near(title(1)["start"].toDouble(), 1.5, 0.03, "and goes to the playhead");
+        project.setLabel("title", 0, "teal");
+        project.setLength("title", 0, 0.7);
+        near(title(0)["seconds"].toDouble(), 0.7, 1e-6, "a title's length");
+        check(title(0)["label"] == "teal", "a title's colour");
+        project.setLabel("section", 1, "red");
+        project.splitSound(0);
+        project.setLabel("music", 0, "pink");
+        check(section(1)["label"] == "red" && project.musics()[0].toMap()["label"] == "pink", "colours");
+        check(project.saveAs(QUrl::fromLocalFile(file)), "saves again");
+        const auto again = loadProject(file, why);
+        check(again && again->music == project.state().music && again->sections == project.state().sections && again->titles == project.state().titles, "colours are kept in the project");
+        project.setLabel("section", 1, "");
+        check(!project.state().sections[1].settings.contains("label"), "and go");
+        back();
+
+        // How long it lasts.
+        near(project.lengthOfThing("section", 0), 1, 1e-6, "its length");
+        near(project.longest("section", 0), project.facts(clip).duration - 0.5, 1e-6, "all there is from its start");
+        project.setLength("section", 0, 0.6);
+        near(project.lengthOfThing("section", 0), 0.6, 0.02, "shorter");
+        near(section(1)["start"].toDouble(), 0.6, 0.02, "the rest moves up");
+        one("a new length");
+        project.setLength("section", 0, 100);
+        near(project.lengthOfThing("section", 0), project.longest("section", 0), 0.05, "no longer than the clip");
+        one("too long");
+        project.setLength("section", 0, 0.5, true);
+        near(project.lengthOfThing("section", 0), 0.5, 1e-6, "by its speed");
+        near(parts()[0].speed.start, 2, 1e-6, "twice as fast");
+        check(parts()[0].trimEnd == as.sections[0].trimEnd, "the same part");
+        one("a length by speed");
+        project.setLength("section", 0, 0);
+        project.setLength("section", 0, std::nan(""));
+        check(project.state() == as, "no length is no change");
+        // A speed that changes on the way.
+        project.goTo(0);
+        settled();
+        project.setSpeed(1, 2);
+        const double ramp = project.lengthOfThing("section", 0);
+        project.setLength("section", 0, ramp * 0.5);
+        near(project.lengthOfThing("section", 0), ramp * 0.5, 0.03, "a changing speed too");
+        project.undo();
+        project.undo();
+        settled();
+
+        // Out of the media base, with all that was made from it.
+        check(project.usesOf(clip) == 2 && project.canRemoveFromBase(clip) && !project.canRemoveFromBase("nothing"), "used twice");
+        project.goTo(2.5);
+        settled();
+        project.removeFromBase(clip);
+        settled();
+        check(project.mediaCount() == 1 && project.sectionCount() == 1 && parts()[0].clip == other && project.sectionIndex() == 0, "the clip and its sections are gone");
+        check(!project.canRemoveFromBase(other), "the last clip stays");
+        one("removing from the media base");
+        project.lookAt(0);
+        settled();
+        project.removeFromBase(clip);
+        settled();
+        check(project.mediaCount() == 1 && project.sectionCount() == 1, "also while it is looked at");
+        project.undo();
+        settled();
+        check(project.state() == as, "and back");
+        project.backToTimeline(0);
+        settled();
+    }
+
     std::puts(failures ? "FAILED" : "all good");
     return failures ? 1 : 0;
 }

@@ -583,7 +583,7 @@ QVariantList Project::makeSections() const {
         const bool empty = isEmpty(s);
         number += !empty;
         out << QVariantMap{{"name", empty ? QString() : QFileInfo(s.clip).fileName()}, {"empty", empty}, {"number", empty ? 0 : number}, {"picture", f.picture}, {"start", start}, {"end", end},
-                           {"keys", keys}, {"speed", s.speed.start}, {"speedAtEnd", s.speed.end}, {"sound", f.hasAudio && !isPhoto(s.clip)}, {"soundLink", soundLink(s)},
+                           {"keys", keys}, {"speed", s.speed.start}, {"speedAtEnd", s.speed.end}, {"sound", f.hasAudio && !isPhoto(s.clip)}, {"soundLink", soundLink(s)}, {"label", s.settings.value("label").toString()}, {"photo", isPhoto(s.clip)},
                            {"following", s.follow.has_value()},
                            {"followStart", s.follow ? place(s.follow->path->points.front().time) : 0.0},
                            {"followEnd", s.follow ? place(s.follow->path->end) : 0.0}, {"problem", f.error},
@@ -742,12 +742,14 @@ void Project::moveSection(int from, int to) {
     });
 }
 
-void Project::removeSection(int i) {
+void Project::removeSection(int i) { takeOut(i, {}); }
+
+void Project::takeOut(int i, const QString& name) {
     if (i < 0 || i >= sectionCount()) return;
     const bool leaving = sectionIndex() == i, alone = previewing();
     if (leaving) m_player->pause();
     const QString clip = m_state.sections[size_t(i)].clip;
-    const bool done = editAll({}, [&](ProjectState& s) {
+    const bool done = editAll(name, [&](ProjectState& s) {
         s.sections.erase(s.sections.begin() + i);
         if (std::all_of(s.sections.begin(), s.sections.end(), isEmpty)) s.sections.clear();
         if (m_place.media) return;
@@ -769,22 +771,7 @@ bool Project::canSplit() const {
 
 void Project::split() {
     if (!canSplit()) return;
-    m_player->pause();
-    const double at = m_player->position();
-    editAll({}, [&](ProjectState& s) {
-        const auto i = size_t(m_place.index);
-        // Both halves keep every keyframe, so the camera moves just as before.
-        const Section whole = s.sections[i];
-        const double middle = paceOf(whole).speedAt(at);  // a speed that changes goes on as it did
-        s.sections[i].speed.end = middle;
-        s.sections[i].trimEnd = at;
-        Section& rest = *s.sections.insert(s.sections.begin() + ptrdiff_t(i) + 1, whole);
-        rest.speed.start = middle;
-        rest.trimStart = at;
-        rest.id = SectionId::fresh();
-        rest.entrance = Blend::None;
-        ++m_place.index;
-    });
+    splitSection(m_place.index, m_player->position());
 }
 
 bool Project::timelineReady() const {

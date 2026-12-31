@@ -34,7 +34,7 @@ QVariantList Project::makeTitles() const {
     for (size_t i = 0; i < m_state.titles.size(); ++i) {
         const Title& t = m_state.titles[i];
         QVariantMap m = titleLooks(t, aspect());
-        m.insert(QVariantMap{{"start", t.start}, {"seconds", t.seconds}, {"end", t.end()}, {"fade", t.fade}, {"lane", lanes[i]}});
+        m.insert(QVariantMap{{"start", t.start}, {"seconds", t.seconds}, {"end", t.end()}, {"fade", t.fade}, {"lane", lanes[i]}, {"label", t.label}});
         out << m;
     }
     return out;

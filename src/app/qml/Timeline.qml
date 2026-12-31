@@ -231,7 +231,7 @@ Rectangle {
         function of(block) { return held && !root.previewing && block >= root.current ? lead : 0 }
     }
 
-    component Divider: Rectangle { implicitWidth: 1; implicitHeight: 20; color: Theme.line; Layout.leftMargin: root.width < 980 ? 3 : 6; Layout.rightMargin: Layout.leftMargin }
+    component Divider: Rectangle { implicitWidth: 1; implicitHeight: 20; color: Theme.line; Layout.leftMargin: root.width < 1060 ? 3 : 6; Layout.rightMargin: Layout.leftMargin }
     component Row: Item {
         property string heading
         property string symbol
@@ -389,16 +389,17 @@ Rectangle {
             IconButton { symbol: "undo"; tip: qsTr("Undo"); enabled: project.canUndo; onClicked: project.undo() }
             IconButton { symbol: "redo"; tip: qsTr("Redo"); enabled: project.canRedo; onClicked: project.redo() }
             Divider {}
-            IconButton { visible: !project.previewing; symbol: "split"; text: root.width >= 1240 ? qsTr("Split") : ""; tip: !root.cutsMusic ? qsTr("Cut this section in two at the playhead") : root.pieces[root.music]?.link ? qsTr("Cut this sound in two at the playhead") : qsTr("Cut this music in two at the playhead"); enabled: root.canCut; onClicked: root.cut() }
-            IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1240 ? qsTr("Remove") : ""; readonly property bool other: things.words !== "" && things.kind !== "section"; tip: other ? things.words : project.inSpace ? qsTr("Close this empty space") : qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: other ? things.removeChosen() : project.removeSection(project.section) }
-            IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1240 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
-            IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1320 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
-            IconButton { visible: !project.previewing; symbol: "gps"; text: root.width >= 1320 ? qsTr("GPS") : ""; tip: qsTr("Show speed, route and elevation from a GPS file"); enabled: project.section >= 0; onClicked: gps.open = true }
-            IconButton { visible: !project.previewing && root.width >= 1350; symbol: "chapter"; text: root.width >= 1480 ? qsTr("Chapter") : ""; tip: qsTr("Begin a chapter at the playhead"); enabled: project.section >= 0; onClicked: root.addChapter() }
+            IconButton { visible: !project.previewing; symbol: "razor"; checked: things.cutting; tip: things.cutting ? qsTr("Put the cut tool away") : qsTr("Cut tool: click a clip where you want to cut it"); enabled: project.section >= 0; onClicked: things.cutting = !things.cutting }
+            IconButton { visible: !project.previewing; symbol: "split"; text: root.width >= 1290 ? qsTr("Split") : ""; tip: !root.cutsMusic ? qsTr("Cut this section in two at the playhead") : root.pieces[root.music]?.link ? qsTr("Cut this sound in two at the playhead") : qsTr("Cut this music in two at the playhead"); enabled: root.canCut; onClicked: root.cut() }
+            IconButton { visible: !project.previewing; symbol: "remove"; text: root.width >= 1290 ? qsTr("Remove") : ""; readonly property bool other: things.words !== "" && things.kind !== "section"; tip: other ? things.words : project.inSpace ? qsTr("Close this empty space") : qsTr("Take this section off the timeline"); enabled: project.section >= 0; onClicked: other ? things.removeChosen() : project.removeSection(project.section) }
+            IconButton { visible: !project.previewing; symbol: "title"; text: root.width >= 1290 ? qsTr("Title") : ""; tip: qsTr("Add a title at the playhead"); enabled: project.section >= 0; onClicked: project.addTitle() }
+            IconButton { visible: !project.previewing; symbol: "music"; text: root.width >= 1370 ? qsTr("Music") : ""; tip: qsTr("Add music under the video"); enabled: project.section >= 0; onClicked: root.musicWanted() }
+            IconButton { visible: !project.previewing && root.width >= 945; symbol: "gps"; text: root.width >= 1370 ? qsTr("GPS") : ""; tip: qsTr("Show speed, route and elevation from a GPS file"); enabled: project.section >= 0; onClicked: gps.open = true }
+            IconButton { visible: !project.previewing && root.width >= 1400; symbol: "chapter"; text: root.width >= 1575 ? qsTr("Chapter") : ""; tip: qsTr("Begin a chapter at the playhead"); enabled: project.section >= 0; onClicked: root.addChapter() }
             Divider { visible: !project.previewing }
-            IconButton { symbol: "trimStart"; text: root.width >= 980 ? qsTr("Start here") : ""; tip: qsTr("Cut everything before the playhead"); onClicked: project.trimStartHere() }
-            IconButton { symbol: "trimEnd"; text: root.width >= 980 ? qsTr("End here") : ""; tip: qsTr("Cut everything after the playhead"); onClicked: project.trimEndHere() }
-            IconButton { visible: project.trimmed; symbol: "clear"; text: root.width >= 1000 ? qsTr("Clear trim") : ""; tip: qsTr("Use the whole clip again"); onClicked: { root.hold(); project.clearTrim(); if (!root.zoomed) root.fit() } }
+            IconButton { symbol: "trimStart"; text: root.width >= 1060 ? qsTr("Start here") : ""; tip: qsTr("Cut everything before the playhead"); onClicked: project.trimStartHere() }
+            IconButton { symbol: "trimEnd"; text: root.width >= 1060 ? qsTr("End here") : ""; tip: qsTr("Cut everything after the playhead"); onClicked: project.trimEndHere() }
+            IconButton { visible: project.trimmed; symbol: "clear"; text: root.width >= 1130 ? qsTr("Clear trim") : ""; tip: qsTr("Use the whole clip again"); onClicked: { root.hold(); project.clearTrim(); if (!root.zoomed) root.fit() } }
             Divider { visible: player.is360 }
             IconButton {
                 visible: player.is360
@@ -414,7 +415,7 @@ Rectangle {
                 visible: player.is360
                 enabled: project.moveKey >= 0
                 symbol: "curve"
-                text: root.width < 1180 ? "" : enabled ? move.nameOf(root.ways[project.moveKey]) : qsTr("Move")
+                text: root.width < 1230 ? "" : enabled ? move.nameOf(root.ways[project.moveKey]) : qsTr("Move")
                 tip: qsTr("How the view moves to the next keyframe")
                 onClicked: root.editMove(project.moveKey)
             }
@@ -422,7 +423,7 @@ Rectangle {
             IconButton { symbol: "zoomOut"; tip: qsTr("Show more of the timeline"); enabled: root.scaleX > root.minScale * 1.001; onClicked: root.zoomBy(1 / 1.5) }
             SlimSlider {
                 Accessible.name: qsTr("Timeline zoom")
-                visible: root.width >= 1400  // the buttons beside it do the same
+                visible: root.width >= 1520  // the buttons beside it do the same
                 readonly property real range: Math.log(root.maxScale / root.minScale)
                 enabled: range > 0.01
                 function place() { return range > 0.01 ? Math.max(0, Math.log(root.scaleX / root.minScale) / range) : 0 }
@@ -547,6 +548,7 @@ Rectangle {
                                 readonly property bool current: root.current === index
                                 readonly property var thing: ({ kind: root.previewing ? "clip" : part.empty ? "space" : "section", index: index })
                                 property string label: root.previewing ? "" : root.nameOf(index)
+                                readonly property color paint: Theme.labelled(part.label, Theme.clip)
                                 readonly property bool space: part.empty ?? false  // nothing between two clips
                                 readonly property bool moving: carry.section === index
                                 property real aside: carry.parting && part.start > carry.spot.at - 0.001 ? carry.spot.length * root.scaleX : 0
@@ -556,7 +558,7 @@ Rectangle {
                                 z: moving ? 2 : 0
                                 opacity: moving ? 0.8 : 1
                                 radius: 4; clip: true
-                                color: space ? "transparent" : root.previewing ? Theme.looking : current ? Theme.clip : Qt.darker(Theme.clip, 1.35)
+                                color: space ? "transparent" : root.previewing ? Theme.looking : current ? paint : Qt.darker(paint, 1.35)
                                 border { width: space ? 1 : 0; color: Theme.line }
                                 Accessible.name: label + " " + (part.name ?? "")
                                 Image {
@@ -897,7 +899,7 @@ Rectangle {
                             words: title.text.replace(/\s+/g, " ")
                             readonly property var thing: ({ kind: "title", index: index })
                             label: qsTr("Title %1").arg(index + 1)
-                            color: Theme.title
+                            color: Theme.labelled(title.label, Theme.title)
                             chosen: root.title === index
                             onPicked: project.title = index
                             onOpened: root.editWords(index)
@@ -917,7 +919,7 @@ Rectangle {
                             words: piece.problem ? qsTr("%1: can't be opened").arg(piece.name) : piece.reading ? qsTr("Reading %1…").arg(piece.name) : piece.name
                             readonly property var thing: ({ kind: ofClip ? "sound" : "music", index: index })
                             label: ofClip ? qsTr("Sound %1").arg(root.pieces.slice(0, index + 1).filter(p => p.link > 0).length) : qsTr("Music %1").arg(piece.row + 1)
-                            color: piece.problem ? Theme.raised : ofClip ? Theme.sound : Theme.music
+                            color: piece.problem ? Theme.raised : Theme.labelled(piece.label, ofClip ? Theme.sound : Theme.music)
                             titled: true
                             itself: index
                             chosen: root.music === index
@@ -985,6 +987,38 @@ Rectangle {
                                 }
                             }
                         }
+                    }
+
+                    // The cut tool: over everything below the ruler while it is chosen. A line shows where a click would cut.
+                    MouseArea {
+                        id: blade
+                        property var on: null     // what lies under the mouse and can be cut there
+                        property real at: 0
+                        property string label: on ? qsTr("Click to cut here") : ""
+                        visible: things.cutting && !carry.on
+                        y: ruler.height; width: parent.width; height: parent.height - y
+                        z: 4
+                        hoverEnabled: true
+                        cursorShape: on ? Qt.SplitHCursor : Qt.ArrowCursor
+                        function aim(x, y) {
+                            const item = things.find(sheet, x, y + blade.y), what = things.nameFor(item?.thing)
+                            let t = Math.max(0, (x - root.inset) / root.scaleX)
+                            if (Math.abs(root.snap(t) - project.now) < 1e-6) t = project.now  // holds on to the playhead
+                            on = what && project.canCutAt(what, item.thing.index, t) ? { what: what, index: item.thing.index, y: item.mapToItem(blade, 0, 0).y, height: item.height } : null
+                            at = t
+                        }
+                        onPositionChanged: mouse => aim(mouse.x, mouse.y)
+                        onExited: on = null
+                        onPressed: mouse => { root.forceActiveFocus(); player.pause(); aim(mouse.x, mouse.y) }
+                        onReleased: mouse => {
+                            aim(mouse.x, mouse.y)
+                            if (!on) return
+                            root.hold()
+                            const cut = on
+                            on = null
+                            project.cutAt(cut.what, cut.index, at)
+                        }
+                        Rectangle { visible: blade.on !== null; x: root.xOf(blade.at) - 1; y: (blade.on?.y ?? 0) - 2; width: 2; height: (blade.on?.height ?? 0) + 4; color: "white" }
                     }
 
                     Item {

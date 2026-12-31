@@ -30,11 +30,11 @@ The **Sound** tab on the right sets the volume of the clip the playhead is in, o
 
 At 200% a clip that was already loud can sound harsh. Turn it down again if it does.
 
-## Split the sound from the picture
+## Split the sound to its own track
 
 You can put the sound of a section on a row of its own and edit it apart from the picture.
 
-1. Click the section with the right mouse button and choose **Split the sound from the picture**. It is also in the **Edit** menu and in the **Sound** tab.
+1. Click the section with the right mouse button and choose **Split the sound to its own track**. It is also in the **Edit** menu and in the **Sound** tab.
 2. The sound shows as a green block on the **Sound** row, under the video. It sounds the same as before.
 
 ![The sound of a clip on its own row, cut in two](pictures/split-sound.jpg)

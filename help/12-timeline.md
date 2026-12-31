@@ -1,5 +1,5 @@
 # Putting clips together
-<!-- also: delete remove right-click context menu edit cut split join merge clips order sequence drag drop reorder gap space park insert crossfade fade transition dissolve wipe -->
+<!-- also: razor blade scissors knife copy paste duplicate duration length label colour color tag delete remove right-click context menu edit cut split join merge clips order sequence drag drop reorder gap space park insert crossfade fade transition dissolve wipe -->
 
 One project can hold many clips, 360 and ordinary video together. You choose parts of them, put the parts in order on the timeline, and export the whole as one video.
 
@@ -33,12 +33,39 @@ Each block is a section of a clip.
 | Change the order | Drag a section. The white line shows where it will land |
 | Put a section out of the way | Drag it past the end. [More](12-timeline#empty-space) |
 | Make it shorter or longer | Click it, then drag its yellow handles |
-| Cut it in two | Move the playhead to the place and choose **Split** |
-| Edit its sound apart from the picture | Click it with the right mouse button and choose **Split the sound from the picture**. [More](14-sound#split-the-sound-from-the-picture) |
+| Cut it in two | Choose the scissors and click the place. [More](12-timeline#cut-a-clip-in-two) |
+| Give it an exact length | Click it with the right mouse button and choose **Change length…**. [More](12-timeline#length-speed-and-colour) |
+| Edit its sound apart from the picture | Click it with the right mouse button and choose **Split the sound to its own track**. [More](14-sound#split-the-sound-to-its-own-track) |
 | Take it out | Click it and press **Delete**, or choose **Remove**. The clip stays in the media base |
 | Everything else | Click it with the right mouse button |
 
 In a small window, **Split**, **Remove** and other buttons show only their pictures. Hold the mouse on one to see what it does. They are in the **Edit** and **Add** menus too.
+
+## Cut a clip in two
+
+1. Choose the scissors above the timeline. That is the cut tool.
+2. Move the mouse over a clip. A white line shows where it would be cut. Close to the playhead, the line jumps to it.
+3. Click. The clip is in two parts, and each can be moved, trimmed or deleted.
+
+The tool stays until you choose the scissors again or press **Esc**, so you can make several cuts. It cuts titles, music and split sound too. Nothing is lost: drag the yellow handles to bring back what was cut.
+
+**Split** cuts at the playhead, for when you have found the exact picture. The menu of the right mouse button has both.
+
+## Cut, copy and paste
+
+Click something on the timeline with the right mouse button and choose **Cut** or **Copy**. Go to another place and choose **Paste**, in the same menu or in the **Edit** menu. **Ctrl+X**, **Ctrl+C** and **Ctrl+V** do the same.
+
+- A section goes before or after the one at the playhead, whichever is nearer, and the rest makes room. It keeps its view, keyframes, colours and effects. Sound that you split from it comes along.
+- A title, music or sound begins at the playhead.
+- You can paste as often as you like, also into another project that you open.
+
+## Length, speed and colour
+
+These are in the menu of the right mouse button.
+
+- **Change speed** plays a section slower or faster. **Another speed…** leads to [all choices](15-speed).
+- **Change length…** takes a number: seconds, or minutes and seconds like 1:30. The end of the clip moves, as if you dragged its handle. With **Keep all of it and change its speed**, the same part plays faster or slower until it fits.
+- **Clip colour** gives the block on the timeline a colour of its own, to find it again. It changes nothing in the video. For the colours of the picture, see [Colour](11-colour).
 
 ## Empty space
 
@@ -56,14 +83,16 @@ Click anything on the timeline with the right mouse button to see what you can d
 
 | Right-click on | Some of what is there |
 | --- | --- |
-| A section | Split, trim, its settings, the transitions on both sides, move earlier or later, remove |
-| An empty space | Close it |
+| A section | Cut, copy, paste, split, its sound to its own track, speed, length, colour, trim, its settings, the transitions on both sides, move earlier or later, delete |
+| An empty space | Paste, change its length, close it |
 | A keyframe | How the view moves to the next one, remove this one or all of them |
-| A title, music or the sound of a clip | Move it to the playhead, or start or end it there, remove. Music and sound can be split too |
+| A title, music or the sound of a clip | Cut, copy, paste, split, length, colour, move it to the playhead, or start or end it there, delete |
 | A transition | Change it, use it for every cut, remove |
 | A chapter | Rename, begin at the playhead, remove |
 
 To delete something, click it and press **Delete**. That takes away a section, title, piece of music, keyframe, transition or chapter, or ends following a subject. A white or blue edge shows what is chosen. If you have clicked nothing, **Delete** removes the keyframe under the playhead. **Undo** brings everything back, and your files are never deleted.
+
+**Remove from the media base** goes further: it takes the clip or music out of the project, with every piece of it on the timeline. If there is more than one, you are asked first. The last clip in the media base stays.
 
 ## Transitions and fades
 

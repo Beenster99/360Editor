@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
         // The sound of the first ride split from its picture, cut in two, and the second half shifted.
         at(12);
         rightClick("Section 1");
-        click("Split the sound from the picture");
+        click("Split the sound to its own track");
         QTest::qWaitFor([&] { return !project.musics()[0].toMap()["reading"].toBool(); }, 20000);
         project.cutMusic(0, 7);
         project.setMusic(1, {{"start", 9.0}, {"fadeIn", 1.0}});

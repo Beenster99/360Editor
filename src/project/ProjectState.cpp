@@ -140,6 +140,7 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
 QJsonObject writeMusic(const Music& m, const QDir& folder) {
     QJsonObject o{{"file", writeFile(m.file, folder)}, {"start", m.start}, {"from", m.from}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut}};
     if (m.seconds >= 0) o["seconds"] = m.seconds;
+    if (!m.label.isEmpty()) o["label"] = m.label;
     if (m.link) {
         o["link"] = m.link;
         if (!m.speed.plain()) o["speed"] = QJsonObject{{"start", m.speed.start}, {"end", m.speed.end}, {"from", m.paceFrom}, {"to", m.paceTo}};
@@ -153,6 +154,7 @@ Music readMusic(const QJsonObject& o, const QDir& folder) {
     Music m;
     m.file = readFile(o["file"].toObject(), folder);
     m.link = std::max(0, o["link"].toInt());
+    m.label = o["label"].toString();
     m.start = m.link ? o["start"].toDouble() : std::max(0.0, o["start"].toDouble());
     m.seconds = o["seconds"].toDouble(-1);
     if (m.link) {
@@ -177,9 +179,11 @@ Music readMusic(const QJsonObject& o, const QDir& folder) {
 constexpr const char* kBackNames[kTitleBackCount] = {"none", "shadow", "box", "outline"};
 
 QJsonObject writeTitle(const Title& t) {
-    return {{"start", t.start}, {"seconds", t.seconds}, {"fade", t.fade}, {"text", t.text}, {"font", t.font}, {"size", t.size},
+    QJsonObject o{{"start", t.start}, {"seconds", t.seconds}, {"fade", t.fade}, {"text", t.text}, {"font", t.font}, {"size", t.size},
             {"bold", t.bold}, {"italic", t.italic}, {"color", t.color.name()}, {"align", t.align},
             {"back", kBackNames[int(t.back)]}, {"x", t.x}, {"y", t.y}};
+    if (!t.label.isEmpty()) o["label"] = t.label;
+    return o;
 }
 
 Title readTitle(const QJsonObject& o) {
@@ -198,6 +202,7 @@ Title readTitle(const QJsonObject& o) {
         if (o["back"].toString() == QLatin1String(kBackNames[b])) t.back = TitleBack(b);
     t.x = std::clamp(o["x"].toDouble(0.5), 0.0, 1.0);
     t.y = std::clamp(o["y"].toDouble(0.5), 0.0, 1.0);
+    t.label = o["label"].toString();
     return t;
 }
 
