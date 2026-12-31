@@ -85,10 +85,12 @@ void Project::setTitle(int i, const QVariantMap& v) {
     });
 }
 
-// When sections move or change length, titles and chapters stay with the picture they were put on.
+// When sections move or change length, titles and chapters stay with the picture they were put on, and the sound of a clip
+// with the picture it was split from, as far from it as the person put it.
 void Project::carryAlong(const ProjectState& before) {
     const bool titles = !m_state.titles.empty() && before.titles == m_state.titles, chapters = !m_state.chapters.empty() && before.chapters == m_state.chapters;
-    if ((!titles && !chapters) || m_state.sections.empty()) return;
+    const bool sounds = before.music == m_state.music && std::any_of(before.music.begin(), before.music.end(), [](const Music& m) { return m.link > 0; });
+    if ((!titles && !chapters && !sounds) || m_state.sections.empty()) return;
     const auto known = [&](const Section& s) { return clipLength(s) > 0; };
     if (!std::all_of(before.sections.begin(), before.sections.end(), known) || !std::all_of(m_state.sections.begin(), m_state.sections.end(), known)) return;
     const auto carried = [&](double at) {
@@ -107,6 +109,23 @@ void Project::carryAlong(const ProjectState& before) {
         }
         return at;
     };
+    if (sounds) {
+        for (Music& m : m_state.music) {
+            if (!m.link) continue;
+            // Of the sections it belongs to that are still there, the one it lay closest to.
+            double least = 1e18, start = 0, to = m.start;
+            for (const Section& was : before.sections) {
+                const double from = start, length = lengthOf(was), off = std::max({from - m.start, m.start - (from + length - 1e-6), 0.0});
+                start += length;
+                if (soundLink(was) != m.link || off >= least) continue;
+                const auto now = std::find_if(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) { return s.id.value == was.id.value; });
+                if (now == m_state.sections.end()) continue;
+                least = off;
+                to = startOf(int(now - m_state.sections.begin())) + paceOf(*now).watched(paceOf(was).clip(was.trimStart + m.start - from)) - now->trimStart;
+            }
+            if (std::abs(to - m.start) > 1e-9) m.start = to;
+        }
+    }
     if (titles)
         for (Title& t : m_state.titles) t.start = std::clamp(carried(t.start), 0.0, std::max(0.0, timelineLength() - kShortestTitle));
     if (chapters) {

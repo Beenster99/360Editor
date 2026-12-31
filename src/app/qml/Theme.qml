@@ -17,6 +17,7 @@ QtObject {
     readonly property color highlight: "#a08a2e" // a moment worth showing
     readonly property color title: "#8a5a8f"
     readonly property color music: "#2f7f86"
+    readonly property color sound: "#4f7f3a"     // the sound of a clip, on a row of its own
     readonly property color beat: "#ffe08a"
     readonly property color playhead: "#ff6259"
     readonly property int gap: 12

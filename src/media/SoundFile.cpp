@@ -7,6 +7,7 @@ extern "C" {
 }
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace e360 {
@@ -47,6 +48,24 @@ double SoundFile::secondsOf(const std::filesystem::path& file, std::string& erro
 }
 
 std::shared_ptr<const SoundFile> SoundFile::read(const std::filesystem::path& file, const std::atomic<bool>& cancel, std::string& error) {
+    return read(file, nullptr, cancel, error);
+}
+
+std::shared_ptr<SoundFile> SoundFile::readClip(const std::filesystem::path& file, const SoundSpan& span, const std::atomic<bool>& cancel, std::string& error) {
+    return read(file, &span, cancel, error);
+}
+
+void SoundFile::findPeaks() {
+    peaks.clear();
+    const size_t step = size_t(kRate / kPeaksASecond) * 2;
+    for (size_t i = 0; i < samples.size(); i += step) {
+        int most = 0;
+        for (size_t k = i; k < std::min(i + step, samples.size()); ++k) most = std::max(most, std::abs(int(samples[k])));
+        peaks.push_back(uint8_t(std::min(255, most / 128)));
+    }
+}
+
+std::shared_ptr<SoundFile> SoundFile::read(const std::filesystem::path& file, const SoundSpan* span, const std::atomic<bool>& cancel, std::string& error) {
     int index = -1;
     const AVCodec* decoder = nullptr;
     const Format format = openSound(file, index, decoder, error);
@@ -61,6 +80,15 @@ std::shared_ptr<const SoundFile> SoundFile::read(const std::filesystem::path& fi
         return nullptr;
     }
     const auto out = std::make_shared<SoundFile>();
+    const double begins = raw->start_time == AV_NOPTS_VALUE ? 0 : double(raw->start_time) / AV_TIME_BASE;
+    const int64_t last = span ? std::max<int64_t>(1, std::llround(span->to * kRate)) : 0;
+    if (span) {
+        out->first = std::llround(span->from * kRate);
+        for (unsigned i = 0; i < raw->nb_streams; ++i)
+            if (int(i) != index) raw->streams[i]->discard = AVDISCARD_ALL;
+        // A little early, because the first piece of compressed sound needs the one before it.
+        if (span->from > 0.5) av_seek_frame(raw, index, int64_t((span->from - 0.2 + begins) / av_q2d(stream->time_base)), AVSEEK_FLAG_BACKWARD);
+    }
     std::unique_ptr<SwrContext, SwrFree> swr;
     const std::unique_ptr<AVFrame, FrameFree> frame(av_frame_alloc());
     const std::unique_ptr<AVPacket, PacketFree> packet(av_packet_alloc());
@@ -83,7 +111,18 @@ std::shared_ptr<const SoundFile> SoundFile::read(const std::filesystem::path& fi
                 swr.reset(made);
                 playable = made && swr_init(made) >= 0;
             }
-            if (playable) convert(frame.get());
+            if (playable) {
+                const size_t had = out->samples.size();
+                const int64_t due = out->first + int64_t(had / 2);
+                convert(frame.get());
+                if (span && frame->best_effort_timestamp != AV_NOPTS_VALUE) {
+                    // Rounding in the time stamps is not a gap.
+                    const int64_t off = std::llround((double(frame->best_effort_timestamp) * av_q2d(stream->time_base) - begins) * kRate) - due;
+                    const auto place = out->samples.begin() + ptrdiff_t(had);
+                    if (off > (had ? kRate / 50 : 0)) out->samples.insert(place, size_t(std::min(off, std::max<int64_t>(0, last - due))) * 2, 0);
+                    else if (off < (had ? -kRate / 50 : 0)) out->samples.erase(place, place + std::min(ptrdiff_t(-off * 2), out->samples.end() - place));
+                }
+            }
             av_frame_unref(frame.get());
         }
     };
@@ -93,7 +132,8 @@ std::shared_ptr<const SoundFile> SoundFile::read(const std::filesystem::path& fi
             receive();
         }
         av_packet_unref(packet.get());
-        if (out->seconds() > kLongest) {
+        if (span && out->first + out->length() >= last) break;
+        if (!span && out->seconds() > kLongest) {
             error = "This sound file is longer than two hours. Use a shorter one.";
             return nullptr;
         }
@@ -101,17 +141,13 @@ std::shared_ptr<const SoundFile> SoundFile::read(const std::filesystem::path& fi
     avcodec_send_packet(codec.get(), nullptr);
     receive();
     if (swr && playable) convert(nullptr);
-    if (cancel || out->samples.empty()) {
+    if (span && out->first + out->length() > last) out->samples.resize(size_t(std::max<int64_t>(0, last - out->first)) * 2);
+    if (cancel || (out->samples.empty() && !span)) {
         error = "No sound could be read from this file.";
         return nullptr;
     }
     out->samples.shrink_to_fit();
-    const size_t step = size_t(kRate / kPeaksASecond) * 2;
-    for (size_t i = 0; i < out->samples.size(); i += step) {
-        int most = 0;
-        for (size_t k = i; k < std::min(i + step, out->samples.size()); ++k) most = std::max(most, std::abs(int(out->samples[k])));
-        out->peaks.push_back(uint8_t(std::min(255, most / 128)));
-    }
+    out->findPeaks();
     return out;
 }
 

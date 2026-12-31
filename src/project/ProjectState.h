@@ -82,7 +82,7 @@ struct ProjectState {
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
-    QStringList sounds;             // the sound files to choose from, each once; all that are in `music`, and maybe more
+    QStringList sounds;             // the sound files to choose from, each once; all that are in `music` except the sound of clips, and maybe more
     CaptionStyle captions;
     std::vector<Chapter> chapters;  // in order
     Publish publish;

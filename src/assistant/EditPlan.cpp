@@ -236,6 +236,12 @@ bool applyPlan(const EditPlan& plan, Project& project, const ProjectState& from)
         auto sections = std::move(s.sections);
         s = from;
         s.sections = std::move(sections);
+        // Sound that was split from the clips can't follow a new edit, so it goes back into them, unless all stays in place.
+        const auto same = [](const Section& a, const Section& b) {
+            return a.clip == b.clip && a.speed == b.speed && std::abs(a.trimStart - b.trimStart) < 0.05 && (a.trimEnd < 0) == (b.trimEnd < 0) && std::abs(a.trimEnd - b.trimEnd) < 0.05 &&
+                   Project::soundLink(a) == Project::soundLink(b);
+        };
+        if (!std::equal(s.sections.begin(), s.sections.end(), from.sections.begin(), from.sections.end(), same)) Project::forgetSplitSounds(s);
         s.titles.clear();
         s.chapters.clear();
         const double whole = project.timelineLength();
