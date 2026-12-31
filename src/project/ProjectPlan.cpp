@@ -14,7 +14,7 @@ bool Project::replaceTimeline(std::vector<Section> sections, const std::function
     });
     if (!changed) return true;  // it was like this already
     m_title = m_music = -1;
-    arrive(here().trimStart);
+    m_state.sections.empty() ? arrive(here().trimStart) : goToTimeline(0, false, true);
     stateChanged();
     return true;
 }

@@ -15,8 +15,9 @@ Rectangle {
     signal settingsWanted(string tab)
     readonly property alias objects: things
     TimelineMenu { id: things; timeline: root; onSettingsWanted: tab => root.settingsWanted(tab) }
-    readonly property int headings: 104
-    readonly property real wantedHeight: Math.max(232, 51 + tall.wanted)  // so that every row shows
+    readonly property int headings: 132
+    // So that every row shows, as long as that leaves the picture most of the window.
+    readonly property real wantedHeight: Math.max(232, Math.min(51 + tall.wanted, (Window.height || 1080) * 0.42))
     readonly property int inset: 14  // room for the handles at both ends
     readonly property bool busy: player.loaded || project.mediaCount > 1
 
@@ -27,7 +28,38 @@ Rectangle {
     readonly property var flags: project.chapters
     readonly property var ways: project.moves
     readonly property var spoken: voice.stretches
-    // The blocks on the video row. A clip on its own is one block: the part between its trim marks.
+    // The tracks, from the top down: those for pictures and words, and below them those for sound.
+    readonly property var tracks: project.tracks
+    readonly property var pictureTracks: tracks.filter(t => t.kind !== TimelineMenu.Audio)
+    readonly property var audioTracks: tracks.filter(t => t.kind === TimelineMenu.Audio)
+    readonly property int mainTrack: tracks.find(t => t.main)?.id ?? 0
+    // While a clip is looked at on its own, it lies in a strip above the tracks.
+    readonly property bool apart: previewing && busy
+    function laneOf(track) { return track.kind === TimelineMenu.Text ? 26 : 38 }
+    function heightOf(track) {
+        if (track.kind === TimelineMenu.Text || track.kind === TimelineMenu.Audio) return track.used ? laneOf(track) * track.lanes : 26
+        return track.main ? 56 : !track.used ? 30 : track.kind === TimelineMenu.Video ? 56 : 44
+    }
+    // Where each lies, by its id.
+    readonly property var places: {
+        const out = {}
+        for (const [list, top] of [[pictureTracks, apart ? lowerRows.y : pictureRows.y], [audioTracks, audioRows.y]]) {
+            let y = rows.y + top
+            for (const t of list) {
+                out[t.id] = { y: y, height: heightOf(t), lane: laneOf(t), hidden: t.hidden, locked: t.locked, kind: t.kind }
+                y += heightOf(t) + rows.spacing
+            }
+        }
+        return out
+    }
+    readonly property var clipPlace: ({ y: rows.y + clipRow.y, height: clipRow.height, lane: 56, hidden: false, locked: false, kind: 0 })
+    function placeOf(track) { return previewing ? clipPlace : places[track] ?? clipPlace }
+    // Those of one kind, or of all kinds, with the nearest to this height first.
+    function tracksNear(y, kind = -1) {
+        const off = t => { const p = places[t.id]; return y < p.y ? p.y - y : Math.max(0, y - p.y - p.height) }
+        return tracks.filter(t => kind < 0 || t.kind === kind).sort((a, b) => off(a) - off(b))
+    }
+    // The blocks for the clips. A clip on its own is one block: the part between its trim marks.
     readonly property var blocks: previewing
         ? [{ name: player.title, picture: "", start: project.trimStart, end: project.trimEnd, keys: project.keyTimes,
              following: project.following, followStart: project.followStart, followEnd: project.followEnd, problem: "", empty: false, number: 1 }]
@@ -63,7 +95,7 @@ Rectangle {
     }
     function follow() {
         const x = xOf(project.now) - view.contentX
-        if (view.contentWidth > view.width && !scrub.pressed && !edges.held && (x < 0 || x > view.width - inset))
+        if (view.contentWidth > view.width && !scrub.pressed && !rulerScrub.pressed && !edges.held && (x < 0 || x > view.width - inset))
             scrollTo(xOf(project.now) - (player.playing ? inset : view.width / 2))
     }
     // Dragging a section, or something from the list of clips, to its new place. The scale stays as it is meanwhile, and there is
@@ -79,6 +111,8 @@ Rectangle {
         property real by: 0     // how far a section has been moved, in pixels
         property real from: 0
         property var spot: ({})
+        property real sheetY: 0  // the mouse
+        readonly property int track: spot.track ?? 0
         readonly property bool parting: media >= 0 && (spot.between ?? false)  // the clips make room for one from the list
         property bool glides: false  // off before it lands, or the clips would slide twice
         function begin(what, i, x) {
@@ -89,22 +123,38 @@ Rectangle {
             from = x
             grab = what === null ? (x - root.xOf(root.parts[i].start)) / root.scaleX : 0
         }
-        function aim(x) {
+        // On the track under the mouse, or the nearest that takes it.
+        function spotFor(at, snap) {
+            if (thing?.kind === "music") {
+                const track = root.tracksNear(sheetY, TimelineMenu.Audio).find(t => !t.locked)
+                return { at: Math.min(at, project.timelineLength), length: 0, between: true, stays: false, track: track?.id ?? 0 }
+            }
+            for (const t of root.tracksNear(sheetY)) {
+                const spot = project.dropSpot(section, media, at, at - grab, snap, t.id)
+                if (spot.at !== undefined) return spot
+            }
+            return {}
+        }
+        function aim(x, y) {
+            sheetY = y
             seenX = x - view.contentX
             by = x - from
             const t = Math.max(0, (x - root.inset) / root.scaleX)
-            if (root.previewing) spot = {}
-            else if (thing?.kind === "music") spot = { at: Math.min(t, project.timelineLength), length: 0, between: true, stays: false }
-            else spot = project.dropSpot(section, media, t, t - grab, 9 / root.scaleX)
+            // An empty timeline has no scale yet: there it begins at the start.
+            spot = !root.previewing ? spotFor(t, 9 / root.scaleX) : project.sectionCount === 0 ? spotFor(0, 1) : {}
         }
         function drop() {
             const t = Math.max(0, (view.contentX + seenX - root.inset) / root.scaleX), snap = 9 / root.scaleX
-            const i = section, what = thing
+            const i = section, what = thing, to = track
             end()
-            if (i >= 0) project.dropSection(i, t, t - grab, snap)
-            else if (what.kind === "music") project.dropMusic(what.file, project.previewing ? 0 : t)
-            else if (project.sectionCount > 0) project.dropMedia(what.index, t, t, snap)
-            else if (project.dropMedia(what.index, 0, 0, snap) >= 0) project.backToTimeline(0)
+            if (what?.kind === "music") project.dropMusic(what.file, project.previewing ? 0 : t, to)
+            else if (!to) return  // every track that could take it is locked
+            else if (i >= 0) project.dropSection(i, t, t - grab, snap, to)
+            else if (project.sectionCount > 0) project.dropMedia(what.index, t, t, snap, to)
+            else {
+                const added = project.dropMedia(what.index, 0, 0, snap, to)
+                if (added >= 0) project.backToTimeline(added)
+            }
             if (!root.zoomed) root.fit()
         }
         function end() {
@@ -123,7 +173,7 @@ Rectangle {
         onTriggered: {
             const x = carry.seenX
             root.scrollTo(view.contentX + (x < 24 ? -14 : 14))
-            carry.aim(view.contentX + x)
+            carry.aim(view.contentX + x, carry.sheetY)
         }
     }
     // For things from outside: the mouse has moved to a point of the window. False while that is not on the timeline.
@@ -133,7 +183,7 @@ Rectangle {
         if (previewing && project.sectionCount > 0) project.backToTimeline()
         const at = Math.max(0, view.mapFromItem(null, x, y).x) + view.contentX
         if (!carry.on) carry.begin(thing, -1, at)
-        carry.aim(at)
+        carry.aim(at, tall.contentY + p.y)
         return true
     }
     function letGo(put) { if (carry.on) put ? carry.drop() : carry.end() }
@@ -148,17 +198,25 @@ Rectangle {
     readonly property int title: project.title
     readonly property int music: project.music
     onMusicChanged: if (music >= 0) sight.restart()
-    // The music lies lowest, so in a low timeline what was just added could be out of sight. Waits for the rows to find their places.
+    onTitleChanged: if (title >= 0) sight.restart()
+    onCurrentChanged: if (!previewing && !player.playing) sight.restart()
+    // In a low timeline, the track of what was just added or gone to could be out of sight. Waits for the rows to find their places.
     Timer {
         id: sight
         interval: 50
         onTriggered: {
-            const piece = root.pieces[root.music]
-            if (!piece || project.previewing) return
-            const top = rows.y + (piece.link ? soundRow.y : musicRow.y) + piece.row * 38, room = tall.contentHeight - tall.height
-            if (top < tall.contentY + ruler.height || top + 38 > tall.contentY + tall.height)
-                tall.contentY = Math.max(0, Math.min(room, top + 38 + 16 - tall.height))
+            const piece = root.pieces[root.music], words = root.titles[root.title]
+            if (words) root.bringIntoSight(words.track, words.lane)
+            else if (piece) root.bringIntoSight(piece.track, piece.row)
+            else if (root.parts[root.current]) root.bringIntoSight(root.parts[root.current].track, 0)
         }
+    }
+    function bringIntoSight(track, row) {
+        const p = places[track], room = Math.max(0, tall.contentHeight - tall.height)
+        if (!p || previewing) return
+        const top = p.y + row * p.lane, height = p.kind === TimelineMenu.Text || p.kind === TimelineMenu.Audio ? p.lane : p.height
+        if (top < tall.contentY + ruler.height) tall.contentY = Math.max(0, Math.min(room, top - ruler.height))
+        else if (top + height > tall.contentY + tall.height) tall.contentY = Math.max(0, Math.min(room, top + height + 16 - tall.height))
     }
     // Split cuts the music or sound that is chosen, when the playhead is in it, and otherwise the section.
     readonly property bool cutsMusic: { project.now; return music >= 0 && project.canCutMusic(music, project.now) }
@@ -178,9 +236,10 @@ Rectangle {
     onOnlyClipChanged: fit()
 
     // What a section is called on screen.
+    function tintOf(part) { return Theme.labelled(part.label, part.photo ? Theme.photo : Theme.clip) }
     function nameOf(i) { return parts[i]?.empty ? qsTr("Empty space") : qsTr("Section %1").arg(parts[i]?.number ?? i + 1) }
 
-    // How sections turn into each other: a marker on every cut, and at both ends of the video.
+    // How sections turn into each other: a marker at the start of each, and one at the end of the video.
     readonly property int cutCount: project.previewing || !busy || project.sectionCount === 0 ? 0 : project.sectionCount + 1
     function cutTime(cut) { return cut === count ? whole : parts[cut]?.start ?? 0 }
     function editCut(cut) {
@@ -192,8 +251,10 @@ Rectangle {
     }
     function editNearestCut() {
         const i = project.section, part = root.parts[i]
-        if (part) editCut(project.now - part.start <= part.end - project.now ? i : i + 1)
+        if (part) editCut(project.now - part.start <= part.end - project.now ? i : cutAfter(i))
     }
+    // The cut at the end of a section. On the other tracks a clip has none, and its own start is the nearest.
+    function cutAfter(i) { return i + 1 < project.mainCount ? i + 1 : i < project.mainCount ? count : i }
     ChangePopup { id: change; y: -height + 40; onAboutToShow: player.pause() }
 
     // How the view travels between two keyframes: a marker on every move.
@@ -223,12 +284,13 @@ Rectangle {
     }
     ChapterPopup { id: chapter; y: -height + 40; onAboutToShow: player.pause() }
 
-    // While the start of a section is dragged, the rest of the timeline stays still and only closes up afterwards.
+    // While the start of a section on the main track is dragged, the rest of it stays still and only closes up afterwards.
     QtObject {
         id: edges
         property bool held: false
         property real lead: 0
-        function of(block) { return held && !root.previewing && block >= root.current ? lead : 0 }
+        readonly property bool closes: root.current < project.mainCount
+        function of(block) { return held && closes && !root.previewing && block >= root.current && block < project.mainCount ? lead : 0 }
     }
 
     component Divider: Rectangle { implicitWidth: 1; implicitHeight: 20; color: Theme.line; Layout.leftMargin: root.width < 1060 ? 3 : 6; Layout.rightMargin: Layout.leftMargin }
@@ -244,14 +306,109 @@ Rectangle {
         }
         Rectangle { x: root.headings; width: parent.width - x; height: parent.height; color: Theme.window; radius: 3 }
     }
+    // The heading of a track: what it is called, and whether it shows and can be changed. Drag it to put the track elsewhere.
+    component TrackRow: Item {
+        id: lane
+        property var track: ({ id: 0, kind: 0, name: "", hidden: false, locked: false, lanes: 1 })
+        property string symbol: ["clip", "thumbnail", "title", "music"][track.kind]
+        readonly property bool aimed: mover.over === track.id || (carry.on && carry.track === track.id)
+        width: rows.width; height: root.heightOf(track)
+        opacity: mover.lifted === track.id ? 0.5 : 1
+        Accessible.name: track.name
+        MouseArea {
+            id: hold
+            width: root.headings - 4; height: parent.height
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            preventStealing: true
+            property real pressY
+            cursorShape: mover.lifted ? Qt.ClosedHandCursor : Qt.ArrowCursor
+            onPressed: mouse => { root.forceActiveFocus(); pressY = mouse.y }
+            onPositionChanged: mouse => {
+                if (!(pressedButtons & Qt.LeftButton)) return
+                if (!mover.lifted && Math.abs(mouse.y - pressY) > 6) mover.lifted = lane.track.id
+                if (mover.lifted) mover.aim(mapToItem(tall.contentItem, 0, mouse.y).y)
+            }
+            onReleased: mouse => { if (mover.lifted) mover.drop(); else if (mouse.button === Qt.RightButton) things.openTrack(lane.track, hold, mouse.x, mouse.y) }
+            onCanceled: mover.lifted = 0
+            ToolTip.text: qsTr("%1. Drag it up or down to change the order, or right-click it for more").arg(lane.track.name)
+            ToolTip.visible: containsMouse && !pressed
+            ToolTip.delay: 900
+        }
+        RowLayout {
+            x: 12; width: root.headings - 18; height: Math.min(parent.height, 56)
+            spacing: 2
+            Icon { name: lane.symbol; color: Theme.quiet; Layout.preferredWidth: 16; Layout.preferredHeight: 16; Layout.rightMargin: 5 }
+            Label { text: lane.track.name; color: lane.track.hidden ? Theme.line : Theme.quiet; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
+            SmallSwitch { symbol: lane.track.hidden ? "hidden" : "shown"; lit: lane.track.hidden; tip: (lane.track.hidden ? qsTr("Show %1") : qsTr("Hide %1")).arg(lane.track.name); onClicked: project.setTrackHidden(lane.track.id, !lane.track.hidden) }
+            SmallSwitch { symbol: lane.track.locked ? "locked" : "unlocked"; lit: lane.track.locked; tip: (lane.track.locked ? qsTr("Unlock %1") : qsTr("Lock %1")).arg(lane.track.name); onClicked: project.setTrackLocked(lane.track.id, !lane.track.locked) }
+        }
+        Rectangle {
+            x: root.headings; width: parent.width - x; height: parent.height; radius: 3
+            color: lane.aimed ? Theme.raised : Theme.window
+        }
+    }
+    // Pressing or dragging anywhere but on a handle or a keyframe moves the playhead.
+    component Scrubber: MouseArea {
+        property bool wasPlaying
+        property bool plain: false  // nothing lies here that could be chosen
+        onPressed: mouse => {
+            root.forceActiveFocus()
+            wasPlaying = player.playing
+            player.pause()
+            const on = plain ? null : things.find(sheet, mouse.x, mouse.y)?.thing
+            project.goTo(root.timeAt(mouse.x), true)
+            if (on?.kind === "section" || on?.kind === "space" || on?.kind === "following") things.pick(on.kind, on.index)
+            else things.unpick()
+        }
+        onPositionChanged: mouse => project.goTo(root.timeAt(mouse.x), true)
+        onReleased: mouse => { project.goTo(root.timeAt(mouse.x)); if (wasPlaying) player.play() }
+    }
+    component TrackRows: Column {
+        id: some
+        property var tracks: []
+        width: rows.width; spacing: rows.spacing
+        Repeater { model: some.tracks.length; TrackRow { required property int index; track: some.tracks[index] ?? ({ id: 0, kind: 0, name: "", hidden: false, locked: false, lanes: 1, used: false }) } }
+    }
+    component SmallSwitch: AbstractButton {
+        id: toggle
+        property string symbol
+        property string tip
+        property bool lit
+        implicitWidth: 20; implicitHeight: 22
+        Accessible.name: tip
+        ToolTip.text: tip; ToolTip.visible: hovered; ToolTip.delay: 500
+        contentItem: Item { Icon { anchors.centerIn: parent; width: 15; height: 15; name: toggle.symbol; color: toggle.lit ? Theme.warning : toggle.hovered || toggle.visualFocus ? Theme.text : Theme.quiet; opacity: toggle.lit || toggle.hovered || toggle.visualFocus ? 1 : 0.6 } }
+    }
+    // Moving things between tracks, and the tracks themselves.
+    QtObject {
+        id: mover
+        property int over: 0    // the track that a title or sound is held over
+        property int lifted: 0  // the one whose heading is dragged
+        property int to: 0      // where that would go, among those of its half
+        property real line: 0
+        function half() { return root.audioTracks.some(t => t.id === lifted) ? root.audioTracks : root.pictureTracks }
+        function aim(y) {
+            const all = half().filter(t => t.id !== lifted), middle = t => root.places[t.id].y + root.places[t.id].height / 2
+            to = all.filter(t => middle(t) < y).length
+            const next = half()[half().findIndex(t => t.id === lifted) < to ? to + 1 : to], last = root.places[half()[half().length - 1].id]
+            line = next ? root.places[next.id].y - 3 : last.y + last.height + 1
+        }
+        function drop() {
+            const id = lifted, sound = half() === root.audioTracks || root.audioTracks.some(t => t.id === id)
+            lifted = 0
+            project.moveTrack(id, to + (sound ? root.pictureTracks.length : 0))
+        }
+    }
     component TrimHandle: Rectangle {
         id: handle
         property bool atEnd
         property string label
-        visible: root.current >= 0 && player.loaded && !carry.on && !(space && !atEnd)
+        readonly property var place: root.placeOf(root.parts[root.current]?.track)
+        visible: root.current >= 0 && player.loaded && !carry.on && !(space && !atEnd) && !place.locked
         readonly property bool space: !root.previewing && (root.blocks[root.current]?.empty ?? false)
         x: root.xOf(root.current < 0 ? 0 : root.previewing ? (atEnd ? project.trimEnd : project.trimStart) : atEnd ? root.blocks[root.current]?.end ?? 0 : root.blocks[root.current]?.start ?? 0) + edges.of(root.current) - (atEnd ? width : 0)
-        width: 10; height: parent.height; radius: 3
+        y: place.y; width: 10; height: place.height; radius: 3
         z: 3
         color: grab.pressed || grab.containsMouse ? "white" : Theme.warning
         Accessible.name: label
@@ -266,11 +423,13 @@ Rectangle {
             property real pressX
             property real before
             property real end  // of the section, on the timeline
+            property real start
             onPressed: mouse => {
                 player.pause()
                 root.hold()
                 pressX = mapToItem(sheet, mouse.x, 0).x
                 end = root.blocks[root.current]?.end ?? 0
+                start = root.blocks[root.current]?.start ?? 0
                 before = handle.atEnd ? project.trimEnd : project.trimStart
                 edges.lead = 0
                 edges.held = true
@@ -279,7 +438,9 @@ Rectangle {
                 if (!pressed) return
                 // A second on the timeline is more of the clip when it plays faster.
                 // Whichever end is dragged, it is the cut after the section that moves, once the timeline has closed up.
-                const way = handle.atEnd ? 1 : -1, by = way * (root.toBeat(end + way * (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX) - end)
+                // On another track the end stays, and it is the start that moves.
+                const pulled = (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX
+                const by = handle.atEnd ? root.toBeat(end + pulled) - end : edges.closes ? end - root.toBeat(end - pulled) : root.toBeat(start + pulled) - start
                 const to = before + by * (project.speed + project.speedAtEnd) / 2
                 if (handle.atEnd) project.trimEnd = to
                 else {
@@ -322,6 +483,14 @@ Rectangle {
         Accessible.name: label + " " + words
         border { width: chosen ? 2 : 0; color: Theme.accent }
         default property alias under: below.data
+        property int track            // the one it is on
+        property int kind: -1        // which tracks can take it
+        property int row: 0          // the one in its track
+        signal carried(int track)
+        readonly property var place: root.placeOf(track)
+        y: place.y + row * place.lane + 1 + grip.down; height: place.lane - 2
+        z: grip.down ? 3 : 0
+        opacity: place.hidden ? 0.35 : grip.down ? 0.8 : 1
         property int itself: -1      // which music it is, if any
         property bool titled: false  // the words along the top, with room below them
         Item { id: below; anchors.fill: parent }
@@ -340,8 +509,10 @@ Rectangle {
             property real from
             property real length
             property bool moving: false
+            property real pressY
+            property real down: 0  // how far it is held above or below its place
             function partAt(x) { const edge = Math.min(9, width / 4); return x < edge ? -1 : x > width - edge ? 1 : 0 }
-            cursorShape: (pressed ? part : partAt(mouseX)) ? Qt.SizeHorCursor : Qt.ArrowCursor
+            cursorShape: strip.place.locked ? Qt.ArrowCursor : (pressed ? part : partAt(mouseX)) ? Qt.SizeHorCursor : Qt.ArrowCursor
             onPressed: mouse => {
                 strip.picked()
                 root.forceActiveFocus()
@@ -351,12 +522,17 @@ Rectangle {
                 pressX = mapToItem(sheet, mouse.x, 0).x
                 from = strip.start
                 length = strip.seconds
+                pressY = mapToItem(sheet, 0, mouse.y).y
                 moving = false
             }
             onPositionChanged: mouse => {
-                if (!pressed) return
-                const by = (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX
+                if (!pressed || strip.place.locked) return
+                const by = (mapToItem(sheet, mouse.x, 0).x - pressX) / root.scaleX, y = mapToItem(sheet, 0, mouse.y).y
                 if (Math.abs(by * root.scaleX) > 3) moving = true
+                // Held over another track of its kind, it goes there once it is let go.
+                const near = part === 0 ? root.tracksNear(y, strip.kind).find(t => !t.locked) : null
+                mover.over = near && near.id !== strip.track ? near.id : 0
+                down = mover.over ? y - pressY : 0
                 if (!moving) return
                 if (part < 0) {
                     const to = Math.max(0, Math.min(from + length - 0.2, root.snap(from + by, strip.itself)))
@@ -369,8 +545,15 @@ Rectangle {
                 }
             }
             onDoubleClicked: strip.opened()
+            onCanceled: { down = 0; mover.over = 0 }
             // Goes to where it shows, so that what is chosen can be seen.
-            onReleased: if (project.now < strip.start || project.now >= strip.start + strip.seconds) project.goTo(strip.start + Math.min(strip.seconds / 2, 0.6))
+            onReleased: {
+                const to = mover.over
+                down = 0
+                mover.over = 0
+                if (to) strip.carried(to)
+                if (project.now < strip.start || project.now >= strip.start + strip.seconds) project.goTo(strip.start + Math.min(strip.seconds / 2, 0.6))
+            }
             ToolTip.text: strip.label
             ToolTip.visible: containsMouse && !pressed
             ToolTip.delay: 700
@@ -454,16 +637,23 @@ Rectangle {
                 spacing: 4
                 Row { id: highlightRow; heading: qsTr("Highlights"); symbol: "highlight"; height: 22; visible: root.best.length > 0 }
                 Row { id: chaptersRow; heading: qsTr("Chapters"); symbol: "chapter"; height: 22; visible: !project.previewing && root.flags.length > 0 }
-                Row { id: titlesRow; heading: qsTr("Titles"); symbol: "title"; height: 26 * project.titleLanes; visible: !project.previewing && root.titles.length > 0 }
-                Row { id: clipRow; heading: project.previewing ? qsTr("Clip") : qsTr("Video"); symbol: "clip"; height: 56 }
-                Row { id: soundRow; heading: qsTr("Sound"); symbol: "sound"; height: 38 * Math.max(1, project.soundRows); visible: !project.previewing && project.soundRows > 0 }
-                Row { id: cameraRow; heading: qsTr("Camera"); symbol: "view"; height: 30 }
+                Row { id: clipRow; heading: qsTr("Preview"); symbol: "view"; height: 34; visible: root.previewing && root.busy }
+                TrackRows { id: pictureRows; tracks: root.pictureTracks; visible: !root.apart }
+                Row { id: cameraRow; heading: qsTr("Camera"); symbol: "view"; height: 30; visible: root.busy }
                 Row { id: trackingRow; heading: qsTr("Tracking"); symbol: "track"; height: 22; visible: root.blocks.some(b => b.following) }
                 Row { id: speechRow; heading: qsTr("Speech"); symbol: "speech"; height: 22; visible: root.spoken.length > 0 }
-                Row { id: musicRow; heading: qsTr("Music"); symbol: "music"; height: 38 * Math.max(1, project.musicRows); visible: !project.previewing && project.musicRows > 0 }
-                Row { id: videoRow; heading: qsTr("Timeline"); symbol: "clip"; height: 30; visible: project.previewing }
+                Row {
+                    id: videoRow; heading: qsTr("Timeline"); symbol: "clip"; height: 24; visible: root.apart
+                    Label {
+                        x: root.headings + 24; width: parent.width - x; height: parent.height; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
+                        text: root.count === 0 ? qsTr("Empty so far. Drag a clip onto a track, or choose Add to timeline above the picture") : qsTr("Click a clip below to go back to the video")
+                        color: Theme.quiet; font.pixelSize: 12
+                    }
+                }
+                TrackRows { id: lowerRows; tracks: root.pictureTracks; visible: root.apart }
+                TrackRows { id: audioRows; tracks: root.audioTracks }
             }
-            Label { visible: !root.busy; x: root.headings + 16; y: ruler.height; height: 56; verticalAlignment: Text.AlignVCenter; text: qsTr("Your clip appears here when you open it"); color: Theme.quiet }
+            Label { visible: !root.busy; x: root.headings + 16; y: root.places[root.mainTrack]?.y ?? 0; height: 56; verticalAlignment: Text.AlignVCenter; text: qsTr("Your clip appears here when you open it"); color: Theme.quiet }
 
             Flickable {
                 id: view
@@ -490,10 +680,13 @@ Rectangle {
                     id: sheet
                     width: view.contentWidth; height: view.height
 
-                    // The ruler. Its marks are only made for the part in sight.
-                    Item {
+                    // The ruler, which stays on top however far the rows are scrolled. Its marks are only made for the part in sight.
+                    Rectangle {
                         id: ruler
+                        y: tall.contentY; z: 2
                         width: parent.width; height: 28
+                        color: Theme.panel
+                        Scrubber { id: rulerScrub; anchors.fill: parent; plain: true }
                         readonly property real step: [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(s => s * root.scaleX >= 80) ?? 3600
                         readonly property int first: Math.floor(Math.max(0, view.contentX - root.inset) / root.scaleX / step)
                         function name(t) {
@@ -516,29 +709,15 @@ Rectangle {
                             }
                         }
                     }
-                    // Pressing or dragging anywhere but on a handle or a keyframe moves the playhead.
-                    MouseArea {
-                        id: scrub
-                        anchors.fill: parent
-                        property bool wasPlaying
-                        onPressed: mouse => {
-                            root.forceActiveFocus()
-                            wasPlaying = player.playing
-                            player.pause()
-                            const on = things.find(sheet, mouse.x, mouse.y)?.thing
-                            project.goTo(root.timeAt(mouse.x), true)
-                            if (on?.kind === "section" || on?.kind === "space" || on?.kind === "following") things.pick(on.kind, on.index)
-                            else things.unpick()
-                        }
-                        onPositionChanged: mouse => project.goTo(root.timeAt(mouse.x), true)
-                        onReleased: mouse => { project.goTo(root.timeAt(mouse.x)); if (wasPlaying) player.play() }
-                    }
+                    Scrubber { id: scrub; anchors.fill: parent }
 
                     Item {
                         id: video
-                        y: rows.y + clipRow.y; width: parent.width; height: 56
+                        width: parent.width; height: parent.height
+                        readonly property var place: root.placeOf(root.parts[root.current]?.track)
+                        readonly property var target: root.placeOf(carry.track)  // where what is dragged lands
                         // The parts of a clip that are left out.
-                        Rectangle { visible: root.previewing; x: root.xOf(0); width: root.xOf(player.duration) - x; height: parent.height; radius: 4; color: Theme.raised; opacity: 0.6 }
+                        Rectangle { visible: root.previewing; y: parent.place.y; x: root.xOf(0); width: root.xOf(player.duration) - x; height: parent.place.height; radius: 4; color: Theme.raised; opacity: 0.6 }
                         Repeater {
                             model: root.blockCount
                             Rectangle {
@@ -548,15 +727,17 @@ Rectangle {
                                 readonly property bool current: root.current === index
                                 readonly property var thing: ({ kind: root.previewing ? "clip" : part.empty ? "space" : "section", index: index })
                                 property string label: root.previewing ? "" : root.nameOf(index)
-                                readonly property color paint: Theme.labelled(part.label, Theme.clip)
+                                readonly property color paint: root.tintOf(part)
                                 readonly property bool space: part.empty ?? false  // nothing between two clips
                                 readonly property bool moving: carry.section === index
-                                property real aside: carry.parting && part.start > carry.spot.at - 0.001 ? carry.spot.length * root.scaleX : 0
+                                readonly property var place: root.placeOf(moving && carry.track ? carry.track : part.track)
+                                y: place.y
+                                property real aside: carry.parting && index < project.mainCount && part.start > carry.spot.at - 0.001 ? carry.spot.length * root.scaleX : 0
                                 Behavior on aside { enabled: carry.glides; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                                 x: root.xOf(part.start) + edges.of(index) + (moving ? carry.by : 0) + aside
-                                width: Math.max(2, (part.end - part.start) * root.scaleX - (root.previewing ? 0 : 1)); height: parent.height
+                                width: Math.max(2, (part.end - part.start) * root.scaleX - (root.previewing ? 0 : 1)); height: place.height
                                 z: moving ? 2 : 0
-                                opacity: moving ? 0.8 : 1
+                                opacity: place.hidden ? 0.35 : moving ? 0.8 : 1
                                 radius: 4; clip: true
                                 color: space ? "transparent" : root.previewing ? Theme.looking : current ? paint : Qt.darker(paint, 1.35)
                                 border { width: space ? 1 : 0; color: Theme.line }
@@ -564,18 +745,18 @@ Rectangle {
                                 Image {
                                     id: still
                                     visible: source != "" && block.width > 180
-                                    x: 14; y: 6; width: 78; height: 44
+                                    x: 14; y: 6; width: 78; height: parent.height - 12
                                     source: block.part.picture ?? ""
                                     fillMode: Image.PreserveAspectCrop
                                 }
                                 Label {
                                     readonly property real edge: still.visible ? 102 : 18
-                                    x: Math.min(Math.max(edge, view.contentX - block.x + 8), Math.max(edge, block.width - 90)); y: 8
+                                    x: Math.min(Math.max(edge, view.contentX - block.x + 8), Math.max(edge, block.width - 90)); y: block.height < 40 ? 9 : block.height < 50 ? 4 : 8
                                     width: Math.max(0, block.width - x - 14)
                                     text: block.space ? qsTr("Empty") : block.part.name ?? ""; color: block.space ? Theme.quiet : Theme.text; font.pixelSize: 12; elide: Text.ElideMiddle
                                 }
                                 Label {
-                                    x: still.visible ? 102 : 18; y: 28
+                                    x: still.visible ? 102 : 18; y: block.height < 50 ? 22 : 28
                                     visible: !root.previewing
                                     width: Math.max(0, block.width - x - 14)
                                     text: block.part.problem ? qsTr("Can't be opened") : qsTr("%1 s").arg((block.part.end - block.part.start).toFixed(1)) + root.speedWords(block.part)
@@ -588,15 +769,16 @@ Rectangle {
                                     preventStealing: true
                                     cursorShape: block.moving ? Qt.ClosedHandCursor : Qt.ArrowCursor
                                     property real pressX
-                                    onPressed: mouse => { root.forceActiveFocus(); pressX = mapToItem(sheet, mouse.x, 0).x; player.pause() }
+                                    property real pressY
+                                    onPressed: mouse => { root.forceActiveFocus(); pressX = mapToItem(sheet, mouse.x, 0).x; pressY = mapToItem(sheet, 0, mouse.y).y; player.pause() }
                                     onPositionChanged: mouse => {
-                                        const x = mapToItem(sheet, mouse.x, 0).x
-                                        if (!block.moving && !block.space && Math.abs(x - pressX) > 6) carry.begin(null, block.index, pressX)
-                                        if (block.moving) carry.aim(x)
+                                        const at = mapToItem(sheet, mouse.x, mouse.y)
+                                        if (!block.moving && !block.space && !block.place.locked && Math.abs(at.x - pressX) + Math.abs(at.y - pressY) > 6) carry.begin(null, block.index, pressX)
+                                        if (block.moving) carry.aim(at.x, at.y)
                                     }
                                     onReleased: mouse => {
                                         if (block.moving) return carry.drop()
-                                        project.goTo(root.timeAt(mapToItem(sheet, mouse.x, 0).x))
+                                        project.goToSection(block.index, root.timeAt(mapToItem(sheet, mouse.x, 0).x))
                                         things.pick(block.thing.kind, block.index)
                                     }
                                     onCanceled: if (block.moving) carry.end()
@@ -607,18 +789,18 @@ Rectangle {
                             readonly property bool picked: (things.chosen("section", root.current) || things.chosen("space", root.current))
                             visible: root.current >= 0 && carry.section !== root.current && (root.blockCount > 1 || picked)
                             readonly property var part: root.blocks[root.current] ?? ({ start: 0, end: 0 })
-                            x: root.xOf(part.start) + edges.of(root.current); width: (part.end - part.start) * root.scaleX - 1; height: parent.height
+                            x: root.xOf(part.start) + edges.of(root.current); width: (part.end - part.start) * root.scaleX - 1; y: parent.place.y; height: parent.place.height
                             radius: 4; color: "transparent"; border { width: 2; color: picked ? "white" : Theme.accent }
                         }
                         // Where what is dragged will land: a line between two clips, or its outline where there is room.
                         Rectangle {
                             visible: carry.on && (carry.spot.between ?? false) && !carry.parting && !carry.spot.stays
                             x: root.xOf(carry.spot.at ?? 0) - 2
-                            y: -4; width: 4; height: parent.height + 8; radius: 2; color: "white"; z: 4
+                            y: parent.target.y - 4; width: 4; height: parent.target.height + 8; radius: 2; color: "white"; z: 4
                         }
                         Rectangle {
                             visible: carry.on && (carry.spot.between === false || carry.parting) && !carry.spot.stays
-                            x: root.xOf(carry.spot.at ?? 0); width: Math.max(4, (carry.spot.length ?? 0) * root.scaleX); height: parent.height
+                            x: root.xOf(carry.spot.at ?? 0); width: Math.max(4, (carry.spot.length ?? 0) * root.scaleX); y: parent.target.y; height: parent.target.height
                             radius: 4; color: "#30ffffff"; border { width: 2; color: "white" } z: 4
                         }
                         // How long each change takes.
@@ -630,7 +812,8 @@ Rectangle {
                                 readonly property real half: last ? root.fadeHalf : root.parts[index]?.half ?? 0
                                 visible: half > 0 && !edges.held && !carry.on
                                 x: root.xOf(root.cutTime(index) - (index === 0 ? 0 : half)); width: (index === 0 || last ? 1 : 2) * half * root.scaleX
-                                height: parent.height; radius: 3
+                                readonly property var place: root.placeOf(last ? root.mainTrack : root.parts[index]?.track)
+                                y: place.y; height: place.height; radius: 3
                                 color: "white"; opacity: 0.22
                             }
                         }
@@ -647,7 +830,8 @@ Rectangle {
                                 readonly property string label: change.nameOf(index, qsTr("Transition from section %1 to %2"))
                                 visible: !edges.held && !carry.on
                                 x: root.xOf(root.cutTime(index)) - width / 2
-                                y: parent.height - height + 3
+                                readonly property var place: root.placeOf(index === root.count ? root.mainTrack : root.parts[index]?.track)
+                                y: place.y + place.height - height + 3
                                 z: 5
                                 width: 22; height: 22
                                 Accessible.name: label
@@ -693,7 +877,10 @@ Rectangle {
                                 // Those of other sections show where they are in sight and far enough apart to tell one from the next.
                                 readonly property bool inSight: root.xOf(part.end) > view.contentX - 100 && root.xOf(part.start) < view.contentX + view.width + 100
                                 readonly property int shown: mine || (inSight && (part.end - part.start) * root.scaleX > 7 * part.keys.length) ? part.keys.length : 0
-                                readonly property var seen: part.keys.filter(k => k >= from && k < to)
+                                readonly property var seen: part.keys.filter(k => k >= from && k < to && inTurn(k))
+                                // Where the section at the playhead lies over or under another, only its own show.
+                                readonly property var chosen: root.blocks[root.current] ?? null
+                                function inTurn(t) { return mine || root.previewing || !chosen || t < chosen.start || t >= chosen.end }
                                 x: edges.of(index); width: parent.width; height: parent.height
                                 Rectangle {
                                     visible: moves.seen.length > 1
@@ -731,10 +918,10 @@ Rectangle {
                                         id: key
                                         required property int index
                                         readonly property var thing: ({ kind: "key", index: index })
-                                        function goHere() { moves.mine ? player.seek(project.keyTimes[index] ?? 0) : project.goTo(time) }
+                                        function goHere() { moves.mine ? player.seek(project.keyTimes[index] ?? 0) : project.goToSection(moves.index, time) }
                                         readonly property real time: moves.part.keys[index] ?? 0
                                         readonly property bool current: moves.mine && root.currentKey === index
-                                        visible: time >= moves.from && time < moves.to
+                                        visible: time >= moves.from && time < moves.to && moves.inTurn(time)
                                         x: root.xOf(time) - width / 2
                                         width: 22; height: camera.height
                                         z: current ? 1 : 0
@@ -786,7 +973,8 @@ Rectangle {
                             readonly property var part: root.blocks[index] ?? ({ following: false })
                             readonly property real from: Math.max(root.previewing ? 0 : part.start ?? 0, part.followStart ?? 0)
                             readonly property real to: Math.min(root.previewing ? player.duration : part.end ?? 0, part.followEnd ?? 0)
-                            visible: part.following && to > from
+                            readonly property var chosen: root.blocks[root.current] ?? null
+                            visible: part.following && to > from && (root.current === index || !chosen || to <= chosen.start || from >= chosen.end)
                             x: root.xOf(from) + edges.of(index); width: Math.max(4, (to - from) * root.scaleX)
                             y: camera.y + camera.height + 4; height: 22; radius: 4
                             color: Theme.follow
@@ -890,11 +1078,12 @@ Rectangle {
                         }
                     }
                     Repeater {
-                        model: titlesRow.visible ? root.titles.length : 0
+                        model: root.previewing ? 0 : root.titles.length
                         Strip {
                             required property int index
-                            readonly property var title: root.titles[index] ?? ({ start: 0, seconds: 1, text: "", lane: 0 })
-                            y: rows.y + titlesRow.y + title.lane * 26 + 1; height: 24
+                            readonly property var title: root.titles[index] ?? ({ start: 0, seconds: 1, text: "", lane: 0, track: 0 })
+                            track: title.track; row: title.lane; kind: TimelineMenu.Text
+                            onCarried: to => project.setTitle(index, { track: to })
                             start: title.start; seconds: title.seconds
                             words: title.text.replace(/\s+/g, " ")
                             readonly property var thing: ({ kind: "title", index: index })
@@ -908,13 +1097,14 @@ Rectangle {
                     }
 
                     Repeater {
-                        model: musicRow.visible || soundRow.visible ? root.pieces.length : 0
+                        model: root.previewing ? 0 : root.pieces.length
                         Strip {
                             id: tune
                             required property int index
-                            readonly property var piece: root.pieces[index] ?? ({ start: 0, seconds: 1, from: 0, low: 0, name: "", volume: 1, problem: "", reading: false, link: 0, row: 0 })
+                            readonly property var piece: root.pieces[index] ?? ({ start: 0, seconds: 1, from: 0, low: 0, name: "", volume: 1, problem: "", reading: false, link: 0, row: 0, track: 0 })
                             readonly property bool ofClip: piece.link > 0  // split from its picture
-                            y: rows.y + (ofClip ? soundRow.y : musicRow.y) + piece.row * 38 + 1; height: 36
+                            track: piece.track; row: piece.row; kind: TimelineMenu.Audio
+                            onCarried: to => project.setMusic(index, { track: to })
                             start: piece.start; seconds: piece.seconds
                             words: piece.problem ? qsTr("%1: can't be opened").arg(piece.name) : piece.reading ? qsTr("Reading %1…").arg(piece.name) : piece.name
                             readonly property var thing: ({ kind: ofClip ? "sound" : "music", index: index })
@@ -996,7 +1186,7 @@ Rectangle {
                         property real at: 0
                         property string label: on ? qsTr("Click to cut here") : ""
                         visible: things.cutting && !carry.on
-                        y: ruler.height; width: parent.width; height: parent.height - y
+                        y: tall.contentY + ruler.height; width: parent.width; height: parent.height - y
                         z: 4
                         hoverEnabled: true
                         cursorShape: on ? Qt.SplitHCursor : Qt.ArrowCursor
@@ -1023,7 +1213,8 @@ Rectangle {
 
                     Item {
                         id: playhead
-                        x: root.xOf(project.now) + edges.of(root.current); height: parent.height
+                        x: root.xOf(project.now) + edges.of(root.current); y: tall.contentY
+                        height: (root.apart ? rows.y + videoRow.y : parent.height) - y
                         z: 2
                         Rectangle { x: -1; y: 8; width: 2; height: parent.height; color: Theme.playhead }
                         Rectangle { x: -6; y: 2; width: 12; height: 12; radius: 3; color: Theme.playhead }
@@ -1032,32 +1223,77 @@ Rectangle {
                 }
             }
 
-            // While a clip is looked at on its own: the video so far, always whole. A click goes back to it.
+            // While a clip is looked at on its own: the tracks with the video so far, always whole. A click goes back to it.
             Item {
                 id: soFar
                 visible: root.previewing
-                x: root.headings + root.inset; y: rows.y + videoRow.y; width: view.width - 2 * root.inset; height: 30
-                Rectangle { visible: carry.on; anchors.fill: parent; radius: 4; color: "transparent"; border { width: 2; color: "white" } }
-                Label {
-                    visible: root.count === 0
-                    x: 10; height: parent.height; verticalAlignment: Text.AlignVCenter
-                    text: qsTr("Nothing on the timeline yet. Drag a clip here, or choose Add to timeline above the picture."); color: Theme.quiet; font.pixelSize: 12
+                x: root.headings + root.inset; width: view.width - 2 * root.inset; height: parent.height
+                readonly property real scaleX: width / Math.max(0.01, project.timelineLength)
+                component Used: Rectangle {
+                    property real start
+                    property real seconds
+                    property int track
+                    property int row: 0
+                    property string words
+                    readonly property var place: root.places[track] ?? root.clipPlace
+                    readonly property bool flat: place.kind === TimelineMenu.Text || place.kind === TimelineMenu.Audio
+                    x: start * soFar.scaleX; width: Math.max(2, seconds * soFar.scaleX - 2)
+                    y: place.y + row * place.lane + 1; height: (flat ? place.lane : place.height) - 2; radius: 3
+                    opacity: place.hidden ? 0.35 : 0.75
+                    clip: true
+                    Label { x: 8; width: parent.width - 12; height: parent.height; verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle; text: parent.words; color: Theme.text; font.pixelSize: 11 }
                 }
                 Repeater {
                     model: root.previewing ? root.count : 0
-                    Rectangle {
+                    Used {
                         required property int index
-                        readonly property var part: root.parts[index] ?? ({ start: 0, end: 0 })
-                        readonly property real scaleX: soFar.width / Math.max(0.01, project.timelineLength)
+                        readonly property var part: root.parts[index] ?? ({ start: 0, end: 0, track: 0 })
                         readonly property var thing: ({ kind: "used", index: index })
                         visible: !(part.empty ?? false)
                         property string label: qsTr("Go to section %1").arg(part.number ?? index + 1)
-                        x: part.start * scaleX; width: Math.max(2, (part.end - part.start) * scaleX - 2); y: 3; height: 24; radius: 3
-                        color: over.containsMouse ? Qt.lighter(Theme.clip, 1.3) : Theme.clip
-                        clip: true
-                        Label { x: 8; width: parent.width - 12; height: parent.height; verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle; text: parent.part.name ?? ""; color: Theme.text; font.pixelSize: 11 }
+                        Accessible.name: label
+                        start: part.start; seconds: part.end - part.start; track: part.track; words: part.name ?? ""
+                        color: over.containsMouse ? Qt.lighter(root.tintOf(part), 1.3) : root.tintOf(part)
                         MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: project.backToTimeline(parent.index); ToolTip.text: parent.label; ToolTip.visible: containsMouse; ToolTip.delay: 500 }
                     }
+                }
+                Repeater {
+                    model: root.previewing ? root.titles.length : 0
+                    Used {
+                        required property int index
+                        readonly property var part: root.titles[index] ?? ({ start: 0, seconds: 0, track: 0, lane: 0, text: "" })
+                        start: part.start; seconds: part.seconds; track: part.track; row: part.lane; words: part.text.replace(/\s+/g, " "); color: Theme.labelled(part.label, Theme.title)
+                    }
+                }
+                Repeater {
+                    model: root.previewing ? root.pieces.length : 0
+                    Used {
+                        required property int index
+                        readonly property var part: root.pieces[index] ?? ({ start: 0, seconds: 0, track: 0, row: 0, name: "", link: 0 })
+                        start: part.start; seconds: part.seconds; track: part.track; row: part.row; words: part.name; color: Theme.labelled(part.label, part.link ? Theme.sound : Theme.music)
+                    }
+                }
+                Rectangle {
+                    readonly property var place: root.places[carry.track] ?? root.clipPlace
+                    visible: carry.on && carry.track > 0
+                    y: place.y; width: parent.width; height: place.height; radius: 4; color: "transparent"; border { width: 2; color: "white" }
+                }
+            }
+            // Where a track would go when its heading is let go.
+            Rectangle { visible: mover.lifted > 0; y: mover.line; width: parent.width; height: 2; color: "white" }
+            Rectangle { y: tall.contentY; width: root.headings; height: ruler.height; color: Theme.panel }
+            AbstractButton {
+                id: adder
+                x: 8; y: tall.contentY + 2; width: root.headings - 14; height: 24
+                Accessible.name: text
+                text: qsTr("Add track")
+                onClicked: things.openAdd(adder, 0, height)
+                ToolTip.text: qsTr("Add a track for video, photos, text or sound"); ToolTip.visible: hovered; ToolTip.delay: 500
+                background: Rectangle { radius: 5; color: adder.hovered || adder.visualFocus ? Theme.raised : "transparent" }
+                contentItem: RowLayout {
+                    spacing: 6
+                    Icon { name: "add"; color: Theme.quiet; Layout.leftMargin: 4; Layout.preferredWidth: 15; Layout.preferredHeight: 15 }
+                    Label { text: adder.text; color: Theme.quiet; font.pixelSize: 12; Layout.fillWidth: true }
                 }
             }
             // Over everything, for the right button only: what can be done with whatever lies here.
@@ -1066,8 +1302,26 @@ Rectangle {
                 enabled: root.busy
                 acceptedButtons: Qt.RightButton
                 onPressed: root.forceActiveFocus()
-                onClicked: mouse => things.open(tall.contentItem, x + mouse.x, mouse.y, root.timeAt(mouse.x + view.contentX))
+                onClicked: mouse => mouse.y < tall.contentY + ruler.height ? things.show(things.entriesOf("", -1, null), this, mouse.x, mouse.y) : things.open(tall.contentItem, x + mouse.x, mouse.y, root.timeAt(mouse.x + view.contentX))
             }
         }
+    }
+    // Why nothing happened, or why what is on screen is not what plays.
+    Connections {
+        target: project
+        function onRefused(track) { note.words = qsTr("%1 is locked. Click its lock to change what is on it").arg(track); note.away.restart() }
+    }
+    Rectangle {
+        id: note
+        property string words
+        readonly property Timer away: Timer { interval: 4000; onTriggered: note.words = "" }
+        readonly property string shown: words || (project.covered && root.busy ? qsTr("Not in the video at this moment: its track is hidden, or a higher track covers it") : "")
+        visible: shown !== ""
+        anchors { right: parent.right; rightMargin: 24; bottom: parent.bottom; bottomMargin: 16 }
+        width: Math.min(parent.width - 48, said.implicitWidth + 24); height: 30; radius: 6
+        color: Theme.raised
+        border { width: 1; color: words ? Theme.warning : Theme.line }
+        Accessible.name: shown
+        Label { id: said; x: 12; width: parent.width - 24; height: parent.height; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: note.shown; color: Theme.text; font.pixelSize: 12 }
     }
 }

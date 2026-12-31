@@ -140,7 +140,7 @@ int main(int argc, char** argv) {
     project.splitSound(0);
     project.splitSound(2);
     check(project.sounds().empty(), "the sound of a clip is not listed as music in the media base");
-    check(project.state().music.size() == 2 && project.soundRows() == 1 && project.musicRows() == 0 && project.music() == 1, "two sounds on one row, the last chosen");
+    check(project.state().music.size() == 2 && music(0).track == music(1).track && music(0).track != kAudioTrack && project.music() == 1, "two sounds on one track, the last chosen");
     check(!project.canSplitSound(0) && project.volumeOf(project.state().sections[0]) == 0 && project.sections()[0].toMap()["soundLink"].toInt() == 1, "the picture has none any more");
     near(music(1).start, 2, 1e-6, "lies under its picture");
     near(music(1).from, 2, 1e-6, "and begins where that does");
@@ -298,7 +298,7 @@ int main(int argc, char** argv) {
     project.setEntrance(1, int(Blend::Dissolve), 0.4);
     project.splitSound(0);
     project.splitSound(1);
-    check(project.soundRows() == 2, "one above the other");
+    check(music(0).track != music(1).track, "one above the other");
     near(music(0).start + music(0).seconds, 1.2, 1e-6, "the first runs on");
     near(music(1).start, 0.8, 1e-6, "the second begins early");
     near(music(1).fadeIn, 0.4, 1e-6, "and comes in meanwhile");

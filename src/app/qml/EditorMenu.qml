@@ -143,6 +143,12 @@ MenuBar {
         Action { text: qsTr("Transcript and captions"); enabled: player.loaded; onTriggered: root.transcriptWanted() }
         Action { text: qsTr("Speed and route from GPS"); enabled: project.section >= 0; onTriggered: gps.open = true }
         Action { text: qsTr("Chapter"); enabled: project.section >= 0; onTriggered: adding.afterwards = () => root.chapterWanted() }
+        Line {}
+        // In the order of e360::TrackKind.
+        Action { text: qsTr("Video track"); onTriggered: project.addTrack(0) }
+        Action { text: qsTr("Photo track"); onTriggered: project.addTrack(1) }
+        Action { text: qsTr("Text track"); onTriggered: project.addTrack(2) }
+        Action { text: qsTr("Audio track"); onTriggered: project.addTrack(3) }
     }
     Drop {
         id: tools

@@ -27,6 +27,7 @@ struct Music {
     int beatRate = 0, beatShift = 0;
     // The sound of a clip, split from its picture. The sections it came from have the same number as their setting `soundLink`.
     int link = 0;  // 0 for music
+    int track = 4;  // see Tracks.h
     // It goes on at the speed its section had, whose trim this was. Only for a speed other than 1.
     Speed speed = {};
     double paceFrom = 0, paceTo = 0;

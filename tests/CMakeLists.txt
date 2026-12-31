@@ -108,6 +108,18 @@ target_link_libraries(test_split_sound PRIVATE e360_session Qt6::Test)
 e360_needs_tracker(test_split_sound)
 add_test(NAME split_sound COMMAND test_split_sound)
 
+# The tracks of the timeline: in the project, and in the window with a mouse. Both need a display.
+qt_add_executable(test_tracks test_tracks.cpp)
+target_link_libraries(test_tracks PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_tracks)
+add_test(NAME tracks COMMAND test_tracks)
+qt_add_executable(test_track_rows test_track_rows.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_track_rows PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_track_rows)
+e360_add_window(test_track_rows)
+add_test(NAME track_rows COMMAND test_track_rows "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(track_rows PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
 # Speech in noise, and the view that turns to it. Needs a display.
 qt_add_executable(test_speech test_speech.cpp)
 target_compile_definitions(test_speech PRIVATE E360_SPEECH_SOUND="${CMAKE_CURRENT_SOURCE_DIR}/data/speech.flac"

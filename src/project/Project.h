@@ -31,6 +31,19 @@ struct SectionJob {
     Filmed filmed;
     Joint in, out;
     SweepFunction sweep = {};
+    double view = 0;  // clip time where the whole section begins, of which this may be a part
+};
+
+// A stretch of the finished video that shows one section. Where a clip on a higher track covers part of one below, the one below
+// makes several shots or none. They lie end to end, and playing and exporting know only them.
+struct Showing {
+    Section section;  // only the part that shows. Of a hidden track, an empty clip in its place
+    int source = 0;   // which of the sections it is a part of
+    double start = 0;     // on the timeline
+    double length = 0;
+    double end = 0;       // clip time, a real one
+    double view = 0;      // clip time: where the whole section begins
+    Joint in, out;
 };
 
 // A part of clip number `media` of the project, in clip time.
@@ -58,8 +71,14 @@ class Project : public QObject {
     // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
     // left where they would be), speed, speedAtEnd,
     // empty (space between clips; see isEmpty), number (from 1, not counting empty ones),
+    // track, photo,
     // sound (it has any), soundLink (0 while its sound is with the picture), following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY sectionsChanged)
+    // From the top down. Each has: id, kind (a TrackKind), number, name, hidden, locked, main (the one that can't be removed),
+    // lanes (rows it needs, because things lie over each other), used (something is on it).
+    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
+    Q_PROPERTY(int mainCount READ mainCount NOTIFY changed)  // the sections on the main track, which come first
+    Q_PROPERTY(bool covered READ covered NOTIFY placeChanged)  // what is on screen is not in the video here: a higher track covers it, or it is hidden
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
     Q_PROPERTY(int photoCount READ photoCount NOTIFY changed)  // those among the media
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
@@ -69,17 +88,14 @@ class Project : public QObject {
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
     Q_PROPERTY(double fadeOut READ fadeOut WRITE setFadeOut NOTIFY changed)
     Q_PROPERTY(double fadeHalf READ fadeHalf NOTIFY changed)  // as long as it fits
-    // Each has what e360::Title has, by the same names, and: end, lane (its row, from 0), box (where it lies, in parts of
+    // Each has what e360::Title has, by the same names, and: end, lane (its row in its track, from 0), box (where it lies, in parts of
     // the picture).
     Q_PROPERTY(QVariantList titles READ titles NOTIFY titlesChanged)
-    Q_PROPERTY(int titleLanes READ titleLanes NOTIFY changed)
     Q_PROPERTY(int title READ title WRITE selectTitle NOTIFY changed)  // the one whose settings show, or -1
     // Each has what e360::Music has, by the same names (seconds is how long it really plays), and: name, whole (seconds
     // of the file), problem, reading. The sound of a clip has a link that isn't 0, and: low (the least that `from` can be),
-    // wind, others. row counts from 0: among the music, or among the sounds of clips.
+    // wind, others. row counts from 0, in its track.
     Q_PROPERTY(QVariantList musics READ musics NOTIFY musicsChanged)
-    Q_PROPERTY(int musicRows READ musicRows NOTIFY musicsChanged)
-    Q_PROPERTY(int soundRows READ soundRows NOTIFY musicsChanged)
     Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
     // The sound files to choose from. Each has: file, url, name, length (0 if not known), used (on the timeline), current, problem, reading.
     Q_PROPERTY(QVariantList sounds READ sounds NOTIFY soundsChanged)
@@ -185,18 +201,36 @@ public:
     bool inSpace() const { return !previewing() && isEmpty(here()); }
     int clipCount() const { return int(std::count_if(m_state.sections.begin(), m_state.sections.end(), [](const Section& s) { return !isEmpty(s); })); }
     int sectionIndex() const { return m_place.media || m_state.sections.empty() ? -1 : m_place.index; }
-    double timelineLength() const { return startOf(sectionCount()); }
+    double timelineLength() const;
+    int mainCount() const { return e360::mainCount(m_state.sections); }
+    const std::vector<Showing>& shots() const;
+    int shot() const { return m_shot; }  // which of them is on screen, or -1 for something that isn't one
+    bool covered() const { return !previewing() && !m_state.sections.empty() && m_shot < 0; }
+
+    // Tracks, by their id. `kind` is a TrackKind. What is on a locked track stays as it is: see editAll.
+    QVariantList tracks() const { return kept(m_lists.tracks); }
+    Q_INVOKABLE int addTrack(int kind);
+    Q_INVOKABLE void removeTrack(int id);  // with everything on it
+    Q_INVOKABLE void moveTrack(int id, int to);  // `to` counts places after the move; those for sound stay below the others
+    Q_INVOKABLE void setTrackHidden(int id, bool on);
+    Q_INVOKABLE void setTrackLocked(int id, bool on);
+    Q_INVOKABLE QString trackName(int id) const;
+    // Whether a clip, a title or a sound may go there.
+    Q_INVOKABLE bool trackTakes(int id, const QString& clip) const;
     bool canSplit() const;
 
     // Goes to a moment of the timeline, or of the clip being looked at.
     Q_INVOKABLE void goTo(double seconds, bool scrubbing = false);
     Q_INVOKABLE void step(int frames);
+    // Goes to a section at this moment of the timeline, and shows it even where a higher track covers it.
+    Q_INVOKABLE void goToSection(int section, double seconds);
 
     // Adds clips and sound files to choose from. The first clip is shown if there was nothing before.
     Q_INVOKABLE void importClips(const QList<QUrl>& files);
     Q_INVOKABLE void lookAt(int media);        // shows one clip on its own, to choose a part of it
     Q_INVOKABLE void backToTimeline(int section = -1);  // to where the playhead was, or to the start of a section
-    Q_INVOKABLE void addToTimeline(int media);  // the part between its trim marks, at the end
+    // The part between its trim marks: a clip at the end of the main track, a photo over the video at the playhead.
+    Q_INVOKABLE void addToTimeline(int media);
     // Gives every photo of the project the view of the one being looked at, or its colours and effects, or both.
     Q_INVOKABLE void photosLikeThis(bool view, bool look);
     // The same for many, as one change. A clip that is still on the timeline whole, just as it was opened, makes room for them.
@@ -209,20 +243,21 @@ public:
     Q_INVOKABLE void moveSection(int from, int to);  // `to` counts places after the move
     // Dragging. With the mouse at `pointer` and the clip's start at `start`, both in seconds of the timeline: on another clip it goes
     // before or after that one and the rest makes room; in empty space or past the end it goes right there. What is closer to a
-    // neighbour than `snap` seconds joins it.
-    Q_INVOKABLE void dropSection(int section, double pointer, double start, double snap);
-    Q_INVOKABLE int dropMedia(int media, double pointer, double start, double snap);  // returns which section it is now, or -1
-    Q_INVOKABLE void dropMusic(const QUrl& file, double seconds);
+    // neighbour than `snap` seconds joins it. That is on the main track. On another one it goes right there, or to the nearest free place.
+    Q_INVOKABLE void dropSection(int section, double pointer, double start, double snap, int track = kMainTrack);
+    Q_INVOKABLE int dropMedia(int media, double pointer, double start, double snap, int track = kMainTrack);  // returns which section it is now, or -1
+    Q_INVOKABLE void dropMusic(const QUrl& file, double seconds, int track = 0);  // 0 for the first that can take it
     // Where it would land: at and length (seconds of the timeline as it is), between (two clips, so the rest makes room), stays (nothing
     // would change). Empty when it can't be dropped.
-    Q_INVOKABLE QVariantMap dropSpot(int section, int media, double pointer, double start, double snap) const;
+    Q_INVOKABLE QVariantMap dropSpot(int section, int media, double pointer, double start, double snap, int track = kMainTrack) const;
     Q_INVOKABLE void removeSection(int index);
     Q_INVOKABLE void split();  // in two at the playhead
 
     // For export: every section in order. Ready once all their lengths and motion are known.
     bool timelineReady() const;
     QString unreadableClip() const;  // the name of the first on the timeline that can't be opened, or empty
-    std::vector<SectionJob> jobs() const;
+    std::vector<SectionJob> jobs() const;  // of the shots
+    SectionJob shotJob(int shot) const;
     SectionJob job(int section) const;
     SectionJob jobOf(const Section& section, std::shared_ptr<const Stabilizer> stabilizer) const;  // the same for one that isn't on the timeline
     double mainFps() const;  // the rate most of the timeline has
@@ -234,8 +269,8 @@ public:
     double fadeOut() const { return m_state.fadeOut; }
     void setFadeOut(double seconds);
     double fadeHalf() const { return joint(sectionCount()).half; }
+    std::vector<Title> titlesShown() const;  // all of them, with the times when a higher track covers them
     QVariantList titles() const { return kept(m_lists.titles); }
-    int titleLanes() const;
     int title() const { return m_title; }
     void selectTitle(int index);
     Q_INVOKABLE void addTitle();  // at the playhead
@@ -253,8 +288,6 @@ public:
     Q_INVOKABLE void removeMusic(int index);
     Q_INVOKABLE bool canCutMusic(int index, double seconds) const;
     Q_INVOKABLE void cutMusic(int index, double seconds);  // in two, at a moment of the timeline
-    int musicRows() const;
-    int soundRows() const;
     // The sound of a section on a row of its own, as Music with a link, and back into the picture it came from.
     Q_INVOKABLE bool canSplitSound(int section) const;
     Q_INVOKABLE void splitSound(int section);
@@ -309,9 +342,10 @@ public:
     // The picture for the finished video. Changes with the same name in quick succession undo together.
     void setThumbnail(const QString& name, const Thumbnail& thumbnail) { editAll("thumbnail " + name, [&](ProjectState& s) { s.thumbnail = thumbnail; }); }
     double startOfSection(int section) const { return startOf(section); }  // on the timeline
-    // The change between section - 1 and section, as far as the sections are long enough for it.
+    double lengthOfSection(int section) const { return lengthOf(m_state.sections[size_t(section)]); }
+    // How a section takes over from what shows before it, as far as both are long enough. One past the last is the end of the video.
     Joint joint(int section) const;
-    // How the picture at the playhead is mixed, and with which section's (-1 for none).
+    // How the picture at the playhead is mixed, and with which shot's (-1 for none).
     Mix mixNow(int& neighbour) const;
 
     // What a project starts with when a clip is opened, and how clips new to a project are steadied.
@@ -393,6 +427,8 @@ signals:
     // Before `changed`, for those of the lists that are different.
     void mediaChanged();
     void sectionsChanged();
+    void tracksChanged();
+    void refused(const QString& track);  // nothing was changed, because it is locked
     void titlesChanged();
     void musicsChanged();
     void soundsChanged();
@@ -419,6 +455,7 @@ private:
     mutable struct {
         KeptList media{&Project::makeMedia, &Project::mediaChanged};
         KeptList sections{&Project::makeSections, &Project::sectionsChanged};
+        KeptList tracks{&Project::makeTracks, &Project::tracksChanged};
         KeptList titles{&Project::makeTitles, &Project::titlesChanged};
         KeptList musics{&Project::makeMusics, &Project::musicsChanged};
         KeptList sounds{&Project::makeSounds, &Project::soundsChanged};
@@ -428,6 +465,7 @@ private:
     } m_lists;
     QVariantList makeMedia() const;
     QVariantList makeSections() const;
+    QVariantList makeTracks() const;
     QVariantList makeTitles() const;
     QVariantList makeMusics() const;
     QVariantList makeSounds() const;
@@ -467,23 +505,40 @@ private:
     };
     Landing landing(int from, double length, double pointer, double start, double snap) const;
     static void land(ProjectState& s, const Landing& l, int from, Section dropped);
-    bool tidySpaces(ProjectState& s);
     double cutTime(int section, double seconds) const;
     void splitSection(int section, double clipTime);
     void takeOut(int section, const QString& name);
     bool isShared(int link) const;  // by more than one section
+    bool arrange(ProjectState& s);
+    double fit(int track, double start, double length, int except, bool after = false) const;
+    int freeTrack(ProjectState& s, TrackKind kind) const;
+    static void append(ProjectState& s, Section section);  // to the main track, before the space at its end
+    static QString nameOf(const Track& t);
+    QString lockedChange(const ProjectState& before) const;
+    void findShot(double clipTime);
+    void keepEnds(const ProjectState& before);
+    bool settle();
+    void makeShots() const;
+    Section shown() const { return m_shot >= 0 && m_shot < int(shots().size()) && !previewing() ? shots()[size_t(m_shot)].section : here(); }
+    std::vector<int> titleRows() const;
     SoundSpan musicReach(const Music& m) const;  // what `from` and its end can be
     std::vector<int> soundLanes() const;
     double lastFrameOf(const Section& s) const;  // the time of the last frame shown
     void keepFacts();
-    void goThere(Place place, double clipTime, bool scrubbing = false);
+    void goThere(Place place, int shot, double clipTime, bool scrubbing = false);
     void arrive(double clipTime, bool scrubbing = false);
-    void goToTimeline(double seconds, bool scrubbing);
+    void goToTimeline(double seconds, bool scrubbing, bool anew = false);
     void setCourse();
     void carryAlong(const ProjectState& before);
-    Player::Part part(int section) const;
+    Player::Part part(int shot) const;
+    // Those worked out from the sections, and the sound of what is covered, which is heard all the same.
+    mutable std::optional<std::vector<Showing>> m_shots;
+    mutable std::vector<Music> m_under;
+    int m_shot = -1;
+    bool m_evenLocked = false;
     void clampToTrim();
-    // Makes one undoable change. Changes with the same name in quick succession undo together.
+    // Makes one undoable change. Changes with the same name in quick succession undo together. One that would change something on a
+    // locked track is not made at all; `refused` says so.
     template <class F> bool edit(const QString& name, F&& change);         // to the place the person is
     bool editAll(const QString& name, const std::function<void(ProjectState&)>& change);  // to anything
     void start(ProjectState state, const QString& file);

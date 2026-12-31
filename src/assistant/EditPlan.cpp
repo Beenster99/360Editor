@@ -71,6 +71,7 @@ std::vector<Pin> pinsOf(const Project& project, const std::vector<Section>& sect
     std::vector<double> starts;
     double start = 0;
     for (const Section& s : sections) {
+        if (s.onTrack != kMainTrack) break;
         const double end = s.trimEnd < 0 ? project.facts(s.clip).duration : s.trimEnd;
         starts.push_back(start);
         paces.push_back(Pace(s.trimStart, end, s.speed));
@@ -190,7 +191,7 @@ PlannedTimeline sectionsOf(const EditPlan& plan, const Project& project, const P
     for (const EditPlan::Part& p : plan.parts) {
         ++number;
         const auto& from = p.fromSection ? state.sections : state.media;
-        if (p.number < 1 || p.number > int(from.size())) continue;
+        if (p.number < 1 || p.number > (p.fromSection ? mainCount(from) : int(from.size()))) continue;
         Section s = from[size_t(p.number - 1)];
         const ClipFacts& facts = project.facts(s.clip);
         if (!facts.usable()) continue;
@@ -241,7 +242,8 @@ bool applyPlan(const EditPlan& plan, Project& project, const ProjectState& from)
             return a.clip == b.clip && a.speed == b.speed && std::abs(a.trimStart - b.trimStart) < 0.05 && (a.trimEnd < 0) == (b.trimEnd < 0) && std::abs(a.trimEnd - b.trimEnd) < 0.05 &&
                    Project::soundLink(a) == Project::soundLink(b);
         };
-        if (!std::equal(s.sections.begin(), s.sections.end(), from.sections.begin(), from.sections.end(), same)) Project::forgetSplitSounds(s);
+        const auto others = from.sections.begin() + mainCount(from.sections);
+        if (!std::equal(s.sections.begin(), s.sections.end(), from.sections.begin(), others, same)) Project::forgetSplitSounds(s);
         s.titles.clear();
         s.chapters.clear();
         const double whole = project.timelineLength();
@@ -271,6 +273,7 @@ bool applyPlan(const EditPlan& plan, Project& project, const ProjectState& from)
             s.titles.push_back(std::move(t));
         }
         s.fadeOut = plan.fadeOut;
+        s.sections.insert(s.sections.end(), others, from.sections.end());  // the plan is for the main track
         if (plan.captions >= 0) s.captions.show = plan.captions == 1;
     });
 }

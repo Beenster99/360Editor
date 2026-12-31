@@ -234,9 +234,9 @@ int main(int argc, char** argv) {
     project.undo();
     check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
     project.addTitle();
-    check(project.titleLanes() == 1 || project.titles().size() == 2, "a second one");
+    check(project.tracks()[0].toMap()["lanes"].toInt() == 1 || project.titles().size() == 2, "a second one");
     project.setTitle(1, {{"start", first + 0.3}});
-    check(project.titleLanes() == 2, "two at once take two rows");
+    check(project.tracks()[0].toMap()["lanes"].toInt() == 2, "two at once take two rows");
     project.removeTitle(1);
     project.removeTitle(0);
     check(project.titles().empty() && project.title() == -1 && view->overlays().empty(), "removed");

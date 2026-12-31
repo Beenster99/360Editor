@@ -7,6 +7,7 @@ import "."
 // for Delete. Whatever has a property `thing` can be found here, a kind and an index, and gets its menu in entriesOf.
 Item {
     id: root
+    enum Kind { Video, Photo, Text, Audio }  // of a track, as e360::TrackKind
     required property var timeline
     signal settingsWanted(string tab)
 
@@ -101,7 +102,7 @@ Item {
     }
 
     // Goes to a moment in another section. In the one at the playhead, the playhead stays where the person put it.
-    function enter(section, seconds) { if (project.section !== section) project.goTo(seconds) }
+    function enter(section, seconds) { if (project.section !== section) project.goToSection(section, seconds) }
     // Another clip may still be opening when its section has only just been gone to.
     property var waiting: null
     function soon(run) { player.loading ? waiting = run : run() }
@@ -119,9 +120,40 @@ Item {
         else if (what.kind === "key") item.goHere()
         else if (what.kind === "speech") project.goTo(item.part.start)
         if (what.kind !== "" && what.kind !== "used" && what.kind !== "highlight") pick(what.kind, i)
+        show(entriesOf(what.kind, i, item, seconds), over, x, y)
+    }
+    function show(entries, over, x, y) {
         while (menu.count > 0) menu.itemAt(0).subMenu ? menu.removeMenu(menu.itemAt(0).subMenu) : menu.removeItem(menu.itemAt(0))
-        fill(menu, entriesOf(what.kind, i, item, seconds))
+        fill(menu, entries)
         menu.popup(over, x, y)
+    }
+
+    // ---- tracks
+    readonly property var newTracks: [
+        { text: qsTr("Video track"), run: () => project.addTrack(TimelineMenu.Video) },
+        { text: qsTr("Photo track"), run: () => project.addTrack(TimelineMenu.Photo) },
+        { text: qsTr("Text track"), run: () => project.addTrack(TimelineMenu.Text) },
+        { text: qsTr("Audio track"), run: () => project.addTrack(TimelineMenu.Audio) }
+    ]
+    function openAdd(over, x, y) { show(newTracks, over, x, y) }
+    function openTrack(track, over, x, y) {
+        const all = timeline.tracks, sound = track.kind === TimelineMenu.Audio, half = sound ? timeline.audioTracks : timeline.pictureTracks
+        const at = all.findIndex(t => t.id === track.id), place = half.findIndex(t => t.id === track.id)
+        show([
+            { text: track.hidden ? qsTr("Show this track") : sound ? qsTr("Silence this track") : qsTr("Hide this track"), run: () => project.setTrackHidden(track.id, !track.hidden) },
+            { text: track.locked ? qsTr("Unlock this track") : qsTr("Lock this track"), run: () => project.setTrackLocked(track.id, !track.locked) },
+            null,
+            { text: qsTr("Move up"), when: () => place > 0, run: () => project.moveTrack(track.id, at - 1) },
+            { text: qsTr("Move down"), when: () => place + 1 < half.length, run: () => project.moveTrack(track.id, at + 1) },
+            null,
+            { text: qsTr("Add a track"), items: newTracks },
+            { text: track.main ? qsTr("The main track always stays") : track.used ? qsTr("Remove this track and what is on it") : qsTr("Remove this track"), when: () => !track.main, run: () => project.removeTrack(track.id) }
+        ], over, x, y)
+    }
+    // The way to another track without dragging. Nothing when there is no other.
+    function others(own, takes, move) {
+        const to = timeline.tracks.filter(t => t.id !== own && !t.locked && takes(t))
+        return to.length ? [{ text: qsTr("Move to track"), items: to.map(t => ({ text: t.name, run: () => move(t.id) })) }] : []
     }
 
     // Each has: text, run, and if need be: when (whether it can be used), keys (that do the same), items (a menu of its own), swatch (a colour). A null is a line.
@@ -151,18 +183,20 @@ Item {
             { text: qsTr("Clear trim"), when: () => project.trimmed, run: () => project.clearTrim() }
         ]
         // A title or music, which has the same ends to move as with the mouse.
-        const strip = () => {
+        const strip = (kind, own, set) => {
             const end = item.start + item.seconds
             return [
                 { text: qsTr("Move to the playhead"), run: () => item.changed(now, item.seconds) },
                 { text: qsTr("Start at the playhead"), when: () => now < end - 0.2, run: () => item.changed(now, end - now) },
                 { text: qsTr("End at the playhead"), when: () => now > item.start + 0.2, run: () => item.changed(item.start, now - item.start) },
+                ...others(own, t => t.kind === kind, to => set(i, { track: to })),
                 null
             ]
         }
         const back = link => ({ text: qsTr("Put the sound back into the clip"), run: () => project.joinSound(link) })
         switch (what) {
-        case "section":
+        case "section": {
+            const main = i < project.mainCount, start = t.parts[i].start
             return [
                 ...copying, ...splits,
                 t.parts[i].soundLink ? back(t.parts[i].soundLink) : { text: qsTr("Split the sound to its own track"), when: () => project.canSplitSound(i), run: () => project.splitSound(i) },
@@ -182,12 +216,16 @@ Item {
                     { text: player.photo ? qsTr("Clip") : qsTr("Speed"), run: () => settingsWanted("clip") }
                 ] },
                 { text: i === 0 ? qsTr("How the video starts…") : qsTr("Transition before it…"), run: () => t.editCut(i) },
-                { text: i + 1 === t.count ? qsTr("How the video ends…") : qsTr("Transition after it…"), run: () => t.editCut(i + 1) },
+                ...(main ? [{ text: i + 1 === project.mainCount ? qsTr("How the video ends…") : qsTr("Transition after it…"), run: () => t.editCut(t.cutAfter(i)) }] : []),
                 null,
-                { text: qsTr("Move earlier"), when: () => i > 0, run: () => project.moveSection(i, i - 1) },
-                { text: qsTr("Move later"), when: () => i + 1 < t.count, run: () => project.moveSection(i, i + 1) },
+                ...(main ? [
+                    { text: qsTr("Move earlier"), when: () => i > 0, run: () => project.moveSection(i, i - 1) },
+                    { text: qsTr("Move later"), when: () => i + 1 < project.mainCount, run: () => project.moveSection(i, i + 1) }
+                ] : []),
+                ...others(t.parts[i].track, to => project.dropSpot(i, -1, start, start, 0.1, to.id).at !== undefined, to => project.dropSection(i, start, start, 0.1, to)),
                 null, last(qsTr("Delete"), () => remove("section", i)), leave
             ]
+        }
         case "space":
             return [paste, null, { text: qsTr("Change length…"), run: () => lengthening.show("section", i, true) }, last(qsTr("Close this empty space"), () => remove("space", i)), null,
                 { text: qsTr("Fit the whole timeline"), when: () => !t.fitted, run: () => t.fit() }]
@@ -243,14 +281,15 @@ Item {
                 null, last(qsTr("Remove this chapter"), () => remove("chapter", i)),
                 { text: qsTr("Remove all chapters"), when: () => t.flags.length > 1, run: () => project.clearChapters() }
             ]
-        case "title": return [{ text: qsTr("Change the words"), run: () => t.editWords(i) }, null, ...copying, ...splits, null, length, colours, ...strip(), last(qsTr("Delete"), () => project.removeTitle(i))]
-        case "sound": return [...copying, ...splits, back(t.pieces[i].link), null, length, colours, ...strip(), last(qsTr("Delete"), () => project.removeMusic(i)), leave]
-        case "music": return [...copying, ...splits, null, length, colours, ...strip(), last(qsTr("Delete"), () => project.removeMusic(i)), leave]
+        case "title": return [{ text: qsTr("Change the words"), run: () => t.editWords(i) }, null, ...copying, ...splits, null, length, colours, ...strip(TimelineMenu.Text, item.track, project.setTitle), last(qsTr("Delete"), () => project.removeTitle(i))]
+        case "sound": return [...copying, ...splits, back(t.pieces[i].link), null, length, colours, ...strip(TimelineMenu.Audio, item.track, project.setMusic), last(qsTr("Delete"), () => project.removeMusic(i)), leave]
+        case "music": return [...copying, ...splits, null, length, colours, ...strip(TimelineMenu.Audio, item.track, project.setMusic), last(qsTr("Delete"), () => project.removeMusic(i)), leave]
         }
         const add = project.previewing ? [] : [
             { text: qsTr("Add a title at the playhead"), when: () => project.section >= 0, run: () => project.addTitle() },
             { text: qsTr("Add music…"), when: () => project.section >= 0, run: () => t.musicWanted() },
-            { text: qsTr("Begin a chapter at the playhead"), when: () => project.section >= 0, run: () => t.addChapter() }
+            { text: qsTr("Begin a chapter at the playhead"), when: () => project.section >= 0, run: () => t.addChapter() },
+            { text: qsTr("Add a track"), items: newTracks }
         ]
         return [...(project.previewing ? [] : [paste, null]), keyframe, ...add, null, { text: project.previewing ? qsTr("Fit the whole clip") : qsTr("Fit the whole timeline"), when: () => !t.fitted, run: () => t.fit() }]
     }

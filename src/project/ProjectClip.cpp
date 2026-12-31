@@ -34,6 +34,7 @@ void Project::splitSection(int i, double at) {
         Section& rest = *s.sections.insert(s.sections.begin() + i + 1, whole);
         rest.speed.start = middle;
         rest.trimStart = at;
+        if (whole.onTrack != kMainTrack) rest.at = whole.at + lengthOf(s.sections[size_t(i)]);
         rest.id = SectionId::fresh();
         rest.entrance = Blend::None;
         if (!m_place.media && (m_place.index > i || after)) ++m_place.index;
@@ -108,6 +109,7 @@ bool Project::isShared(int link) const {
 
 void Project::cut(const QString& what, int i) {
     if (!copy(what, i)) return;
+    if (what == "section" && isLocked(m_state.tracks, m_state.sections[size_t(i)].onTrack)) return void(emit refused(trackName(m_state.sections[size_t(i)].onTrack)));
     if (what == "title") return removeTitle(i);
     if (what == "music") return removeMusic(i);
     // Two steps, because what lies on the timeline moves along with the sections only while it is not itself changed. One undo.
@@ -135,13 +137,18 @@ void Project::paste() {
     if (m_copied.title) {
         Title t = *m_copied.title;
         t.start = std::min(at, std::max(0.0, timelineLength() - kShortestStrip));
-        editAll({}, [&](ProjectState& s) { s.titles.push_back(t); });
+        editAll({}, [&](ProjectState& s) {
+            const Track* own = trackOf(s.tracks, t.track);
+            if (!own || own->kind != TrackKind::Text || own->locked) t.track = freeTrack(s, TrackKind::Text);
+            s.titles.push_back(t);
+        });
         return selectTitle(int(m_state.titles.size()) - 1);
     }
     if (!m_copied.section) {
         Music m = m_copied.sounds.front();
         m.start = std::min(at, std::max(0.0, timelineLength() - kShortestStrip));
         if (m.link) m.link = freshLink();
+        if (isLocked(m_state.tracks, m.track)) m.track = 0;
         return addSound(m);
     }
     Section added = *m_copied.section;
@@ -153,7 +160,13 @@ void Project::paste() {
     else added.settings.remove("soundLink");
     const int id = added.id.value;
     const QString name = QString("paste %1").arg(id);
+    // Back to the track it came from, at the playhead or as soon after it as there is room. Otherwise to the main one.
+    added.at = 0;
+    if (!trackTakes(added.onTrack, added.clip)) added.onTrack = kMainTrack;
+    const bool main = added.onTrack == kMainTrack;
     const Landing l = landing(-1, m_copied.length, at, at, 0.25);
+    if (!main) added.at = fit(added.onTrack, at, m_copied.length, -1, true);
+    const double start = main ? l.at : added.at;
     editAll(name, [&](ProjectState& s) {
         // It may come from another project.
         if (std::none_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == added.clip; })) {
@@ -167,7 +180,8 @@ void Project::paste() {
             return;
         }
         const int here = s.sections[size_t(m_place.index)].id.value;
-        land(s, l, -1, added);
+        if (main) land(s, l, -1, added);
+        else s.sections.push_back(added);
         const auto same = std::find_if(s.sections.begin(), s.sections.end(), [&](const Section& x) { return x.id.value == here; });
         m_place.index = same == s.sections.end() ? 0 : int(same - s.sections.begin());
     });
@@ -175,12 +189,15 @@ void Project::paste() {
         editAll(name, [&](ProjectState& s) {
             for (Music m : m_copied.sounds) {
                 m.link = link;
-                m.start += l.at;
+                m.start += start;
+                if (const Track* own = trackOf(s.tracks, m.track); !own || own->kind != TrackKind::Audio || own->locked) m.track = freeTrack(s, TrackKind::Audio);
                 s.music.push_back(m);
             }
         });
     const auto it = std::find_if(m_state.sections.begin(), m_state.sections.end(), [&](const Section& x) { return x.id.value == id; });
-    if (it != m_state.sections.end()) goThere({false, int(it - m_state.sections.begin())}, it->trimStart);
+    if (it == m_state.sections.end()) return;
+    const int now = int(it - m_state.sections.begin());
+    goToSection(now, startOf(now));
 }
 
 // ---- How long it lasts
@@ -259,6 +276,10 @@ bool Project::canRemoveFromBase(const QString& file) const {
 
 void Project::removeFromBase(const QString& file) {
     if (!canRemoveFromBase(file)) return;
+    for (const Track& t : m_state.tracks)
+        if (t.locked && (std::any_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) { return s.onTrack == t.id && s.clip == file; }) ||
+                         std::any_of(m_state.music.begin(), m_state.music.end(), [&](const Music& m) { return m.track == t.id && m.file == file; })))
+            return void(emit refused(nameOf(t)));
     m_player->pause();
     const Section shown = here();
     const bool alone = previewing();
@@ -282,7 +303,7 @@ void Project::removeFromBase(const QString& file) {
         m_place = {media, std::clamp(index, 0, int((media ? s.media : s.sections).size()) - 1)};
         moved = shown.clip == file || media != alone;
     });
-    if (done && moved) arrive(here().trimStart);
+    if (done && moved) previewing() ? arrive(here().trimStart) : goToTimeline(startOf(m_place.index), false, true);
     if (done && moved) emit placeChanged();
 }
 

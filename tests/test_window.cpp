@@ -987,7 +987,7 @@ int main(int argc, char** argv) {
             // The sound of a clip on a row of its own.
             rightClick("Section 1");
             click("Split the sound to its own track");
-            check(settled() && project.soundRows() == 1 && project.music() == 0, "the menu of a section splits its sound");
+            check(settled() && project.music() == 0, "the menu of a section splits its sound");
             check(need("Sound 1")->mapToScene({0, 0}).y() > need("Section 1")->mapToScene({0, 0}).y() + 50 && box(need("Sound 1")).left() < box(need("Section 1")).left() + 2, "it lies under its picture");
             check(find("Take out wind") && find("Remove sound") && !find("Beat"), "with settings of its own");
             const double was = project.musics()[0].toMap()["start"].toDouble();

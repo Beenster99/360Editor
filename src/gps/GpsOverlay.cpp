@@ -45,14 +45,12 @@ void GpsOverlay::update() {
     if (m_project->title() >= 0 || m_project->music() >= 0 || s.sections.empty()) m_open = false;
 
     std::vector<RidePart> parts;
-    for (int i = 0; !s.gps.files.empty() && i < int(s.sections.size()); ++i) {
-        const Section& one = s.sections[size_t(i)];
+    if (!s.gps.files.empty()) for (const Showing& x : m_project->shots()) {
+        const Section& one = x.section;
         if (isEmpty(one) || one.settings.value(kHide).toBool()) continue;
         const Fit fit = fitOf(one);
         if (!fit.ride) continue;
-        const double end = m_project->endOfSection(i);
-        parts.push_back({m_project->onTimelineOf(i, one.trimStart), m_project->onTimelineOf(i, end), one.trimStart,
-                         one.speed.plain() ? Pace() : Pace(one.trimStart, end, one.speed), fit.start->utc, fit.ride});
+        parts.push_back({x.start, x.start + x.length, one.trimStart, one.speed.plain() ? Pace() : Pace(one.trimStart, x.end, one.speed), fit.start->utc, fit.ride});
     }
     if (!m_set->shows(s.gps.look, parts)) m_set = std::make_shared<GaugeSet>(s.gps.look, std::move(parts));
     emit changed();

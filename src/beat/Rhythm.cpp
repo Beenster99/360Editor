@@ -151,7 +151,7 @@ void Rhythm::say(const QString& message) {
 std::vector<Room> Rhythm::rooms(bool stretchEmpty) const {
     std::vector<Room> out;
     const auto& sections = m_project->state().sections;
-    for (int i = 0; i < int(sections.size()); ++i) {
+    for (int i = 0; i < m_project->mainCount(); ++i) {
         const Section& s = sections[size_t(i)];
         const double end = m_project->endOfSection(i), a_second = 2 / (s.speed.start + s.speed.end);
         // Space may grow to bring the next clip onto the beat, but isn't one of the sections to make even.
@@ -203,6 +203,7 @@ void Rhythm::moveKeyframes() {
     double start = 0;
     for (int i = 0; i < int(sections.size()); ++i) {
         const Section& s = sections[size_t(i)];
+        if (i >= m_project->mainCount()) start = s.at;
         const double last = m_project->endOfSection(i), end = m_project->onTimelineOf(i, last);
         const Pace pace = s.speed.plain() ? Pace() : Pace(s.trimStart, last, s.speed);
         std::vector<double> times, all;
