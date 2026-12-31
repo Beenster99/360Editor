@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "."
 
-// The clips of the project. Choosing one shows it on its own; its plus button puts it on the timeline.
+// The clips, photos and music of the project. Choosing a clip shows it on its own; a plus button puts it on the timeline.
 // Folds to a strip. In a narrow window it opens over the picture instead of beside it.
 Item {
     id: root
@@ -12,6 +12,7 @@ Item {
     signal findWanted(string clip)
     property bool roomy: true
     readonly property var clips: project.media  // asked for once for each change, not by every card
+    readonly property var sounds: project.sounds
     property bool open: roomy
     onRoomyChanged: open = roomy
     readonly property int full: 224
@@ -33,11 +34,11 @@ Item {
                 Layout.fillWidth: true
                 Layout.margins: 5
                 spacing: 2
-                Label { visible: root.open; text: qsTr("Clips"); color: Theme.text; font.bold: true; Layout.leftMargin: 8; Layout.fillWidth: true }
-                IconButton { visible: root.open; symbol: "add"; text: qsTr("Import"); tip: qsTr("Add clips to choose from"); onClicked: root.importWanted() }
-                IconButton { symbol: root.open ? "previous" : "next"; tip: root.open ? qsTr("Fold the clips away") : qsTr("Show the clips"); onClicked: root.open = !root.open }
+                Label { visible: root.open; text: qsTr("Media base"); color: Theme.text; font.bold: true; Layout.leftMargin: 8; Layout.fillWidth: true }
+                IconButton { visible: root.open; symbol: "add"; text: qsTr("Import"); tip: qsTr("Add clips, photos and music to choose from"); onClicked: root.importWanted() }
+                IconButton { symbol: root.open ? "previous" : "next"; tip: root.open ? qsTr("Fold the media base away") : qsTr("Show the media base"); onClicked: root.open = !root.open }
             }
-            IconButton { visible: !root.open; symbol: "add"; tip: qsTr("Add clips to choose from"); Layout.leftMargin: 5; onClicked: root.importWanted() }
+            IconButton { visible: !root.open; symbol: "add"; tip: qsTr("Add clips, photos and music to choose from"); Layout.leftMargin: 5; onClicked: root.importWanted() }
             Rectangle { visible: root.open; Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
             ListView {
                 id: list
@@ -114,15 +115,24 @@ Item {
                         onClicked: project.removeMedia(card.index)
                     }
                 }
-                footer: Label {
+                footer: Column {
                     width: list.width
-                    topPadding: 10
-                    visible: project.mediaCount < 3
-                    wrapMode: Text.Wrap
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Theme.quiet
-                    font.pixelSize: 12
-                    text: project.mediaCount > 0 ? qsTr("Import more clips, or drop them here") : qsTr("Import clips, or drop them here")
+                    spacing: 8
+                    topPadding: root.sounds.length > 0 && project.mediaCount > 0 ? 8 : 0
+                    Repeater {
+                        model: root.sounds.length
+                        SoundCard { required property int index; sound: root.sounds[index] ?? ({}); lengthText: root.lengthText; width: list.width }
+                    }
+                    Label {
+                        width: parent.width
+                        topPadding: 10
+                        visible: project.mediaCount + root.sounds.length < 3
+                        wrapMode: Text.Wrap
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Theme.quiet
+                        font.pixelSize: 12
+                        text: project.mediaCount > 0 ? qsTr("Import more clips, photos or music, or drop them here") : qsTr("Import clips, photos or music, or drop them here")
+                    }
                 }
             }
             PushButton { visible: root.open && project.mediaCount > 0; enabled: highlights.ready || highlights.running; text: qsTr("Find highlights…"); onClicked: root.highlightsWanted(); Layout.fillWidth: true; Layout.margins: 8 }

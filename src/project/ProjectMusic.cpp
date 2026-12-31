@@ -54,6 +54,40 @@ void Project::selectMusic(int i) {
     emit changed();
 }
 
+QVariantList Project::makeSounds() const {
+    QVariantList out;
+    for (const QString& file : m_state.sounds) {
+        const auto& e = m_sounds.entry(file);
+        const auto& b = m_sounds.brief(file);
+        const bool used = std::any_of(m_state.music.begin(), m_state.music.end(), [&](const Music& m) { return m.file == file; });
+        out << QVariantMap{{"file", file}, {"url", QUrl::fromLocalFile(file)}, {"name", QFileInfo(file).fileName()}, {"length", e.sound ? e.sound->seconds() : b.seconds}, {"used", used},
+                           {"problem", e.error.isEmpty() ? b.error : e.error}, {"reading", !b.known},
+                           {"current", m_music >= 0 && !previewing() && m_state.music[size_t(m_music)].file == file}};
+    }
+    return out;
+}
+
+void Project::showAdded() {
+    if (previewing()) backToTimeline();
+    selectMusic(int(m_state.music.size()) - 1);
+}
+
+void Project::removeSound(const QString& file) {
+    if (std::any_of(m_state.music.begin(), m_state.music.end(), [&](const Music& m) { return m.file == file; })) return;
+    editAll({}, [&](ProjectState& s) { s.sounds.removeAll(file); });
+}
+
+void Project::showSound(const QString& file) {
+    int first = -1;
+    for (int i = 0; i < int(m_state.music.size()); ++i)
+        if (m_state.music[size_t(i)].file == file && (first < 0 || m_state.music[size_t(i)].start < m_state.music[size_t(first)].start)) first = i;
+    if (first < 0) return;
+    if (previewing()) backToTimeline();
+    const Music& m = m_state.music[size_t(first)];
+    if (now() < m.start || now() >= m.start + musicLength(m)) goTo(m.start);
+    selectMusic(first);
+}
+
 void Project::addMusic(const QList<QUrl>& files) {
     if (m_state.sections.empty()) return;
     editAll({}, [&](ProjectState& s) {
@@ -62,17 +96,17 @@ void Project::addMusic(const QList<QUrl>& files) {
             m.file = f.toLocalFile();
             if (m.file.isEmpty()) continue;
             // The first goes under the whole video. Another begins where the person is.
-            if (!s.music.empty()) m.start = previewing() ? 0 : now();
+            if (!s.music.empty()) m.start = previewing() ? std::min(m_back, timelineLength()) : now();
             s.music.push_back(m);
         }
     });
-    selectMusic(int(m_state.music.size()) - 1);
+    showAdded();
 }
 
 void Project::addSound(const Music& sound) {
     if (m_state.sections.empty()) return;
     editAll({}, [&](ProjectState& s) { s.music.push_back(sound); });
-    selectMusic(int(m_state.music.size()) - 1);
+    showAdded();
 }
 
 void Project::removeMusic(int i) {

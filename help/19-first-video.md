@@ -8,7 +8,7 @@ You need one .osv clip, one ordinary video and a piece of music. Nothing you do 
 ## 1. Start a project
 
 1. Choose **New project** in the empty window. Leave **16:9 wide** and **4K** as they are, and set **Frame rate** to that of your other camera, or leave **Same as the footage**. Choose **Create project**.
-2. Choose **Import clips** and pick both videos. They appear in the **Clips** list on the left.
+2. Choose **Import clips** and pick both videos and the music. They appear in the **media base** on the left.
 3. Choose **Save**, at the top right, and give the project a name. Do that again from time to time.
 
 More: [projects](08-projects)
@@ -54,7 +54,7 @@ More: [transitions](12-timeline#transitions-and-fades), [matching colours](11-co
 ## 6. Add a title and music
 
 1. Go to the start, choose **Title** and type your words. Then choose **Name** under **Ready-made places** to put them in the corner.
-2. Choose **Music** and pick your file. It plays until the video ends and fades out by itself.
+2. In the media base, choose the plus on your music. It plays until the video ends and fades out by itself.
 3. If the wind is louder than the music, click a section, open the **Sound** tab and move **Take out wind** up, or choose **Mute**.
 
 More: [titles](13-titles), [music and sound](14-sound)

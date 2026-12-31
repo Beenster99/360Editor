@@ -12,6 +12,7 @@
 #include "titles/Title.h"
 
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 #include <optional>
 #include <vector>
@@ -81,6 +82,7 @@ struct ProjectState {
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
+    QStringList sounds;             // the sound files to choose from, each once; all that are in `music`, and maybe more
     CaptionStyle captions;
     std::vector<Chapter> chapters;  // in order
     Publish publish;
@@ -92,6 +94,7 @@ struct ProjectState {
 
 double shapeAspect(const QString& shape);  // width over height, 0 for a shape we don't know
 bool usable(const Output& output);
+void listSounds(ProjectState& state);  // adds those of the music to `sounds`
 
 bool saveProject(const QString& file, const ProjectState& state, QString& error);
 // Clip paths come back pointing at the footage if it can be found, even if all the files moved together.

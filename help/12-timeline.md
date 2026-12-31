@@ -5,22 +5,22 @@ One project can hold many clips, 360 and ordinary video together. You choose par
 
 ## Bring in clips
 
-Choose **Import** at the top of the **Clips** list on the left, or drop files on the window. You can choose several files at once.
+The **media base** on the left holds everything you can use in the project: clips, photos and music. Choose **Import** at its top, or drop files on the window. You can choose several files at once.
 
-If the list is folded away, choose the arrow at its top to show it.
+If the media base is folded away, choose the arrow at its top to show it.
 
-To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted.
+To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted. The same goes for music, which lies below the clips. [More about music](14-sound)
 
 ## Choose the parts you want
 
 ![A clip on its own, with a part of it marked](pictures/choose-a-part.jpg)
 
-1. Click a clip in the list. It shows on its own, with a purple bar above the picture.
+1. Click a clip in the media base. It shows on its own, with a purple bar above the picture.
 2. Go to where the part begins and choose **Start here**. Go to where it stops and choose **End here**. Or drag the yellow handles.
 3. For a 360 clip, set the view and any keyframes now or later.
 4. Choose **Add to timeline**. The part goes at the end.
 
-You can then mark another part of the same clip and add that too. **Back to timeline** shows the finished video again. The plus button on a clip in the list adds it without looking at it first.
+You can then mark another part of the same clip and add that too. **Back to timeline** shows the finished video again. The plus button on a clip in the media base adds it without looking at it first.
 
 ## Arrange the timeline
 
@@ -32,7 +32,7 @@ Each block is a section of a clip.
 | Change the order | Drag a section. The white line shows where it will land |
 | Make it shorter or longer | Click it, then drag its yellow handles |
 | Cut it in two | Move the playhead to the place and choose **Split** |
-| Take it out | Click it and press **Delete**, or choose **Remove**. The clip stays in the list |
+| Take it out | Click it and press **Delete**, or choose **Remove**. The clip stays in the media base |
 | Everything else | Click it with the right mouse button |
 
 In a small window, **Split**, **Remove** and other buttons show only their pictures. Hold the mouse on one to see what it does. They are in the **Edit** and **Add** menus too.

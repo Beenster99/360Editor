@@ -14,7 +14,7 @@ You never need a key: everything has a button or a place in the menus. These sav
 | **Delete** | Remove what you clicked on the timeline, otherwise the keyframe under the playhead |
 | **Ctrl+N** | New project |
 | **Ctrl+O** | Open clips or a project |
-| **Ctrl+I** | Import clips |
+| **Ctrl+I** | Import clips, photos and music |
 | **Ctrl+S** | Save the project |
 | **Ctrl+E** | Export |
 | **Esc** | Stop picking or following a subject, or close a list of choices |

@@ -111,6 +111,9 @@ Once the person lines a clip up, its setting `gps.start` holds when it began in 
 
 ## Music and sound levels
 
+`ProjectState::sounds` lists the sound files to choose from, shown in the media base below the clips; `editAll` adds whatever comes into `music`. Only how long
+they are is read (`SoundLibrary::brief`) until they are on the timeline.
+
 `ProjectState::music` is in timeline time. `SoundLibrary` reads each file whole (`SoundFile`), so any moment of it can be mixed at once.
 `Project::soundBed()` gives a function that adds all music to a stretch of the timeline; `Player` calls it for the next 0.4 s while playing, and
 the export's `SoundMixer` for each piece it hands to the encoder. A section's volume is the settings `volume` and `muted`: `Player::moveSound` applies it

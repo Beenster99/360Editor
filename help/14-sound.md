@@ -4,7 +4,9 @@
 ## Add music
 
 1. Put at least one clip on the timeline.
-2. Choose **Music** above the timeline, then choose a file. In a small window the button shows only two notes. You can also drop the file on the window, or use the **Add** menu.
+2. Choose **Music** above the timeline, then choose a file. In a small window the button shows only two notes. It is in the **Add** menu too.
+
+The music goes under the video and is also listed in the **media base** on the left, below your clips. You can collect music there first: choose **Import**, or drop the files on the window. Then choose the plus on a piece to put it under the video. A click on a piece that is marked **used** shows where it is on the timeline.
 
 MP3, WAV, M4A, FLAC and most other sound files work. The first one starts with the video. It plays until the video ends and fades out over the last two seconds.
 
@@ -16,8 +18,9 @@ The music gets a row of its own at the bottom of the timeline. The bars show how
 | Leave out the beginning or the end | Drag an end of its block |
 | Begin with a later part of the music | Click it, then move **Skip the first part of the music** |
 | Make it softer, or fade it | Click it, then use **Volume**, **Fades in** and **Fades out** |
-| Add another | Choose **Music** again. It starts at the playhead |
-| Take it out | Click it, then press **Delete** or choose **Remove music** |
+| Add another, or the same one again | Choose **Music**, or the plus on it in the media base. It starts at the playhead |
+| Take it out | Click it, then press **Delete** or choose **Remove music**. It stays in the media base |
+| Take it out of the project | Take it off the timeline, rest the mouse on it in the media base and choose the cross |
 | Put cuts on its beat | Click it and choose **Beat**. [More](26-beat) |
 
 ## The sound of your clips

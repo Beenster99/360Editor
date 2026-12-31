@@ -73,6 +73,18 @@ Rectangle {
     readonly property int currentKey: project.currentKey
     readonly property int title: project.title
     readonly property int music: project.music
+    onMusicChanged: if (music >= 0) sight.restart()
+    // The music lies lowest, so in a low timeline what was just added could be out of sight. Waits for the rows to find their places.
+    Timer {
+        id: sight
+        interval: 50
+        onTriggered: {
+            if (root.music < 0 || !musicRow.visible) return
+            const top = rows.y + musicRow.y + root.music * 38, room = tall.contentHeight - tall.height
+            if (top < tall.contentY + ruler.height || top + 38 > tall.contentY + tall.height)
+                tall.contentY = Math.max(0, Math.min(room, top + 38 + 16 - tall.height))
+        }
+    }
     readonly property real whole: project.timelineLength
     readonly property real fadeOut: project.fadeOut
     readonly property real fadeHalf: project.fadeHalf

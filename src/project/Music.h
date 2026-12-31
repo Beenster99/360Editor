@@ -47,14 +47,23 @@ public:
     };
     explicit SoundLibrary(QObject* parent = nullptr);
     ~SoundLibrary() override;
+    // What is known of a file without reading it all.
+    struct Brief {
+        bool known = false;
+        QString error;
+        double seconds = 0;
+    };
     const Entry& entry(const QString& file) const;
-    void keep(const QStringList& files);  // reads these and forgets all others
+    const Brief& brief(const QString& file) const;
+    // Reads those on the timeline, looks how long the others are, and forgets all else.
+    void keep(const QStringList& timeline, const QStringList& others);
 
 signals:
     void changed();
 
 private:
     std::map<QString, Entry> m_entries;
+    std::map<QString, Brief> m_briefs;
     std::atomic<bool> m_quit{false};
     QThreadPool m_pool;
 };

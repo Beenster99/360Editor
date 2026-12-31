@@ -282,10 +282,15 @@ bool usable(const Output& o) {
     return shapeAspect(o.shape) > 0 && o.lines >= 240 && o.lines <= 4320 && (o.fps == 0 || (o.fps >= 1 && o.fps <= 240));
 }
 
+void listSounds(ProjectState& s) {
+    for (const Music& m : s.music)
+        if (!s.sounds.contains(m.file)) s.sounds << m.file;
+}
+
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     const bool single = s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.sounds.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
     int format = kFormat;
     if (single) {
@@ -304,6 +309,9 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         QJsonArray music;
         for (const Music& m : s.music) music.append(writeMusic(m, folder));
         if (!music.isEmpty()) root["music"] = music;
+        QJsonArray sounds;
+        for (const QString& f : s.sounds) sounds.append(writeFile(f, folder));
+        if (!sounds.isEmpty()) root["sounds"] = sounds;
         if (s.captions != CaptionStyle()) root["captions"] = writeCaptions(s.captions);
         if (!s.gps.files.empty()) root["gps"] = writeGps(s.gps, folder);
         root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
@@ -377,6 +385,9 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
     for (const auto& v : root["music"].toArray())
         if (Music m = readMusic(v.toObject(), folder); !m.file.isEmpty()) s.music.push_back(std::move(m));
+    for (const auto& v : root["sounds"].toArray())
+        if (const QString f = readFile(v.toObject(), folder); !f.isEmpty() && !s.sounds.contains(f)) s.sounds << f;
+    listSounds(s);  // projects from before 1.0 have no list
     if (root["captions"].isObject()) s.captions = readCaptions(root["captions"].toObject());
     s.gps = readGps(root["gps"].toObject(), folder);
     if (s.media.empty() && !root["media"].isArray()) {

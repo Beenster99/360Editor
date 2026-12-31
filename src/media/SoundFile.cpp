@@ -20,22 +20,38 @@ struct SwrFree { void operator()(SwrContext* p) const { swr_free(&p); } };
 
 constexpr double kLongest = 2 * 3600;  // 1.4 GB
 
-}  // namespace
+using Format = std::unique_ptr<AVFormatContext, FormatFree>;
 
-std::shared_ptr<const SoundFile> SoundFile::read(const std::filesystem::path& file, const std::atomic<bool>& cancel, std::string& error) {
+// Null with `error` set when there is no sound in it that can be played.
+Format openSound(const std::filesystem::path& file, int& index, const AVCodec*& decoder, std::string& error) {
     const auto name = file.u8string();
     AVFormatContext* raw = nullptr;
     if (avformat_open_input(&raw, reinterpret_cast<const char*>(name.c_str()), nullptr, nullptr) < 0) {
         error = "The sound file could not be opened.";
         return nullptr;
     }
-    const std::unique_ptr<AVFormatContext, FormatFree> format(raw);
+    Format format(raw);
+    index = avformat_find_stream_info(raw, nullptr) < 0 ? -1 : av_find_best_stream(raw, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0);
+    if (index >= 0 && decoder) return format;
+    error = "There is no sound in this file that can be played.";
+    return nullptr;
+}
+
+}  // namespace
+
+double SoundFile::secondsOf(const std::filesystem::path& file, std::string& error) {
+    int index = -1;
     const AVCodec* decoder = nullptr;
-    const int index = avformat_find_stream_info(raw, nullptr) < 0 ? -1 : av_find_best_stream(raw, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0);
-    if (index < 0 || !decoder) {
-        error = "There is no sound in this file that can be played.";
-        return nullptr;
-    }
+    const Format format = openSound(file, index, decoder, error);
+    return format && format->duration > 0 ? double(format->duration) / AV_TIME_BASE : 0;
+}
+
+std::shared_ptr<const SoundFile> SoundFile::read(const std::filesystem::path& file, const std::atomic<bool>& cancel, std::string& error) {
+    int index = -1;
+    const AVCodec* decoder = nullptr;
+    const Format format = openSound(file, index, decoder, error);
+    if (!format) return nullptr;
+    AVFormatContext* raw = format.get();
     AVStream* stream = raw->streams[index];
     const std::unique_ptr<AVCodecContext, CodecFree> codec(avcodec_alloc_context3(decoder));
     avcodec_parameters_to_context(codec.get(), stream->codecpar);

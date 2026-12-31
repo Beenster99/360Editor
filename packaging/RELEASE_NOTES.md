@@ -7,6 +7,15 @@
 - Right-click anything on the timeline to see what you can do with it: sections, transitions, keyframes, titles, music, chapters, speech and followed subjects
 - **Delete** takes away whatever you clicked on the timeline, also sections, transitions and chapters. Before, it removed only titles, music and keyframes
 - Remove all keyframes of a section at once, from the menu of a keyframe
+- The list on the left is now called **Media base** and holds your music too. Import music together with your clips, and put it under the video with its plus. It stays there when you take it off the timeline
+
+**Changed**
+
+- A sound file that you import or drop on the window goes in the media base, like a clip, and no longer straight under the video. The **Music** button still does both
+
+**Fixed**
+
+- Music added while you looked at a single clip didn't show anywhere. Now the timeline comes back and scrolls to it, also when the timeline is too low to show every row
 
 ## Version 0.9.0
 

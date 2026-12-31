@@ -5,6 +5,7 @@
 
 | Word | What it means |
 | --- | --- |
+| **Media base** | The list on the left with the clips, photos and music you can use in the project. |
 | **.osv** | The file a DJI 360 camera records. It holds a video for each of its two lenses, and how the camera moved. |
 | **.lrf** | A small copy of a clip that the camera saves beside it. Easy to play, less sharp. |
 | **360 panorama** | A 360 video that was already joined into one wide picture. |

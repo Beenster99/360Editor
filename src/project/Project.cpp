@@ -50,6 +50,7 @@ CameraFunction Project::camera() const {
 bool Project::editAll(const QString& name, const std::function<void(ProjectState&)>& change) {
     Step before{m_state, m_place};
     change(m_state);
+    listSounds(m_state);
     if (m_state == before.state) {
         m_place = before.place;
         return false;
@@ -81,7 +82,7 @@ void Project::stateChanged() {
 
 void Project::renewLists() {
     auto& l = m_lists;
-    KeptList* const all[] = {&l.media, &l.sections, &l.titles, &l.musics, &l.chapters, &l.moves, &l.keyTimes};
+    KeptList* const all[] = {&l.media, &l.sections, &l.titles, &l.musics, &l.sounds, &l.chapters, &l.moves, &l.keyTimes};
     // All are renewed before anyone hears of one, because they are read together.
     std::vector<KeptList*> different;
     for (KeptList* k : all) {
@@ -151,18 +152,26 @@ void Project::openAll(const QList<QUrl>& files) {
         const bool filling = m_begun && m_state.media.empty();
         ProjectState fresh;
         if (filling) fresh.output = m_state.output;
-        for (const QString& clip : clipsIn(files)) {
+        std::vector<QString> clips = clipsIn(files);
+        if (filling) fresh.sounds = m_state.sounds;
+        std::erase_if(clips, [&](const QString& file) {
+            if (!isSoundFile(file)) return false;
+            if (!fresh.sounds.contains(file)) fresh.sounds << file;
+            return true;
+        });
+        for (const QString& clip : clips) {
             Section s;
             s.clip = clip;
             fresh.media.push_back(s);
             s.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
             // A photo is more often wanted as a photo than as a video of it.
-            if (files.size() == 1 && !isPhoto(clip)) fresh.sections.push_back(s);
+            if (clips.size() == 1 && !isPhoto(clip)) fresh.sections.push_back(s);
         }
-        if (fresh.media.empty()) return;
-        const ProjectState empty = m_saved;
+        if (fresh.media.empty() && fresh.sounds.isEmpty()) return;
+        const bool waiting = filling || fresh.media.empty();  // sound alone is a project that waits for clips
+        const ProjectState empty = filling ? m_saved : ProjectState();
         start(std::move(fresh), filling ? m_file : QString());
-        if (filling) {
+        if (waiting) {
             m_begun = true;
             m_saved = empty;
             stateChanged();
@@ -383,7 +392,7 @@ void Project::keepFacts() {
     m_library.keep(clips);
     QStringList sounds;
     for (const Music& m : m_state.music) sounds << m.file;
-    m_sounds.keep(sounds);
+    m_sounds.keep(sounds, m_state.sounds);
     const QScopedValueRollback guard(m_applying, true);
     for (const Section& s : m_state.sections)
         if (const auto camera = m_library.facts(s.clip).camera)
@@ -571,15 +580,23 @@ QVariantList Project::makeSections() const {
 }
 
 void Project::importClips(const QList<QUrl>& files) {
-    // Sound goes under the video, whichever way it came in.
     QList<QUrl> sounds, videos;
     for (const QUrl& f : files) (isSoundFile(f.toLocalFile()) ? sounds : videos) << f;
-    if (!sounds.isEmpty() && m_state.sections.empty()) emit failed(tr("Put a clip on the timeline first. Then you can add music to it."));
-    else if (!sounds.isEmpty()) addMusic(sounds);
     const auto clips = clipsIn(videos);
+    if (m_state.media.empty() && (!m_begun || !clips.empty())) return openAll(files);
+    if (!sounds.isEmpty())
+        editAll({}, [&](ProjectState& s) {
+            for (const QString& file : clipsIn(sounds))
+                if (!s.sounds.contains(file)) s.sounds << file;
+        });
     if (clips.empty()) return;
-    // Nothing worth keeping yet: an empty window, or one clip that couldn't be opened.
-    if (m_state.media.empty() || (mediaCount() == 1 && !m_begun && !m_player->loaded() && !m_player->loading())) return openAll(videos);
+    // Nothing worth keeping yet: one clip that couldn't be opened.
+    if (mediaCount() == 1 && !m_begun && !m_player->loaded() && !m_player->loading()) {
+        const QStringList had = m_state.sounds;
+        openAll(videos);
+        if (!had.isEmpty()) editAll({}, [&](ProjectState& s) { s.sounds = had; });
+        return;
+    }
     editAll({}, [&](ProjectState& s) {
         for (const QString& clip : clips) {
             if (std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; })) continue;

@@ -246,8 +246,16 @@ int main(int argc, char** argv) {
     const QString song = songs.filePath(QString::fromUtf8("n\u00fcmbers.wav"));
     // Every sample says which millisecond of the file it is.
     writeWav(std::filesystem::path(song.toStdU16String()), 48000 * 5, [](int64_t i) { return int16_t(i / 48); });
-    project.importClips({QUrl::fromLocalFile(song)});
-    check(project.musics().size() == 1 && project.music() == 0 && project.mediaCount() == 2, "a sound file goes on the music row");
+    project.importClips({QUrl::fromLocalFile(song), QUrl::fromLocalFile(song)});
+    const auto sound = [&] { return project.sounds().value(0).toMap(); };
+    check(project.sounds().size() == 1 && project.musics().empty() && project.mediaCount() == 2, "a sound file goes in the media base, once");
+    check(QTest::qWaitFor([&] { return !sound()["reading"].toBool(); }, 5000) && sound()["problem"].toString().isEmpty() && !sound()["used"].toBool(), "it is looked at");
+    near(sound()["length"].toDouble(), 5, 0.01, "its length in the media base");
+    project.lookAt(0);
+    project.addMusic({sound()["url"].toUrl()});
+    check(!project.previewing() && project.musics().size() == 1 && project.music() == 0, "adding it goes back to the timeline, where it shows");
+    check(project.sounds().size() == 1 && sound()["used"].toBool() && sound()["current"].toBool(), "the media base says that it is used");
+    settled(still, 0.5);
     const auto piece = [&] { return project.musics()[0].toMap(); };
     check(QTest::qWaitFor([&] { return !piece()["reading"].toBool(); }, 5000) && piece()["problem"].toString().isEmpty(), "it is read");
     near(piece()["whole"].toDouble(), 5, 0.01, "its length");
@@ -335,6 +343,15 @@ int main(int argc, char** argv) {
     project.removeMusic(1);
     project.removeMusic(0);
     check(project.musics().empty() && project.music() == -1 && !project.soundBed(), "removed");
+    check(project.sounds().size() == 2 && !sound()["used"].toBool(), "but still in the media base");
+    check(!project.sounds()[1].toMap()["problem"].toString().isEmpty(), "which says what can't be read");
+    project.addMusic({sound()["url"].toUrl()});
+    project.removeSound(song);
+    check(project.sounds().size() == 2, "what is used stays");
+    project.undo();
+    project.removeSound(song);
+    project.removeSound("/nowhere/song.mp3");
+    check(project.sounds().empty(), "the rest can be taken away");
     project.setSetting("muted", false);
     check(project.volumeOf(project.state().sections[size_t(project.sectionIndex())]) == 1 && project.volumeOf(project.state().sections[0]) == 0, "each section has its own");
     project.soundEverywhere();

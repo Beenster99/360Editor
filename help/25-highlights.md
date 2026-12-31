@@ -8,7 +8,7 @@ A long ride has a few minutes worth showing. 360Editor can look and listen throu
 ## Find them
 
 1. Import your clips.
-2. Choose **Find highlights** below the list of clips, or in the **Tools** menu.
+2. Choose **Find highlights** at the bottom of the media base, or in the **Tools** menu.
 3. Choose **Find the best moments**. A long clip takes a few minutes. The app remembers what it found, so the next time is quick.
 4. Untick what you don't want. The play button shows a moment in its clip.
 5. Choose **Put them on the timeline**.
@@ -35,7 +35,7 @@ With **Turn the view to them**, a 360 section about someone passing by looks at 
 
 ## See them in a clip
 
-Click a clip in the list. The **Highlights** row above it shows its moments. Click one to mark it with **Start here** and **End here**, change the ends if you like, and choose **Add to timeline**.
+Click a clip in the media base. The **Highlights** row above it shows its moments. Click one to mark it with **Start here** and **End here**, change the ends if you like, and choose **Add to timeline**.
 
 ## When it misses something
 

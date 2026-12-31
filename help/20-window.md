@@ -38,16 +38,20 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 
 In a small window the buttons before **Export** show only their pictures.
 
-## The clips
+## The media base
+
+Everything you can use in the project: clips, photos and music.
 
 | Button | What it does |
 | --- | --- |
-| **Import** | Adds clips to choose from |
-| **Find highlights** | Below the list. [Picks the best moments](25-highlights) of your clips |
-| The arrow | Folds the list away, and shows it again |
+| **Import** | Adds clips, photos and music to choose from |
+| **Find highlights** | At the bottom. [Picks the best moments](25-highlights) of your clips |
+| The arrow | Folds the media base away, and shows it again |
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |
 | The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
+| The plus on music | Puts it [under the video](14-sound) |
+| Music marked **used** | Click it to see where it is on the timeline |
 | The folder on a clip | [Finds the clip](08-projects#when-a-clip-is-gone) when its file is gone. It shows on clips that can't be opened |
 
 ## Above the picture

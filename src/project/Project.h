@@ -74,6 +74,8 @@ class Project : public QObject {
     // of the file), problem, reading.
     Q_PROPERTY(QVariantList musics READ musics NOTIFY musicsChanged)
     Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
+    // The sound files to choose from. Each has: file, url, name, length (0 if not known), used (on the timeline), current, problem, reading.
+    Q_PROPERTY(QVariantList sounds READ sounds NOTIFY soundsChanged)
     // What e360::CaptionStyle has, by the same names.
     Q_PROPERTY(QVariantMap captions READ captions NOTIFY changed)
     // Each has: start, seconds (until the next one), name.
@@ -180,7 +182,7 @@ public:
     Q_INVOKABLE void goTo(double seconds, bool scrubbing = false);
     Q_INVOKABLE void step(int frames);
 
-    // Adds clips to choose from. The first one is shown if there was nothing before.
+    // Adds clips and sound files to choose from. The first clip is shown if there was nothing before.
     Q_INVOKABLE void importClips(const QList<QUrl>& files);
     Q_INVOKABLE void lookAt(int media);        // shows one clip on its own, to choose a part of it
     Q_INVOKABLE void backToTimeline(int section = -1);  // to where the playhead was, or to the start of a section
@@ -221,8 +223,12 @@ public:
     QVariantList musics() const { return kept(m_lists.musics); }
     int music() const { return m_music; }
     void selectMusic(int index);
+    // Both choose what they add, and go back to the timeline, so that it shows.
     Q_INVOKABLE void addMusic(const QList<QUrl>& files);
-    void addSound(const Music& sound);  // as it is given, and chooses it
+    void addSound(const Music& sound);  // as it is given
+    QVariantList sounds() const { return kept(m_lists.sounds); }
+    Q_INVOKABLE void removeSound(const QString& file);  // only when it isn't used
+    Q_INVOKABLE void showSound(const QString& file);    // where it is first heard on the timeline, and its settings
     Q_INVOKABLE void removeMusic(int index);
     Q_INVOKABLE void setMusic(int index, const QVariantMap& values);  // only the ones that are named
     QVariantList chapters() const { return kept(m_lists.chapters); }
@@ -337,6 +343,7 @@ signals:
     void sectionsChanged();
     void titlesChanged();
     void musicsChanged();
+    void soundsChanged();
     void chaptersChanged();
     void movesChanged();
     void keyTimesChanged();
@@ -362,6 +369,7 @@ private:
         KeptList sections{&Project::makeSections, &Project::sectionsChanged};
         KeptList titles{&Project::makeTitles, &Project::titlesChanged};
         KeptList musics{&Project::makeMusics, &Project::musicsChanged};
+        KeptList sounds{&Project::makeSounds, &Project::soundsChanged};
         KeptList chapters{&Project::makeChapters, &Project::chaptersChanged};
         KeptList moves{&Project::makeMoves, &Project::movesChanged};
         KeptList keyTimes{&Project::makeKeyTimes, &Project::keyTimesChanged};
@@ -370,6 +378,8 @@ private:
     QVariantList makeSections() const;
     QVariantList makeTitles() const;
     QVariantList makeMusics() const;
+    QVariantList makeSounds() const;
+    void showAdded();  // the last piece of music
     QVariantList makeChapters() const;
     QVariantList makeMoves() const;
     QVariantList makeKeyTimes() const;
