@@ -13,6 +13,10 @@
 
 - The keys for Claude, ElevenLabs and YouTube are together in the app settings. The AI panel leads there
 
+**Fixed**
+
+- After the computer's clock was put back, a crash could be reported again and again, and problem reports listed runs in the wrong order
+
 ## Version 0.9.0
 
 The test version before 1.0. It holds everything in the plan, and also what was meant for 0.5.0.

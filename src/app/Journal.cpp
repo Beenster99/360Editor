@@ -208,8 +208,12 @@ void Journal::start(const QString& folder, const QString& about) {
     {
         const std::scoped_lock lock(g_mutex);
         g_lines = 0;
-        const QString now = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz");
-        if (!openFile(dir.filePath(QString("run-%1-%2.txt").arg(now).arg(QCoreApplication::applicationPid())))) return;
+        // The newest run is the one whose name comes last, also after the clock was put back.
+        const QString form = "yyyyMMdd-HHmmss-zzz";
+        QDateTime now = QDateTime::currentDateTime();
+        if (const auto before = names.isEmpty() ? QDateTime() : QDateTime::fromString(names.last().mid(4, form.size()), form); before.isValid() && before >= now)
+            now = before.addMSecs(1);
+        if (!openFile(dir.filePath(QString("run-%1-%2.txt").arg(now.toString(form)).arg(QCoreApplication::applicationPid())))) return;
     }
     note(about);
     note(QString("%1, %2, Qt %3").arg(QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture(), QString::fromLatin1(qVersion())));
