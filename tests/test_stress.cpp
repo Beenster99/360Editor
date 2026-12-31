@@ -296,13 +296,36 @@ int main(int argc, char** argv) {
     session.exporter.giveUp();
     // All the way back and forth.
     QTest::keyClick(window, Qt::Key_Escape);
-    QTest::qWaitFor([&] { return !player.loading() && !session.tracker.running(); }, 10000);
+    // What still works in the background changes the edit when it is done, and a new change leaves nothing to do again.
+    session.reframe.stop();
+    session.travel.stop();
+    session.voice.stop();
+    session.highlights.stop();
+    check(QTest::qWaitFor([&] {
+              return !player.loading() && !session.tracker.running() && !session.reframe.running() && !session.travel.running() && !session.voice.running() && !session.highlights.running() &&
+                     !session.transcript.running() && !session.rhythm.running() && !session.colors.evening() && !session.colors.matching();
+          }, 60000), "everything in the background comes to an end");
     const ProjectState end = project.state();
     const auto settle = [&] { QTest::qWaitFor([&] { return !player.loading(); }, 5000); };
     int back = 0;
     for (; back < 600 && project.canUndo(); ++back) { project.undo(); settle(); }
     for (; back > 0; --back) { project.redo(); settle(); }
     check(project.state() == end, "undoing everything and doing it again changes nothing");
+    if (project.state() != end) {  // says what is different
+        std::printf("%d of %d sections, %d of %d clips, %s to do again, %s\n", int(project.state().sections.size()), int(end.sections.size()), int(project.state().media.size()), int(end.media.size()),
+                    project.canRedo() ? "more" : "nothing", player.loading() ? "loading" : "at rest");
+        const auto text = [&](const ProjectState& s) {
+            QString error;
+            const QString name = folder.filePath("differs.360project");
+            saveProject(name, s, error);
+            QFile file(name);
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : error;
+        };
+        const QString before = text(end), after = text(project.state());
+        qsizetype at = 0;
+        while (at < std::min(before.size(), after.size()) && before[at] == after[at]) ++at;
+        std::printf("was: %s\nis:  %s\n", qPrintable(before.mid(std::max<qsizetype>(0, at - 200), 400)), qPrintable(after.mid(std::max<qsizetype>(0, at - 200), 400)));
+    }
     if (args.isSet(tell)) for (const auto& [name, ms] : longest) if (ms > 200) std::printf("%s took %d ms\n", qPrintable(name), ms);
     std::printf(failures ? "FAILED with seed %s\n" : "ok, seed %s\n", qPrintable(args.value(seed)));
     return failures ? 1 : 0;
