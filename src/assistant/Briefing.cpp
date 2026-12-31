@@ -74,13 +74,14 @@ QString describeProject(const Project& project) {
         QStringList about{QString("Section %1: clip %2, %3 to %4 of the clip").arg(i + 1).arg(clipOf(project, s)).arg(num(s.trimStart), num(end))};
         if (!s.speed.plain()) about << (s.speed.start == s.speed.end ? "speed " + num(s.speed.start) : QString("speed %1 to %2").arg(num(s.speed.start), num(s.speed.end)));
         if (s.entrance != Blend::None) about << QString("transition %1 of %2 s").arg(changes[int(s.entrance)], num(s.entranceSeconds));
-        if (const double v = project.volumeOf(s); v != 1) about << "volume " + num(v);
+        if (Project::soundLink(s)) about << "its sound lies apart";
+        else if (const double v = project.volumeOf(s); v != 1) about << "volume " + num(v);
         if (const auto adjusted = adjustmentsOf(s); !adjusted.isEmpty()) about << "adjusted: " + adjusted.join(", ");
         if (project.facts(s.clip).is360) about << viewOf(s, end);
         out << about.join(", ");
     }
     for (const Title& t : state.titles) out << QString("Title from %1 to %2 s of the video: \"%3\"").arg(num(t.start), num(t.end()), t.text.simplified());
-    for (const Music& m : state.music) out << QString("Music from %1 s of the video: \"%2\"").arg(num(m.start), QFileInfo(m.file).fileName().simplified());
+    for (const Music& m : state.music) out << QString(m.link ? "Sound of a clip from %1 s of the video: \"%2\"" : "Music from %1 s of the video: \"%2\"").arg(num(m.start), QFileInfo(m.file).fileName().simplified());
     out << "" << "Clips:";
     for (int i = 0; i < int(state.media.size()); ++i) {
         const Section& m = state.media[size_t(i)];

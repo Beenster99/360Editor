@@ -116,6 +116,16 @@ Once the person lines a clip up, its setting `gps.start` holds when it began in 
 the export's `SoundMixer` for each piece it hands to the encoder. A section's volume is the settings `volume` and `muted`: `Player::moveSound` applies it
 late, so that a slider is heard at once, and `SectionSound` in the export.
 
+### Sound split from its picture
+
+`Project::splitSound` puts a section's sound in `ProjectState::music` as a `Music` with a `link`, and gives the section the same number as its setting
+`soundLink`, which silences it (`volumeOf`). So it is mixed, undone, chosen and exported as music is. Cutting either of the two copies the number;
+`joinSound` takes away the number and all pieces that have it. A project with split sound is written as format 4, because older versions would play it twice.
+
+`SoundLibrary` reads only the part of the clip that is needed and some more on both sides, cleans it up and gives it its pace, and reads again when an
+end is drawn out further. `Music::from` is in watched time (see Speed), with the pace that the section had when it was split. `Music::start` can lie before the
+video, where the picture was trimmed. `Project::carryAlong` keeps the sound as far from its section as it was, and `cutOut` takes the same moments out of both.
+
 ## Cleaning up sound
 
 The settings `clean.wind` and `clean.others` belong to a section. `SoundCleaner` works on the clip's own sound before anything else happens to it, for playing (`DecodeThread::hear`)
