@@ -57,10 +57,21 @@ static void reveal(const QString& words) {
         }
 }
 
+// Whether a small window shows the middle of it, and not only by a hair: fonts differ a little between computers.
+static bool inSight(QQuickItem* item) {
+    for (QQuickItem* i = item->parentItem(); i; i = i->parentItem())
+        if (i->inherits("QQuickFlickable") && i->property("contentHeight").toDouble() > i->height()) {
+            const double y = item->mapToItem(i, QPointF(0, item->height() / 2)).y();
+            return y > 8 && y < i->height() - 8;
+        }
+    return true;
+}
+
 static void click(const QString& words) {
     QQuickItem* item = nullptr;
     check(QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 15000), "\"" + words + "\" is on screen");
     if (!item) return;
+    if (!inSight(item)) reveal(words);
     check(item->isEnabled(), "\"" + words + "\" can be used");
     QTest::mouseMove(window, middle(item));
     QTest::mouseClick(window, Qt::LeftButton, {}, middle(item));
