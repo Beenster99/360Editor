@@ -1,5 +1,15 @@
 # Release notes
 
+## Coming next
+
+**New**
+
+- App settings, for everything that is not about one project: what new projects start with, how exports start, limits for memory, what the graphics card does, the folders where your files go, your accounts, and what this version brings. Choose the two sliders at the top, or **App settings** in the **File** menu
+
+**Improved**
+
+- The keys for Claude, ElevenLabs and YouTube are together in the app settings. The AI panel leads there
+
 ## Version 0.9.0
 
 The test version before 1.0. It holds everything in the plan, and also what was meant for 0.5.0.

@@ -103,6 +103,8 @@ public:
     void setCourse(const Part& now, const std::optional<Part>& before, const std::optional<Part>& next);
     // Says which light copy to play a clip from, or nothing. When its answers change, call filesChanged().
     void setLightCopies(std::function<std::filesystem::path(const std::filesystem::path&)> find) { m_findLight = std::move(find); }
+    void readAgain();     // opens the clip on screen afresh, for example to decode it in another way
+    void setLimits(int megabytes, int keepOpen);  // see DecodeThread
     void filesChanged();  // lets go of files that are no longer wanted; waits for a pause
     // What plays along with the timeline, such as music. May be empty.
     void setMusic(SoundBed music) { m_music = std::move(music); }

@@ -10,7 +10,14 @@ Item {
     property var afterSaving: null
     signal helpWanted()
 
-    function open() { picker.open() }
+    function open() { startIn(picker); picker.open() }
+    // Looks first in the footage folder, if there is one. After that the window remembers where the person went.
+    property var started: ({})
+    function startIn(dialog) {
+        const folder = appSettings.wanted("footage") ? appSettings.folder("footage") : ""
+        if (folder && started[dialog.title] !== folder) dialog.currentFolder = appSettings.folders.find(f => f.id === "footage").url
+        started[dialog.title] = folder
+    }
     // Clips opened into an empty project are its first clips, so nothing is lost.
     function openFiles(files) {
         const list = Array.from(files)
@@ -20,7 +27,7 @@ Item {
     function newProject() { ifSafe(() => settingsDialog.openNew()) }
     function settings() { settingsDialog.openCurrent() }
     function isProject(file) { return file.toString().toLowerCase().endsWith(".360project") }
-    function importClips() { importer.open() }
+    function importClips() { startIn(importer); importer.open() }
     function addMusic() { music.open() }
     function saveSubtitles() {
         subtitles.selectedFile = transcript.suggestedFile()

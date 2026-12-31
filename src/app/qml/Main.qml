@@ -34,6 +34,7 @@ ApplicationWindow {
         files.ifSafe(() => { leaving = true; Qt.quit() })
     }
     HelpWindow { id: helpWindow; palette: window.palette }
+    AppSettingsDialog { id: appSettingsDialog; onHelpWanted: page => helpWindow.open(page); onReportWanted: files.saveReport() }
     EvenColorsDialog { id: evenDialog; onHelpWanted: helpWindow.open("11-colour") }
     ThumbnailDialog { id: thumbnailDialog; onHelpWanted: helpWindow.open("25-thumbnail"); onClosed: if (publishDialog.visible) thumbnail.show() }
     PublishDialog {
@@ -87,6 +88,7 @@ ApplicationWindow {
                 onMusicWanted: files.addMusic()
                 onTranscriptWanted: inspector.openTranscript()
                 onAiWanted: page => inspector.openAi(page)
+                onAppSettingsWanted: page => appSettingsDialog.show(page)
                 onChangeWanted: timeline.editNearestCut()
                 onEvenColorsWanted: evenDialog.open()
                 onHighlightsWanted: highlightsDialog.open()
@@ -123,6 +125,7 @@ ApplicationWindow {
                     tip: qsTr("Show the uploads to YouTube")
                     onClicked: uploadDialog.look()
                 }
+                IconButton { symbol: "settings"; tip: qsTr("App settings"); onClicked: appSettingsDialog.show("") }
                 IconButton { symbol: "open"; text: actions.roomy ? qsTr("Open") : ""; tip: qsTr("Open clips or a project"); onClicked: files.open() }
                 IconButton { symbol: "save"; text: actions.roomy ? qsTr("Save") : ""; tip: qsTr("Save your edit as a project"); enabled: project.canSave && (project.dirty || !project.hasFile); onClicked: files.save() }
                 IconButton { symbol: "thumbnail"; text: actions.roomy ? qsTr("Thumbnail") : ""; tip: qsTr("Make the picture people see before they play your video"); enabled: project.sectionCount > 0 && exporter.ready; onClicked: thumbnailDialog.open() }
@@ -190,7 +193,7 @@ ApplicationWindow {
                     }
                     Transport { Layout.fillWidth: true }
                 }
-                Inspector { id: inspector; onPublishWanted: publishDialog.open(); onSubtitlesWanted: files.saveSubtitles(); onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
+                Inspector { id: inspector; onAccountsWanted: appSettingsDialog.show("accounts"); onPublishWanted: publishDialog.open(); onSubtitlesWanted: files.saveSubtitles(); onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides(); view: sphere; Layout.leftMargin: 6; Layout.preferredWidth: 320; Layout.fillHeight: true; visible: player.loaded }
             }
             Timeline { id: timeline; onMusicWanted: files.addMusic(); SplitView.preferredHeight: wantedHeight; SplitView.minimumHeight: 140 }
         }

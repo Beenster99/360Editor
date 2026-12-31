@@ -117,7 +117,9 @@ public:
     bool ready() const { return m_subject.ready; }
     QString missing() const { return m_subject.missing; }
 
-    // An unused name in the Videos folder.
+    QString folder() const;  // where files go unless the person says otherwise: the Videos folder, or the one set here
+    void setFolder(const QString& folder) { m_folder = folder; }
+    // An unused name in that folder.
     Q_INVOKABLE QUrl suggestedFile() const;
     // What add() makes when asked for this file: the file itself, or one beside it for each shape.
     // For another editor it is a folder, in the same place. Each has: file, name, detail.
@@ -193,6 +195,7 @@ private:
     bool m_sound = true;
     QStringList m_shapes{"16:9"};
     std::string m_forcedEncoder;
+    QString m_folder;
 
     std::vector<Job> m_queue;
     int m_lastId = 0, m_current = 0;  // the id of the one being made

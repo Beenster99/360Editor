@@ -112,9 +112,13 @@ int main(int argc, char** argv) {
     click("Edit by describing…");
     QTest::qWait(300);
     need("Edit by saying what you want");
-    check(find("Connect") && !find("Connect")->isEnabled() && !find("Edit my video"), "a key first");
-    picture("ai-connect");
+    check(find("Connect Claude…") && !find("Edit my video"), "a key first");
     for (const char* page : {"Search", "Write", "Voice", "Edit"}) open(page), fits(window->contentItem(), page);
+    click("Connect Claude…");
+    need("App settings");
+    QTest::qWait(300);
+    check(find("Connect") && !find("Connect")->isEnabled(), "the settings of the program ask for it");
+    picture("ai-connect");
     claude.answer = [](const Asked&) { return Reply{401, "{}"}; };
     type("Your Claude key", "sk-wrong");
     click("Connect");
@@ -122,7 +126,10 @@ int main(int argc, char** argv) {
     claude.answer = [](const Asked&) { return Reply{200, "{}"}; };
     type("Your Claude key", "sk-right-1234");
     click("Connect");
+    need("Connected. Your key ends in 1234.");
+    click("Close");
     need("Edit my video");
+    QTest::qWait(300);
 
     // One edit, at once.
     claude.answer = [&](const Asked&) {
@@ -207,8 +214,15 @@ int main(int argc, char** argv) {
         return a.path == "/v1/voices" ? Reply{200, R"({"voices":[{"voice_id":"a1","name":"Anna","labels":{"gender":"female","age":"young","accent":"british"},"preview_url":"https://example.com/a.mp3"}]})"} : Reply{200, sound};
     };
     open("Voice");
+    click("Connect ElevenLabs…");
+    need("Your ElevenLabs key");
+    QTest::qWait(300);
+    reveal("Connect ElevenLabs");
     type("Your ElevenLabs key", "xi-1");
     click("Connect ElevenLabs");
+    need("Forget this key");
+    click("Close");
+    QTest::qWait(300);
     need("Let Claude write it");
     claude.answer = [](const Asked&) { return said(QJsonObject{{"text", "We set off early, before the heat. The coast road was ours alone."}}); };
     click("Let Claude write it");
@@ -225,20 +239,30 @@ int main(int argc, char** argv) {
 
     // Keys, model and cost.
     click("Keys, model and cost");
-    QTest::qWait(200);
+    need("App settings");
+    QTest::qWait(300);
     picture("ai-settings");
-    reach("Balanced (Claude Sonnet)");
+    reveal("Balanced (Claude Sonnet)");
+    click("Balanced (Claude Sonnet)");
     check(session.ai.model() == 1, "another model");
+    click("Close");
+    QTest::qWait(300);
     window->resize(window->minimumWidth(), window->minimumHeight());
     QTest::qWait(400);
-    for (const char* page : {"Keys, model and cost", "Edit", "Search", "Write", "Voice"}) open(page), QTest::qWait(100), fits(window->contentItem(), page);
+    for (const char* page : {"Edit", "Search", "Write", "Voice"}) open(page), QTest::qWait(100), fits(window->contentItem(), page);
     picture("small");
     click("Keys, model and cost");
-    reach("Forget the key");
+    need("App settings");
+    QTest::qWait(300);
+    fits(window->contentItem(), "the settings");
+    reveal("Forget the key");
+    click("Forget the key");
+    click("Close");
+    QTest::qWait(300);
     open("Edit");
-    need("Connect");
+    need("Connect Claude…");
     click("Back to the settings of the clip");
-    check(!find("Connect") && find("Colour"), "closed again");
+    check(!find("Connect Claude…") && find("Colour"), "closed again");
 
     check(complaints.isEmpty(), "the window's own files complain:\n" + complaints.join('\n'));
     std::printf("%s\n", failures ? "FAILED" : "OK");

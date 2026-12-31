@@ -24,6 +24,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/assistant` | What an AI service helps with, using the person's key: `KeyStore`, `Claude` (one question and its answer), `Account` (key, model, cost), `Looker` (small pictures), `Briefing` (the project in words), `EditPlan` (an answer as an edit), and what the person sees: `WordEdit`, `SceneSearch`, `Writer`, `Voice` | `project`, `thumbnail`, `publish`, `words`, `keys`, Qt Network |
 | `src/youtube` | `YouTubeAccount` (signing in with the person's own key), `Uploader` (the list of uploads, which survives a restart), and its dialog | `keys`, Qt Network |
 | `src/keys` | `KeyStore`: secrets, in Windows' Credential Manager | |
+| `src/settings` | `AppSettings` (what the person chose for the whole program), `Machine` (what this computer has), and the window for them | |
 | `src/light` | `makeLightCopy` (one copy, on its own thread), `LightCopies` (which clips have one, and what the person sees) | `project`, `export`'s `VideoWriter` |
 | `src/app` | `Player` (clock, sound) with its `DecodeThread`, `Session` (creates the parts and connects them; the app and the tests share it), `Help`, `Journal`, `FirstSteps`, and the window in `qml` | everything |
 | `third_party/openosv` | Vendored parser and lens maths. Its README lists local changes. | |
@@ -42,6 +43,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 - **Original files are read only.** Never write beside them without asking.
 - **Edits live in `Project`.** Change them only through it, so that they undo and save. Export asks for `Project::jobs()`, copies of every section safe on any thread, and `shape`.
 - **Settings of other features** belong to a section. They go in with `project.setSetting("name", value)` and come back with `project.setting("name")`. They are saved and undone for free.
+- **Settings of the program**, which hold for every project, are in `AppSettings`. It only keeps them: `Session::useSettings` hands them on, so no other module knows of it. Add the window's part in `AppSettingsDialog.qml`. Keys stay in `src/keys`.
 - **`CameraPose::wide`** runs from 0 (straight lines) through 1 (stereographic) to 2 (crystal ball). Get the zoom from `halfHeight`, not from `tan(fov / 2)`.
 - **LGPL only.** Never ship a GPL FFmpeg (no x264 or x265). Encode with the graphics card or Media Foundation.
 - **The window.** `Main.qml` only places the parts: `EditorMenu`, `MediaPanel` (clips, left), `Transport`, `Inspector` (settings, right) and `Timeline`. A new kind of

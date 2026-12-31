@@ -3,6 +3,7 @@
 #include "media/PhotoFile.h"
 #include "project/ReadyMove.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QScopedValueRollback>
 #include <QStandardPaths>
@@ -150,12 +151,14 @@ void Project::openAll(const QList<QUrl>& files) {
     if (project == files.end()) {
         const bool filling = m_begun && m_state.media.empty();
         ProjectState fresh;
+        if (m_fresh) fresh.output = m_fresh->first;
         if (filling) fresh.output = m_state.output;
         for (const QString& clip : clipsIn(files)) {
             Section s;
             s.clip = clip;
+            if (m_fresh) s.stabilize = m_fresh->second;
             fresh.media.push_back(s);
-            s.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
+            if (!m_fresh) s.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
             // A photo is more often wanted as a photo than as a video of it.
             if (files.size() == 1 && !isPhoto(clip)) fresh.sections.push_back(s);
         }
@@ -336,7 +339,7 @@ bool Project::saveAs(const QUrl& url) {
 QUrl Project::suggestedFile() const {
     if (hasFile()) return QUrl::fromLocalFile(m_file);
     const QString clip = m_state.sections.empty() ? here().clip : m_state.sections[0].clip;
-    return QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + '/' +
+    return QUrl::fromLocalFile((m_folder.isEmpty() || !QDir(m_folder).exists() ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) : m_folder) + '/' +
                                (clip.isEmpty() ? tr("New project") : QFileInfo(clip).completeBaseName()) + ".360project");
 }
 
@@ -585,6 +588,7 @@ void Project::importClips(const QList<QUrl>& files) {
             if (std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; })) continue;
             Section m;
             m.clip = clip;
+            if (m_fresh) m.stabilize = m_fresh->second;
             s.media.push_back(std::move(m));
         }
     });

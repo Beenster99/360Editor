@@ -234,6 +234,14 @@ e360_add_window(test_ai_window)
 add_test(NAME ai_window COMMAND test_ai_window "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(ai_window PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# The settings of the program: kept, handed on to the parts they are for, and used in the real window. Needs a display.
+qt_add_executable(test_settings test_settings.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_settings PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_settings)
+e360_add_window(test_settings)
+add_test(NAME settings COMMAND test_settings "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(settings PROPERTIES FIXTURES_REQUIRED "clip;motion")
+
 qt_add_executable(test_youtube test_youtube.cpp)
 target_link_libraries(test_youtube PRIVATE e360_youtube Qt6::Test)
 add_test(NAME youtube COMMAND test_youtube)

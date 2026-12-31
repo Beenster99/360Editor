@@ -95,6 +95,10 @@ public:
     static std::unique_ptr<ClipReader> open(const std::filesystem::path& path, const ReaderOptions& options,
                                             std::string& error);
 
+    // Whether clips opened from now on may use the graphics card to decode, whatever their options say. Any thread.
+    static void allowCard(bool on);
+    static bool cardIsAllowed();
+
     const ClipInfo& info() const;
 
     // The next set of pictures, or nullopt at the end of the clip.

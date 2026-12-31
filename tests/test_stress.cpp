@@ -37,7 +37,8 @@ QString oneOf(std::initializer_list<const char*> all) { return *(all.begin() + u
 void clickables(QQuickItem* in, QList<QQuickItem*>& out) {
     if (!in->isVisible() || !in->isEnabled()) return;
     static const QStringList leave{"Open", "Import", "Save", "Folder", "folder", "file", "Browse", "Choose a LUT", "Add music", "Music", "Add a GPS", "Exit", "Export",
-                                   "Upload", "Sign", "Download", "Find highlights", "Find the highlights", "Google", "Locate", "Get a key", "Quit", "Close 360", "Suggest", "Write down", "Drop"};
+                                   "Upload", "Sign", "Download", "Find highlights", "Find the highlights", "Google", "Locate", "Get a key", "Quit", "Close 360", "Suggest", "Write down", "Drop",
+                                   "Choose…", "Source code", "Show the program"};
     if (in->inherits("QQuickAbstractButton")) {
         const QString words = in->property("text").toString() + ' ' + in->property("tip").toString();
         if (std::none_of(leave.begin(), leave.end(), [&](const QString& w) { return words.contains(w); })) out << in;
@@ -159,6 +160,12 @@ int main(int argc, char** argv) {
         {"open", 1, [&] { if (QFileInfo::exists(saved)) project.open(QUrl::fromLocalFile(saved)); }},
         {"openClips", 1, [&] { project.openAll(upTo(2) ? clips : QList<QUrl>{clips[upTo(2)]}); }},
         {"create", 1, [&] { project.create("16:9", 2160, 0); }},
+        {"appSettings", 2, [&] {
+             session.settings.setPlayMemory(upTo(4500));
+             session.settings.setKeepOpen(upTo(5));
+             session.settings.setGraphics(upTo(3));
+             session.settings.setLevel(upTo(2));
+         }},
         {"lightCopies", 1, [&] { session.light.making() ? session.light.stop() : session.light.make(); }},
         {"track", 1, [&] { session.tracker.running() ? session.tracker.stop() : session.tracker.pick(0.4, 0.4, 0.6, 0.6); }},
         {"suggest", 1, [&] { session.reframe.running() ? session.reframe.stop() : session.reframe.suggest(); }},

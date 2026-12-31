@@ -13,6 +13,8 @@ Choose **New project** in the **File** menu, or in the empty window. Choose what
 | Frame size | How large the finished video is. **4K** fits together with other 4K footage |
 | Frame rate | The rate of the footage you will mix it with, or **Same as the footage** |
 
+New projects begin with the choices in the [app settings](28-settings#default-project-settings).
+
 To change them later, choose the project's name at the top of the window, or **Project settings** in the **File** menu. Every export starts from them, and you can still choose another size or rate for one export. The preview plays at the footage's own rate.
 
 You can also just open a clip and start. It becomes a project when you save it.

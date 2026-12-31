@@ -19,17 +19,18 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 
 | Button | What it does |
 | --- | --- |
-| **File** | Projects, importing and [exporting](06-export) |
+| **File** | Projects, importing, [exporting](06-export) and the [app settings](28-settings) |
 | **Edit** | Undo, cutting, trimming and removing |
 | **Add** | A keyframe, a title, music, captions, GPS gauges or a chapter |
 | **Tools** | [Finding highlights](25-highlights), [evening out colour](11-colour#even-out-all-clips), making [light copies](03-playback#light-copies), and giving all photos the same look |
 | **View** | The [ready-made views](02-look-around#ready-made-views) |
 | **Playback** | Playing, and moving frame by frame |
 | **AI** | [Editing by describing, searching, writing and a voice](27-ai), with an account of your own |
-| **Help** | This help, the [first steps](01-start#first-steps), and a [report](04-problems#reporting-a-problem) for when something goes wrong |
+| **Help** | This help, the [first steps](01-start#first-steps), and a [report](04-problems#reporting-a-problem) for when something goes wrong, and the version you have |
 | The project's name | Opens the [project settings](08-projects) |
 | The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
 | The arrow out of a tray | Shows the [uploads to YouTube](27-upload), when there are any |
+| The two sliders | Opens the [app settings](28-settings): folders, memory, accounts and what new projects start with |
 | **Open** | Opens clips or a project |
 | **Save** | Saves your edit as a [project](08-projects) |
 | **Thumbnail** | Makes the [picture people see](25-thumbnail) before they play your video |

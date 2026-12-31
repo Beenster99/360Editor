@@ -40,6 +40,7 @@ Rectangle {
     readonly property bool apart: titled || musical || riding || reading || aided
     signal subtitlesWanted()
     signal publishWanted()
+    signal accountsWanted()
     function openTranscript() { project.title = project.music = -1; gps.open = clever = false; wordy = true }
     function openAi(page) { project.title = project.music = -1; gps.open = wordy = false; clever = true; aiPanel.page = page }
 
@@ -93,7 +94,7 @@ Rectangle {
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         TranscriptPanel { visible: root.reading; onSubtitlesWanted: root.subtitlesWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
-        AiPanel { id: aiPanel; visible: root.aided; onPublishWanted: root.publishWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
+        AiPanel { id: aiPanel; visible: root.aided; onPublishWanted: root.publishWanted(); onSettingsWanted: root.accountsWanted(); Layout.fillWidth: true; Layout.fillHeight: true; Layout.margins: 12 }
         ScrollView {
             visible: !root.reading && !root.aided
             // Every page starts at its top, also when the one before was scrolled down.
