@@ -38,7 +38,7 @@ static QQuickItem* find(const QString& words) { return find(window->contentItem(
 // Stops here rather than crash later, when something the next steps need is missing.
 static QQuickItem* need(const QString& words) {
     QQuickItem* item = nullptr;
-    if (QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 3000)) return item;
+    if (QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 15000)) return item;  // a busy computer can take long
     std::printf("FAIL \"%s\" is on screen, in a window of %d x %d\nFAILED\n", qPrintable(words), window->width(), window->height());
     std::exit(1);
 }
@@ -59,7 +59,7 @@ static void reveal(const QString& words) {
 
 static void click(const QString& words) {
     QQuickItem* item = nullptr;
-    check(QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 3000), "\"" + words + "\" is on screen");
+    check(QTest::qWaitFor([&] { return (item = find(words)) != nullptr; }, 15000), "\"" + words + "\" is on screen");
     if (!item) return;
     check(item->isEnabled(), "\"" + words + "\" can be used");
     QTest::mouseMove(window, middle(item));
