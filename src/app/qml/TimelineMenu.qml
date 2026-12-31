@@ -17,7 +17,7 @@ Item {
         project.title = what === "title" ? i : -1
         project.music = what === "music" || what === "sound" ? i : -1
         index = i
-        kind = ["section", "cut", "chapter", "following"].includes(what) ? what : ""
+        kind = ["section", "space", "cut", "chapter", "following"].includes(what) ? what : ""
         timeline.forceActiveFocus()  // or Delete would go to the words of a title
     }
     function unpick() { kind = "" }
@@ -27,7 +27,7 @@ Item {
 
     // What Delete takes away, in words. Empty when nothing is chosen: then it is the keyframe under the playhead.
     readonly property string words: project.previewing ? "" : project.title >= 0 ? qsTr("Remove this title") : project.music >= 0 ? (timeline.pieces[project.music]?.link ? qsTr("Remove this sound") : qsTr("Remove this music"))
-        : kind === "section" ? qsTr("Remove this section") : kind === "chapter" ? qsTr("Remove this chapter") : kind === "following" ? qsTr("Stop following the subject")
+        : kind === "section" ? qsTr("Remove this section") : kind === "space" ? qsTr("Close this empty space") : kind === "chapter" ? qsTr("Remove this chapter") : kind === "following" ? qsTr("Stop following the subject")
         : kind === "cut" && changes(index) ? qsTr("Remove this transition") : ""
     function removeChosen() {
         if (words === "") project.removeKeyframe(project.currentKey)
@@ -36,7 +36,7 @@ Item {
         else remove(kind, index)
     }
     function remove(what, i) {
-        if (what === "section") project.removeSection(i)
+        if (what === "section" || what === "space") project.removeSection(i)
         else if (what === "chapter") project.removeChapter(i)
         else if (what === "following") project.stopFollowing()
         else if (what === "cut") i === timeline.count ? project.fadeOut = 0 : project.setEntrance(i, 0, timeline.parts[i].entranceSeconds)
@@ -72,7 +72,7 @@ Item {
         const i = what.index
         player.pause()
         waiting = null
-        if (what.kind === "section" || what.kind === "following") enter(i, seconds)
+        if (what.kind === "section" || what.kind === "space" || what.kind === "following") enter(i, seconds)
         else if (what.kind === "key") item.goHere()
         else if (what.kind === "speech") project.goTo(item.part.start)
         if (what.kind !== "" && what.kind !== "used" && what.kind !== "highlight") pick(what.kind, i)
@@ -123,6 +123,9 @@ Item {
                 { text: qsTr("Move later"), when: () => i + 1 < t.count, run: () => project.moveSection(i, i + 1) },
                 null, last(qsTr("Remove this section"), () => remove("section", i))
             ]
+        case "space":
+            return [last(qsTr("Close this empty space"), () => remove("space", i)), null,
+                { text: qsTr("Fit the whole timeline"), when: () => !t.fitted, run: () => t.fit() }]
         case "clip":
             return [...trims, null, keyframe, null,
                 { text: qsTr("Add to timeline"), run: () => project.addToTimeline(project.media.findIndex(c => c.current)) }]

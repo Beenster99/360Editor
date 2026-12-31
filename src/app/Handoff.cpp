@@ -82,7 +82,7 @@ ExportTask Session::handoff(const ExportSettings& base, const QString& folder) {
         if (p.in.both()) p.in = {};
         if (p.out.both()) p.out = {};
         clip.sound = base.sound && project.facts(s.clip).hasAudio && !Project::soundLink(s);
-        clip.file = task.folder / toPath(QStringLiteral("%1 %2%3").arg(++number, 2, 10, QChar('0')).arg(plain(s.clip), suffix));
+        clip.file = task.folder / toPath(QStringLiteral("%1 %2%3").arg(++number, 2, 10, QChar('0')).arg(isEmpty(s) ? QStringLiteral("empty") : plain(s.clip), suffix));
         one.output = clip.file;
         one.sound = clip.sound;
         // Moving gauges can't be stills on a track of their own, so they are part of the video.

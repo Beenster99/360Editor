@@ -17,6 +17,7 @@
 #include <QUrl>
 #include <QVariantMap>
 #include <QVariantList>
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -56,12 +57,15 @@ class Project : public QObject {
     Q_PROPERTY(QVariantList media READ media NOTIFY mediaChanged)
     // Each has: name, picture, start and end (on the timeline), keys (on the timeline too; those outside are
     // left where they would be), speed, speedAtEnd,
+    // empty (space between clips; see isEmpty), number (from 1, not counting empty ones),
     // sound (it has any), soundLink (0 while its sound is with the picture), following, followStart, followEnd (on the timeline), problem, entrance (a Blend), entranceSeconds as chosen, half as it fits (see Joint).
     Q_PROPERTY(QVariantList sections READ sections NOTIFY sectionsChanged)
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed)
     Q_PROPERTY(int photoCount READ photoCount NOTIFY changed)  // those among the media
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY changed)
     Q_PROPERTY(int section READ sectionIndex NOTIFY changed)  // where the playhead is, or -1 while looking at a clip
+    Q_PROPERTY(bool inSpace READ inSpace NOTIFY changed)  // the playhead is in empty space, which has no settings
+    Q_PROPERTY(int clipCount READ clipCount NOTIFY changed)  // the sections that are not empty
     Q_PROPERTY(bool previewing READ previewing NOTIFY changed)
     Q_PROPERTY(double fadeOut READ fadeOut WRITE setFadeOut NOTIFY changed)
     Q_PROPERTY(double fadeHalf READ fadeHalf NOTIFY changed)  // as long as it fits
@@ -77,6 +81,8 @@ class Project : public QObject {
     Q_PROPERTY(int musicRows READ musicRows NOTIFY musicsChanged)
     Q_PROPERTY(int soundRows READ soundRows NOTIFY musicsChanged)
     Q_PROPERTY(int music READ music WRITE selectMusic NOTIFY changed)  // the one whose settings show, or -1
+    // The sound files to choose from. Each has: file, url, name, length (0 if not known), used (on the timeline), current, problem, reading.
+    Q_PROPERTY(QVariantList sounds READ sounds NOTIFY soundsChanged)
     // What e360::CaptionStyle has, by the same names.
     Q_PROPERTY(QVariantMap captions READ captions NOTIFY changed)
     // Each has: start, seconds (until the next one), name.
@@ -138,7 +144,7 @@ public:
     void setTrimStart(double seconds);
     double trimEnd() const;
     void setTrimEnd(double seconds);
-    bool trimmed() const { return here().trimStart > 0 || here().trimEnd >= 0; }
+    bool trimmed() const { return !isEmpty(here()) && (here().trimStart > 0 || here().trimEnd >= 0); }
     QVariantList keyTimes() const { return kept(m_lists.keyTimes); }
     int keyCount() const { return int(here().track.keys.size()); }
     int currentKey() const;
@@ -175,6 +181,8 @@ public:
     int photoCount() const;
     int sectionCount() const { return int(m_state.sections.size()); }
     bool previewing() const { return m_place.media && !m_state.media.empty(); }
+    bool inSpace() const { return !previewing() && isEmpty(here()); }
+    int clipCount() const { return int(std::count_if(m_state.sections.begin(), m_state.sections.end(), [](const Section& s) { return !isEmpty(s); })); }
     int sectionIndex() const { return m_place.media || m_state.sections.empty() ? -1 : m_place.index; }
     double timelineLength() const { return startOf(sectionCount()); }
     bool canSplit() const;
@@ -183,7 +191,7 @@ public:
     Q_INVOKABLE void goTo(double seconds, bool scrubbing = false);
     Q_INVOKABLE void step(int frames);
 
-    // Adds clips to choose from. The first one is shown if there was nothing before.
+    // Adds clips and sound files to choose from. The first clip is shown if there was nothing before.
     Q_INVOKABLE void importClips(const QList<QUrl>& files);
     Q_INVOKABLE void lookAt(int media);        // shows one clip on its own, to choose a part of it
     Q_INVOKABLE void backToTimeline(int section = -1);  // to where the playhead was, or to the start of a section
@@ -198,6 +206,15 @@ public:
     void markPart(int media, double start, double end, const std::optional<CameraPose>& view = {});
     Q_INVOKABLE void removeMedia(int media);    // only when it isn't used
     Q_INVOKABLE void moveSection(int from, int to);  // `to` counts places after the move
+    // Dragging. With the mouse at `pointer` and the clip's start at `start`, both in seconds of the timeline: on another clip it goes
+    // before or after that one and the rest makes room; in empty space or past the end it goes right there. What is closer to a
+    // neighbour than `snap` seconds joins it.
+    Q_INVOKABLE void dropSection(int section, double pointer, double start, double snap);
+    Q_INVOKABLE int dropMedia(int media, double pointer, double start, double snap);  // returns which section it is now, or -1
+    Q_INVOKABLE void dropMusic(const QUrl& file, double seconds);
+    // Where it would land: at and length (seconds of the timeline as it is), between (two clips, so the rest makes room), stays (nothing
+    // would change). Empty when it can't be dropped.
+    Q_INVOKABLE QVariantMap dropSpot(int section, int media, double pointer, double start, double snap) const;
     Q_INVOKABLE void removeSection(int index);
     Q_INVOKABLE void split();  // in two at the playhead
 
@@ -226,8 +243,12 @@ public:
     QVariantList musics() const { return kept(m_lists.musics); }
     int music() const { return m_music; }
     void selectMusic(int index);
+    // Both choose what they add, and go back to the timeline, so that it shows.
     Q_INVOKABLE void addMusic(const QList<QUrl>& files);
-    void addSound(const Music& sound);  // as it is given, and chooses it
+    void addSound(const Music& sound);  // as it is given
+    QVariantList sounds() const { return kept(m_lists.sounds); }
+    Q_INVOKABLE void removeSound(const QString& file);  // only when it isn't used
+    Q_INVOKABLE void showSound(const QString& file);    // where it is first heard on the timeline, and its settings
     Q_INVOKABLE void removeMusic(int index);
     Q_INVOKABLE bool canCutMusic(int index, double seconds) const;
     Q_INVOKABLE void cutMusic(int index, double seconds);  // in two, at a moment of the timeline
@@ -353,6 +374,7 @@ signals:
     void sectionsChanged();
     void titlesChanged();
     void musicsChanged();
+    void soundsChanged();
     void chaptersChanged();
     void movesChanged();
     void keyTimesChanged();
@@ -378,6 +400,7 @@ private:
         KeptList sections{&Project::makeSections, &Project::sectionsChanged};
         KeptList titles{&Project::makeTitles, &Project::titlesChanged};
         KeptList musics{&Project::makeMusics, &Project::musicsChanged};
+        KeptList sounds{&Project::makeSounds, &Project::soundsChanged};
         KeptList chapters{&Project::makeChapters, &Project::chaptersChanged};
         KeptList moves{&Project::makeMoves, &Project::movesChanged};
         KeptList keyTimes{&Project::makeKeyTimes, &Project::keyTimesChanged};
@@ -386,6 +409,9 @@ private:
     QVariantList makeSections() const;
     QVariantList makeTitles() const;
     QVariantList makeMusics() const;
+    QVariantList makeSounds() const;
+    bool isUsed(const QString& sound) const;  // as music
+    void showAdded();  // the last piece of music
     QVariantList makeChapters() const;
     QVariantList makeMoves() const;
     QVariantList makeKeyTimes() const;
@@ -410,6 +436,17 @@ private:
     double lengthOf(const Section& s) const { return std::max(0.0, paceOf(s).watched(endOf(s)) - s.trimStart); }
     double startOf(int section) const;
     double musicLength(const Music& m) const;
+    Section newSection(int media) const;  // a clip as it goes on the timeline
+    // The sections from `first` up to `last` make way for `before` seconds of space, the clip, and `after` seconds of space.
+    struct Landing {
+        int first = 0, last = 0;
+        double before = 0, after = 0;
+        double at = 0;
+        bool between = false, stays = false;
+    };
+    Landing landing(int from, double length, double pointer, double start, double snap) const;
+    static void land(ProjectState& s, const Landing& l, int from, Section dropped);
+    bool tidySpaces(ProjectState& s);
     SoundSpan musicReach(const Music& m) const;  // what `from` and its end can be
     std::vector<int> soundLanes() const;
     double lastFrameOf(const Section& s) const;  // the time of the last frame shown

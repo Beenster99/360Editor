@@ -74,7 +74,28 @@ const SoundLibrary::Entry& SoundLibrary::entry(const Music& music) const {
     return it == m_entries.end() ? none : it->second;
 }
 
-void SoundLibrary::keep(const std::vector<Wanted>& all) {
+const SoundLibrary::Brief& SoundLibrary::brief(const QString& file) const {
+    static const Brief none;
+    const auto it = m_briefs.find(file);
+    return it == m_briefs.end() ? none : it->second;
+}
+
+void SoundLibrary::keep(const std::vector<Wanted>& all, const QStringList& others) {
+    std::erase_if(m_briefs, [&](const auto& b) { return !others.contains(b.first); });
+    for (const QString& file : others) {
+        if (!m_briefs.try_emplace(file).second) continue;
+        // Before any whole file that waits: this is quick.
+        m_pool.start([this, file] {
+            std::string error;
+            const double seconds = SoundFile::secondsOf(std::filesystem::path(file.toStdU16String()), error);
+            QMetaObject::invokeMethod(this, [this, file, seconds, error] {
+                const auto it = m_briefs.find(file);
+                if (it == m_briefs.end() || it->second.known) return;
+                it->second = {true, QString::fromStdString(error), seconds};
+                emit changed();
+            }, Qt::QueuedConnection);
+        }, 1);
+    }
     std::map<QString, Wanted> wanted;
     for (const Wanted& w : all) {
         const auto [it, fresh] = wanted.try_emplace(w.music.key(), w);

@@ -148,12 +148,17 @@ void Rhythm::say(const QString& message) {
     emit messageChanged();
 }
 
-std::vector<Room> Rhythm::rooms() const {
+std::vector<Room> Rhythm::rooms(bool stretchEmpty) const {
     std::vector<Room> out;
     const auto& sections = m_project->state().sections;
     for (int i = 0; i < int(sections.size()); ++i) {
         const Section& s = sections[size_t(i)];
         const double end = m_project->endOfSection(i), a_second = 2 / (s.speed.start + s.speed.end);
+        // Space may grow to bring the next clip onto the beat, but isn't one of the sections to make even.
+        if (isEmpty(s) && !stretchEmpty) {
+            out.push_back({end - s.trimStart, 0, 0});
+            continue;
+        }
         out.push_back({(end - s.trimStart) * a_second, s.trimStart * a_second, std::max(0.0, m_project->facts(s.clip).duration - end) * a_second});
     }
     return out;
@@ -180,13 +185,13 @@ void Rhythm::stretch(const std::vector<Nudge>& by, const QString& none) {
 void Rhythm::moveCuts(bool toBars) {
     const auto to = times(m_project->music(), toBars);
     if (to.empty()) return;
-    stretch(cutsToBeat(to, rooms()), tr("Nothing to change: every cut near the music is on the beat, or its clip has no more footage."));
+    stretch(cutsToBeat(to, rooms(true)), tr("Nothing to change: every cut near the music is on the beat, or its clip has no more footage."));
 }
 
 void Rhythm::evenSections(int count, bool ofBars) {
     const auto to = times(m_project->music(), ofBars);
     if (to.empty()) return;
-    stretch(e360::evenSections(to, rooms(), count), tr("Nothing to change: the sections have this length already, or their clips have no more footage."));
+    stretch(e360::evenSections(to, rooms(false), count), tr("Nothing to change: the sections have this length already, or their clips have no more footage."));
 }
 
 void Rhythm::moveKeyframes() {

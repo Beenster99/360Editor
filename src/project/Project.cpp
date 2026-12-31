@@ -50,6 +50,8 @@ CameraFunction Project::camera() const {
 bool Project::editAll(const QString& name, const std::function<void(ProjectState&)>& change) {
     Step before{m_state, m_place};
     change(m_state);
+    const bool elsewhere = tidySpaces(m_state);
+    listSounds(m_state);
     if (m_state == before.state) {
         m_place = before.place;
         return false;
@@ -61,7 +63,8 @@ bool Project::editAll(const QString& name, const std::function<void(ProjectState
     m_redo.clear();
     m_lastEdit = name;
     m_sinceEdit.start();
-    setCourse();
+    if (elsewhere) arrive(here().trimStart);
+    else setCourse();
     stateChanged();
     return true;
 }
@@ -81,7 +84,7 @@ void Project::stateChanged() {
 
 void Project::renewLists() {
     auto& l = m_lists;
-    KeptList* const all[] = {&l.media, &l.sections, &l.titles, &l.musics, &l.chapters, &l.moves, &l.keyTimes};
+    KeptList* const all[] = {&l.media, &l.sections, &l.titles, &l.musics, &l.sounds, &l.chapters, &l.moves, &l.keyTimes};
     // All are renewed before anyone hears of one, because they are read together.
     std::vector<KeptList*> different;
     for (KeptList* k : all) {
@@ -151,18 +154,26 @@ void Project::openAll(const QList<QUrl>& files) {
         const bool filling = m_begun && m_state.media.empty();
         ProjectState fresh;
         if (filling) fresh.output = m_state.output;
-        for (const QString& clip : clipsIn(files)) {
+        std::vector<QString> clips = clipsIn(files);
+        if (filling) fresh.sounds = m_state.sounds;
+        std::erase_if(clips, [&](const QString& file) {
+            if (!isSoundFile(file)) return false;
+            if (!fresh.sounds.contains(file)) fresh.sounds << file;
+            return true;
+        });
+        for (const QString& clip : clips) {
             Section s;
             s.clip = clip;
             fresh.media.push_back(s);
             s.stabilize = m_player->stabilizeSettings();  // carries over to the next clip
             // A photo is more often wanted as a photo than as a video of it.
-            if (files.size() == 1 && !isPhoto(clip)) fresh.sections.push_back(s);
+            if (clips.size() == 1 && !isPhoto(clip)) fresh.sections.push_back(s);
         }
-        if (fresh.media.empty()) return;
-        const ProjectState empty = m_saved;
+        if (fresh.media.empty() && fresh.sounds.isEmpty()) return;
+        const bool waiting = filling || fresh.media.empty();  // sound alone is a project that waits for clips
+        const ProjectState empty = filling ? m_saved : ProjectState();
         start(std::move(fresh), filling ? m_file : QString());
-        if (filling) {
+        if (waiting) {
             m_begun = true;
             m_saved = empty;
             stateChanged();
@@ -280,7 +291,7 @@ void Project::start(ProjectState state, const QString& file) {
     const bool marked = mark.time >= 0 && mark.index < int(list.size());
     if (marked) m_place = {mark.media, mark.index};
     // Begins where there is something to see, when some of the footage is gone.
-    const auto there = [](const Section& s) { return QFileInfo::exists(s.clip); };
+    const auto there = [](const Section& s) { return isEmpty(s) || QFileInfo::exists(s.clip); };
     if (const auto& own = m_place.media ? m_state.media : m_state.sections; !own.empty() && !there(own[size_t(m_place.index)]))
         if (const auto first = std::find_if(own.begin(), own.end(), there); first != own.end()) m_place.index = int(first - own.begin());
     m_begun = !file.isEmpty();
@@ -335,7 +346,8 @@ bool Project::saveAs(const QUrl& url) {
 
 QUrl Project::suggestedFile() const {
     if (hasFile()) return QUrl::fromLocalFile(m_file);
-    const QString clip = m_state.sections.empty() ? here().clip : m_state.sections[0].clip;
+    const auto first = std::find_if_not(m_state.sections.begin(), m_state.sections.end(), isEmpty);
+    const QString clip = first == m_state.sections.end() ? here().clip : first->clip;
     return QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + '/' +
                                (clip.isEmpty() ? tr("New project") : QFileInfo(clip).completeBaseName()) + ".360project");
 }
@@ -387,7 +399,7 @@ void Project::keepFacts() {
         if (m.link) sounds.push_back({m, SoundSpan{std::max(0.0, pace.clip(m.from)), std::max(0.0, pace.clip(m.from + m.seconds))}});
         else sounds.push_back({m});
     }
-    m_sounds.keep(sounds);
+    m_sounds.keep(sounds, m_state.sounds);
     const QScopedValueRollback guard(m_applying, true);
     for (const Section& s : m_state.sections)
         if (const auto camera = m_library.facts(s.clip).camera)
@@ -440,7 +452,7 @@ bool Project::changeSections(const std::function<void(std::vector<Section>&)>& c
 }
 
 void Project::setSpeed(double start, double end) {
-    if (previewing() || m_state.sections.empty()) return;
+    if (previewing() || m_state.sections.empty() || inSpace()) return;
     edit("speed", [&](Section& s) { s.speed = {std::clamp(start, kSlowest, kFastest), std::clamp(end, kSlowest, kFastest)}; });
 }
 
@@ -477,6 +489,7 @@ void Project::setAllEntrances(int kind, double seconds) {
     if (kind < 0 || kind >= kBlendCount) return;
     editAll({}, [&](ProjectState& s) {
         for (size_t i = 1; i < s.sections.size(); ++i) {
+            if (isEmpty(s.sections[i]) || isEmpty(s.sections[i - 1])) continue;  // where a clip meets black is not a cut
             s.sections[i].entrance = Blend(kind);
             s.sections[i].entranceSeconds = std::clamp(seconds, 0.1, 5.0);
         }
@@ -555,6 +568,7 @@ QVariantList Project::makeMedia() const {
 QVariantList Project::makeSections() const {
     QVariantList out;
     double start = 0;
+    int number = 0;
     for (int i = 0; i < sectionCount(); ++i) {
         const Section& s = m_state.sections[size_t(i)];
         const ClipFacts& f = m_library.facts(s.clip);
@@ -563,7 +577,9 @@ QVariantList Project::makeSections() const {
         const auto place = [&](double clipTime) { return start + pace.watched(clipTime) - s.trimStart; };
         for (const Keyframe& k : s.track.keys) keys << place(k.time);
         const double end = start + lengthOf(s);
-        out << QVariantMap{{"name", QFileInfo(s.clip).fileName()}, {"picture", f.picture}, {"start", start}, {"end", end},
+        const bool empty = isEmpty(s);
+        number += !empty;
+        out << QVariantMap{{"name", empty ? QString() : QFileInfo(s.clip).fileName()}, {"empty", empty}, {"number", empty ? 0 : number}, {"picture", f.picture}, {"start", start}, {"end", end},
                            {"keys", keys}, {"speed", s.speed.start}, {"speedAtEnd", s.speed.end}, {"sound", f.hasAudio && !isPhoto(s.clip)}, {"soundLink", soundLink(s)},
                            {"following", s.follow.has_value()},
                            {"followStart", s.follow ? place(s.follow->path->points.front().time) : 0.0},
@@ -575,15 +591,23 @@ QVariantList Project::makeSections() const {
 }
 
 void Project::importClips(const QList<QUrl>& files) {
-    // Sound goes under the video, whichever way it came in.
     QList<QUrl> sounds, videos;
     for (const QUrl& f : files) (isSoundFile(f.toLocalFile()) ? sounds : videos) << f;
-    if (!sounds.isEmpty() && m_state.sections.empty()) emit failed(tr("Put a clip on the timeline first. Then you can add music to it."));
-    else if (!sounds.isEmpty()) addMusic(sounds);
     const auto clips = clipsIn(videos);
+    if (m_state.media.empty() && (!m_begun || !clips.empty())) return openAll(files);
+    if (!sounds.isEmpty())
+        editAll({}, [&](ProjectState& s) {
+            for (const QString& file : clipsIn(sounds))
+                if (!s.sounds.contains(file)) s.sounds << file;
+        });
     if (clips.empty()) return;
-    // Nothing worth keeping yet: an empty window, or one clip that couldn't be opened.
-    if (m_state.media.empty() || (mediaCount() == 1 && !m_begun && !m_player->loaded() && !m_player->loading())) return openAll(videos);
+    // Nothing worth keeping yet: one clip that couldn't be opened.
+    if (mediaCount() == 1 && !m_begun && !m_player->loaded() && !m_player->loading()) {
+        const QStringList had = m_state.sounds;
+        openAll(videos);
+        if (!had.isEmpty()) editAll({}, [&](ProjectState& s) { s.sounds = had; });
+        return;
+    }
     editAll({}, [&](ProjectState& s) {
         for (const QString& clip : clips) {
             if (std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; })) continue;
@@ -609,11 +633,14 @@ void Project::backToTimeline(int section) {
 
 void Project::addToTimeline(int i) {
     if (i < 0 || i >= mediaCount() || !m_library.facts(m_state.media[size_t(i)].clip).usable()) return;
-    editAll({}, [&](ProjectState& s) { 
-        Section& added = s.sections.emplace_back(s.media[size_t(i)]);
-        added.id = SectionId::fresh();
-        if (isPhoto(added.clip) && added.trimEnd < 0) added.trimEnd = added.trimStart + kPhotoOnTimeline;
-    });
+    editAll({}, [&](ProjectState& s) { s.sections.push_back(newSection(i)); });
+}
+
+Section Project::newSection(int media) const {
+    Section added = m_state.media[size_t(media)];
+    added.id = SectionId::fresh();
+    if (isPhoto(added.clip) && added.trimEnd < 0) added.trimEnd = added.trimStart + kPhotoOnTimeline;
+    return added;
 }
 
 int Project::photoCount() const {
@@ -713,11 +740,12 @@ void Project::moveSection(int from, int to) {
 
 void Project::removeSection(int i) {
     if (i < 0 || i >= sectionCount()) return;
-    const bool leaving = sectionIndex() == i;
+    const bool leaving = sectionIndex() == i, alone = previewing();
     if (leaving) m_player->pause();
     const QString clip = m_state.sections[size_t(i)].clip;
     const bool done = editAll({}, [&](ProjectState& s) {
         s.sections.erase(s.sections.begin() + i);
+        if (std::all_of(s.sections.begin(), s.sections.end(), isEmpty)) s.sections.clear();
         if (m_place.media) return;
         if (s.sections.empty()) {
             const auto m = std::find_if(s.media.begin(), s.media.end(), [&](const Section& x) { return x.clip == clip; });
@@ -726,11 +754,11 @@ void Project::removeSection(int i) {
             --m_place.index;
         }
     });
-    if (done && leaving) arrive(here().trimStart);
+    if (done && (leaving || previewing() != alone)) arrive(here().trimStart);
 }
 
 bool Project::canSplit() const {
-    if (previewing() || m_state.sections.empty() || !ready()) return false;
+    if (previewing() || m_state.sections.empty() || !ready() || inSpace()) return false;
     const double at = m_player->position();
     return at > here().trimStart + 0.5 * frame() && at < endOf(here()) - 0.5 * frame();
 }
@@ -801,7 +829,7 @@ std::vector<SectionJob> Project::jobs() const {
 double Project::mainFps() const {
     std::map<double, double> seconds;
     for (const Section& s : m_state.sections)
-        if (const double fps = m_library.facts(s.clip).fps; fps > 0 && !isPhoto(s.clip)) seconds[fps] += lengthOf(s);
+        if (const double fps = m_library.facts(s.clip).fps; fps > 0 && !isPhoto(s.clip) && !isEmpty(s)) seconds[fps] += lengthOf(s);
     const auto most = std::max_element(seconds.begin(), seconds.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
     return most == seconds.end() ? m_player->fps() : most->first;
 }
@@ -958,6 +986,7 @@ void Project::setTrimEnd(double t) {
 }
 
 void Project::clearTrim() {
+    if (inSpace()) return;
     edit({}, [](Section& s) { s.trimStart = 0; s.trimEnd = -1; });
 }
 
@@ -970,6 +999,7 @@ void Project::setOutput(const QString& shape, int lines, double fps) {
 }
 
 void Project::setSetting(const QString& name, const QVariant& value) {
+    if (inSpace()) return;
     edit("setting " + name, [&](Section& s) { s.settings[name] = value; });
 }
 
@@ -981,6 +1011,7 @@ void Project::settingsEverywhere(const QString& prefix) {
     const QVariantMap mine = here().settings;
     editAll("", [&](ProjectState& s) {
         for (Section& one : s.sections) {
+            if (isEmpty(one)) continue;
             erase_if(one.settings, [&](const auto& i) { return i.key().startsWith(prefix); });
             for (auto i = mine.begin(); i != mine.end(); ++i)
                 if (i.key().startsWith(prefix)) one.settings[i.key()] = i.value();
@@ -991,7 +1022,8 @@ void Project::settingsEverywhere(const QString& prefix) {
 void Project::editSettings(const QString& name, const std::function<void(const Section&, QVariantMap&)>& change) {
     editAll(name, [&](ProjectState& s) {
         for (auto* list : {&s.media, &s.sections})
-            for (Section& one : *list) change(one, one.settings);
+            for (Section& one : *list)
+                if (!isEmpty(one)) change(one, one.settings);
     });
 }
 

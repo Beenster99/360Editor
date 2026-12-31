@@ -58,7 +58,7 @@ void FirstSteps::look() {
         const ProjectState& s = m_project->state();
         return std::any_of(s.sections.begin(), s.sections.end(), test) || std::any_of(s.media.begin(), s.media.end(), test);
     };
-    if (any([](const Section& s) { return s.trimStart > 0 || s.trimEnd >= 0; })) did("trim");
+    if (any([](const Section& s) { return !isEmpty(s) && (s.trimStart > 0 || s.trimEnd >= 0); })) did("trim");
     if (any([](const Section& s) { return s.track.keys.size() > 1; })) did("keys");
     if (m_project->hasFile() && !m_project->dirty()) did("save");
 }

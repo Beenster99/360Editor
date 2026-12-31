@@ -34,7 +34,7 @@ A project needs its clips. If one is no longer where it was, for example on a dr
 - **Find the clip** lets you show where it is now. Other missing clips in the same folder are then found too.
 - **Open without it** opens the project all the same. The clip keeps its place on the timeline, with everything you did to it, and says **Can't be opened**. You can edit the rest.
 
-To find it later, choose the folder on its card in the **Clips** list, or **Find this clip** where the picture should be. If you connected the drive again, choose the same file. Playing stops where the clip should be, and you can export once every clip on the timeline is there.
+To find it later, choose the folder on its card in the **media base**, or **Find this clip** where the picture should be. If you connected the drive again, choose the same file. Playing stops where the clip should be, and you can export once every clip on the timeline is there.
 
 ## If 360Editor closes unexpectedly
 

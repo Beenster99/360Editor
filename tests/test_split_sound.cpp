@@ -139,6 +139,7 @@ int main(int argc, char** argv) {
     check(project.canSplitSound(0) && !project.canSplitSound(-1) && !project.canSplitSound(3), "has sound to split");
     project.splitSound(0);
     project.splitSound(2);
+    check(project.sounds().empty(), "the sound of a clip is not listed as music in the media base");
     check(project.state().music.size() == 2 && project.soundRows() == 1 && project.musicRows() == 0 && project.music() == 1, "two sounds on one row, the last chosen");
     check(!project.canSplitSound(0) && project.volumeOf(project.state().sections[0]) == 0 && project.sections()[0].toMap()["soundLink"].toInt() == 1, "the picture has none any more");
     near(music(1).start, 2, 1e-6, "lies under its picture");

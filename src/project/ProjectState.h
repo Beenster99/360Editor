@@ -12,6 +12,7 @@
 #include "titles/Title.h"
 
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 #include <optional>
 #include <vector>
@@ -73,14 +74,20 @@ struct CaptionStyle {
     bool operator==(const CaptionStyle&) const = default;
 };
 
+// Empty space between two sections is a section too, of a clip that isn't a file: black and silent (see media/PhotoFile.h).
+// So everything lies end to end, and playing and exporting need to know nothing of it. Only its length is saved.
+bool isEmpty(const Section& s);
+Section emptySpace(double seconds);
+
 struct ProjectState {
     Output output;
     // The clips to choose from, each once. What is set on one of these is what a new section of it starts with.
     std::vector<Section> media;
-    std::vector<Section> sections;  // the timeline, in order, without gaps
+    std::vector<Section> sections;  // the timeline, in order; see isEmpty for the gaps
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
+    QStringList sounds;             // the sound files to choose from, each once; all that are in `music` except the sound of clips, and maybe more
     CaptionStyle captions;
     std::vector<Chapter> chapters;  // in order
     Publish publish;
@@ -92,6 +99,7 @@ struct ProjectState {
 
 double shapeAspect(const QString& shape);  // width over height, 0 for a shape we don't know
 bool usable(const Output& output);
+void listSounds(ProjectState& state);  // adds those of the music to `sounds`
 
 bool saveProject(const QString& file, const ProjectState& state, QString& error);
 // Clip paths come back pointing at the footage if it can be found, even if all the files moved together.

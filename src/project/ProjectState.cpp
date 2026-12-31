@@ -1,5 +1,7 @@
 #include "project/ProjectState.h"
 
+#include "media/PhotoFile.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -13,7 +15,7 @@
 namespace e360 {
 namespace {
 
-// 2 added the followed subject, 3 several clips. A project is written as the lowest that holds it, so that older
+// 2 added the followed subject, 3 several clips, 4 empty space between them. A project is written as the lowest that holds it, so that older
 // versions can open what they understand.
 constexpr int kFormat = 4;
 constexpr const char* kBlendNames[kBlendCount] = {"none", "dissolve", "black", "white", "wipe"};
@@ -286,6 +288,19 @@ Section untouched(const QString& clip) {
 
 }  // namespace
 
+bool isEmpty(const Section& s) {
+    static const QString empty = QString::fromStdU16String(kEmptyClip.u16string());
+    return s.clip == empty;
+}
+
+Section emptySpace(double seconds) {
+    Section s;
+    s.clip = QString::fromStdU16String(kEmptyClip.u16string());
+    s.trimEnd = seconds;
+    s.id = SectionId::fresh();
+    return s;
+}
+
 double shapeAspect(const QString& shape) {
     if (shape == "16:9") return 16.0 / 9;
     if (shape == "9:16") return 9.0 / 16;
@@ -297,22 +312,27 @@ bool usable(const Output& o) {
     return shapeAspect(o.shape) > 0 && o.lines >= 240 && o.lines <= 4320 && (o.fps == 0 || (o.fps >= 1 && o.fps <= 240));
 }
 
+void listSounds(ProjectState& s) {
+    for (const Music& m : s.music)
+        if (!m.link && !s.sounds.contains(m.file)) s.sounds << m.file;
+}
+
 bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const QDir folder = QFileInfo(file).absoluteDir();
     // Versions before 1.0 would play a sound that was split twice: with its picture as well.
     const bool apart = std::any_of(s.music.begin(), s.music.end(), [](const Music& m) { return m.link > 0; }) ||
                        std::any_of(s.sections.begin(), s.sections.end(), [](const Section& x) { return x.settings.value("soundLink", 0).toInt() > 0; });
     const bool single = !apart && s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
-                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.music.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
+                        s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.sounds.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
-    int format = apart ? 4 : 3;
+    int format = apart || std::any_of(s.sections.begin(), s.sections.end(), isEmpty) ? 4 : 3;
     if (single) {
         root = writeSection(s.sections[0], folder);
         format = s.sections[0].follow ? 2 : 1;
     } else {
         QJsonArray media, sections;
         for (const Section& m : s.media) media.append(writeSection(m, folder));
-        for (const Section& x : s.sections) sections.append(writeSection(x, folder));
+        for (const Section& x : s.sections) sections.append(isEmpty(x) ? QJsonObject{{"empty", x.trimEnd - x.trimStart}} : writeSection(x, folder));
         root["media"] = media;
         root["sections"] = sections;
         if (s.fadeOut > 0) root["fadeOut"] = s.fadeOut;
@@ -322,6 +342,9 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
         QJsonArray music;
         for (const Music& m : s.music) music.append(writeMusic(m, folder));
         if (!music.isEmpty()) root["music"] = music;
+        QJsonArray sounds;
+        for (const QString& f : s.sounds) sounds.append(writeFile(f, folder));
+        if (!sounds.isEmpty()) root["sounds"] = sounds;
         if (s.captions != CaptionStyle()) root["captions"] = writeCaptions(s.captions);
         if (!s.gps.files.empty()) root["gps"] = writeGps(s.gps, folder);
         root["clip"] = QJsonObject();  // without it, older versions call the file damaged instead of too new
@@ -386,6 +409,10 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     for (const auto& v : root["media"].toArray())
         if (Section m = readSection(v.toObject(), folder); !m.clip.isEmpty() && !has(m.clip)) s.media.push_back(std::move(m));
     for (const auto& v : root["sections"].toArray()) {
+        if (const double seconds = v.toObject()["empty"].toDouble(); seconds > 0) {
+            s.sections.push_back(emptySpace(std::min(seconds, kEmptyLength)));
+            continue;
+        }
         Section x = readSection(v.toObject(), folder);
         if (x.clip.isEmpty()) continue;
         if (!has(x.clip)) s.media.push_back(untouched(x.clip));
@@ -395,6 +422,9 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
     for (const auto& v : root["music"].toArray())
         if (Music m = readMusic(v.toObject(), folder); !m.file.isEmpty()) s.music.push_back(std::move(m));
+    for (const auto& v : root["sounds"].toArray())
+        if (const QString f = readFile(v.toObject(), folder); !f.isEmpty() && !s.sounds.contains(f)) s.sounds << f;
+    listSounds(s);  // projects from before 1.0 have no list
     if (root["captions"].isObject()) s.captions = readCaptions(root["captions"].toObject());
     s.gps = readGps(root["gps"].toObject(), folder);
     if (s.media.empty() && !root["media"].isArray()) {
@@ -415,7 +445,7 @@ void moveClip(ProjectState& s, const QString& from, const QString& to) {
     for (auto* list : {&s.media, &s.sections})
         for (Section& x : *list) {
             if (x.clip == from) x.clip = to;
-            else if (!QFileInfo::exists(x.clip))
+            else if (!isEmpty(x) && !QFileInfo::exists(x.clip))
                 if (const QFileInfo beside(folder, QFileInfo(x.clip).fileName()); beside.isFile()) x.clip = beside.absoluteFilePath();
         }
     for (Music& m : s.music) {

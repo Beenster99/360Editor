@@ -87,7 +87,7 @@ MenuBar {
             Line {}
             Action { text: qsTr("Clear this list"); onTriggered: recent.clear() }
         }
-        Action { text: qsTr("Import clips…"); shortcut: "Ctrl+I"; onTriggered: root.importWanted() }
+        Action { text: qsTr("Import clips and music…"); shortcut: "Ctrl+I"; onTriggered: root.importWanted() }
         Action { text: qsTr("Save project"); shortcut: "Ctrl+S"; enabled: project.canSave; onTriggered: root.saveWanted() }
         Action { text: qsTr("Save project as…"); enabled: project.canSave; onTriggered: root.saveAsWanted() }
         Action { text: qsTr("Project settings…"); onTriggered: filing.afterwards = () => root.settingsWanted() }
@@ -124,7 +124,7 @@ MenuBar {
             enabled: root.removal !== "" || project.currentKey >= 0
             onTriggered: root.removeWanted()
         }
-        Action { text: qsTr("Remove the section at the playhead"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
+        Action { text: project.inSpace ? qsTr("Close the empty space at the playhead") : qsTr("Remove the section at the playhead"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
     }
     Drop {
         id: adding

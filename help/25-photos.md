@@ -4,7 +4,7 @@
 Open 360 photos, turn each to the view you want, and save them all at once as ordinary photos.
 
 1. Choose **Open** and select all your photos, or drop them on the window.
-2. Click a photo in the list. Drag the picture to turn it, or choose a [ready-made view](02-look-around#ready-made-views) such as **Tiny planet**.
+2. Click a photo in the media base. Drag the picture to turn it, or choose a [ready-made view](02-look-around#ready-made-views) such as **Tiny planet**.
 3. Set its [colours](11-colour) and [effects](16-effects), if you like.
 4. Do the same with the others, or [give them all the same](25-photos#the-same-for-all-photos).
 5. Choose **Export photos**, above the picture.

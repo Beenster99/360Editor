@@ -353,8 +353,8 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
     std::unique_ptr<ClipReader> reader(new ClipReader);
     Impl& d = *reader->d;
     d.info.path = path;
-    if (isPhotoFile(path)) {
-        auto photo = loadPhoto(path, error);
+    if (const bool empty = path == kEmptyClip; empty || isPhotoFile(path)) {
+        auto photo = empty ? emptyPhoto() : loadPhoto(path, error);
         if (!photo) return nullptr;
         ClipInfo& c = d.info;
         c.photo = true;
@@ -363,7 +363,7 @@ std::unique_ptr<ClipReader> ClipReader::open(const std::filesystem::path& path, 
         c.height = photo->height;
         c.rotation = photo->rotation;
         c.fps = kPhotoFps;
-        c.duration = kPhotoLength;
+        c.duration = empty ? kEmptyLength : kPhotoLength;
         c.filmed.fullRange = true;
         c.videoCodec = photo->codec;
         c.decoder = "Software";

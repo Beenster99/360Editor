@@ -180,7 +180,9 @@ void Session::describe() {
     const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
     const auto& sections = project.state().sections;
     const bool sphere = std::any_of(sections.begin(), sections.end(), [&](const Section& s) { return project.facts(s.clip).is360; });
-    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount(), project.unreadableClip()});
+    const auto gap = std::find_if(sections.begin(), sections.end(), isEmpty);
+    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount(), project.unreadableClip(),
+                         gap == sections.end() ? -1 : project.startOfSection(int(gap - sections.begin()))});
     PhotoExporter::Subject p;
     p.aspect = project.aspect();
     for (const Section& m : project.state().media) {

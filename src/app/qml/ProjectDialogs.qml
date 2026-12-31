@@ -62,6 +62,8 @@ Item {
     readonly property string clipFilter: qsTr("Video (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV)")
     readonly property string photoFilter: qsTr("Photos (*.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
     readonly property string bothFilter: qsTr("Clips and photos (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG)")
+    readonly property string soundFilter: qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)")
+    readonly property string anyFilter: qsTr("Clips, photos and music (*.osv *.lrf *.mp4 *.mov *.m4v *.mkv *.OSV *.LRF *.MP4 *.MOV *.jpg *.jpeg *.png *.tif *.tiff *.webp *.JPG *.JPEG *.PNG *.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)")
     readonly property string projectFilter: qsTr("360Editor project (*.360project)")
 
     ProjectSettings { id: settingsDialog; onHelpWanted: root.helpWanted() }
@@ -74,16 +76,16 @@ Item {
     }
     FileDialog {
         id: importer
-        title: qsTr("Import clips")
+        title: qsTr("Import clips, photos and music")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [root.bothFilter, root.clipFilter, root.photoFilter, qsTr("All files (*)")]
+        nameFilters: [root.anyFilter, root.clipFilter, root.photoFilter, root.soundFilter, qsTr("All files (*)")]
         onAccepted: project.importClips(selectedFiles)
     }
     FileDialog {
         id: music
         title: qsTr("Add music")
         fileMode: FileDialog.OpenFiles
-        nameFilters: [qsTr("Sound (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.opus *.wma *.aif *.aiff *.MP3 *.WAV *.M4A)"), qsTr("All files (*)")]
+        nameFilters: [root.soundFilter, qsTr("All files (*)")]
         onAccepted: project.addMusic(selectedFiles)
     }
     FileDialog {

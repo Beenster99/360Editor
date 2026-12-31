@@ -10,6 +10,7 @@ extern "C" {
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <new>
 #include <string_view>
 
 namespace e360 {
@@ -178,6 +179,24 @@ void appendApp1(std::vector<uint8_t>& out, const uint8_t* data, size_t size) {
 bool isPhotoFile(const std::filesystem::path& file) {
     static constexpr std::string_view kinds[] = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".dng", ".insp", ".heic", ".heif"};
     return std::find(std::begin(kinds), std::end(kinds), extension(file)) != std::end(kinds);
+}
+
+Photo emptyPhoto() {
+    FramePtr frame(av_frame_alloc());
+    frame->format = AV_PIX_FMT_NV12;
+    frame->width = 64;
+    frame->height = 36;
+    frame->colorspace = AVCOL_SPC_SMPTE170M;
+    frame->color_range = AVCOL_RANGE_JPEG;
+    if (av_frame_get_buffer(frame.get(), 0) < 0) throw std::bad_alloc();
+    std::memset(frame->data[0], 0, size_t(frame->linesize[0]) * 36);
+    std::memset(frame->data[1], 128, size_t(frame->linesize[1]) * 18);
+    Photo p;
+    p.width = frame->width;
+    p.height = frame->height;
+    p.codec = "empty";
+    p.picture = std::make_shared<Picture>(frame.release());
+    return p;
 }
 
 std::optional<Photo> loadPhoto(const std::filesystem::path& file, std::string& error) {

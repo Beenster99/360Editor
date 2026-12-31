@@ -38,16 +38,20 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 
 In a small window the buttons before **Export** show only their pictures.
 
-## The clips
+## The media base
+
+Everything you can use in the project: clips, photos and music.
 
 | Button | What it does |
 | --- | --- |
-| **Import** | Adds clips to choose from |
-| **Find highlights** | Below the list. [Picks the best moments](25-highlights) of your clips |
-| The arrow | Folds the list away, and shows it again |
+| **Import** | Adds clips, photos and music to choose from |
+| **Find highlights** | At the bottom. [Picks the best moments](25-highlights) of your clips |
+| The arrow | Folds the media base away, and shows it again |
 | A clip | Click it to see it on its own and [choose a part](12-timeline) |
 | The plus on a clip | Puts it at the end of the timeline |
 | The cross on a clip | Takes it out of the project. It shows on clips you have not used, and your file stays where it is |
+| The plus on music | Puts it [under the video](14-sound). You can also drag it there |
+| Music marked **used** | Click it to see where it is on the timeline |
 | The folder on a clip | [Finds the clip](08-projects#when-a-clip-is-gone) when its file is gone. It shows on clips that can't be opened |
 
 ## Above the picture
@@ -103,7 +107,7 @@ When you click a title, a piece of music or a GPS gauge, or open the transcript 
 | **Add keyframe** | Remembers the [view](07-keyframes) at the playhead. On a keyframe it says **Remove keyframe** |
 | The two arrows | Go to the keyframe before or after |
 | **Smooth**, or another name | How the view travels to the next keyframe |
-| The magnifying glasses and slider | Show the timeline in more or less detail |
+| The magnifying glasses and slider | Show the timeline in more or less detail. Zoomed out far enough, there is [empty space](12-timeline#empty-space) after the end |
 | The last button | Fits the whole timeline in the window |
 
 In a small window these buttons show only their pictures.
@@ -114,7 +118,7 @@ In a small window these buttons show only their pictures.
 | --- | --- |
 | The ruler | Click or drag to move the red playhead |
 | **Titles** | A purple block for each title |
-| **Video** | Your sections in order. The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
+| **Video** | Your sections in order. Drag them, or clips from the media base, to [where you want them](12-timeline#arrange-the-timeline). The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |
 | **Sound** | A green block for the sound of a clip that you [split from its picture](14-sound#split-the-sound-from-the-picture) |
 | **Camera** | Diamonds are keyframes. The round markers between them choose [how the view travels](07-keyframes#how-the-view-travels) |
 | **Tracking** | A green bar where the view follows a subject |

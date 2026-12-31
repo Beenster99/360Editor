@@ -25,9 +25,9 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Show my speed and route.** Choose **GPS** above the timeline and add the recording of your ride. [More](25-gps)
 
-**Use two parts of one long clip.** Click the clip in the list, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
+**Use two parts of one long clip.** Click the clip in the media base, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
-**Get the best parts out of an hour of riding.** Import the clips and choose **Find highlights** below the list. [More](25-highlights)
+**Get the best parts out of an hour of riding.** Import the clips and choose **Find highlights** at the bottom of the media base. [More](25-highlights)
 
 **Say what I want and have it edited.** Choose **Edit by describing** in the **AI** menu. It needs an account of your own. [More](27-ai#edit-by-describing)
 

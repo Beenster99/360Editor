@@ -2,6 +2,7 @@
 #include "project/Recovery.h"
 
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QFile>
 #include <QGuiApplication>
 #include <QImage>
@@ -340,10 +341,23 @@ static void testFile() {
         tune.fadeIn = 1.5;
         many.music = {tune, tune};
         many.music[1].seconds = 3;
+        many.sounds = {tune.file, dir.filePath("new/not used.m4a")};
         const QString several = dir.filePath("new/several.360project");
         check(saveProject(several, many, error), "saves several clips");
         back = loadProject(several, error);
         check(back && *back == many, "several clips come back the same");
+        {
+            // Projects from before there was a list of sound files.
+            QFile f(several);
+            check(f.open(QIODevice::ReadOnly), "reads it");
+            QJsonObject old = QJsonDocument::fromJson(f.readAll()).object();
+            old.remove("sounds");
+            QFile g(dir.filePath("new/older.360project"));
+            check(g.open(QIODevice::WriteOnly) && g.write(QJsonDocument(old).toJson()) > 0, "writes an older one");
+            g.close();
+            back = loadProject(g.fileName(), error);
+            check(back && back->sounds == QStringList{tune.file}, "music of an older project is in the media base, once");
+        }
         check(missingClip(many).isEmpty(), "nothing is missing");
         // A single clip needs the newer format only when it uses something of it.
         const QString lone = dir.filePath("new/lone.360project");

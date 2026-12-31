@@ -9,7 +9,7 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 **"A clip has moved."** The project remembers where its clips are, and one is no longer there. Choose **Find the clip** and show where it is now, or **Open without it** to go on with the rest. It happens when a drive has another letter, or a card is not in the computer. [More](08-projects#when-a-clip-is-gone)
 
-**A clip in the list says "Can't be opened".** Rest the mouse on it to read why. If the file was moved, choose the folder on its card and show where it is now.
+**A clip in the media base says "Can't be opened".** Rest the mouse on it to read why. If the file was moved, choose the folder on its card and show where it is now.
 
 **"Replace the newer project?"** The project file was saved somewhere else since you opened it, for example in a second window. Choose **Save as another** if you are not sure which one you want.
 
@@ -43,7 +43,9 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 **There is no sound.** Check the speaker under the picture. Then look in the **Sound** tab: **Mute** may be on for this section. Some clips are recorded without sound.
 
-**A music block is grey.** The file can't be found. Put it back where it was, or remove the block and add the file again.
+**I can't see the music I added.** It is in the media base on the left, below your clips. If it is not marked **used**, choose its plus to put it under the video. If it is, click it to go to its block, on the lowest row of the timeline.
+
+**A music block is grey.** The file can't be found. Put it back where it was, or remove the block and add the file again. In the media base it says "Can't be opened".
 
 ## Tracking and suggestions
 
