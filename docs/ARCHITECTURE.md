@@ -11,7 +11,7 @@ C++20, Qt 6.8 Quick, FFmpeg. Everything heavy happens in a few small libraries; 
 | `src/color` | Looks: `.cube` files, adjustments, filters and matching, boiled down to one table (`bakeLook`); `Colors`, which keeps them in the project | `Project`, `render` |
 | `src/project` | The edit: camera moves (`CameraTrack`), the project file (`ProjectState`), what is known about each clip (`Library`), and `Project`, which links them to the player with undo | `Player`, `render` |
 | `src/track` | Tracking: `SphereWindow` (a flat picture cut from both lenses), `SubjectModel` (SAM 2.1), `SubjectTracker` (follows one subject), `Tracker` (what the person sees) | `project`, ONNX Runtime |
-| `src/speech` | `SpeechFinder` (where someone speaks), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
+| `src/speech` | `SpeechFinder` (where someone speaks), `VoicePrint` (how each moment of speech sounds), `Speakers` (which of two people it is), `Director` (which view when, as keyframes), `VoiceSwitch` (what the person sees) | `project`, FFmpeg, ONNX Runtime |
 | `src/clean` | `SoundCleaner`: takes wind, or everything but voices, out of a clip's sound (`WindFilter`, DPDFNet). No Qt | FFmpeg, ONNX Runtime |
 | `src/words` | `SpeechReader` (Parakeet: sound to timed words), `Words` (captions, cuts, .srt; plain maths), `ReaderFiles` (downloads the model), `Transcript` (what the person sees) | `speech`, `project`, Qt Network |
 | `src/highlights` | `Scout` (goes through a clip and writes down what happens when), `Picker` (the best moments), `Highlights` (what the person sees) | `reframe`, `speech` |
@@ -202,7 +202,15 @@ kept in the section's setting `speech.heard`, so changing the sensitivity needs 
 direction in body axes, with a keyframe wherever the steadied view drifts more than 2 degrees off it. Views for silences are poses in the steadied view.
 `Project::setTrack` puts all keyframes in as one change.
 
-`360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities. In mixes of recorded voices with wind and engine
+With a second person, `findVoices` reads the sound once more and gives each moment of speech, every half second, to CAM++ (`speakers.onnx`, from
+`tools/get_tracker.py`). Its 192 numbers are boiled down to 16 bytes and kept in `speech.voices`, with how much louder the first microphone is than the
+second. `tellApart` is plain maths on that: two groups, then the likeliest order of speakers. What the person corrects (`speech.marks`) is kept to the letter
+and is an example for the rest, so nothing is listened to again. Each `Speech` then has a `who`, and `planShots` shares the time out between them.
+In 18 made-up two-minute conversations between two people of the same sex, with noise from 5 dB softer to 5 dB louder than the voices, 88 to 100% of the
+speech it heard went to the right one. Real recordings have not been tried. One person's voice can look like two that are much alike, so above
+`kSameVoice` the window asks to check. `Tracker::pickFor` follows someone for voice tracking; the path goes to `VoiceSwitch::setPath`, not to the view.
+
+`360Editor-v… clip.osv --speech-test report.txt` writes down where it hears speech, at three sensitivities, and who speaks if there were two. In mixes of recorded voices with wind and engine
 noise it found nearly every sentence down to noise 5 dB louder than the voice, and few at 10 dB. No recording from a helmet microphone has been tried.
 
 ## Transcript and captions

@@ -62,7 +62,7 @@ Find what you see, then try what it says. If an export stops with a message, loo
 | **Split** | The playhead inside a section, not right at its edge |
 | **Save** | Something that is not saved yet |
 | **Remove shake** | A clip with motion data, and **Keep facing one way** off |
-| **Make the camera moves** | Choose **This is me** first |
+| **Add keyframes to timeline**, under **Voice tracking** | Show where each person is first |
 
 ## Reporting a problem
 

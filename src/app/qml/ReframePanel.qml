@@ -33,7 +33,7 @@ ColumnLayout {
         Choice { name: "animals"; text: qsTr("Animals") }
         Choice { name: "vehicles"; text: qsTr("Cars and lorries") }
         Choice { name: "me"; text: qsTr("Me, now and then") }
-        Choice { visible: voice.heard && voice.speaker !== ""; name: "speech"; text: qsTr("Me, whenever I speak") }
+        Choice { visible: voice.heard && voice.people[0].placed; name: "speech"; text: qsTr("Whoever speaks, from voice tracking") }
         LabelledSlider { label: qsTr("Looks around"); unit: "%"; from: 0; to: 100; value: root.chosen.lively * 100; onMoved: v => reframe.set("lively", Math.round(v) / 100); Layout.fillWidth: true; Layout.topMargin: 6 }
     }
     Quiet { visible: !reframe.running && (project.keyCount > 0 || project.following) && !reframe.message; text: qsTr("This replaces the camera moves of this clip.") }

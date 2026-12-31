@@ -12,6 +12,8 @@ BeatPanel 1.0 BeatPanel.qml
 HighlightsDialog 1.0 HighlightsDialog.qml
 EffectsPanel 1.0 EffectsPanel.qml
 TrackPanel 1.0 TrackPanel.qml
+SpeakerCard 1.0 SpeakerCard.qml
+SpeakerMenu 1.0 SpeakerMenu.qml
 TrackOverlay 1.0 TrackOverlay.qml
 BoxPicker 1.0 BoxPicker.qml
 EditorMenu 1.0 EditorMenu.qml

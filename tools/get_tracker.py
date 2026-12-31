@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the model files the app needs. For tracking it fetches SAM 2 and Meta's checkpoint, checks them, and runs
-export_tracker.py. For suggesting camera moves it fetches D-FINE, and for cleaning up sound DPDFNet, both ready to
-use. For slow motion it fetches RIFE and runs export_between.py.
+export_tracker.py. For suggesting camera moves it fetches D-FINE, for cleaning up sound DPDFNet, and for
+telling voices apart CAM++, all ready to use. For slow motion it fetches RIFE and runs export_between.py.
 
     pip install -r tools/tracker-requirements.txt
     python tools/get_tracker.py tracker
@@ -24,6 +24,10 @@ VOICE_SHA256 = "7f0575a5cec0ba4ffd8f8bd657e06d007e4ccdd955d76faab922b9d3291dc14b
 # The author's own copy. "Model downloads use this project's MIT license", says https://github.com/hzwer/Practical-RIFE.
 BETWEEN = "https://huggingface.co/hzwer/RIFE/resolve/01fdc7e97404120c243c3ea7b427046e5dc7643e/RIFEv4.26_0921.zip"
 BETWEEN_SHA256 = "1fa9b9cda3d9b8c3e301359e2595960902f97bf926c08598b0e9957a3f3f760e"
+
+# CAM++ by the 3D-Speaker project, Apache 2.0, as converted by the sherpa-onnx project.
+SPEAKERS = "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
+SPEAKERS_SHA256 = "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"
 
 
 def fetch(url, sha256, path):
@@ -58,6 +62,7 @@ def main():
         shutil.copy(os.path.join(code, "LICENSE"), os.path.join(out, "SAM2-LICENSE.txt"))
     fetch(FINDER, FINDER_SHA256, os.path.join(out, "dfine-s.onnx"))
     fetch(VOICE, VOICE_SHA256, os.path.join(out, "voice.onnx"))
+    fetch(SPEAKERS, SPEAKERS_SHA256, os.path.join(out, "speakers.onnx"))
 
 
 if __name__ == "__main__":

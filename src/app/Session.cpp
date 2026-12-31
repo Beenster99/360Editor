@@ -84,6 +84,7 @@ Session::Session() {
     connect(&player, &Player::playingChanged, this, share);
     connect(&exporter, &Exporter::runningChanged, this, share);
     connect(&photos, &PhotoExporter::runningChanged, this, share);
+    connect(&tracker, &Tracker::trackedPerson, &voice, &VoiceSwitch::setPath);
     connect(&tracker, &Tracker::stateChanged, this, share);
     connect(&reframe, &AutoReframe::changed, this, share);
     connect(&travel, &TravelView::changed, this, share);

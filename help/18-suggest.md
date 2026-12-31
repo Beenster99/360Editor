@@ -15,7 +15,7 @@ The result is ordinary keyframes, so you can [change, move or remove any of them
 | To do this | Do this |
 | --- | --- |
 | Look ahead most of the time | Lower **Looks around** |
-| Also show yourself whenever you speak | First set up [Turn to me when I speak](17-speech), then tick **Me, whenever I speak** |
+| Also show yourself whenever you speak | First set up [voice tracking](17-speech), then tick **Whoever speaks, from voice tracking** |
 | Choose what "ahead" is | It is the first view under **When nobody speaks**, which is forwards unless you change it |
 | Sweep faster, cut, or hold views longer | Change them under **How it turns**. They count here too |
 
@@ -25,6 +25,6 @@ It only knows people, bikes, cars and lorries, and animals. It doesn't know a fi
 
 Something seen for less than about three seconds is left out, such as traffic coming the other way.
 
-If it doesn't recognise you as the rider, find your voice in the clip and choose **This is me** under **Turn to me when I speak**.
+If it doesn't recognise you as the rider, start [voice tracking](17-speech) and choose **This is person 1**.
 
 It uses your graphics card. Without one it still works, but more slowly. Your footage never leaves your computer.

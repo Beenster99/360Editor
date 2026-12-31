@@ -5,7 +5,7 @@ Short answers to common wishes, with a link to the page that says more.
 
 ## The view
 
-**Show the road and then my face.** Point the view at the road and choose **Add keyframe**. Go on a little and turn the view to yourself. For a quick turn, put the keyframes close together. To have it happen whenever you talk, use [Turn to me when I speak](17-speech).
+**Show the road and then my face.** Point the view at the road and choose **Add keyframe**. Go on a little and turn the view to yourself. For a quick turn, put the keyframes close together. To have it happen whenever you talk, use [voice tracking](17-speech).
 
 **Follow another rider.** Open the **Track** tab, choose **Pick a subject** and click them. [More](09-track)
 

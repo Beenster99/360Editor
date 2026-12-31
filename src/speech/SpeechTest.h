@@ -1,4 +1,4 @@
-// Finds speech in files without a window and writes down where, to try it on real clips.
+// Finds speech in files without a window and writes down where and which of two people it is, to try it on real clips.
 #pragma once
 
 #include <QStringList>

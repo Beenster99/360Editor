@@ -155,10 +155,14 @@ Item {
                 null, last(qsTr("Stop following the subject"), () => remove("following", i))
             ]
         case "speech":
-            return [
+            return (item.part.who ? [
+                { text: qsTr("Person 1 speaks here"), when: () => item.part.who !== 1 || item.part.off, run: () => voice.give(item.part.time, 1) },
+                { text: qsTr("Person 2 speaks here"), when: () => item.part.who !== 2 || item.part.off, run: () => voice.give(item.part.time, 2) },
+                null
+            ] : []).concat([
                 { text: item.part.off ? qsTr("Turn to the speaker here again") : qsTr("Leave this speech out"), run: () => voice.toggle(item.part.time) },
                 { text: qsTr("Speech settings"), run: () => settingsWanted("track") }
-            ]
+            ])
         case "highlight":
             return [
                 { text: qsTr("Mark this moment"), run: () => highlights.show(i) },

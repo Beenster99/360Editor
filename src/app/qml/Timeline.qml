@@ -730,26 +730,29 @@ Rectangle {
                             background: Rectangle { radius: 4; color: star.hovered ? Qt.lighter(Theme.highlight, 1.2) : Theme.highlight }
                         }
                     }
+                    SpeakerMenu { id: whoSpeaks }
                     Repeater {
                         model: root.spoken.length
                         AbstractButton {
                             id: speech
                             required property int index
-                            readonly property var part: root.spoken[index] ?? ({ start: 0, end: 0, section: -1, time: 0, off: false, mine: false })
+                            readonly property var part: root.spoken[index] ?? ({ start: 0, end: 0, section: -1, time: 0, who: 0, off: false, mine: false })
+                            readonly property color tint: part.who === 2 ? Theme.speech2 : Theme.speech
+                            property string label: !part.mine ? qsTr("Speech. Click to go here") : part.who && !part.off ? qsTr("Person %1 speaks. Click to change that").arg(part.who) : part.off ? qsTr("Left out. Click to turn to the speaker here again") : qsTr("Speech. Click to leave it out")
                             readonly property var thing: ({ kind: "speech", index: index })
-                            property string label: !part.mine ? qsTr("Speech. Click to go here") : part.off ? qsTr("Left out. Click to turn to the speaker here again") : qsTr("Speech. Click to leave it out")
                             x: root.xOf(part.start) + edges.of(part.section); width: Math.max(4, (part.end - part.start) * root.scaleX)
                             y: rows.y + speechRow.y; height: 22
                             opacity: part.mine || root.previewing ? 1 : 0.6
                             Accessible.name: label
-                            onClicked: part.mine ? voice.toggle(part.time) : project.goTo(part.start)
+                            onClicked: !part.mine ? project.goTo(part.start) : part.who ? whoSpeaks.ask(speech, part) : voice.toggle(part.time)
                             ToolTip.text: label
                             ToolTip.visible: hovered
                             ToolTip.delay: 500
                             background: Rectangle {
                                 radius: 4
-                                color: speech.part.off ? "transparent" : speech.hovered ? Qt.lighter(Theme.speech, 1.2) : Theme.speech
-                                border { width: speech.part.off ? 1 : 0; color: Theme.speech }
+                                color: speech.part.off ? "transparent" : speech.hovered ? Qt.lighter(speech.tint, 1.2) : speech.tint
+                                border { width: speech.part.off ? 1 : 0; color: speech.tint }
+                                Label { anchors.centerIn: parent; visible: speech.part.who > 0 && speech.width > 12; text: speech.part.who; color: "white"; font.pixelSize: 11 }
                             }
                         }
                     }

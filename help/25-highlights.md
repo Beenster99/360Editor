@@ -34,7 +34,7 @@ While the list has the keyboard: **Space** plays and pauses, **Up** and **Down**
 
 ## Where the view points
 
-With **Turn the view to them**, a 360 section about someone passing by looks at them, using keyframes that you can change. A section with speech looks at you, if you showed where you are under [Turn to me when I speak](17-speech). Other sections look the way the clip already does. If you made keyframes there yourself, they stay as they are.
+With **Turn the view to them**, a 360 section about someone passing by looks at them, using keyframes that you can change. A section with speech looks at whoever speaks, if you showed where they are under [Voice tracking](17-speech). Other sections look the way the clip already does. If you made keyframes there yourself, they stay as they are.
 
 ## See them in a clip
 

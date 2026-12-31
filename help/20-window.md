@@ -77,7 +77,7 @@ They belong to the section under the playhead, or to the clip you are looking at
 | Tab | What is there |
 | --- | --- |
 | **View** | [Where the camera looks](02-look-around), ready-made views, [framing for one shape](06-export#several-shapes-from-one-edit), [ready-made moves](07-keyframes#ready-made-moves) and [motion blur](07-keyframes#motion-blur) |
-| **Track** | [Following a subject](09-track), [turning to you when you speak](17-speech) and [suggested moves](18-suggest) |
+| **Track** | [Following a subject](09-track), [voice tracking](17-speech) and [suggested moves](18-suggest) |
 | **Steady** | [Shake and horizon](05-stabilise) |
 | **Colour** | [Filters, adjustments, matching, LUTs and log footage](11-colour) |
 | **Effects** | [Blur, glow, grain and others](16-effects), and taking out [picture noise](16-effects#take-out-picture-noise) or [a shadow](16-effects#take-out-a-shadow) |
@@ -118,7 +118,7 @@ In a small window these buttons show only their pictures.
 | **Sound** | A green block for the sound of a clip that you [split from its picture](14-sound#split-the-sound-from-the-picture) |
 | **Camera** | Diamonds are keyframes. The round markers between them choose [how the view travels](07-keyframes#how-the-view-travels) |
 | **Tracking** | A green bar where the view follows a subject |
-| **Speech** | Where [someone speaks](17-speech) |
+| **Speech** | Where [someone speaks](17-speech), with a number and a colour for each of two people |
 | **Music** | A block for each piece of music, with its [beat](26-beat) if you asked for it |
 
 Click anything here with the right mouse button to see [what you can do with it](12-timeline#right-click-and-delete). Rows appear when there is something in them.
