@@ -1,5 +1,11 @@
 # Release notes
 
+## Next version
+
+**Fixed**
+
+- Following a subject, suggested camera moves and finding people for highlights now run on the graphics card. On an RTX 4090 the first fell back to the slow processor, and the others found nobody
+
 ## Version 0.10.0
 
 From the first test on a PC with an RTX 4090, and the wishes that came with it.

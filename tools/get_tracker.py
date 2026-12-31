@@ -63,6 +63,9 @@ def main():
     fetch(FINDER, FINDER_SHA256, os.path.join(out, "dfine-s.onnx"))
     fetch(VOICE, VOICE_SHA256, os.path.join(out, "voice.onnx"))
     fetch(SPEAKERS, SPEAKERS_SHA256, os.path.join(out, "speakers.onnx"))
+    # The ones that run on a graphics card.
+    names = ("sam2-see", "sam2-attend", "sam2-mark", "sam2-remember", "dfine-s", "between")
+    subprocess.run([sys.executable, os.path.join(here, "ready_for_cards.py"), *(os.path.join(out, n + ".onnx") for n in names)], check=True)
 
 
 if __name__ == "__main__":
