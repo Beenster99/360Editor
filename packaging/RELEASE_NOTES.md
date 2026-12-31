@@ -16,6 +16,7 @@
 **Fixed**
 
 - Music added while you looked at a single clip didn't show anywhere. Now the timeline comes back and scrolls to it, also when the timeline is too low to show every row
+- After the computer's clock was put back, a crash could be reported again and again, and problem reports listed runs in the wrong order
 
 ## Version 0.9.0
 

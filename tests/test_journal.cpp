@@ -2,6 +2,7 @@
 #include "app/Journal.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QProcess>
@@ -93,6 +94,21 @@ int main(int argc, char** argv) {
         check(!journal.save(QUrl::fromLocalFile(dir.filePath("nowhere/report.txt"))), "and says when it can't");
     }
     check(last(folder).contains("The rest is left out"), "a full one ends quietly");
+    {
+        // The computer's clock was put back since the last run, as it is every autumn.
+        const QString later = dir.filePath("later");
+        QDir().mkpath(later);
+        QFile f(QDir(later).filePath("run-" + QDateTime::currentDateTime().addSecs(3600).toString("yyyyMMdd-HHmmss-zzz") + "-1.txt"));
+        check(f.open(QIODevice::WriteOnly) && f.write("before\nCRASHED: test\n") > 0, "writes a run");
+        f.close();
+        for (int i = 0; i < 3; ++i) {
+            Journal journal;
+            journal.start(later, "360Editor test");
+            check(journal.crashed() == (i == 0), QString("clock put back, run %1: tells of the crash only once").arg(i));
+            Journal::note(QString("Run %1").arg(i));
+            check(last(later).contains(QString("Run %1").arg(i)), QString("clock put back, run %1: is the newest").arg(i));
+        }
+    }
     std::printf("%s\n", failures ? "FAILED" : "OK");
     return failures != 0;
 }
