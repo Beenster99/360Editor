@@ -691,6 +691,11 @@ int main(int argc, char** argv) {
             click("Our song.wav");
             QTest::qWait(200);
             check(project.music() == 0 && box(need("Music 1")).bottom() <= window->height(), "a click on it in the media base finds it on the timeline");
+            drag(middle(need("Our song.wav")), QPoint(middle(need("Section 2")).x(), middle(need("Music 1")).y()));
+            QTest::qWait(300);
+            check(project.musics().size() == 2 && std::abs(project.musics()[1].toMap()["start"].toDouble() - (project.startOfSection(1) + project.timelineLength()) / 2) < 0.2 && project.sounds().size() == 1,
+                  QString("dragged onto the timeline, it starts where it is let go: %1 pieces, the last at %2").arg(project.musics().size()).arg(project.musics().last().toMap()["start"].toDouble()));
+            project.undo();
             handle = under();
             drag(handle, handle - QPoint(0, 90));
             project.undo();
@@ -737,6 +742,67 @@ int main(int argc, char** argv) {
         click("Undo");
         check(project.sections()[0].toMap()["name"].toString() == one, "undo puts it back");
         QTest::qWait(300);
+        // Out past the end there is room, to see and to put a clip out of the way.
+        {
+            const ProjectState as = project.state();
+            const auto idle = [&] { QTest::qWaitFor([&] { return !player.loading(); }, 5000); QTest::qWait(200); };
+            const double fits = box(need("Section 1")).width();
+            for (int i = 0; i < 3; ++i) click("Show more of the timeline");
+            check(box(need("Section 1")).width() < fits * 0.4, "it zooms out past the end");
+            const QRectF last = box(need("Section 2"));
+            const double scale = last.width() / (project.timelineLength() - project.startOfSection(1));
+            drag(middle(need("Section 1")), middle(need("Section 1")) + QPoint(int(last.right() - box(need("Section 1")).left()) + 80, 0));
+            idle();
+            check(project.sectionCount() == 3 && project.sections()[1].toMap()["empty"].toBool() && project.sections()[2].toMap()["name"].toString() == one, "a section can be parked past the end");
+            check(std::abs(project.sections()[2].toMap()["start"].toDouble() - project.sections()[0].toMap()["end"].toDouble() - 80 / scale) < 4 / scale, "where it was let go");
+            const QPoint space = middle(need("Empty space"));
+            QTest::mouseClick(window, Qt::LeftButton, {}, space);
+            idle();
+            check(project.inSpace() && find("Drag to change how long the empty space is") && !find("Colour"), "the gap has a length and no settings");
+            QTest::keyClick(window, Qt::Key_Delete);
+            idle();
+            check(project.sectionCount() == 2, "Delete closes the gap");
+            for (int i = 0; i < 9 && !(project.state() == as); ++i) { project.undo(); idle(); }
+            click("Fit the whole timeline");
+            check(std::abs(box(need("Section 1")).width() - fits) < 2, "and back to where it fits");
+
+            // From the list of clips to between two sections.
+            const bool folded = !find("Fold the media base away");
+            if (folded) click("Show the media base");
+            QTest::qWait(300);
+            const QPoint card = middle(need(other)), cut(int(box(need("Section 2")).left()) + 20, middle(need("Section 2")).y());
+            const double from = box(need("Section 2")).left(), wide = box(need("Section 1")).width() / project.sections()[0].toMap()["end"].toDouble();
+            QTest::mousePress(window, Qt::LeftButton, {}, card);
+            for (int i = 1; i <= 6; ++i) QTest::mouseMove(window, card + (cut - card) * i / 6, 20);
+            QTest::qWait(400);
+            const double aside = box(need("Section 2")).left() - from;
+            QTest::mouseRelease(window, Qt::LeftButton, {}, cut);
+            idle();
+            const QVariantMap put = project.sections()[1].toMap();
+            check(std::abs(aside - (put["end"].toDouble() - put["start"].toDouble()) * wide) < 4, "the clips make room while one is held over them");
+            check(project.sectionCount() == 3 && project.sections()[1].toMap()["name"].toString() == other && !project.previewing(), "a clip from the list goes where it is dropped");
+            click("Undo");
+            idle();
+            check(project.state() == as, "as one change");
+            // While a clip is looked at, the timeline comes back for it.
+            click(other);
+            idle();
+            check(project.previewing(), "a click still shows the clip");
+            if (folded) click("Show the media base");
+            QTest::qWait(300);
+            drag(middle(need(other)), cut);
+            idle();
+            check(!project.previewing() && project.sectionCount() == 3, "it can be dropped from there too");
+            click("Undo");
+            idle();
+            if (find("Fold the media base away")) drag(middle(need(other)), middle(need(other)) + QPoint(200, -40));
+            idle();
+            check(project.state() == as && !project.previewing(), "let go elsewhere, nothing happens");
+            if (folded && find("Fold the media base away")) click("Fold the media base away");
+            QTest::qWait(300);
+            project.goTo(0);
+            idle();
+        }
         const QPoint mid = middle(need("Section 1"));
         QTest::mouseClick(window, Qt::LeftButton, {}, mid);
         check(shows(one), "goes to the first section");

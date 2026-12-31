@@ -9,6 +9,8 @@
 - Split the sound of a clip from its picture. It gets a row of its own on the timeline, where you can move, trim, cut, fade, clean up or delete it apart from the picture
 - **Split** also cuts music in two, when you have clicked it
 - Remove all keyframes of a section at once, from the menu of a keyframe
+- Drag clips and music from the media base onto the timeline, to any place. What comes after moves along to make room
+- Zoom out past the end of the video, and park a section there while you work elsewhere. You can leave empty space between sections: the video is black there, and the export window reminds you of it. A project with empty space can't be opened in older versions
 - The list on the left is now called **Media base** and holds your music too. Import music together with your clips, and put it under the video with its plus. It stays there when you take it off the timeline
 
 **Changed**

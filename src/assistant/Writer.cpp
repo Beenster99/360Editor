@@ -88,6 +88,7 @@ std::vector<Writer::Moment> Writer::moments() const {
         const double t = whole * (i + 0.5) / count;
         while (section + 1 < m_project->sectionCount() && m_project->startOfSection(section + 1) <= t) ++section;
         const Section& s = m_project->state().sections[size_t(section)];
+        if (isEmpty(s)) continue;
         const double end = m_project->endOfSection(section), clip = Pace(s.trimStart, end, s.speed).clip(s.trimStart + t - m_project->startOfSection(section));
         out.push_back({section, std::clamp(clip, s.trimStart, end), t});
     }

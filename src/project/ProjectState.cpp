@@ -1,5 +1,7 @@
 #include "project/ProjectState.h"
 
+#include "media/PhotoFile.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -13,7 +15,7 @@
 namespace e360 {
 namespace {
 
-// 2 added the followed subject, 3 several clips. A project is written as the lowest that holds it, so that older
+// 2 added the followed subject, 3 several clips, 4 empty space between them. A project is written as the lowest that holds it, so that older
 // versions can open what they understand.
 constexpr int kFormat = 4;
 constexpr const char* kBlendNames[kBlendCount] = {"none", "dissolve", "black", "white", "wipe"};
@@ -286,6 +288,19 @@ Section untouched(const QString& clip) {
 
 }  // namespace
 
+bool isEmpty(const Section& s) {
+    static const QString empty = QString::fromStdU16String(kEmptyClip.u16string());
+    return s.clip == empty;
+}
+
+Section emptySpace(double seconds) {
+    Section s;
+    s.clip = QString::fromStdU16String(kEmptyClip.u16string());
+    s.trimEnd = seconds;
+    s.id = SectionId::fresh();
+    return s;
+}
+
 double shapeAspect(const QString& shape) {
     if (shape == "16:9") return 16.0 / 9;
     if (shape == "9:16") return 9.0 / 16;
@@ -310,14 +325,14 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const bool single = !apart && s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
                         s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.sounds.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
-    int format = apart ? 4 : 3;
+    int format = apart || std::any_of(s.sections.begin(), s.sections.end(), isEmpty) ? 4 : 3;
     if (single) {
         root = writeSection(s.sections[0], folder);
         format = s.sections[0].follow ? 2 : 1;
     } else {
         QJsonArray media, sections;
         for (const Section& m : s.media) media.append(writeSection(m, folder));
-        for (const Section& x : s.sections) sections.append(writeSection(x, folder));
+        for (const Section& x : s.sections) sections.append(isEmpty(x) ? QJsonObject{{"empty", x.trimEnd - x.trimStart}} : writeSection(x, folder));
         root["media"] = media;
         root["sections"] = sections;
         if (s.fadeOut > 0) root["fadeOut"] = s.fadeOut;
@@ -394,6 +409,10 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     for (const auto& v : root["media"].toArray())
         if (Section m = readSection(v.toObject(), folder); !m.clip.isEmpty() && !has(m.clip)) s.media.push_back(std::move(m));
     for (const auto& v : root["sections"].toArray()) {
+        if (const double seconds = v.toObject()["empty"].toDouble(); seconds > 0) {
+            s.sections.push_back(emptySpace(std::min(seconds, kEmptyLength)));
+            continue;
+        }
         Section x = readSection(v.toObject(), folder);
         if (x.clip.isEmpty()) continue;
         if (!has(x.clip)) s.media.push_back(untouched(x.clip));
@@ -426,7 +445,7 @@ void moveClip(ProjectState& s, const QString& from, const QString& to) {
     for (auto* list : {&s.media, &s.sections})
         for (Section& x : *list) {
             if (x.clip == from) x.clip = to;
-            else if (!QFileInfo::exists(x.clip))
+            else if (!isEmpty(x) && !QFileInfo::exists(x.clip))
                 if (const QFileInfo beside(folder, QFileInfo(x.clip).fileName()); beside.isFile()) x.clip = beside.absoluteFilePath();
         }
     for (Music& m : s.music) {

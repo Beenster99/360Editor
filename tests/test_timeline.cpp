@@ -2,9 +2,11 @@
 #include "app/Session.h"
 
 #include "Wav.h"
+#include "media/PhotoFile.h"
 
 #include <QGuiApplication>
 #include <QQuickWindow>
+#include <QSet>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QXmlStreamReader>
@@ -397,6 +399,156 @@ int main(int argc, char** argv) {
     project.undo();
     project.removeMedia(0);
     check(project.mediaCount() == 2, "a clip in use can't be removed");
+
+    // ---- dragging, and empty space ----
+    {
+        const ProjectState before = project.state();
+        const double whole = project.timelineLength(), one = 31 / 30.0, last = 13 / 30.0, two = whole - one - last;
+        const auto empties = [&] { QList<int> out; for (int i = 0; i < project.sectionCount(); ++i) if (project.sections()[i].toMap()["empty"].toBool()) out << i; return out; };
+        const auto startOf = [&](int i) { return project.sections()[i].toMap()["start"].toDouble(); };
+        const auto idle = [&] { return QTest::qWaitFor([&] { return !player.loading() && player.settled(); }, 10000); };
+        const auto undone = [&] { idle(); project.undo(); idle(); check(project.state() == before, "one undo puts it back"); };
+        project.goTo(0.2);
+        settled(still, 0.7);
+
+        // Past the end, with a gap before it.
+        QVariantMap spot = project.dropSpot(0, -1, whole + 2, whole + 1.5, 0.1);
+        near(spot["at"].toDouble(), whole + 1.5, 1e-6, "it will land where it is held");
+        project.dropSection(0, whole + 2, whole + 1.5, 0.1);
+        check(project.sectionCount() == 4 && empties() == QList<int>{2} && project.sectionIndex() == 3, "parked after a gap, and the playhead with it");
+        near(project.timelineLength(), whole + 1.5, 1e-6, "as long as the gap makes it");
+        check(project.sections()[3].toMap()["number"].toInt() == 3 && project.clipCount() == 3, "a gap has no number");
+        const double gap = startOf(2);
+        project.goTo(gap + 0.5);
+        settled(QString::fromStdU16String(kEmptyClip.u16string()), 0.5);
+        check(project.inSpace() && !project.canSplit(), "the playhead can be in the gap");
+        QTest::qWait(100);
+        const QColor seen = window.grabWindow().pixelColor(320, 180);
+        check(seen.red() < 3 && seen.green() < 3 && seen.blue() < 3, "where the picture is black");
+        project.setSpeed(2, 2);
+        project.setSetting("volume", 0.5);
+        project.clearTrim();
+        near(project.timelineLength(), whole + 1.5, 1e-6, "a gap has no settings");
+        project.goTo(gap - 0.3);
+        idle();
+        QSet<int> visited;
+        double least = 1e9, was = project.now(), jump = 0;
+        const auto watching = QObject::connect(&player, &Player::positionChanged, [&] {
+            if (!player.playing()) return;
+            visited << project.sectionIndex();
+            least = std::min(least, project.now() - was);
+            jump = std::max(jump, project.now() - was);
+            was = project.now();
+        });
+        project.togglePlay();
+        check(QTest::qWaitFor([&] { return !player.playing(); }, 15000), "plays to the end");
+        QObject::disconnect(watching);
+        near(project.now(), whole + 1.5 - 1 / 30.0, 0.04, "through the gap to the last frame");
+        check(visited.contains(1) && visited.contains(2) && visited.contains(3) && least > -0.01 && jump < 0.4, "without a hole");
+        check(!session.exporter.missing().size() && session.exporter.ready(), "it can be exported");
+        near(session.exporter.emptyAt(), gap, 1e-6, "the export knows of the gap");
+
+        // The export is as long, and black in the gap.
+        QTemporaryDir made;
+        const QString file = made.filePath("gap.mp4");
+        bool done = false, fine = false;
+        const auto ending = QObject::connect(&session.exporter, &Exporter::finished, [&](bool ok) { done = true; fine = ok; });
+        session.exporter.setCodec(VideoCodec::H264);
+        session.exporter.setEncoder("mpeg4");
+        session.exporter.setSize(2);
+        session.exporter.run(QUrl::fromLocalFile(file));
+        check(QTest::qWaitFor([&] { return done; }, 60000) && fine, "exports");
+        QObject::disconnect(ending);
+        std::string error;
+        ReaderOptions options;
+        options.hardware = false;
+        if (const auto reader = ClipReader::open(std::filesystem::path(file.toStdU16String()), options, error)) {
+            near(reader->info().duration, whole + 1.5, 0.1, "length of the export");
+            const auto light = [&](double t) {
+                const auto frames = reader->seek(t, true) ? reader->next() : std::nullopt;
+                if (!frames) return -1.0;
+                const Picture& p = *frames->picture[0];
+                double sum = 0;
+                for (int y = 0; y < p.height(); y += 8) for (int x = 0; x < p.width(); x += 8) sum += p.plane(0)[y * p.stride(0) + x];
+                return sum / ((p.height() + 7) / 8 * ((p.width() + 7) / 8));
+            };
+            check(light(gap + 0.7) < 20 && light(gap + 0.7) >= 0, "black in the gap");
+            check(light(gap - 0.2) > 30 && light(gap + 1.7) > 30, "and not on either side");
+        } else {
+            check(false, "the export can be read");
+        }
+
+        // Saved and opened, the gap is still there.
+        QTemporaryDir place;
+        QString trouble;
+        const QString project4 = place.filePath("gap.360project");
+        check(saveProject(project4, project.state(), trouble), "saves");
+        const auto again = loadProject(project4, trouble);
+        check(again && again->sections.size() == 4 && isEmpty(again->sections[2]) && again->sections[2] == project.state().sections[2], "a gap is saved");
+        QFile json(project4);
+        check(json.open(QIODevice::ReadOnly) && json.readAll().contains("\"format\":4"), "in a format that older versions know they can't read");
+
+        // Closer to its neighbour than the snap, there is no gap.
+        project.dropSection(3, gap + 0.2, gap + 0.06, 0.1);
+        check(empties().isEmpty() && project.sectionCount() == 3, "dragged back, the gap closes");
+        project.undo();
+        idle();
+        // Something that fits in the gap leaves the rest where it is. Something longer pushes it along.
+        project.dropSection(1, gap + 0.5, gap + 0.4, 0.1);
+        check(empties() == QList<int>{1, 3} && project.sectionCount() == 5, "a gap on both sides");
+        near(startOf(4), gap + 1.5, 1e-6, "what follows stays");
+        project.undo();
+        idle();
+        project.dropMedia(1, gap + 0.5, gap + 0.5, 0.1);
+        check(empties() == QList<int>{2}, "the space after it is used up");
+        near(startOf(4), gap + 0.5 + two, 1e-6, "a longer one pushes the rest along");
+        project.undo();
+        idle();
+        // Two gaps that meet become one, and one at the end is nothing.
+        project.dropSection(1, whole + 5, whole + 4.5, 0.1);
+        check(empties() == QList<int>{1, 3}, "two gaps");
+        project.goTo(startOf(3) + 0.3);
+        idle();
+        project.removeSection(2);
+        idle();
+        check(empties() == QList<int>{1} && project.sectionCount() == 3 && project.sectionIndex() == 1, "become one, with the playhead in it");
+        project.removeSection(2);
+        idle();
+        check(empties().isEmpty() && project.sectionCount() == 1 && project.sectionIndex() == 0, "nothing is left after the last clip");
+        project.undo();
+        idle();
+        project.removeSection(0);
+        idle();
+        project.removeSection(1);
+        idle();
+        check(project.sectionCount() == 0 && project.previewing() && player.loaded(), "a gap alone is an empty timeline");
+        for (int i = 0; i < 20 && !(project.state() == before); ++i) { project.undo(); idle(); }
+        check(project.state() == before, "all undone");
+
+        // From the list of clips to anywhere: before or after the one it is dropped on.
+        project.goTo(one + 0.3);
+        settled(moving, 0.3);
+        const double added = project.media()[0].toMap()["length"].toDouble();
+        check(added > 0, "known");
+        check(project.dropMedia(0, one + 0.2, one + 0.2, 0.1) == 1 && project.sectionCount() == 4 && empties().isEmpty(), "goes before the clip it is dropped on");
+        check(project.sectionIndex() == 2 && std::abs(player.position() - 0.3) < 0.02, "the playhead stays with its picture");
+        check(startOf(2) > one + 0.3, "which has moved along");
+        undone();
+        check(project.dropMedia(0, one + two - 0.2, one + two - 0.2, 0.1) == 2, "or after it");
+        undone();
+        check(project.dropMedia(0, whole + 3, whole + 3, 0.1) == 4 && empties() == QList<int>{3}, "or past the end");
+        near(startOf(4), whole + 3, 1e-6, "right there");
+        undone();
+        // Changing the order by dragging, with nothing left behind.
+        project.dropSection(2, one + 0.1, one, 0.1);
+        check(project.sectionCount() == 3 && empties().isEmpty() && std::abs(startOf(2) - one - last) < 1e-6, "dragged to another place");
+        undone();
+        check(project.dropSpot(1, -1, one + 0.5, one + 0.3, 0.1)["stays"].toBool() && project.dropSpot(1, -1, 0.9, 0.5, 0.1)["stays"].toBool(), "a short drag changes nothing");
+        project.dropSection(1, one + 0.5, one + 0.3, 0.1);
+        check(project.state() == before, "and does nothing");
+        project.goTo(0);
+        settled(still, 0.5);
+    }
 
     // ---- saved and opened again ----
     project.setEntrance(1, int(Blend::Dissolve), 0.4);

@@ -124,7 +124,7 @@ MenuBar {
             enabled: root.removal !== "" || project.currentKey >= 0
             onTriggered: root.removeWanted()
         }
-        Action { text: qsTr("Remove the section at the playhead"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
+        Action { text: project.inSpace ? qsTr("Close the empty space at the playhead") : qsTr("Remove the section at the playhead"); enabled: project.section >= 0; onTriggered: project.removeSection(project.section) }
     }
     Drop {
         id: adding

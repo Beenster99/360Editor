@@ -69,7 +69,7 @@ private:
     void listen(const QString& file, std::shared_ptr<const SoundFile> sound);
     void say(const QString& message);
     void stretch(const std::vector<Nudge>& by, const QString& none);
-    std::vector<Room> rooms() const;
+    std::vector<Room> rooms(bool stretchEmpty) const;
 
     Project* m_project;
     std::map<QString, Found> m_found;  // by file, since the program started

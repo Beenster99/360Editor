@@ -163,6 +163,13 @@ Dialog {
                 : tight ? qsTr("%1 of video needs about %2, but this disk has only %3 free.").arg(root.lengthText(exporter.seconds)).arg(root.sizeText(exporter.megabytes)).arg(root.sizeText(root.room))
                 : qsTr("%1 of video, about %2").arg(root.lengthText(exporter.seconds)).arg(root.sizeText(exporter.megabytes))
         }
+        Label {
+            visible: exporter.emptyAt >= 0
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.warning
+            text: qsTr("There is empty space on the timeline, at %1. The video is black and silent there, and clips after it are part of the video too.").arg(root.lengthText(exporter.emptyAt))
+        }
         RowLayout {
             spacing: 8
             Layout.fillWidth: true

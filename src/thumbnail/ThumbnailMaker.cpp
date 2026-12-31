@@ -85,6 +85,8 @@ std::pair<int, double> ThumbnailMaker::place(double seconds) const {
     if (!count) return {-1, 0};
     int i = 0;
     while (i + 1 < count && m_project->startOfSection(i + 1) <= seconds + 1e-6) ++i;
+    // Empty space makes no thumbnail, so take the start of what follows it. There is always something.
+    while (i + 1 < count && isEmpty(m_project->state().sections[size_t(i)])) seconds = m_project->startOfSection(++i);
     const Section& s = m_project->state().sections[size_t(i)];
     const double end = m_project->endOfSection(i);
     const Pace pace = s.speed.plain() ? Pace() : Pace(s.trimStart, end, s.speed);

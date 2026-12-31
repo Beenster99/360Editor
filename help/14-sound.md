@@ -6,7 +6,7 @@
 1. Put at least one clip on the timeline.
 2. Choose **Music** above the timeline, then choose a file. In a small window the button shows only two notes. It is in the **Add** menu too.
 
-The music goes under the video and is also listed in the **media base** on the left, below your clips. You can collect music there first: choose **Import**, or drop the files on the window. Then choose the plus on a piece to put it under the video. A click on a piece that is marked **used** shows where it is on the timeline.
+The music goes under the video and is also listed in the **media base** on the left, below your clips. You can collect music there first: choose **Import**, or drop the files on the window. Then choose the plus on a piece to put it under the video, or drag it to the place on the timeline where it should start. A click on a piece that is marked **used** shows where it is on the timeline.
 
 MP3, WAV, M4A, FLAC and most other sound files work. The first one starts with the video. It plays until the video ends and fades out over the last two seconds.
 

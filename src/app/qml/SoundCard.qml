@@ -7,6 +7,8 @@ Rectangle {
     id: card
     property var sound: ({})
     property var lengthText  // makes words of seconds
+    signal carried(var thing, real x, real y)  // see MediaPanel
+    signal dropped(bool put)
     readonly property bool bad: (sound.problem ?? "") !== ""
     readonly property string label: sound.name ?? ""
     height: 64
@@ -16,10 +18,18 @@ Rectangle {
     Accessible.role: Accessible.ListItem
     Accessible.name: label
     HoverHandler { id: hover }
-    ToolTip.text: bad ? sound.problem : sound.used ? qsTr("%1\nClick to see it on the timeline").arg(label) : label
+    ToolTip.text: bad ? sound.problem : sound.used ? qsTr("%1\nClick to see it on the timeline").arg(label) : qsTr("%1\nDrag it under the video, or choose the plus").arg(label)
     ToolTip.visible: hover.hovered && !add.hovered && !remove.hovered
     ToolTip.delay: 700
-    MouseArea { anchors.fill: parent; enabled: card.sound.used ?? false; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: project.showSound(card.sound.file) }
+    CarryArea {
+        anchors.fill: parent
+        enabled: !card.bad
+        thing: card.sound.url ? { kind: "music", file: card.sound.url } : null
+        words: card.label
+        onChosen: project.showSound(card.sound.file)
+        onCarried: (thing, x, y) => card.carried(thing, x, y)
+        onDropped: put => card.dropped(put)
+    }
     Rectangle {
         id: picture
         x: 6; anchors.verticalCenter: parent.verticalCenter
