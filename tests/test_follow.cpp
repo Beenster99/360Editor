@@ -43,7 +43,7 @@ int main(int argc, char** argv) {
     Tracker tracker(&player, &project);
     tracker.setModelFolder(argv[4]);
     tracker.useProcessor(true);
-    project.open(QUrl::fromLocalFile(argv[3]));
+    project.openAsVideo(QUrl::fromLocalFile(argv[3]));
     check(QTest::qWaitFor([&] { return tracker.ready() && view->shown(); }, 20000), "clip opens");
     if (!tracker.ready()) return 1;
 
@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
     // Opening another clip ends tracking quietly.
     tracker.setPicking(true);
     tracker.pick(at.x(), at.y(), at.x(), at.y());
-    project.open(QUrl::fromLocalFile(argv[1]));
+    project.openAsVideo(QUrl::fromLocalFile(argv[1]));
     check(finished(30000) && QTest::qWaitFor([&] { return player.loaded() && !player.loading(); }, 20000), "another clip");
     check(!project.following() && tracker.message().isEmpty(), "nothing is left of the old clip");
     std::printf("%s\n", failures ? "FAILED" : "OK");

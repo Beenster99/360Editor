@@ -264,7 +264,7 @@ int main(int argc, char** argv) {
     Session session;
     Project& project = session.project;
     session.player.setView(view);
-    project.open(QUrl::fromLocalFile(argv[1]));
+    project.openAsVideo(QUrl::fromLocalFile(argv[1]));
     const auto ready = [&] { return QTest::qWaitFor([&] { return session.player.loaded() && !session.player.loading() && view->shown() && view->shown()->clip == session.player.clip(); }, 20000); };
     CHECK(ready(), "clip opens");
     CHECK(!view->effects().any(), "a new clip has none");

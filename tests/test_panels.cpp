@@ -44,7 +44,7 @@ struct Program {
         window->requestActivate();
         if (!QTest::qWaitForWindowExposed(window)) return;
         check(!find("Media base") && !find("Inspector"), "without a clip there are no panels");
-        session.project.open(clip);
+        session.project.openAsVideo(clip);
         ok = QTest::qWaitFor([&] { return session.player.loaded() && !session.player.loading() && session.player.view()->shown(); }, 20000);
         QTest::qWait(300);
     }

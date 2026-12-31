@@ -1,15 +1,30 @@
 # Putting clips together
-<!-- also: delete remove right-click context menu edit cut split join merge clips order sequence drag drop reorder gap space park insert crossfade fade transition dissolve wipe slide push zoom library -->
+<!-- also: delete remove right-click context menu edit cut split join merge clips order sequence sort filter search find thumbnails grid list view avi wmv webm bmp drag drop reorder gap space park insert crossfade fade transition dissolve wipe -->
 
 One project can hold many clips, 360 and ordinary video together. You choose parts of them, put the parts in order on the timeline, and export the whole as one video.
 
 ## Bring in clips
 
-The **media base** on the left holds everything you can use in the project: clips, photos and music. Choose **Import** at its top, or drop files on the window. You can choose several files at once.
+The **media base** on the left holds everything you can use in the project: 360 and ordinary video, photos, music and other sound. Choose **Import** at its top, or drop files on the window. You can choose several files at once, of all kinds together. Recordings of a ride (.gpx, .fit, .tcx) can come along too: they go to [speed and route](25-gps).
+
+What you import goes in the media base only. Nothing goes on the timeline until you put it there.
 
 If the media base is folded away, choose its button at the edge of the window to show it.
 
-To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted. The same goes for music, which lies below the clips. [More about music](14-sound)
+To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted. The same goes for [music](14-sound).
+
+## Find, sort and show
+
+The row at the top of the media base helps when there is a lot in it.
+
+| To do this | Do this |
+| --- | --- |
+| Find something by its name | Type a part of the name in **Search** |
+| See only some of it | Choose the funnel: 360 video, ordinary video, photos, music and sound, what you have **not used yet**, or what can't be opened. **Show all** brings everything back |
+| Sort | Choose the arrow with lines: **As imported**, **Name**, **Kind**, **Length** or **Date**. **The other way round** starts from the other end |
+| See larger pictures | Choose the last button: **List**, **Small pictures** or **Large pictures**. In pictures, a tick marks what you have used |
+
+The date is when a clip was filmed, or else the date of the file. How the media base is sorted and shown stays the same the next time you start. The search and the funnel don't, so nothing seems to be gone. Something you have just imported always shows.
 
 ## Choose the parts you want
 
@@ -18,7 +33,7 @@ To take a clip out of the project, rest the mouse on it and choose the cross. It
 1. Click a clip in the media base. It shows on its own, with a purple bar above the picture.
 2. Go to where the part begins and choose **Start here**. Go to where it stops and choose **End here**. Or drag the yellow handles.
 3. For a 360 clip, set the view and any keyframes now or later.
-4. Choose **Add to timeline**. The part goes at the end. Or drag the clip from the media base to where you want it.
+4. Choose **Add to timeline**. The part goes at the end. The first time you add a whole clip, the timeline shows. Or drag the clip from the media base to where you want it.
 
 You can then mark another part of the same clip and add that too. **Back to timeline** shows the finished video again. The plus button on a clip in the media base adds it without looking at it first.
 
@@ -67,24 +82,13 @@ To delete something, click it and press **Delete**. That takes away a section, t
 
 ## Transitions and fades
 
-The **Transitions** panel on the left shows them all. Rest the mouse on one to see it move. There are two ways to use it:
-
-- Click a transition. It goes on the cut nearest the playhead.
-- Drag it onto the cut where you want it. The cut lights up.
-
-**Length** at the bottom of the panel makes it quicker or slower, **Every cut** gives all cuts the same one, and **Remove** takes it off.
-
-There is also a round marker on every cut, at the very start and at the very end. Click one to choose what happens there.
+There is a round marker on every cut, at the very start and at the very end. Click one to choose what happens there.
 
 | Choice | What you see |
 | --- | --- |
 | Straight cut | The next section starts at once |
 | Dissolve | One picture turns into the other |
-| Zoom in, Zoom out | The picture comes closer until the next one shows, or the next one starts close by |
-| Wipe, and Wipe left, up or down | The next picture is uncovered from one side |
-| Doors, Letterbox, Box | The next picture opens from the middle |
-| Slide left, right, up or down | The next picture comes in over the old one |
-| Push left, right, up or down | The next picture pushes the old one out |
+| Wipe | The next picture is uncovered from the left |
 | Through black, Through white | The picture fades away, and the next one appears |
 | Fade in from black, Fade in from white | How the video can start |
 | Fade out to black | How the video can end |
@@ -95,11 +99,9 @@ Drag **Length** to make it quicker or slower. A short section gives at most half
 
 The light band on the timeline shows how long the change takes. Half of it comes before the cut and half after, so nothing on the timeline moves. The sound changes over with the picture.
 
-All but the fades through black and white show both clips at once. That uses a little of what you filmed outside the trim. If there is nothing left there, the first or last picture stands still for that moment. Trim the clip a little shorter to avoid that.
+A dissolve or a wipe shows both clips at once, so it uses a little of what you filmed outside the trim. If there is nothing left there, the first or last picture stands still for that moment. Trim the clip a little shorter to avoid that.
 
 The same choices are in the **Edit** menu, under **Transition at the nearest cut**.
-
-A project with a transition other than a dissolve, a wipe or a fade can't be opened in version 0.10.0 or older.
 
 ## Settings belong to a section
 

@@ -181,12 +181,12 @@ int main(int argc, char** argv) {
     check(project.shape() == "1:1" && project.lines() == 1080 && project.fps() == 25, "a new project starts with them");
     check(project.suggestedFile().toLocalFile() == dir.filePath("Projects") + "/New project.360project", "and is saved in the folder for projects: " + project.suggestedFile().toLocalFile());
     project.importClips({clip});
-    check(settled() && !project.state().media[0].stabilize.level && project.state().media[0].stabilize.steady, "so does a clip");
+    check(until([&] { return player.loaded() && player.settled() && project.sectionCount() == 0; }) && !project.state().media[0].stabilize.level && project.state().media[0].stabilize.steady, "so does a clip");
     check(player.details().contains("Decoder: Software"), "decoded by the processor");
 
     // A clip that is only opened, and one that is added.
     project.openAll({clip});
-    check(settled() && project.shape() == "1:1" && !player.level() && !project.dirty(), "a clip that is only opened starts with them too, and nothing counts as changed");
+    check(until([&] { return player.loaded() && player.settled(); }) && project.sectionCount() == 0 && project.shape() == "1:1" && !player.level() && !project.dirty(), "a clip that is only opened starts with them too, and nothing counts as changed");
     project.importClips({motion});
     check(until([&] { return project.mediaCount() == 2 && project.facts(project.state().media[1].clip).known; }) && !project.state().media[1].stabilize.level, "and one that is added");
     check(session.exporter.suggestedFile().toLocalFile().startsWith(dir.filePath("Finished") + '/'), "exports go to their folder");
@@ -195,6 +195,8 @@ int main(int argc, char** argv) {
     check(!player.level() && project.shape() == "1:1", "the open project keeps its own");
 
     // Playing with the least and the most of everything, over a cut and back to a clip from before.
+    project.addToTimeline(0);
+    check(settled(), "one section");
     project.addToTimeline(1);
     check(settled() && project.sectionCount() == 2, "two sections");
     for (const auto& [memory, open] : {std::pair{AppSettings::kLeastMemory, 0}, {AppSettings::kMostMemory, AppSettings::kMostOpen}, {AppSettings::kPlayMemory, AppSettings::kKeepOpen}}) {

@@ -101,7 +101,7 @@ int main(int argc, char** argv) {
     if (!QTest::qWaitForWindowExposed(window)) return 2;
     const auto until = [](auto&& f) { return QTest::qWaitFor(f, 20000); };
     const auto settled = [&] { return until([&] { return project.timelineReady() && player.settled(); }); };
-    project.openAll({QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1]))});
+    project.openAsVideo(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1])));
     if (!settled()) return std::printf("FAIL no clip\n"), 1;
     project.importClips({QUrl::fromLocalFile(QString::fromLocal8Bit(argv[2]))});
     check(until([&] { return project.mediaCount() == 2 && project.facts(project.state().media[1].clip).known; }), "two clips");

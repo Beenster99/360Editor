@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
     window = &home;
     if (!QTest::qWaitForWindowExposed(window)) return 2;
     Project& project = session.project;
-    project.open(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1])));
+    project.openAsVideo(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1])));
     if (!QTest::qWaitFor([&] { return session.player.loaded() && !session.player.loading() && view->shown(); }, 30000)) return 1;
     const auto take = [&](const QString& name) {
         QTest::qWait(500);

@@ -194,6 +194,12 @@ e360_needs_tracker(test_publish)
 add_test(NAME publish COMMAND test_publish "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
 set_tests_properties(publish PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
+# The media base: what is imported, and how it is sorted and narrowed down. Needs a display.
+qt_add_executable(test_shelf test_shelf.cpp)
+target_link_libraries(test_shelf PRIVATE e360_project Qt6::Test)
+add_test(NAME shelf COMMAND test_shelf "${E360_TEST_CLIP}")
+set_tests_properties(shelf PROPERTIES FIXTURES_REQUIRED clip)
+
 # Photos, from reading them to a batch of files. Needs a display.
 qt_add_executable(test_photos test_photos.cpp)
 target_link_libraries(test_photos PRIVATE e360_session Qt6::Test)

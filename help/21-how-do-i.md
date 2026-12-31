@@ -33,6 +33,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Use two parts of one long clip.** Click the clip in the media base, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
+**Find a clip among many.** Search, sort or filter the media base, or show it as pictures. [More](12-timeline#find-sort-and-show)
+
 **Get the best parts out of an hour of riding.** Import the clips and choose **Find highlights** at the bottom of the media base. [More](25-highlights)
 
 **Say what I want and have it edited.** Choose **Edit by describing** in the **AI** menu. It needs an account of your own. [More](27-ai#edit-by-describing)

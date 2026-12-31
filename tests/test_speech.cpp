@@ -270,7 +270,7 @@ static void wholeThing(const QString& clip, const std::filesystem::path& models)
     player.setView(view);
     Project project(&player);
     VoiceSwitch voice(&player, &project);
-    project.open(QUrl::fromLocalFile(clip));
+    project.openAsVideo(QUrl::fromLocalFile(clip));
     check(QTest::qWaitFor([&] { return voice.ready() && view->shown(); }, 20000), "clip opens");
     if (!voice.ready()) return;
     voice.make();

@@ -126,7 +126,7 @@ Once the person lines a clip up, its setting `gps.start` holds when it began in 
 
 ## Music and sound levels
 
-`ProjectState::sounds` lists the sound files to choose from, shown in the media base below the clips; `editAll` adds whatever comes into `music`. Only how long
+`ProjectState::sounds` lists the sound files to choose from; `editAll` adds whatever comes into `music`. Only how long
 they are is read (`SoundLibrary::brief`) until they are on the timeline.
 
 `ProjectState::music` is in timeline time. `SoundLibrary` reads each file whole (`SoundFile`), so any moment of it can be mixed at once.
