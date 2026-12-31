@@ -493,6 +493,7 @@ int main(int argc, char** argv) {
         const bool kept = saveProject(project4, pushed, trouble);
         const auto back = loadProject(project4, trouble);
         check(kept && back && back->sections[1].entrance == Blend::PushUp && json.open(QIODevice::ReadOnly) && json.readAll().contains("\"format\":5"), "and so are the later transitions, in a newer one");
+        check(back && back->tracks == pushed.tracks, "without changing the tracks");
 
         // Closer to its neighbour than the snap, there is no gap.
         project.dropSection(3, gap + 0.2, gap + 0.06, 0.1);

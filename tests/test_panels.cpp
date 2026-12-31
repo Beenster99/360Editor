@@ -294,6 +294,20 @@ int main(int argc, char** argv) {
         drag(middle(need("Cinema")), middle(video) - QPoint(60, 30));
         still();
         check(project.state().sections[0].settings.value("color.filter").toString() == "cinema", "a colour filter too");
+        // Over a clip on a higher track it goes on that one, not on the one below.
+        const int above = project.addTrack(int(TrackKind::Video));
+        check(project.dropMedia(0, 0, 0, 0, above) == 2, "a clip on a track above");
+        still();
+        project.goTo(0.5);
+        still();
+        click("Clear the search");
+        drag(middle(need("Glow")), middle(need("Transition from section 1 to 2")) - QPoint(40, 80));
+        still();
+        check(effect(2, "glow") == 0.5 && effect(0, "glow") == 0 && effect(1, "glow") == 0, "an effect dropped on the higher clip goes there");
+        project.undo();
+        drag(middle(need("Glow")), middle(need("Transition from section 1 to 2")) - QPoint(40, 30));
+        still();
+        check(effect(2, "glow") == 0 && effect(0, "glow") == 0.5, "and on the lower one, although that is covered");
         click("Adjust the strength");
         QTest::qWait(300);
         check(find("Strength") != nullptr, "the inspector has its strength");

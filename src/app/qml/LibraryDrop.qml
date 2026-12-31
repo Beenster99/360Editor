@@ -2,7 +2,7 @@ import QtQuick
 import "."
 
 // Something from a library over the timeline: which cut or clip it would land on, and what happens when it does.
-// Lies over the row of clips, and shows the place there.
+// Lies over the rows, and shows the place there.
 Item {
     id: root
     required property var timeline
@@ -10,6 +10,8 @@ Item {
     property int at: -1       // the cut or the section
     readonly property bool forCut: thing?.kind === "transition"
     readonly property var parts: timeline.parts.slice(0, project.mainCount)  // the clips of the main track, which come first
+
+    function cutTime(cut) { return cut === parts.length ? timeline.whole : parts[cut]?.start ?? 0 }
 
     function wants(what) { return ["transition", "effect", "look"].includes(what?.kind) }
     // Between two pictures; the start and the end of the video, and the edges of empty space, only for what `ends` allows.
@@ -23,12 +25,12 @@ Item {
         if (project.previewing) return -1
         let best = -1, least = Infinity
         for (let i = 0; i <= parts.length; ++i) {
-            const away = Math.abs(timeline.cutTime(i) - t)
+            const away = Math.abs(cutTime(i) - t)
             // A cut between two clips goes before the ends.
             if (allowed(i, false) && away < least) { best = i; least = away }
         }
         if (best < 0 && ends) for (let i = 0; i <= parts.length; ++i) {
-            const away = Math.abs(timeline.cutTime(i) - t)
+            const away = Math.abs(cutTime(i) - t)
             if (allowed(i, true) && away < least) { best = i; least = away }
         }
         return best
@@ -48,10 +50,17 @@ Item {
         else if (forCut) {
             at = -1
             for (let i = 0, least = Infinity; i <= parts.length; ++i) {
-                const away = Math.abs(timeline.cutTime(i) - t)
+                const away = Math.abs(cutTime(i) - t)
                 if (allowed(i, what.ends) && away < least) { at = i; least = away }
             }
-        } else at = parts.findIndex(p => t >= p.start && t < p.end && !p.empty)
+        } else {
+            // The clip on the row there, on any track.
+            const down = root.mapFromItem(null, x, y).y
+            at = timeline.parts.findIndex(p => {
+                const place = timeline.placeOf(p.track)
+                return t >= p.start && t < p.end && !p.empty && !place.locked && down >= place.y && down < place.y + place.height
+            })
+        }
         return at >= 0
     }
     function drop(put) {
@@ -60,23 +69,26 @@ Item {
         at = -1
         if (!put || where < 0) return
         if (what.kind === "transition") { putTransition(where, what.blend, what.seconds); return }
-        const part = parts[where]
+        const part = timeline.parts[where]
         player.pause()
-        if (project.section !== where) project.goTo(Math.min(part.start + 0.05, (part.start + part.end) / 2))
+        if (project.section !== where) project.goToSection(where, Math.min(part.start + 0.05, (part.start + part.end) / 2))
         if (what.kind === "effect") project.setSetting("effect." + what.id, what.amount)
         else colors.set("filter", what.id)
     }
 
     Rectangle {
         visible: root.at >= 0 && root.forCut
-        x: root.timeline.xOf(root.timeline.cutTime(root.at)) - 14; y: -4
-        width: 28; height: parent.height + 8; radius: 5
+        x: root.timeline.xOf(root.cutTime(root.at)) - 14; y: row.y - 4
+        readonly property var row: root.timeline.placeOf(root.timeline.mainTrack)
+        width: 28; height: row.height + 8; radius: 5
         color: "#604c9ffe"; border { width: 2; color: "white" }
     }
     Rectangle {
-        readonly property var part: root.parts[root.at] ?? null
+        readonly property var part: root.timeline.parts[root.at] ?? null
         visible: part !== null && !root.forCut
-        x: part ? root.timeline.xOf(part.start) : 0; width: part ? (part.end - part.start) * root.timeline.scaleX : 0; height: parent.height
+        x: part ? root.timeline.xOf(part.start) : 0; width: part ? (part.end - part.start) * root.timeline.scaleX : 0
+        readonly property var row: root.timeline.placeOf(part?.track ?? root.timeline.mainTrack)
+        y: row.y; height: row.height
         radius: 4; color: "#504c9ffe"; border { width: 2; color: "white" }
     }
 }

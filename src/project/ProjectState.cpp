@@ -377,8 +377,9 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     const bool apart = std::any_of(s.music.begin(), s.music.end(), [](const Music& m) { return m.link > 0; }) ||
                        std::any_of(s.sections.begin(), s.sections.end(), [](const Section& x) { return x.settings.value("soundLink", 0).toInt() > 0; });
     const int onMain = mainCount(s.sections);
+    // The sound of a clip too: in a project without tracks it gets a new one when that is opened.
     const bool tracks = s.tracks != usualTracks() || onMain < int(s.sections.size()) || std::any_of(s.titles.begin(), s.titles.end(), [](const Title& t) { return t.track != kTextTrack; }) ||
-                        std::any_of(s.music.begin(), s.music.end(), [](const Music& m) { return m.track != kAudioTrack; });
+                        std::any_of(s.music.begin(), s.music.end(), [](const Music& m) { return m.track != kAudioTrack || m.link > 0; });
     const bool single = !apart && !tracks && s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
                         s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.sounds.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
@@ -473,7 +474,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     const auto has = [&](const QString& clip) {
         return std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; });
     };
-    if (format >= 5) s.tracks = readTracks(root["tracks"].toArray());
+    if (root.contains("tracks")) s.tracks = readTracks(root["tracks"].toArray());
     for (const auto& v : root["media"].toArray())
         if (Section m = readSection(v.toObject(), folder); !m.clip.isEmpty() && !has(m.clip)) s.media.push_back(std::move(m));
     for (const auto& v : root["sections"].toArray()) {
