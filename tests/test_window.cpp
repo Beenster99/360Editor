@@ -745,6 +745,7 @@ int main(int argc, char** argv) {
             check(QTest::qWaitFor([&] { return !player.loading(); }, 5000) && !find("Our song.wav") && project.state().sections == as.sections, "and once more out of the media base");
             project.backToTimeline();
             check(shows(one), "back where it began");
+            if (folded && find("Fold the media base away")) click("Fold the media base away");
         }
 
         // A ride from a GPS file: a button, the settings, and gauges to drag in the picture.
@@ -829,7 +830,7 @@ int main(int argc, char** argv) {
             click(other);
             idle();
             check(project.previewing(), "a click still shows the clip");
-            if (folded) click("Show the media base");
+            if (!find("Fold the media base away")) click("Show the media base");  // choosing a clip folds it in a narrow window
             QTest::qWait(300);
             drag(middle(need(other)), cut);
             idle();
