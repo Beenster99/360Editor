@@ -722,9 +722,9 @@ int main(int argc, char** argv) {
             const QRectF block = box(need("Music 1"));
             check(block.bottom() <= window->height() && block.top() > box(need("Undo")).bottom(), QString("its block is in sight, from %1 to %2 of %3").arg(block.top()).arg(block.bottom()).arg(window->height()));
             check(find("Remove music") != nullptr, "with its settings");
-            // Adding it made the timeline higher. Lowered again, the row lies out of sight until the music is chosen.
-            handle = under();
-            drag(handle, handle + QPoint(0, 90));
+            // Back at the top of the low timeline, the row lies out of sight until the music is chosen.
+            const QPoint heading = middle(need("Undo")) + QPoint(300, 70);
+            QTest::wheelEvent(window, heading, QPoint(0, 3000));
             QTest::qWait(200);
             check(box(need("Music 1")).bottom() > window->height(), "a low timeline hides the music");
             project.selectMusic(-1);

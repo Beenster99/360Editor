@@ -6,6 +6,7 @@
 
 - Media base: search it, show only some kinds of media or only what you have not used yet, sort it by name, kind, length or date, and show it as a list or as small or large pictures
 - The media base takes more kinds of files, among them .avi, .wmv, .webm, .mts and .bmp, and **Open** and **Import** take clips, photos, music and GPS recordings together
+- Arrange the window to suit your work. Drag the name of a panel to the left or right of the picture or of the timeline, or out of the window to a second screen. Drag the edges to make parts bigger or smaller. The new **Window** menu opens and closes panels, has ready-made layouts, keeps your own, and puts everything back
 
 **Changed**
 

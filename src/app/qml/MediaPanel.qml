@@ -5,7 +5,6 @@ import "."
 
 // The clips, photos and music of the project, from `shelf`: searched, narrowed down, sorted, and as a list or as pictures.
 // Choosing a clip shows it on its own; a plus button puts it on the timeline.
-// Folds to a strip. In a narrow window it opens over the picture instead of beside it.
 Item {
     id: root
     signal importWanted()
@@ -13,43 +12,29 @@ Item {
     signal findWanted(string clip)
     signal carried(var thing, real x, real y)  // something is dragged, and now at this point of the window
     signal dropped(bool put)
-    property bool roomy: true
+    signal looked()  // a clip was chosen
     readonly property var items: shelf.items  // asked for once for each change, not by every card
-    property bool open: roomy
-    onRoomyChanged: open = roomy
-    readonly property int full: 224
-    implicitWidth: open && roomy ? full : 44
-    z: 2
+
     function choose(item) {
         root.forceActiveFocus()  // or the next key would go to the search
         if (item.index < 0) { project.showSound(item.file); return }
         project.lookAt(item.index)
-        if (!roomy) open = false
+        looked()
     }
 
     Rectangle {
-        width: root.open ? root.full : parent.width
-        height: parent.height
+        anchors.fill: parent
         color: Theme.panel
-        MouseArea { anchors.fill: parent }  // nothing underneath should feel a click
 
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
+            IconButton { symbol: "add"; text: qsTr("Import"); tip: qsTr("Add clips, photos and music to choose from"); Layout.margins: 5; Layout.bottomMargin: 0; onClicked: root.importWanted() }
             RowLayout {
-                Layout.fillWidth: true
-                Layout.margins: 5
-                spacing: 2
-                Label { visible: root.open; text: qsTr("Media base"); color: Theme.text; font.bold: true; Layout.leftMargin: 8; Layout.fillWidth: true }
-                IconButton { visible: root.open; symbol: "add"; text: qsTr("Import"); tip: qsTr("Add clips, photos and music to choose from"); onClicked: root.importWanted() }
-                IconButton { symbol: root.open ? "previous" : "next"; tip: root.open ? qsTr("Fold the media base away") : qsTr("Show the media base"); onClicked: root.open = !root.open }
-            }
-            IconButton { visible: !root.open; symbol: "add"; tip: qsTr("Add clips, photos and music to choose from"); Layout.leftMargin: 5; onClicked: root.importWanted() }
-            Rectangle { visible: root.open; Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
-            RowLayout {
-                visible: root.open && shelf.total > 0
+                visible: shelf.total > 0
                 Layout.fillWidth: true
                 Layout.margins: 8
+                Layout.topMargin: 4
                 Layout.bottomMargin: 0
                 spacing: 0
                 TextField {
@@ -108,7 +93,7 @@ Item {
                 }
             }
             RowLayout {
-                visible: root.open && shelf.narrowed && shelf.total > 0
+                visible: shelf.narrowed && shelf.total > 0
                 Layout.fillWidth: true
                 Layout.leftMargin: 10; Layout.rightMargin: 8; Layout.topMargin: 4
                 Label { text: qsTr("%1 of %2").arg(shelf.count).arg(shelf.total); color: Theme.quiet; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
@@ -118,7 +103,6 @@ Item {
                 id: list
                 readonly property bool tall: shelf.look !== "list"
                 readonly property int columns: tall ? Math.max(1, Math.floor(width / (shelf.look === "small" ? 104 : 200))) : 1
-                visible: root.open
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: 8
@@ -151,10 +135,9 @@ Item {
                     text: !visible ? "" : none ? qsTr("Nothing here fits") : shelf.total > 0 ? qsTr("Import more clips, photos or music, or drop them here") : qsTr("Import clips, photos or music, or drop them here")
                 }
             }
-            PushButton { visible: root.open && project.mediaCount > 0; enabled: highlights.ready || highlights.running; text: qsTr("Find highlights…"); onClicked: root.highlightsWanted(); Layout.fillWidth: true; Layout.margins: 8 }
-            Item { visible: !root.open; Layout.fillHeight: true }
+            PushButton { visible: project.mediaCount > 0; enabled: highlights.ready || highlights.running; text: qsTr("Find highlights…"); onClicked: root.highlightsWanted(); Layout.fillWidth: true; Layout.margins: 8 }
             ColumnLayout {
-                visible: root.open && light.making
+                visible: light.making
                 Layout.fillWidth: true
                 Layout.margins: 10
                 spacing: 4
@@ -166,5 +149,4 @@ Item {
             }
         }
     }
-    Rectangle { x: root.open ? root.full - 1 : parent.width - 1; width: 1; height: parent.height; color: Theme.window }
 }
