@@ -329,9 +329,14 @@ int main(int argc, char** argv) {
         click("Find the best moments");
         QTest::qWaitFor([&] { return !session.highlights.running(); }, 300000);
         QTest::qWait(4000);  // its small pictures
+        click("Highlight 2");
+        QTest::qWait(2500);
+        click("Pause this highlight");
+        click("Add this one to the timeline");
+        click("Choose highlight 1");
         const QRectF title = box("Find highlights"), foot = box("Put them on the timeline");
-        save(grab({title.left() - 20, title.top() - 20, 762, foot.bottom() - title.top() + 42}), "highlights");
-        click("Watch this moment in its clip");
+        save(grab({title.left() - 16, title.top() - 16, foot.right() - title.left() + 32, foot.bottom() - title.top() + 32}), "highlights");
+        click("Open in its clip");
         settle();
         save(grab(), "highlights-row");
     }

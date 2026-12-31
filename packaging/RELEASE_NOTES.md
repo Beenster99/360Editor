@@ -1,5 +1,11 @@
 # Release notes
 
+## Next version
+
+**New**
+
+- Find highlights: watch each highlight in a big picture before you choose it, then tick the ones you want. They go on the timeline one after the other, each as a clip of its own. Nothing is ticked at first; **Tick all** takes them all
+
 ## Version 0.9.0
 
 The test version before 1.0. It holds everything in the plan, and also what was meant for 0.5.0.
