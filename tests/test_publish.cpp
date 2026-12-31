@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
     session.player.setView(&view);
     window.show();
     QTemporaryDir dir;
-    project.openAll({QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1]))});
+    project.openAsVideo(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1])));
     const auto settled = [&] { return QTest::qWaitFor([&] { return project.timelineReady() && session.player.settled(); }, 20000); };
     if (!settled()) return std::printf("FAIL no clip\n"), 1;
     project.importClips({QUrl::fromLocalFile(QString::fromLocal8Bit(argv[2]))});

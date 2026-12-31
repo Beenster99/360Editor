@@ -109,7 +109,7 @@ int main(int argc, char** argv) {
     view.setSize({960, 540});
     session.player.setView(&view);
     window.show();
-    project.openAll({QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1]))});
+    project.openAsVideo(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1])));
     const auto settled = [&] { return until([&] { return project.timelineReady() && session.player.settled(); }); };
     const auto undo = [&] { settled(); project.undo(); settled(); };
     if (!settled()) return std::printf("FAIL no clip\n"), 1;
@@ -371,7 +371,7 @@ int main(int argc, char** argv) {
     check(search.running(), "still searching");
     const QString other = dir.filePath("other.osv");
     QFile::copy(QString::fromLocal8Bit(argv[1]), other);
-    project.openAll({QUrl::fromLocalFile(other)});
+    project.openAsVideo(QUrl::fromLocalFile(other));
     check(until([&] { return project.mediaCount() == 1 && project.state().media[0].clip.endsWith("other.osv"); }) && settled(), "another project");
     check(!search.running() && !writer.written() && edit.edits().isEmpty(), "starts without them");
     voice.forgetKey();

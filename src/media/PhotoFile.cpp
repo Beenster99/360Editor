@@ -114,6 +114,7 @@ AVCodecID codecOf(const std::vector<uint8_t>& b) {
     if (is("\x89PNG")) return AV_CODEC_ID_PNG;
     if (is(std::string_view("II*\0", 4)) || is(std::string_view("MM\0*", 4))) return AV_CODEC_ID_TIFF;
     if (is("RIFF") && b.size() > 12 && std::memcmp(&b[8], "WEBP", 4) == 0) return AV_CODEC_ID_WEBP;
+    if (is("BM")) return AV_CODEC_ID_BMP;
     return AV_CODEC_ID_NONE;
 }
 
@@ -177,7 +178,7 @@ void appendApp1(std::vector<uint8_t>& out, const uint8_t* data, size_t size) {
 }  // namespace
 
 bool isPhotoFile(const std::filesystem::path& file) {
-    static constexpr std::string_view kinds[] = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".dng", ".insp", ".heic", ".heif"};
+    static constexpr std::string_view kinds[] = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".bmp", ".dng", ".insp", ".heic", ".heif"};
     return std::find(std::begin(kinds), std::end(kinds), extension(file)) != std::end(kinds);
 }
 
@@ -220,7 +221,7 @@ std::optional<Photo> loadPhoto(const std::filesystem::path& file, std::string& e
     }
     const AVCodecID id = codecOf(bytes);
     if (id == AV_CODEC_ID_NONE) {
-        error = "This is not a photo in a format that can be opened. JPEG, PNG, TIFF and WebP can.";
+        error = "This is not a photo in a format that can be opened. JPEG, PNG, TIFF, WebP and BMP can.";
         return {};
     }
     FramePtr frame = decode(bytes, id);

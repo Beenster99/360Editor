@@ -109,7 +109,9 @@ int main(int argc, char** argv) {
     } else if (!args.positionalArguments().isEmpty()) {
         QList<QUrl> files;
         for (const QString& file : args.positionalArguments()) files << QUrl::fromLocalFile(QFileInfo(file).absoluteFilePath());
-        project.openAll(files);
+        // Without a person there is nobody to put the clip on the timeline.
+        if (!person && files.size() == 1) project.openAsVideo(files.first());
+        else project.openAll(files);
         if (args.isSet(play))
             QObject::connect(&player, &e360::Player::clipChanged, &player, [&] { if (player.loaded() && !player.loading()) player.play(); });
     }

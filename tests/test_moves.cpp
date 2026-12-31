@@ -237,7 +237,7 @@ int main(int argc, char** argv) {
     Session session;
     Project& project = session.project;
     session.player.setView(view);
-    project.open(QUrl::fromLocalFile(argv[1]));
+    project.openAsVideo(QUrl::fromLocalFile(argv[1]));
     CHECK(QTest::qWaitFor([&] { return session.player.loaded() && session.player.settled() && view->shown(); }, 20000), "clip opens");
     CameraTrack track;
     track.insert({0, {0, 0, 0, 90, 0}, Ease::Linear});
@@ -329,7 +329,7 @@ int main(int argc, char** argv) {
 
     TravelView& travel = session.travel;
     CHECK(!travel.ready(), "a clip without motion data can't tell");
-    project.open(QUrl::fromLocalFile(argv[6]));
+    project.openAsVideo(QUrl::fromLocalFile(argv[6]));
     CHECK(QTest::qWaitFor([&] { return session.player.loaded() && session.player.settled() && travel.ready(); }, 20000), "the ride opens");
     view->setYaw(120);
     travel.find();

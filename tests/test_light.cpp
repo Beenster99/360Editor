@@ -349,7 +349,7 @@ int main(int argc, char** argv) {
         QFile f(still);
         check(f.open(QIODevice::ReadWrite) && f.setFileTime(QDateTime::currentDateTime().addDays(-3), QFileDevice::FileModificationTime), "changes a clip");
     }
-    project.openAll({QUrl::fromLocalFile(moving)});
+    project.openAsVideo(QUrl::fromLocalFile(moving));
     check(QTest::qWaitFor([&] { return player.loaded() && player.usingLight(); }, 10000), "a new project finds the copy at once");
     project.importClips({QUrl::fromLocalFile(still)});
     check(QTest::qWaitFor([&] { return light.large() == 2; }, 10000) && light.ready() == 1, "but not one of an older version of the clip");

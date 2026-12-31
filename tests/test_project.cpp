@@ -455,7 +455,7 @@ static void testEditing(const QString& clip) {
     QObject::connect(&project, &Project::failed, [&](const QString& m) { problems << m; });
     QObject::connect(&project, &Project::clipMissing, [&](const QString& p) { missing = p; });
 
-    project.open(QUrl::fromLocalFile(clip));
+    project.openAsVideo(QUrl::fromLocalFile(clip));
     check(QTest::qWaitFor([&] { return player.loaded() && view->shown(); }, 20000), "clip opens");
     if (!player.loaded()) return;
     QTest::qWait(300);
@@ -639,11 +639,13 @@ static void testEditing(const QString& clip) {
     check(project.saveAs(QUrl::fromLocalFile(made)) && used == QStringList{made}, "an empty project can be saved");
     project.importClips({QUrl::fromLocalFile(clip)});
     check(QTest::qWaitFor([&] { return player.loaded() && view->shown(); }, 20000), "its first clip opens");
-    check(project.sectionCount() == 1 && project.shape() == "1:1" && project.lines() == 1080 && project.fps() == 25, "the settings stay");
+    check(project.sectionCount() == 0 && project.previewing() && project.shape() == "1:1" && project.lines() == 1080 && project.fps() == 25, "in the media base only, and the settings stay");
+    project.addToTimeline(0);
+    check(QTest::qWaitFor([&] { return !player.loading() && !project.previewing(); }, 20000) && project.sectionCount() == 1, "and from there on the timeline");
     check(project.name() == "made" && project.dirty() && project.save() && !project.dirty(), "and it is still the same project");
     project.open(QUrl::fromLocalFile(clip));
     check(QTest::qWaitFor([&] { return player.loaded() && !player.loading(); }, 20000), "opens a clip by itself");
-    check(!project.begun() && !project.hasFile() && project.shape() == "16:9" && project.lines() == 2160, "which starts afresh");
+    check(!project.begun() && !project.hasFile() && project.sectionCount() == 0 && project.shape() == "16:9" && project.lines() == 2160, "which starts afresh");
     // Work that isn't saved, after a run that ended badly. That run is played by copying its files while it goes on.
     {
         const QString kept = dir.filePath("kept"), crashed = dir.filePath("crashed");

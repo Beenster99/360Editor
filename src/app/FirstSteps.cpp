@@ -15,6 +15,8 @@ struct Step {
 };
 constexpr std::array kSteps{
     Step{"look", QT_TRANSLATE_NOOP("e360::FirstSteps", "Look around"), QT_TRANSLATE_NOOP("e360::FirstSteps", "Drag the picture to turn the view. The mouse wheel zooms."), "02-look-around", true},
+    Step{"add", QT_TRANSLATE_NOOP("e360::FirstSteps", "Put it in your video"),
+         QT_TRANSLATE_NOOP("e360::FirstSteps", "Drag the clip from the media base onto the timeline, or choose Add to timeline above the picture."), "12-timeline", false},
     Step{"trim", QT_TRANSLATE_NOOP("e360::FirstSteps", "Keep the best part"),
          QT_TRANSLATE_NOOP("e360::FirstSteps", "On the timeline, drag the left or right end of the clip to where your video should start or end."), "12-timeline", false},
     Step{"keys", QT_TRANSLATE_NOOP("e360::FirstSteps", "Make the view move"),
@@ -58,6 +60,7 @@ void FirstSteps::look() {
         const ProjectState& s = m_project->state();
         return std::any_of(s.sections.begin(), s.sections.end(), test) || std::any_of(s.media.begin(), s.media.end(), test);
     };
+    if (!m_project->state().sections.empty()) did("add");
     if (any([](const Section& s) { return !isEmpty(s) && (s.trimStart > 0 || s.trimEnd >= 0); })) did("trim");
     if (any([](const Section& s) { return s.track.keys.size() > 1; })) did("keys");
     if (m_project->hasFile() && !m_project->dirty()) did("save");

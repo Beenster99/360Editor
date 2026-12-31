@@ -43,7 +43,11 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 **There is no sound.** Check the speaker under the picture. Then look in the **Sound** tab: **Mute** may be on for this section. Some clips are recorded without sound.
 
-**I can't see the music I added.** It is in the media base on the left, below your clips. If it is not marked **used**, choose its plus to put it under the video. If it is, click it to go to its block, on the lowest row of the timeline.
+**The clip I opened is not on the timeline.** Everything you open or import waits in the media base on the left. Drag it onto the timeline, or choose its plus.
+
+**Something is missing from the media base.** Above the list it may say, for example, "3 of 12": then a search or the funnel hides the rest. Choose **Show all**.
+
+**I can't see the music I added.** It is in the media base on the left. If it is not marked **used**, choose its plus to put it under the video. If it is, click it to go to its block, on the lowest row of the timeline.
 
 **A music block is grey.** The file can't be found. Put it back where it was, or remove the block and add the file again. In the media base it says "Can't be opened".
 

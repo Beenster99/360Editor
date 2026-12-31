@@ -218,7 +218,7 @@ static void company(const QString& clip, const std::filesystem::path& folder) {
     highlights.setModelFolder(folder);
     highlights.useProcessor(true);
     highlights.keepIn(kept.path());
-    project.open(QUrl::fromLocalFile(clip));
+    project.openAsVideo(QUrl::fromLocalFile(clip));
     check(QTest::qWaitFor([&] { return player.loaded() && !player.loading() && highlights.ready(); }, 20000), "clip opens");
     highlights.find();
     check(QTest::qWaitFor([&] { return !highlights.running(); }, 60000), "looked through");

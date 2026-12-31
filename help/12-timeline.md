@@ -1,15 +1,30 @@
 # Putting clips together
-<!-- also: delete remove right-click context menu edit cut split join merge clips order sequence drag drop reorder gap space park insert crossfade fade transition dissolve wipe -->
+<!-- also: delete remove right-click context menu edit cut split join merge clips order sequence sort filter search find thumbnails grid list view avi wmv webm bmp drag drop reorder gap space park insert crossfade fade transition dissolve wipe -->
 
 One project can hold many clips, 360 and ordinary video together. You choose parts of them, put the parts in order on the timeline, and export the whole as one video.
 
 ## Bring in clips
 
-The **media base** on the left holds everything you can use in the project: clips, photos and music. Choose **Import** at its top, or drop files on the window. You can choose several files at once.
+The **media base** on the left holds everything you can use in the project: 360 and ordinary video, photos, music and other sound. Choose **Import** at its top, or drop files on the window. You can choose several files at once, of all kinds together. Recordings of a ride (.gpx, .fit, .tcx) can come along too: they go to [speed and route](25-gps).
+
+What you import goes in the media base only. Nothing goes on the timeline until you put it there.
 
 If the media base is folded away, choose the arrow at its top to show it.
 
-To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted. The same goes for music, which lies below the clips. [More about music](14-sound)
+To take a clip out of the project, rest the mouse on it and choose the cross. It is there only for clips that are not on the timeline. Your file is not deleted. The same goes for [music](14-sound).
+
+## Find, sort and show
+
+The row at the top of the media base helps when there is a lot in it.
+
+| To do this | Do this |
+| --- | --- |
+| Find something by its name | Type a part of the name in **Search** |
+| See only some of it | Choose the funnel: 360 video, ordinary video, photos, music and sound, what you have **not used yet**, or what can't be opened. **Show all** brings everything back |
+| Sort | Choose the arrow with lines: **As imported**, **Name**, **Kind**, **Length** or **Date**. **The other way round** starts from the other end |
+| See larger pictures | Choose the last button: **List**, **Small pictures** or **Large pictures**. In pictures, a tick marks what you have used |
+
+The date is when a clip was filmed, or else the date of the file. How the media base is sorted and shown stays the same the next time you start. The search and the funnel don't, so nothing seems to be gone. Something you have just imported always shows.
 
 ## Choose the parts you want
 
@@ -18,7 +33,7 @@ To take a clip out of the project, rest the mouse on it and choose the cross. It
 1. Click a clip in the media base. It shows on its own, with a purple bar above the picture.
 2. Go to where the part begins and choose **Start here**. Go to where it stops and choose **End here**. Or drag the yellow handles.
 3. For a 360 clip, set the view and any keyframes now or later.
-4. Choose **Add to timeline**. The part goes at the end. Or drag the clip from the media base to where you want it.
+4. Choose **Add to timeline**. The part goes at the end. The first time you add a whole clip, the timeline shows. Or drag the clip from the media base to where you want it.
 
 You can then mark another part of the same clip and add that too. **Back to timeline** shows the finished video again. The plus button on a clip in the media base adds it without looking at it first.
 

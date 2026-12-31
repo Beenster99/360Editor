@@ -163,7 +163,7 @@ int main(int argc, char** argv) {
     check(QTest::qWaitFor([] { return !find("Use these settings"); }, 3000), "Escape closes the settings the menu opened");
     QTest::qWait(300);
 
-    project.open(QUrl::fromLocalFile(argv[1]));
+    project.openAsVideo(QUrl::fromLocalFile(argv[1]));
     check(QTest::qWaitFor([&] { return player.loaded() && !player.loading() && player.view()->shown(); }, 20000), "clip opens: " + player.error());
     if (!player.loaded()) return 1;
     QTest::qWait(300);
@@ -1275,7 +1275,7 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
 
     // An ordinary view must come back after an unreadable file.
-    project.open(QUrl::fromLocalFile("/nonexistent.mp4"));
+    project.openAsVideo(QUrl::fromLocalFile("/nonexistent.mp4"));
     QTest::qWaitFor([&] { return !player.loading(); }, 10000);
     check(find("Open clips or a project") != nullptr, "after a file that won't open, the window offers to open another");
 
@@ -1317,17 +1317,81 @@ int main(int argc, char** argv) {
         QTest::qWait(300);
     }
 
+    // The media base: searched, narrowed down, sorted and drawn in other ways, with the mouse.
+    {
+        QImage green(640, 480, QImage::Format_RGB888);
+        green.fill(QColor(70, 120, 60));
+        QList<QUrl> files{QUrl::fromLocalFile(one)};
+        for (const char* name : {"Harbour 10.jpg", "Harbour 9.jpg", "Bridge.bmp"}) {
+            check(green.save(folder.filePath(name)), "writes a photo");
+            files << QUrl::fromLocalFile(folder.filePath(name));
+        }
+        const QString tune = folder.filePath("Ending.wav");
+        writeWav(tune.toStdU16String(), 48000 * 2, [](int64_t i) { return int16_t(i % 100 * 100); });
+        files << QUrl::fromLocalFile(tune);
+        project.openAll(files);
+        check(shows(one) && project.sectionCount() == 0, "all kinds of media open together, none of them on the timeline");
+        const bool folded = !find("Import");
+        if (folded) click("Show the media base");
+        const auto place = [&](const QString& words) { return box(need(words)).topLeft(); };
+        const auto pick = [&](const char* menu, const char* entry) {
+            click(menu);
+            QTest::qWait(200);
+            click(entry);
+            QTest::qWait(300);
+        };
+        check(QTest::qWaitFor([&] { return project.media()[3].toMap()["length"].toDouble() > 0; }, 10000) && find("Harbour 10.jpg") && find("Harbour 9.jpg"), "all are listed");
+        check(place("Harbour 10.jpg").y() < place("Harbour 9.jpg").y(), "as they came in");
+        pick("Sort", "Name");
+        check(place("Bridge.bmp").y() < place("Harbour 9.jpg").y() && place("Harbour 9.jpg").y() < place("Harbour 10.jpg").y(), "sorted by name");
+        pick("Sort", "The other way round");
+        check(place("Harbour 10.jpg").y() < place("Harbour 9.jpg").y(), "and the other way round");
+        pick("Sort", "The other way round");
+        pick("List or pictures", "Small pictures");
+        check(std::abs(place("Bridge.bmp").y() - place("Ending.wav").y()) > 20 || place("Bridge.bmp").x() < place("Ending.wav").x(), "small pictures lie side by side");
+        check(place("Harbour 9.jpg").x() != place("Harbour 10.jpg").x(), "in columns");
+        pick("Choose what to show", "Photos");
+        check(!find("Ending.wav") && find("Bridge.bmp") && find("3 of 5"), "only photos");
+        click("Show all");
+        QTest::qWait(200);
+        check(find("Ending.wav") != nullptr, "all again");
+        click("Search the media base");
+        for (const char c : {'h', 'a', 'r', 'b'}) QTest::keyClick(window, c);
+        QTest::qWait(200);
+        check(find("2 of 5") && !find("Bridge.bmp") && find("Harbour 9.jpg"), "typing finds");
+        // The card, not the clip that comes first in the project, is what a click and the plus act on.
+        click("Harbour 9.jpg");
+        check(QTest::qWaitFor([&] { return player.settled() && player.title() == "Harbour 9.jpg"; }, 5000), "a click on a card shows that one");
+        if (!find("Import")) click("Show the media base");
+        QTest::keyClick(window, Qt::Key_X);
+        check(session.shelf.search() == "harb", "after which keys no longer go to the search");
+        click("Clear the search");
+        QTest::qWait(200);
+        check(find("Bridge.bmp") && !session.shelf.narrowed(), "the cross clears it");
+        for (const char* look : {"Large pictures", "List"}) {
+            pick("List or pictures", look);
+            for (const char* words : {"Import", "Choose what to show", "List or pictures", "Bridge.bmp"})
+                check(QRectF(0, 0, window->width(), window->height()).contains(box(need(words))), QString("%1: %2 is in sight").arg(look, words));
+        }
+        pick("Sort", "As imported");
+        if (folded && find("Fold the media base away")) click("Fold the media base away");
+    }
+
     // The first steps: one after the other, each ticked off by doing it.
     {
-        check(!find("First steps: 1 of 5"), "not shown before they are begun");
+        check(!find("First steps: 1 of 6"), "not shown before they are begun");
         project.open(QUrl::fromLocalFile(one));
-        check(shows(one), "a clip");
+        check(shows(one) && project.sectionCount() == 0 && project.previewing(), "a clip that is opened goes in the media base, not on the timeline");
         session.steps.begin();
         QTest::qWait(200);
-        need("First steps: 1 of 5");
+        need("First steps: 1 of 6");
         const QPoint picture = middle(need("More about this")) + QPoint(300, -60);
         drag(picture, picture + QPoint(60, 0));
-        need("First steps: 2 of 5");
+        need("First steps: 2 of 6");
+        need("Put it in your video");
+        click("Add to timeline");
+        check(shows(one) && project.sectionCount() == 1 && !project.previewing(), "from there it goes on the timeline, which then shows");
+        need("First steps: 3 of 6");
         project.setTrimEnd(1);
         need("Make the view move");
         click("Skip");

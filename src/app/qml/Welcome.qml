@@ -29,7 +29,7 @@ ColumnLayout {
         visible: !player.loading && !player.error
         horizontalAlignment: Text.AlignHCenter
         color: Theme.quiet
-        text: qsTr("360 clips (.osv), ordinary video (.mp4, .mov) and photos")
+        text: qsTr("360 clips (.osv), ordinary video, photos and music")
     }
     RowLayout {
         visible: !player.loading

@@ -1,5 +1,16 @@
 # Release notes
 
+## Next version
+
+**New**
+
+- Media base: search it, show only some kinds of media or only what you have not used yet, sort it by name, kind, length or date, and show it as a list or as small or large pictures
+- The media base takes more kinds of files, among them .avi, .wmv, .webm, .mts and .bmp, and **Open** and **Import** take clips, photos, music and GPS recordings together
+
+**Changed**
+
+- What you open or import goes in the media base only. Before, a single clip went straight on the timeline. Drag it there, or choose **Add to timeline** or its plus
+
 ## Version 0.10.0
 
 From the first test on a PC with an RTX 4090, and the wishes that came with it.
