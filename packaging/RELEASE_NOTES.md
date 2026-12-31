@@ -1,6 +1,6 @@
 # Release notes
 
-## Next version
+## Version 0.11.0
 
 **New**
 
@@ -18,11 +18,12 @@
 **Changed**
 
 - What you open or import goes in the media base only. Before, a single clip went straight on the timeline. Drag it there, or choose **Add to timeline** or its plus
+- The plus on a photo puts it on the photo track at the playhead, over the video. Before, it went at the end. Drag it to the video track to put it between two clips
+- While you look at a clip on its own, it lies in a slim row above the tracks, so that the timeline shows only what is in your video
+
 **Fixed**
 
 - Following a subject, suggested camera moves and finding people for highlights now run on the graphics card. On an RTX 4090 the first fell back to the slow processor, and the others found nobody
-- The plus on a photo puts it on the photo track at the playhead, over the video. Before, it went at the end. Drag it to the video track to put it between two clips
-- While you look at a clip on its own, it lies in a slim row above the tracks, so that the timeline shows only what is in your video
 
 ## Version 0.10.0
 
