@@ -3,6 +3,8 @@
 
 The **Effects** panel on the left shows what each effect does, and the [colour filters](11-colour) too. Click one to put it on the section at the playhead, or drag it onto any clip on the timeline. Click it again to take it off. **Adjust the strength** leads to its slider.
 
+![The Transitions and Effects panels](pictures/libraries.jpg)
+
 The same effects, with their sliders, are in the **Effects** tab of the inspector on the right.
 
 You can use several together. Each section of the timeline has its own, the export matches the preview, and **Undo** takes any change back.

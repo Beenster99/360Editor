@@ -40,11 +40,22 @@ While you type a title, these keys type and move in the text as usual.
 | Click or drag along the ruler | Move the playhead |
 | Click a section | Go there and choose it, for **Delete** |
 | Click anything with the right button | See [what you can do with it](12-timeline#right-click-and-delete) |
-| Drag a section | Change the order |
+| Drag a section | Change the order, or move it to another [track](12-timeline#tracks) |
+| Drag the name of a track | Change the order of the tracks |
 | Drag a yellow handle | Trim |
 | Drag a diamond | Move a keyframe in time |
 | Turn the wheel | Move along when zoomed in |
 | Hold **Ctrl** and turn the wheel | See more or less detail |
+
+## Mouse on the panels
+
+| Do this | To |
+| --- | --- |
+| Drag a clip or music from the media base | Put it on the timeline where you let go |
+| Drag a transition or an effect | Put it on a cut or on a clip |
+| Drag the name of a panel | [Move the panel](29-layout#move-a-panel) |
+| Drag the edge between two parts | Make them bigger or smaller |
+| Double-click that edge | Go back to the usual size |
 
 ## In this help
 

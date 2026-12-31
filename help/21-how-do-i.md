@@ -33,6 +33,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Show a photo or another camera while the ride goes on.** Drag it to a track above the video. The sound of the ride goes on. [More](12-timeline#tracks)
 
+**Make one clip flow into the next.** Open the **Transitions** panel on the left and drag one onto the cut. [More](12-timeline#transitions-and-fades)
+
 **Use two parts of one long clip.** Click the clip in the media base, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
 **Find a clip among many.** Search, sort or filter the media base, or show it as pictures. [More](12-timeline#find-sort-and-show)

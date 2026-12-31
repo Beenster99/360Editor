@@ -48,6 +48,8 @@ The timeline has a row for each track. A new project has four: one for text, one
 | **Video** | Clips, and photos too |
 | **Audio** | Music, and sound that you split from a clip |
 
+![A title, a photo and a clip on tracks of their own, over the ride](pictures/tracks.jpg)
+
 **What lies higher covers what lies below it.** A photo on the photo track hides the video under it for as long as it lasts, and then the video goes on where it would have been. The sound of the clip below goes on all the while. That is how you show a map, a photo or another camera while the ride goes on.
 
 **Video 1** is the main track. Its clips lie end to end and make room for each other, and it can't be removed. On every other track, a clip stays where you put it.
@@ -142,14 +144,25 @@ To delete something, click it and press **Delete**. That takes away a section, t
 
 ## Transitions and fades
 
-There is a round marker on every cut, at the very start and at the very end. Click one to choose what happens there.
+A transition is the way one section turns into the next. There are 21 of them, in the **Transitions** panel on the left, each with a small picture. Rest the mouse on one to see it move.
+
+- **Click** one to put it on the cut nearest the playhead. The panel names the transition that is there now.
+- **Drag** one onto a cut on the timeline.
+- **Length** makes the one at that cut quicker or slower. **Every cut** gives all cuts the same one, and **Remove** takes it off.
+
+![The Transitions and Effects panels](pictures/libraries.jpg)
+
+The panel works on the main track, between two clips that touch. If a transition won't go somewhere, look for an empty space there.
+
+There is also a round marker on every cut, at the very start and at the very end, and where a clip on a higher track begins. Click one for the same choices, and for how the video starts and ends.
 
 | Choice | What you see |
 | --- | --- |
 | Straight cut | The next section starts at once |
-| Dissolve | One picture turns into the other |
-| Wipe | The next picture is uncovered from the left |
-| Through black, Through white | The picture fades away, and the next one appears |
+| Fades | **Dissolve** turns one picture into the other. **Through black** and **Through white** fade away before the next one appears. **Zoom in** and **Zoom out** move closer or away |
+| Wipes | The next picture is uncovered from one side, or from the middle with **Doors**, **Letterbox** and **Box** |
+| Slides | The next picture comes in over the old one |
+| Pushes | The next picture pushes the old one out |
 | Fade in from black, Fade in from white | How the video can start |
 | Fade out to black | How the video can end |
 
@@ -159,9 +172,9 @@ Drag **Length** to make it quicker or slower. A short section gives at most half
 
 The light band on the timeline shows how long the change takes. Half of it comes before the cut and half after, so nothing on the timeline moves. The sound changes over with the picture.
 
-A dissolve or a wipe shows both clips at once, so it uses a little of what you filmed outside the trim. If there is nothing left there, the first or last picture stands still for that moment. Trim the clip a little shorter to avoid that.
+Every transition except **Through black** and **Through white** shows both clips at once, so it uses a little of what you filmed outside the trim. If there is nothing left there, the first or last picture stands still for that moment. Trim the clip a little shorter to avoid that.
 
-The same choices are in the **Edit** menu, under **Transition at the nearest cut**.
+The same choices are in the **Edit** menu, under **Transition at the nearest cut**. A project with one of the newer transitions can't be opened in versions before 0.11.
 
 ## Settings belong to a section
 

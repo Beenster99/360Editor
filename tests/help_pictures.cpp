@@ -216,8 +216,8 @@ int main(int argc, char** argv) {
         font.setPixelSize(17);
         font.setBold(true);
         p.setFont(font);
-        const QList<QPointF> places{{window->width() * 0.30, 23}, {112, box("Import").bottom() + 330}, {window->width() * 0.42, 180}, {box("Go to the start").left() - 40, box("Go to the start").center().y()},
-                                    {window->width() - 30.0, box("Track").top() - 12}, {box("Start here").left() - 22, box("Start here").center().y()}, {window->width() * 0.62, window->height() - 60.0}};
+        const QList<QPointF> places{{box("Help").right() + 28, 23}, {112, box("Import").bottom() + 330}, {window->width() * 0.42, 180}, {box("Go to the start").left() - 40, box("Go to the start").center().y()},
+                                    {window->width() - 30.0, box("Track").top() - 12}, {window->width() * 0.87, box("Start here").center().y()}, {window->width() * 0.62, window->height() - 60.0}};
         for (int i = 0; i < places.size(); ++i) {
             const QRectF spot(places[i] - QPointF(15, 15), QSizeF(30, 30));
             p.setPen(QPen(QColor("#121417"), 2));
@@ -238,9 +238,62 @@ int main(int argc, char** argv) {
     click("Transition from section 1 to 2");
     QTest::qWait(300);
     const QRectF play = box("Play it");
-    save(grab({std::max(0.0, play.left() - 420), play.top() - 300, 900, window->height() - play.top() + 300}), "transitions");
+    save(grab({std::max(0.0, play.left() - 420), play.top() - 390, 900, window->height() - play.top() + 390}), "transitions");
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::qWait(300);
+
+    // The two libraries on the left, side by side.
+    {
+        QList<QImage> panels;
+        for (const auto& [name, hint] : {std::pair{"Transitions", "Search transitions"}, {"Effects", "Search effects"}}) {
+            click(name);
+            QTest::qWait(1500);  // their small pictures
+            QTest::mouseMove(window, {window->width() - 3, window->height() - 3});
+            QQuickItem* field = nullptr;
+            for (auto* i : window->findChildren<QQuickItem*>())
+                if (i->isVisible() && i->property("placeholderText").toString() == hint) field = i;
+            check(field, QString("the panel ") + name);
+            if (!field) continue;
+            const QRectF top = field->mapRectToScene({0, 0, field->width(), field->height()});
+            panels << grab({0, top.top() - 42, top.right() + 8, box("Go to the start").bottom() + 8 - top.top() + 42});
+        }
+        if (panels.size() == 2) {
+            QImage both(panels[0].width() + panels[1].width() + 16, panels[0].height(), QImage::Format_RGB32);
+            both.fill(QColor("#121417"));
+            QPainter p(&both);
+            p.drawImage(0, 0, panels[0]);
+            p.drawImage(panels[0].width() + 16, 0, panels[1]);
+            p.end();
+            save(both, "libraries");
+        }
+        click("Media base");
+    }
+
+    // A photo and another camera on tracks above the ride. The photo is a picture of the ride itself.
+    {
+        QTemporaryDir dir;
+        const QUrl photo = QUrl::fromLocalFile(dir.filePath("Viewpoint.jpg"));
+        QQuickItem* v = player.view();
+        check(grab(v->mapRectToScene({0, 0, v->width(), v->height()})).save(photo.toLocalFile(), "JPG", 92), "a photo");
+        project.importClips({photo});
+        QTest::qWaitFor([&] { return project.mediaCount() == 3 && project.media()[2].toMap()["length"].toDouble() > 0; }, 20000);
+        settle();
+        const int before = project.sectionCount();
+        const auto rows = project.tracks().size();
+        project.dropMedia(1, 9, 9, 0, project.addTrack(int(TrackKind::Video)));
+        at(20);
+        project.addToTimeline(2);
+        check(project.sectionCount() == before + 2, "a photo and a clip above the ride");
+        const QPoint edge(window->width() / 2, int(box("Undo").top()) - 6);
+        drag(edge, edge - QPoint(0, 50));  // room for all the tracks
+        at(5);
+        save(grab({0, box("Start here").top() - 8, double(window->width()), window->height() - box("Start here").top() + 8}), "tracks");
+        drag(edge - QPoint(0, 50), edge);
+        while (project.canUndo() && project.tracks().size() > rows) { project.undo(); settle(); }  // nothing is undone while a clip opens
+        project.removeMedia(2);
+        check(project.sectionCount() == before && project.mediaCount() == 2, "as it was");
+        settle();
+    }
 
     // What is said, some of it chosen, with a caption in the picture.
     std::string said;

@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
     engine.load(QUrl("qrc:/ui/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
     window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
-    window->resize(1028, 749);  // as on the build server
+    if (qEnvironmentVariableIsEmpty("E360_PICTURES")) window->resize(1028, 749);  // as on the build server
     window->requestActivate();
     if (!QTest::qWaitForWindowExposed(window)) return 2;
     const auto until = [](auto&& f) { return QTest::qWaitFor(f, 20000); };

@@ -506,7 +506,7 @@ build/tests/help_pictures ride.osv other.mp4 music.wav help/pictures [eventful.o
 
 The last ones are a ride for the page about highlights and 360 photos for the page about them. Either may be left out.
 
-`road.jpg` is any 360 photo that may be published, twice as wide as it is high. The repository is public: never use someone's own footage.
+`music.wav` needs a clear beat, or the page about it has nothing to show. `road.jpg` is any 360 photo that may be published, twice as wide as it is high. The repository is public: never use someone's own footage.
 To look at one page: `360Editor-v… --show-help 06-export --screenshot out.png`.
 
 ## Build

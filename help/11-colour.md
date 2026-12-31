@@ -5,7 +5,7 @@ Open the **Colour** tab to change how a clip looks. You see each change at once,
 
 ## Filter
 
-Choose a ready-made look, then set how strong it is. **None** takes it off.
+Choose a ready-made look, then set how strong it is. **None** takes it off. The filters are in the [Effects panel](16-effects) on the left too, each with a picture.
 
 ## Adjust
 

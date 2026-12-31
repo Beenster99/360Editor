@@ -15,7 +15,7 @@ More: [projects](08-projects)
 
 ## 2. Choose the parts you want
 
-1. Click the 360 clip in the list. A purple bar above the picture says that you are looking at a clip, not at your video.
+1. Click the 360 clip in the media base. A purple bar above the picture says that you are looking at a clip, not at your video.
 2. Drag the red playhead to where the good part begins and choose **Start here**. Go to where it ends and choose **End here**. Twenty seconds is plenty.
 3. Choose **Add to timeline**.
 4. Do the same with the ordinary video, for about five seconds.
@@ -44,7 +44,7 @@ More: [moving the camera with keyframes](07-keyframes). You can also let the vie
 
 ## 5. Smooth the cuts
 
-1. Click the round marker on the first cut and choose **Dissolve**. **Play it** shows how it looks.
+1. Click the round marker on the first cut and choose **Dissolve**. **Play it** shows how it looks. Or choose **Transitions** at the top left, and drag one from there onto the cut.
 2. Click the marker at the very end of the timeline and choose **Fade out to black**.
 
 If the two cameras have different colours, choose **Even out all clips…** in the **Colour** tab.
