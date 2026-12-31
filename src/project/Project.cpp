@@ -32,7 +32,8 @@ Project::Project(Player* player, QObject* parent) : QObject(parent), m_player(pl
     connect(player, &Player::crossed, this, &Project::onCrossed);
     connect(&m_library, &Library::changed, this, [this] {
         const QScopedValueRollback guard(m_applying, true);
-        setCourse();  // lengths decide how much room there is for a change between two sections
+        m_shots.reset();
+        if (!settle()) setCourse();  // lengths decide how much room there is for a change between two sections
         stateChanged();
     });
     connect(&m_sounds, &SoundLibrary::changed, this, &Project::stateChanged);
@@ -51,27 +52,47 @@ CameraFunction Project::camera() const {
 bool Project::editAll(const QString& name, const std::function<void(ProjectState&)>& change) {
     Step before{m_state, m_place};
     change(m_state);
-    const bool elsewhere = tidySpaces(m_state);
+    m_shots.reset();
+    keepEnds(before.state);
+    bool elsewhere = arrange(m_state);
     listSounds(m_state);
     if (m_state == before.state) {
         m_place = before.place;
         return false;
     }
     carryAlong(before.state);
+    elsewhere = arrange(m_state) || elsewhere;
+    m_shots.reset();
+    if (const QString locked = m_evenLocked ? QString() : lockedChange(before.state); !locked.isEmpty()) {
+        m_state = std::move(before.state);
+        m_place = before.place;
+        m_shots.reset();
+        emit refused(locked);
+        return false;
+    }
     const bool same = !name.isEmpty() && name == m_lastEdit && m_sinceEdit.elapsed() < kSameEditMs;
     if (!same || m_undo.empty()) m_undo.push_back(std::move(before));
     if (m_undo.size() > kUndoSteps) m_undo.erase(m_undo.begin());
     m_redo.clear();
     m_lastEdit = name;
     m_sinceEdit.start();
-    if (elsewhere) arrive(here().trimStart);
-    else setCourse();
+    if (elsewhere) m_place.media || m_state.sections.empty() ? arrive(here().trimStart) : goToTimeline(startOf(m_place.index), false, true);
+    else if (!settle()) setCourse();
     stateChanged();
     return true;
 }
 
 template <class F> bool Project::edit(const QString& name, F&& change) {
-    return ready() && editAll(name, [&](ProjectState& s) { change(at(s)); });
+    if (!ready()) return false;
+    if (editAll(name, [&](ProjectState& s) { change(at(s)); })) return true;
+    if (const Track* t = trackOf(m_state.tracks, here().onTrack); t && t->locked && !previewing()) {
+        // The view and the player have already changed.
+        const QScopedValueRollback guard(m_applying, true);
+        m_player->setStabilizeSettings(here().stabilize);
+        m_player->setLensSwapped(here().lensSwapped);
+        showCamera();
+    }
+    return false;
 }
 
 void Project::stateChanged() {
@@ -85,7 +106,7 @@ void Project::stateChanged() {
 
 void Project::renewLists() {
     auto& l = m_lists;
-    KeptList* const all[] = {&l.media, &l.sections, &l.titles, &l.musics, &l.sounds, &l.chapters, &l.moves, &l.keyTimes};
+    KeptList* const all[] = {&l.media, &l.sections, &l.tracks, &l.titles, &l.musics, &l.sounds, &l.chapters, &l.moves, &l.keyTimes};
     // All are renewed before anyone hears of one, because they are read together.
     std::vector<KeptList*> different;
     for (KeptList* k : all) {
@@ -106,15 +127,19 @@ void Project::restore(std::vector<Step>& from, std::vector<Step>& to) {
     m_place = from.back().place;
     from.pop_back();
     m_lastEdit.clear();
+    m_shots.reset();
     if (m_state.media.empty()) return stateChanged();  // nothing to show yet
-    const Section& s = here();
     const double now = m_player->position();
+    findShot(now);
+    const Section s = shown();
     const bool shown = m_player->title() == QFileInfo(s.clip).fileName() && m_player->loaded() && m_player->lensSwapped() == s.lensSwapped;
     if (was == m_place && shown && (m_place.media || (now > s.trimStart - 0.5 * frame() && now < endOf(s) - 0.5 * frame()))) {
         // The change happened right here, so there is nowhere to go.
         const QScopedValueRollback guard(m_applying, true);
         m_player->setStabilizeSettings(s.stabilize);
         setCourse();
+    } else if (!m_place.media && m_shot < 0 && !m_state.sections.empty()) {
+        goToTimeline(this->now(), false, true);  // it is covered now
     } else {
         arrive(shown && now >= s.trimStart && now < endOf(s) ? now : s.trimStart);
     }
@@ -223,6 +248,7 @@ void Project::openMissing() {
 
 void Project::findClip(const QString& clip, const QUrl& file) {
     if (m_player->loading() || !QFileInfo::exists(file.toLocalFile())) return;
+    const QScopedValueRollback even(m_evenLocked, true);
     // It may be where it was, on a disk that is back.
     for (const Section& m : m_state.media)
         if (!m_library.facts(m.clip).error.isEmpty()) m_library.forget(m.clip);
@@ -287,6 +313,7 @@ void Project::start(ProjectState state, const QString& file) {
     m_state = std::move(state);
     m_missing.reset();
     m_saved = m_state;
+    m_shots.reset();
     for (Section& s : m_state.sections) s.id = SectionId::fresh();
     m_place = {m_state.sections.empty(), 0};
     const Bookmark& mark = m_state.place;
@@ -308,10 +335,12 @@ void Project::start(ProjectState state, const QString& file) {
     {
         const QScopedValueRollback guard(m_applying, true);
         const Section& s = here();
+        const double at = marked && m_place.index == mark.index && inside(s, mark.time) ? mark.time : s.trimStart;
+        findShot(at);
         if (s.clip.isEmpty()) {
             m_player->close();
         } else {
-            m_player->open(QUrl::fromLocalFile(s.clip), s.lensSwapped, marked && m_place.index == mark.index && inside(s, mark.time) ? mark.time : s.trimStart);
+            m_player->open(QUrl::fromLocalFile(s.clip), s.lensSwapped, at);
             m_player->setStabilizeSettings(s.stabilize);
             setCourse();
         }
@@ -375,8 +404,10 @@ double Project::endOf(const Section& s) const {
 }
 
 double Project::startOf(int section) const {
+    if (section >= sectionCount()) return timelineLength();
+    if (const Section& s = m_state.sections[size_t(std::max(0, section))]; s.onTrack != kMainTrack) return s.at;
     double t = 0;
-    for (int i = 0; i < section && i < sectionCount(); ++i) t += lengthOf(m_state.sections[size_t(i)]);
+    for (int i = 0; i < section; ++i) t += lengthOf(m_state.sections[size_t(i)]);
     return t;
 }
 
@@ -403,6 +434,11 @@ void Project::keepFacts() {
         if (m.link) sounds.push_back({m, SoundSpan{std::max(0.0, pace.clip(m.from)), std::max(0.0, pace.clip(m.from + m.seconds))}});
         else sounds.push_back({m});
     }
+    shots();
+    for (const Music& m : m_under) {
+        const Pace pace = m.pace();
+        sounds.push_back({m, SoundSpan{std::max(0.0, pace.clip(m.from)), std::max(0.0, pace.clip(m.from + m.seconds))}});
+    }
     m_sounds.keep(sounds, m_state.sounds);
     const QScopedValueRollback guard(m_applying, true);
     for (const Section& s : m_state.sections)
@@ -410,27 +446,11 @@ void Project::keepFacts() {
             m_player->readMotion(std::filesystem::path(s.clip.toStdU16String()), *camera);
 }
 
-Joint Project::joint(int i) const {
-    const int n = sectionCount();
-    if (i < 0 || i > n || n == 0) return {};
-    const double after = i < n ? lengthOf(m_state.sections[size_t(i)]) : 0, before = i > 0 ? lengthOf(m_state.sections[size_t(i - 1)]) : 0;
-    Joint j;
-    if (i == n) {
-        j = {Blend::Black, std::min(m_state.fadeOut, before / 2)};
-    } else {
-        const Section& s = m_state.sections[size_t(i)];
-        j.kind = s.entrance;
-        if (i > 0) j.half = std::min({s.entranceSeconds / 2, before / 2, after / 2});
-        else if (j.kind == Blend::Black || j.kind == Blend::White) j.half = std::min(s.entranceSeconds, after / 2);
-    }
-    if (j.kind == Blend::None || j.half < 0.01) return {};
-    return j;
-}
-
 Player::Part Project::part(int i) const {
-    const Section& s = m_state.sections[size_t(i)];
-    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, joint(i), joint(i + 1), startOf(i), volumeOf(s), s.speed, cleaningOf(s)};
-    if (p.out.half > 0 || !s.speed.plain()) p.to = endOf(s);
+    const Showing& x = shots()[size_t(i)];
+    const Section& s = x.section;
+    Player::Part p{s.clip, s.lensSwapped, s.trimStart, s.trimEnd, x.in, x.out, x.start, volumeOf(s), s.speed, cleaningOf(s)};
+    if (p.out.half > 0 || !s.speed.plain()) p.to = x.end;
     return p;
 }
 
@@ -462,21 +482,22 @@ void Project::setSpeed(double start, double end) {
 
 // Tells the player what to play and what lies on either side.
 void Project::setCourse() {
-    const int i = sectionIndex();
-    if (i < 0) return m_player->setCourse({here().clip, here().lensSwapped, 0, here().trimEnd, {}, {}, -1, volumeOf(here()), {}, cleaningOf(here())}, {}, {});
+    if (sectionIndex() < 0) return m_player->setCourse({here().clip, here().lensSwapped, 0, here().trimEnd, {}, {}, -1, volumeOf(here()), {}, cleaningOf(here())}, {}, {});
+    const int i = m_shot;
+    if (i < 0) return m_player->setCourse({here().clip, here().lensSwapped, here().trimStart, endOf(here()), {}, {}, -1, volumeOf(here()), here().speed, cleaningOf(here())}, {}, {});
     std::optional<Player::Part> before, next;
     if (i > 0) before = part(i - 1);
-    if (i + 1 < sectionCount()) next = part(i + 1);
+    if (i + 1 < int(shots().size())) next = part(i + 1);
     m_player->setCourse(part(i), before, next);
 }
 
 Mix Project::mixNow(int& neighbour) const {
     neighbour = -1;
-    const int i = sectionIndex();
-    if (i < 0 || !ready()) return {};
-    const Joint in = joint(i), out = joint(i + 1);
-    const double since = paceOf(here()).watched(m_player->position()) - here().trimStart;
-    const Mix mix = mixAt(in, out, since, lengthOf(here()) - since);
+    const int i = m_shot;
+    if (previewing() || i < 0 || i >= int(shots().size()) || !ready()) return {};
+    const Showing& x = shots()[size_t(i)];
+    const double since = paceOf(x.section).watched(m_player->position()) - x.section.trimStart;
+    const Mix mix = mixAt(x.in, x.out, since, x.length - since);
     if (mix.other > 0) neighbour = mix.ownOnTop ? i - 1 : i + 1;
     return mix;
 }
@@ -492,8 +513,8 @@ void Project::setEntrance(int i, int kind, double seconds) {
 void Project::setAllEntrances(int kind, double seconds) {
     if (kind < 0 || kind >= kBlendCount) return;
     editAll({}, [&](ProjectState& s) {
-        for (size_t i = 1; i < s.sections.size(); ++i) {
-            if (isEmpty(s.sections[i]) || isEmpty(s.sections[i - 1])) continue;  // where a clip meets black is not a cut
+        for (size_t i = 1; i < size_t(e360::mainCount(s.sections)); ++i) {
+            if (isEmpty(s.sections[i]) || isEmpty(s.sections[i - 1]) || isLocked(s, kMainTrack)) continue;  // where a clip meets black is not a cut
             s.sections[i].entrance = Blend(kind);
             s.sections[i].entranceSeconds = std::clamp(seconds, 0.1, 5.0);
         }
@@ -504,8 +525,8 @@ void Project::setFadeOut(double seconds) {
     editAll("fade out", [&](ProjectState& s) { s.fadeOut = std::clamp(seconds, 0.0, 5.0); });
 }
 
-void Project::goThere(Place place, double clipTime, bool scrubbing) {
-    if (place == m_place) return m_player->seek(clipTime, scrubbing);
+void Project::goThere(Place place, int shot, double clipTime, bool scrubbing) {
+    if (place == m_place && shot == m_shot) return m_player->seek(clipTime, scrubbing);
     m_place = place;
     m_lastEdit.clear();
     arrive(clipTime, scrubbing);
@@ -516,7 +537,8 @@ void Project::goThere(Place place, double clipTime, bool scrubbing) {
 void Project::arrive(double clipTime, bool scrubbing) {
     const bool playing = m_player->playing();
     m_player->pause();
-    const Section s = here();
+    findShot(clipTime);
+    const Section s = shown();
     {
         const QScopedValueRollback guard(m_applying, true);
         setCourse();
@@ -527,17 +549,32 @@ void Project::arrive(double clipTime, bool scrubbing) {
     if (playing) m_player->play();
 }
 
-void Project::goToTimeline(double seconds, bool scrubbing) {
-    if (m_state.sections.empty()) return;
+void Project::goToTimeline(double seconds, bool scrubbing, bool anew) {
+    const auto& all = shots();
+    if (all.empty()) return;
     int i = 0;
-    double start = 0;
-    for (; i + 1 < sectionCount(); ++i) {
-        const double next = start + lengthOf(m_state.sections[size_t(i)]);
-        if (seconds < next - 1e-6) break;
-        start = next;
-    }
+    while (i + 1 < int(all.size()) && seconds >= all[size_t(i)].start + all[size_t(i)].length - 1e-6) ++i;
+    const Section& s = all[size_t(i)].section;
+    const double at = std::clamp(paceOf(s).clip(s.trimStart + seconds - all[size_t(i)].start), s.trimStart, lastFrameOf(s));
+    if (!anew) return goThere({false, all[size_t(i)].source}, i, at, scrubbing);
+    m_place = {false, all[size_t(i)].source};
+    arrive(at, scrubbing);
+}
+
+void Project::goToSection(int i, double seconds) {
+    if (i < 0 || i >= sectionCount()) return;
     const Section& s = m_state.sections[size_t(i)];
-    goThere({false, i}, std::clamp(paceOf(s).clip(s.trimStart + seconds - start), s.trimStart, lastFrameOf(s)), scrubbing);
+    const double at = std::clamp(paceOf(s).clip(s.trimStart + seconds - startOf(i)), s.trimStart, lastFrameOf(s));
+    if (!previewing() && m_place.index == i && m_shot >= 0) {
+        // It is on screen, perhaps in another of its parts.
+        for (int k = 0; k < int(shots().size()); ++k)
+            if (const Showing& x = shots()[size_t(k)]; x.source == i && at >= x.section.trimStart - 1e-3 && at < x.end - 1e-3) return goThere(m_place, k, at);
+    }
+    m_player->pause();
+    m_place = {false, i};
+    m_lastEdit.clear();
+    arrive(at);
+    stateChanged();
 }
 
 void Project::goTo(double seconds, bool scrubbing) {
@@ -552,7 +589,7 @@ void Project::step(int frames) {
     double to = there;
     // The times of frames are rounded, so one that lands just short of the next section means that section.
     if (!previewing())
-        if (const double next = startOf(m_place.index + 1); std::abs(to - next) < 0.3 * frame() / std::max(1.0, here().speed.end)) to = next;
+        if (const double next = m_shot < 0 ? timelineLength() : shots()[size_t(m_shot)].start + shots()[size_t(m_shot)].length; std::abs(to - next) < 0.3 * frame() / std::max(1.0, here().speed.end)) to = next;
     goTo(std::max(0.0, to));
 }
 
@@ -573,6 +610,9 @@ QVariantList Project::makeSections() const {
     QVariantList out;
     double start = 0;
     int number = 0;
+    std::vector<double> halves(m_state.sections.size());
+    for (const Showing& x : shots())
+        if (x.section.trimStart == m_state.sections[size_t(x.source)].trimStart) halves[size_t(x.source)] = x.in.half;
     for (int i = 0; i < sectionCount(); ++i) {
         const Section& s = m_state.sections[size_t(i)];
         const ClipFacts& f = m_library.facts(s.clip);
@@ -580,15 +620,16 @@ QVariantList Project::makeSections() const {
         const Pace pace = paceOf(s);
         const auto place = [&](double clipTime) { return start + pace.watched(clipTime) - s.trimStart; };
         for (const Keyframe& k : s.track.keys) keys << place(k.time);
+        if (s.onTrack != kMainTrack) start = s.at;
         const double end = start + lengthOf(s);
         const bool empty = isEmpty(s);
         number += !empty;
-        out << QVariantMap{{"name", empty ? QString() : QFileInfo(s.clip).fileName()}, {"empty", empty}, {"number", empty ? 0 : number}, {"picture", f.picture}, {"start", start}, {"end", end},
-                           {"keys", keys}, {"speed", s.speed.start}, {"speedAtEnd", s.speed.end}, {"sound", f.hasAudio && !isPhoto(s.clip)}, {"soundLink", soundLink(s)},
+        out << QVariantMap{{"name", empty ? QString() : QFileInfo(s.clip).fileName()}, {"empty", empty}, {"track", s.onTrack}, {"photo", isPhoto(s.clip)}, {"number", empty ? 0 : number}, {"picture", f.picture}, {"start", start}, {"end", end},
+                           {"keys", keys}, {"speed", s.speed.start}, {"speedAtEnd", s.speed.end}, {"sound", f.hasAudio && !isPhoto(s.clip)}, {"soundLink", soundLink(s)}, {"label", s.settings.value("label").toString()},
                            {"following", s.follow.has_value()},
                            {"followStart", s.follow ? place(s.follow->path->points.front().time) : 0.0},
                            {"followEnd", s.follow ? place(s.follow->path->end) : 0.0}, {"problem", f.error},
-                           {"entrance", int(s.entrance)}, {"entranceSeconds", s.entranceSeconds}, {"half", joint(i).half}};
+                           {"entrance", int(s.entrance)}, {"entranceSeconds", s.entranceSeconds}, {"half", halves[size_t(i)]}};
         start = end;
     }
     return out;
@@ -627,7 +668,7 @@ void Project::lookAt(int i) {
     if (i < 0 || i >= mediaCount() || !m_library.facts(m_state.media[size_t(i)].clip).error.isEmpty()) return;
     if (!previewing()) m_back = now();
     m_player->pause();
-    goThere({true, i}, m_state.media[size_t(i)].trimStart);
+    goThere({true, i}, -1, m_state.media[size_t(i)].trimStart);
 }
 
 void Project::backToTimeline(int section) {
@@ -638,11 +679,20 @@ void Project::backToTimeline(int section) {
 
 void Project::addToTimeline(int i) {
     if (i < 0 || i >= mediaCount() || !m_library.facts(m_state.media[size_t(i)].clip).usable()) return;
+    const Section added = newSection(i);
     // With a whole clip there, it is the video that is worked on from now on. Someone who marks parts may want another one.
     const Section& m = m_state.media[size_t(i)];
     const bool begins = m_state.sections.empty() && m.trimStart <= 0 && m.trimEnd < 0;
-    editAll({}, [&](ProjectState& s) { s.sections.push_back(newSection(i)); });
-    if (begins) backToTimeline(0);
+    const double at = std::min(previewing() ? m_back : now(), timelineLength());
+    editAll({}, [&](ProjectState& s) {
+        if (!isPhoto(added.clip)) return append(s, added);
+        Section over = added;
+        over.onTrack = freeTrack(s, TrackKind::Photo);
+        over.at = fit(over.onTrack, at, lengthOf(over), -1, true);
+        s.sections.push_back(over);
+    });
+    const auto it = std::find_if(m_state.sections.begin(), m_state.sections.end(), [&](const Section& x) { return x.id.value == added.id.value; });
+    if (begins && it != m_state.sections.end()) backToTimeline(int(it - m_state.sections.begin()));
 }
 
 Section Project::newSection(int media) const {
@@ -673,7 +723,8 @@ void Project::photosLikeThis(bool view, bool look) {
 }
 
 int Project::addParts(const std::vector<ClipPart>& parts) {
-    int first = sectionCount();
+    int first = -1;
+    std::vector<int> made;
     editAll({}, [&](ProjectState& s) {
         if (s.sections.size() == 1 && std::any_of(parts.begin(), parts.end(), [&](const ClipPart& p) {
                 if (p.media < 0 || p.media >= mediaCount()) return false;
@@ -685,12 +736,13 @@ int Project::addParts(const std::vector<ClipPart>& parts) {
                 return opened == s.sections[0];
             })) {
             s.sections.clear();
-            first = 0;
         }
         for (const ClipPart& p : parts)
-            if (auto x = sectionFor(p)) s.sections.push_back(std::move(*x));
+            if (auto x = sectionFor(p)) made.push_back(x->id.value), append(s, std::move(*x));
     });
-    return first;
+    for (int i = 0; i < sectionCount() && first < 0; ++i)
+        if (!made.empty() && m_state.sections[size_t(i)].id.value == made.front()) first = i;
+    return first < 0 ? mainCount() : first;
 }
 
 std::optional<Section> Project::sectionFor(const ClipPart& p) const {
@@ -732,7 +784,7 @@ void Project::removeMedia(int i) {
 }
 
 void Project::moveSection(int from, int to) {
-    if (from < 0 || from >= sectionCount() || to < 0 || to >= sectionCount() || from == to) return;
+    if (from < 0 || from >= mainCount() || to < 0 || to >= mainCount() || from == to) return;
     m_player->pause();
     editAll({}, [&](ProjectState& s) {
         const auto first = s.sections.begin();
@@ -747,12 +799,15 @@ void Project::moveSection(int from, int to) {
     });
 }
 
-void Project::removeSection(int i) {
+void Project::removeSection(int i) { takeOut(i, {}); }
+
+void Project::takeOut(int i, const QString& name) {
     if (i < 0 || i >= sectionCount()) return;
-    const bool leaving = sectionIndex() == i, alone = previewing();
+    const bool leaving = sectionIndex() == i, alone = previewing(), main = i < mainCount();
+    const double start = startOf(i), at = now();
     if (leaving) m_player->pause();
     const QString clip = m_state.sections[size_t(i)].clip;
-    const bool done = editAll({}, [&](ProjectState& s) {
+    const bool done = editAll(name, [&](ProjectState& s) {
         s.sections.erase(s.sections.begin() + i);
         if (std::all_of(s.sections.begin(), s.sections.end(), isEmpty)) s.sections.clear();
         if (m_place.media) return;
@@ -763,7 +818,10 @@ void Project::removeSection(int i) {
             --m_place.index;
         }
     });
-    if (done && (leaving || previewing() != alone)) arrive(here().trimStart);
+    if (!done || (!leaving && previewing() == alone)) return;
+    if (previewing()) arrive(here().trimStart);
+    else goToTimeline(std::min(main ? start : at, timelineLength()), false, true);
+    stateChanged();
 }
 
 bool Project::canSplit() const {
@@ -774,26 +832,13 @@ bool Project::canSplit() const {
 
 void Project::split() {
     if (!canSplit()) return;
-    m_player->pause();
-    const double at = m_player->position();
-    editAll({}, [&](ProjectState& s) {
-        const auto i = size_t(m_place.index);
-        // Both halves keep every keyframe, so the camera moves just as before.
-        const Section whole = s.sections[i];
-        const double middle = paceOf(whole).speedAt(at);  // a speed that changes goes on as it did
-        s.sections[i].speed.end = middle;
-        s.sections[i].trimEnd = at;
-        Section& rest = *s.sections.insert(s.sections.begin() + ptrdiff_t(i) + 1, whole);
-        rest.speed.start = middle;
-        rest.trimStart = at;
-        rest.id = SectionId::fresh();
-        rest.entrance = Blend::None;
-        ++m_place.index;
-    });
+    splitSection(m_place.index, m_player->position());
 }
 
 bool Project::timelineReady() const {
-    if (!std::all_of(m_state.music.begin(), m_state.music.end(), [&](const Music& m) { return m_sounds.entry(m).known; })) return false;
+    shots();
+    for (const std::vector<Music>* list : {&std::as_const(m_state.music), &std::as_const(m_under)})
+        if (!std::all_of(list->begin(), list->end(), [&](const Music& m) { return m_sounds.entry(m).known; })) return false;
     return !m_state.sections.empty() && std::all_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) {
         const ClipFacts& f = m_library.facts(s.clip);
         return f.usable() && (!f.camera || m_player->motionRead(std::filesystem::path(s.clip.toStdU16String())));
@@ -801,8 +846,8 @@ bool Project::timelineReady() const {
 }
 
 QString Project::unreadableClip() const {
-    for (const Section& s : m_state.sections)
-        if (!m_library.facts(s.clip).error.isEmpty()) return QFileInfo(s.clip).fileName();
+    for (const Showing& x : shots())
+        if (!m_library.facts(x.section.clip).error.isEmpty()) return QFileInfo(x.section.clip).fileName();
     return {};
 }
 
@@ -810,13 +855,24 @@ SectionJob Project::job(int i) const {
     const Section& s = m_state.sections[size_t(i)];
     SectionJob j = jobOf(s, m_player->stabilizerFor(std::filesystem::path(s.clip.toStdU16String())));
     j.in = joint(i);
-    j.out = joint(i + 1);
+    for (const Showing& x : shots())
+        if (x.source == i) j.out = x.out;
+    return j;
+}
+
+SectionJob Project::shotJob(int i) const {
+    const Showing& x = shots()[size_t(i)];
+    SectionJob j = jobOf(x.section, m_player->stabilizerFor(std::filesystem::path(x.section.clip.toStdU16String())));
+    j.in = x.in;
+    j.out = x.out;
+    j.view = x.view;
     return j;
 }
 
 SectionJob Project::jobOf(const Section& s, std::shared_ptr<const Stabilizer> stabilizer) const {
     SectionJob j{s, {}, std::move(stabilizer), m_library.facts(s.clip).filmed, {}, {}};
     j.section.trimEnd = endOf(s);
+    j.view = s.trimStart;
     if (s.follow) {
         const auto trail = makeTrail(*s.follow->path, j.stabilizer.get(), s.stabilize);
         const auto follow = std::make_shared<FollowCamera>(s.track, *s.follow, trail, s.follow->path->end);
@@ -831,7 +887,7 @@ SectionJob Project::jobOf(const Section& s, std::shared_ptr<const Stabilizer> st
 
 std::vector<SectionJob> Project::jobs() const {
     std::vector<SectionJob> out;
-    for (int i = 0; i < sectionCount(); ++i) out.push_back(job(i));
+    for (int i = 0; i < int(shots().size()); ++i) out.push_back(shotJob(i));
     return out;
 }
 
@@ -869,7 +925,8 @@ void Project::onClip() {
 
 // Playing has run on into the next section.
 void Project::onCrossed() {
-    ++m_place.index;
+    if (m_shot + 1 < int(shots().size())) ++m_shot;
+    m_place.index = shots()[size_t(std::max(0, m_shot))].source;
     m_lastEdit.clear();
     {
         const QScopedValueRollback guard(m_applying, true);
@@ -880,6 +937,13 @@ void Project::onCrossed() {
 }
 
 void Project::onPosition() {
+    // Someone went to another part of the same clip without asking us.
+    if (!m_player->playing() && ready() && !previewing() && !m_applying && (m_shot < 0 || shots().size() != m_state.sections.size() || mainCount() != sectionCount())) {
+        const int was = m_shot;
+        findShot(m_player->position());
+        const QScopedValueRollback guard(m_applying, true);
+        if (was != m_shot) setCourse();
+    }
     showCamera();
     emit placeChanged();
 }
@@ -946,11 +1010,13 @@ void Project::viewMoved() {
 }
 
 void Project::togglePlay() {
-    const double at = m_player->position(), start = here().trimStart, end = endOf(here());
+    if (!m_player->playing() && ready() && covered()) goTo(now());  // from here on it plays the video
+    const bool part = !previewing() && m_shot >= 0;
+    const double at = m_player->position(), start = part ? shown().trimStart : here().trimStart, end = part ? shots()[size_t(m_shot)].end : endOf(here());
     if (!m_player->playing() && ready()) {
-        const bool last = previewing() || m_place.index + 1 >= sectionCount();
+        const bool last = !part || m_shot + 1 >= int(shots().size());
         if (at < start - 0.5 * frame() || (last && at > end - 1.5 * frame())) previewing() ? m_player->seek(start) : goTo(at < start ? now() : 0);
-        else if (!last && at > end - 0.5 * frame()) goTo(startOf(m_place.index + 1));
+        else if (!last && at > end - 0.5 * frame()) goTo(shots()[size_t(m_shot) + 1].start);
     }
     m_player->toggle();
 }
@@ -1020,7 +1086,7 @@ void Project::settingsEverywhere(const QString& prefix) {
     const QVariantMap mine = here().settings;
     editAll("", [&](ProjectState& s) {
         for (Section& one : s.sections) {
-            if (isEmpty(one)) continue;
+            if (isEmpty(one) || isLocked(s, one.onTrack)) continue;
             erase_if(one.settings, [&](const auto& i) { return i.key().startsWith(prefix); });
             for (auto i = mine.begin(); i != mine.end(); ++i)
                 if (i.key().startsWith(prefix)) one.settings[i.key()] = i.value();
@@ -1029,10 +1095,20 @@ void Project::settingsEverywhere(const QString& prefix) {
 }
 
 void Project::editSettings(const QString& name, const std::function<void(const Section&, QVariantMap&)>& change) {
+    const QScopedValueRollback even(m_evenLocked, true);
     editAll(name, [&](ProjectState& s) {
         for (auto* list : {&s.media, &s.sections})
             for (Section& one : *list)
-                if (!isEmpty(one)) change(one, one.settings);
+                if (!isEmpty(one)) {
+                    const QVariantMap was = one.settings;
+                    change(one, one.settings);
+                    // What was heard in a clip is no choice of the person, so a lock doesn't keep it out.
+                    if (list == &s.sections && isLocked(s, one.onTrack)) {
+                        const QVariantMap now = std::exchange(one.settings, was);
+                        for (auto i = now.begin(); i != now.end(); ++i)
+                            if (i.key().startsWith("words.") || i.key() == "speech.heard" || i.key() == "speech.voices") one.settings[i.key()] = i.value();
+                    }
+                }
     });
 }
 

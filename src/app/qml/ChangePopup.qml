@@ -35,6 +35,7 @@ Popup {
     // `both` is what to say of a cut between two clips, with a place for the number of each.
     function nameOf(cut, both) {
         const all = project.sections, before = all[cut - 1], after = all[cut]
+        if (cut >= project.mainCount && after) return qsTr("How section %1 begins").arg(after.number)  // over what lies below it
         return cut === 0 ? qsTr("How the video starts") : cut === all.length ? qsTr("How the video ends")
             : before?.empty ? qsTr("How section %1 begins").arg(after?.number ?? "") : after?.empty ? qsTr("How section %1 ends").arg(before?.number ?? "")
             : both.arg(before?.number ?? cut).arg(after?.number ?? cut + 1)

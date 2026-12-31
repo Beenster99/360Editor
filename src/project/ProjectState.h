@@ -8,6 +8,7 @@
 #include "project/Music.h"
 #include "project/Publish.h"
 #include "project/Thumbnail.h"
+#include "project/Tracks.h"
 #include "render/Blend.h"
 #include "titles/Title.h"
 
@@ -27,7 +28,7 @@ struct SectionId {
 };
 
 // Part of one clip, with everything the person chose for it. Times are seconds of the clip, wherever the section
-// sits on the timeline.
+// sits on the timeline, except for `at`.
 struct Section {
     QString clip;  // full path of the footage, which is never changed
     bool lensSwapped = false;
@@ -41,6 +42,8 @@ struct Section {
     // How it takes over from the section before. The first section can only come out of black or white.
     Blend entrance = Blend::None;
     double entranceSeconds = 1;
+    int onTrack = kMainTrack;
+    double at = 0;  // where on the timeline it starts. Only on the other tracks: on the main one that follows from what is before it
     SectionId id;
     bool operator==(const Section&) const = default;
 };
@@ -83,7 +86,9 @@ struct ProjectState {
     Output output;
     // The clips to choose from, each once. What is set on one of these is what a new section of it starts with.
     std::vector<Section> media;
-    std::vector<Section> sections;  // the timeline, in order; see isEmpty for the gaps
+    // The timeline. First the main track in order, see isEmpty for its gaps; then what lies on the other tracks for clips. Project
+    // keeps them so after every change.
+    std::vector<Section> sections;
     double fadeOut = 0;             // seconds to black at the very end, 0 for none
     std::vector<Title> titles;      // the last lies on top
     std::vector<Music> music;
@@ -93,6 +98,7 @@ struct ProjectState {
     Publish publish;
     std::optional<Thumbnail> thumbnail;
     Gps gps;                        // recorded rides, and the gauges that show them
+    std::vector<Track> tracks = usualTracks();
     Bookmark place;
     bool operator==(const ProjectState&) const = default;
 };
@@ -100,6 +106,11 @@ struct ProjectState {
 double shapeAspect(const QString& shape);  // width over height, 0 for a shape we don't know
 bool usable(const Output& output);
 void listSounds(ProjectState& state);  // adds those of the music to `sounds`
+inline bool isLocked(const ProjectState& s, int track) { return isLocked(s.tracks, track); }
+// Rows for things that may lie over each other in time, counted from 0 within each track.
+struct Lying { int track; double from, to; };
+std::vector<int> rowsOf(const std::vector<Lying>& things);
+int mainCount(const std::vector<Section>& sections);  // how many are on the main track
 
 bool saveProject(const QString& file, const ProjectState& state, QString& error);
 // Clip paths come back pointing at the footage if it can be found, even if all the files moved together.

@@ -638,7 +638,7 @@ int main(int argc, char** argv) {
         check(find("Track") != nullptr && project.title() == -1, "back to the settings of the clip");
         click("Title 1");
         click("Edit");
-        click("Remove this title");
+        choose("Remove this title");
         check(project.titles().empty(), "removes it");
         click("Add");
         click("Title");
@@ -649,7 +649,7 @@ int main(int argc, char** argv) {
         QTest::keyClick(window, Qt::Key_Escape);
         project.addKeyframe();
         click("Edit");
-        click("Remove this title");
+        choose("Remove this title");
         check(project.titles().empty() && project.keyCount() == 1, "what is chosen goes, not the keyframe under the playhead");
         project.undo();
         project.undo();
@@ -726,7 +726,7 @@ int main(int argc, char** argv) {
             handle = under();
             drag(handle, handle + QPoint(0, 90));
             QTest::qWait(200);
-            check(box(need("Music 1")).bottom() > window->height(), "a low timeline hides the music");
+            check(box(need("Music 1")).bottom() > window->height(), QString("a low timeline hides the music: %1 of %2").arg(box(need("Music 1")).bottom()).arg(window->height()));
             project.selectMusic(-1);
             if (!find("Import")) click("Show the media base");
             click("Our song.wav");
@@ -868,7 +868,7 @@ int main(int argc, char** argv) {
             settled();
             rightClick("Section 2");
             check(settled() && project.sectionIndex() == 1, "the right button goes to another section");
-            check(QRectF(0, 0, window->width(), window->height()).contains(box(need("Remove this section"))) && QRectF(0, 0, window->width(), window->height()).contains(box(need("Split at the playhead"))), "its menu fits in the window");
+            check(QRectF(0, 0, window->width(), window->height()).contains(box(need("Remove from the media base"))) && QRectF(0, 0, window->width(), window->height()).contains(box(need("Split at the playhead"))), "its menu fits in the window");
             const double stays = project.now();
             shut();
             rightClick("Section 2");
@@ -906,7 +906,7 @@ int main(int argc, char** argv) {
             check(del() && project.sectionCount() == 1, "Delete takes off the section that was clicked");
             put();
             rightClick("Section 1");
-            click("Remove this section");
+            click("Delete");
             check(settled() && project.sectionCount() == 1 && project.sections()[0].toMap()["name"].toString() == other, "so does its menu");
             // The only section left has no neighbours to change places with, but goes in the same way.
             click("Section 1");
@@ -954,7 +954,7 @@ int main(int argc, char** argv) {
             project.undo();
             settled();
             rightClick("Title 1");
-            click("Remove this title");
+            click("Delete");
             check(project.titles().isEmpty(), "a title goes from its menu");
             put();
 
@@ -986,8 +986,8 @@ int main(int argc, char** argv) {
 
             // The sound of a clip on a row of its own.
             rightClick("Section 1");
-            click("Split the sound from the picture");
-            check(settled() && project.soundRows() == 1 && project.music() == 0, "the menu of a section splits its sound");
+            click("Split the sound to its own track");
+            check(settled() && project.music() == 0, "the menu of a section splits its sound");
             check(need("Sound 1")->mapToScene({0, 0}).y() > need("Section 1")->mapToScene({0, 0}).y() + 50 && box(need("Sound 1")).left() < box(need("Section 1")).left() + 2, "it lies under its picture");
             check(find("Take out wind") && find("Remove sound") && !find("Beat"), "with settings of its own");
             const double was = project.musics()[0].toMap()["start"].toDouble();
@@ -1010,6 +1010,94 @@ int main(int argc, char** argv) {
             put();
             click("View");
 
+            // The cut tool cuts what is clicked, where it is clicked.
+            project.goTo(0);
+            settled();
+            click("Cut tool: click a clip where you want to cut it");
+            QQuickItem* whole = need("Section 2");
+            const QPoint there(int(box(whole).left() + box(whole).width() * 0.4), middle(whole).y());
+            QTest::mouseMove(window, there);
+            QTest::qWait(60);
+            check(find("Click to cut here") != nullptr && project.sectionCount() == int(as.sections.size()), "shows where it would cut");
+            const double middleOf = project.sections()[1].toMap()["start"].toDouble() + 0.4 * (project.sections()[1].toMap()["end"].toDouble() - project.sections()[1].toMap()["start"].toDouble());
+            QTest::mouseClick(window, Qt::LeftButton, {}, there);
+            check(settled() && project.sectionCount() == int(as.sections.size()) + 1, "a click with the cut tool cuts");
+            check(std::abs(project.sections()[1].toMap()["end"].toDouble() - middleOf) < 0.08 && project.now() < 0.1, "at the mouse, not at the playhead");
+            QTest::mouseMove(window, middle(need("Section 1")));
+            QTest::mouseClick(window, Qt::LeftButton, {}, middle(need("Section 1")));
+            check(settled() && project.sectionCount() == int(as.sections.size()) + 2, "it stays until it is put away");
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTest::qWait(100);
+            click("Section 2");
+            check(settled() && project.sectionCount() == int(as.sections.size()) + 2 && project.sectionIndex() == 1, "Escape puts it away");
+            put();
+            project.addTitle();
+            click("Cut tool: click a clip where you want to cut it");
+            QTest::mouseClick(window, Qt::LeftButton, {}, middle(need("Title 1")));
+            check(settled() && project.titles().size() == 2 && project.sectionCount() == int(as.sections.size()), "it cuts a title too");
+            click("Put the cut tool away");
+            put();
+
+            // Cut, copy and paste, from the menu and with the keys everybody knows.
+            rightClick("Section 1");
+            click("Copy");
+            settled();
+            rightClick("Section 2");
+            click("Paste");
+            check(settled() && project.sectionCount() == int(as.sections.size()) + 1, "a copy of a section");
+            put();
+            click("Section 1");
+            settled();
+            QTest::keyClick(window, Qt::Key_X, Qt::ControlModifier);
+            check(settled() && project.sectionCount() == int(as.sections.size()) - 1, "Ctrl+X");
+            QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+            check(settled() && project.sectionCount() == int(as.sections.size()), "Ctrl+V");
+            put();
+
+            // Speed, length and colour.
+            rightClick("Section 1");
+            click("Change speed");
+            click("2×");
+            check(settled() && project.state().sections[0].speed.start == 2, "a speed from the menu");
+            put();
+            rightClick("Section 1");
+            click("Change length…");
+            QTest::qWait(200);
+            const auto type = [&](const char* words) { for (const char* c = words; *c; ++c) QTest::keyClick(window, *c); };
+            type("0.5");
+            QTest::keyClick(window, Qt::Key_Return);
+            check(settled() && std::abs(project.lengthOfThing("section", 0) - 0.5) < 0.04, "a length that is typed");
+            put();
+            const double full = project.lengthOfThing("section", 0);
+            rightClick("Section 1");
+            click("Change length…");
+            QTest::qWait(200);
+            type("0:00.5");
+            click("Keep all of it and change its speed");
+            click("Change");
+            check(settled() && std::abs(project.state().sections[0].speed.start - full / 0.5) < 0.01, "or by its speed");
+            put();
+            rightClick("Section 1");
+            click("Clip colour");
+            click("Teal");
+            check(settled() && project.sections()[0].toMap()["label"].toString() == "teal", "a colour for a clip");
+            put();
+
+            // Out of the media base. A clip that is there more than once is asked about.
+            project.cutAt("section", 0, project.lengthOfThing("section", 0) / 2);
+            settled();
+            const ProjectState twice = project.state();
+            rightClick("Section 1");
+            click("Remove from the media base");
+            check(settled() && project.state() == twice, "asks first");
+            click("Cancel");
+            QTest::qWait(200);
+            rightClick("Section 1");
+            click("Remove from the media base");
+            click("Remove all of them");
+            check(settled() && project.mediaCount() == int(as.media.size()) - 1, "and takes out all of them");
+            put();
+
             // Where nothing lies: what can be added.
             const QPoint clear = middle(need("Section 1")) + QPoint(0, 60);
             QTest::mouseClick(window, Qt::RightButton, {}, clear);
@@ -1025,9 +1113,18 @@ int main(int argc, char** argv) {
         click("Show the media base");
         check(find("Import") != nullptr, "and come back");
         if (folded) click("Fold the media base away");
+        // The buttons above the timeline fit at every width where some of them get words, also while a part is marked.
+        const ProjectState plain = project.state();
+        project.setTrimEnd(project.trimEnd() - 0.2);
+        for (int wide : {945, 1060, 1130, 1230, 1290, 1370, 1400, 1520, 1575}) {
+            window->resize(wide, 800);
+            QTest::qWait(150);
+            check(box(need("Fit the whole timeline")).right() <= window->width(), QString("the buttons above the timeline fit in %1 pixels, up to %2").arg(window->width()).arg(box(need("Fit the whole timeline")).right()));
+        }
+        while (project.canUndo() && !(project.state() == plain)) project.undo();
         window->resize(window->minimumSize());
         QTest::qWait(300);
-        for (const char* words : {"Export", "Show the media base", "Take this section off the timeline", "Fit the whole timeline", "Picture shape"}) {
+        for (const char* words : {"Export", "Show the media base", "Cut tool: click a clip where you want to cut it", "Take this section off the timeline", "Fit the whole timeline", "Picture shape"}) {
             QQuickItem* item = find(words);
             check(item && QRectF(0, 0, window->width(), window->height()).contains(item->mapRectToScene({0, 0, item->width(), item->height()})),
                   QString("\"%1\" fits in a small window with several clips").arg(words));

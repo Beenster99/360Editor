@@ -11,13 +11,15 @@ You never need a key: everything has a button or a place in the menus. These sav
 | **Left**, **Right** | One frame back or forward |
 | **Home**, **End** | Go to the start or the end |
 | **Ctrl+Z**, **Ctrl+Y** | Undo, redo |
+| **Ctrl+X**, **Ctrl+C**, **Ctrl+V** | Cut, copy and paste what you clicked on the timeline |
+| **Ctrl+B** | Split at the playhead |
 | **Delete** | Remove what you clicked on the timeline, otherwise the keyframe under the playhead |
 | **Ctrl+N** | New project |
 | **Ctrl+O** | Open clips or a project |
 | **Ctrl+I** | Import clips, photos and music |
 | **Ctrl+S** | Save the project |
 | **Ctrl+E** | Export |
-| **Esc** | Stop picking or following a subject, or close a list of choices |
+| **Esc** | Put the cut tool away, stop picking or following a subject, or close a list of choices |
 | **F1** | Help about what you are doing |
 
 While you type a title, these keys type and move in the text as usual.

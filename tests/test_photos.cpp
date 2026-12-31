@@ -244,7 +244,7 @@ static void batch(const QTemporaryDir& dir, const QString& clip) {
     check(QTest::qWaitFor([&] { return photos.finished(); }, 60000) && photos.written() == 1 && QFile::exists(out + "/a reframed 2.jpg"), "or only the one on screen");
 
     // On the timeline it is a clip like any other.
-    project.addToTimeline(0);
+    project.dropMedia(0, 0, 0, 0.1);
     check(project.sectionCount() == 1 && std::abs(project.timelineLength() - 5) < 0.01, "shows for five seconds");
     project.addToTimeline(4);
     check(std::abs(project.mainFps() - project.media()[4].toMap()["fps"].toDouble()) < 1e-6, "and leaves the frame rate to the clips");

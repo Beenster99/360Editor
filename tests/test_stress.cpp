@@ -87,6 +87,8 @@ int main(int argc, char** argv) {
     const QList<QUrl> clips{QUrl::fromLocalFile(files[0]), QUrl::fromLocalFile(files[1])};
     const auto section = [&] { return upTo(project.sectionCount() + 1) - upTo(8) / 7; };  // now and then one that isn't there
 
+    const auto track = [&] { const auto all = project.tracks(); return upTo(12) ? all[upTo(int(all.size()))].toMap()["id"].toInt() : upTo(30); };
+
     struct Act {
         const char* name;
         int often;
@@ -99,9 +101,16 @@ int main(int argc, char** argv) {
         {"split", 5, [&] { project.split(); }},
         {"moveSection", 4, [&] { project.moveSection(section(), section()); }},
         {"removeSection", 3, [&] { project.removeSection(section()); }},
-        {"dropSection", 5, [&] { const double t = between(-1, project.timelineLength() + 4); project.dropSection(section(), t, t - between(0, 2), between(0, 0.5)); }},
-        {"dropMedia", 3, [&] { if (project.sectionCount() < 12) project.dropMedia(upTo(project.mediaCount() + 1), between(-1, project.timelineLength() + 4), between(-1, 9), 0.1); }},
+        {"dropSection", 5, [&] { const double t = between(-1, project.timelineLength() + 4); project.dropSection(section(), t, t - between(0, 2), between(0, 0.5), upTo(2) ? kMainTrack : track()); }},
+        {"dropMedia", 3, [&] { if (project.sectionCount() < 12) project.dropMedia(upTo(project.mediaCount() + 1), between(-1, project.timelineLength() + 4), between(-1, 9), 0.1, upTo(2) ? kMainTrack : track()); }},
         {"addToTimeline", 5, [&] { if (project.sectionCount() < 12) project.addToTimeline(upTo(project.mediaCount())); }},
+        {"addTrack", 2, [&] { if (project.tracks().size() < 9) project.addTrack(upTo(5) - 1); }},
+        {"removeTrack", 1, [&] { project.removeTrack(track()); }},
+        {"moveTrack", 2, [&] { project.moveTrack(track(), upTo(9) - 1); }},
+        {"hideTrack", 2, [&] { project.setTrackHidden(track(), upTo(3) == 0); }},
+        {"lockTrack", 3, [&] { project.setTrackLocked(track(), upTo(6) == 0); }},
+        {"otherTrack", 3, [&] { upTo(2) ? project.setTitle(upTo(4), {{"track", track()}}) : project.setMusic(upTo(4), {{"track", track()}}); }},
+        {"goToSection", 6, [&] { project.goToSection(section(), between(-1, project.timelineLength() + 1)); }},
         {"lookAt", 4, [&] { project.lookAt(upTo(project.mediaCount() + 1)); }},
         {"backToTimeline", 5, [&] { project.backToTimeline(section()); }},
         {"trimStart", 4, [&] { project.setTrimStart(between(-1, 5)); }},
@@ -121,6 +130,13 @@ int main(int argc, char** argv) {
         {"removeMusic", 1, [&] { project.removeMusic(upTo(3)); }},
         {"splitSound", 3, [&] { if (project.musics().size() < 8) project.splitSound(section()); }},
         {"cutMusic", 2, [&] { if (project.musics().size() < 8) project.cutMusic(upTo(4), between(0, project.timelineLength())); }},
+        {"cutAt", 4, [&] { if (project.sectionCount() < 12 && project.musics().size() < 8 && project.titles().size() < 8) project.cutAt(oneOf({"section", "title", "music"}), upTo(4), between(0, project.timelineLength())); }},
+        {"copy", 3, [&] { project.copy(oneOf({"section", "title", "music"}), upTo(4)); }},
+        {"cutOff", 2, [&] { project.cut(oneOf({"section", "title", "music"}), upTo(4)); }},
+        {"paste", 4, [&] { if (project.sectionCount() < 12 && project.musics().size() < 8 && project.titles().size() < 8) project.paste(); }},
+        {"setLength", 3, [&] { project.setLength(oneOf({"section", "title", "music"}), upTo(4), between(-0.5, 9), upTo(2)); }},
+        {"setLabel", 2, [&] { project.setLabel(oneOf({"section", "title", "music"}), upTo(4), oneOf({"", "red", "teal", "none of them"})); }},
+        {"removeFromBase", 1, [&] { project.removeFromBase(project.fileOf(oneOf({"section", "music"}), upTo(4))); }},
         {"cleanSound", 1, [&] { project.setMusic(upTo(4), {{"wind", between(0, 1)}}); }},
         {"joinSound", 1, [&] { project.joinSound(upTo(5)); }},
         {"addChapter", 1, [&] { project.addChapter(); }},
@@ -276,9 +292,24 @@ int main(int argc, char** argv) {
         const ProjectState& s = project.state();
         holds(std::isfinite(project.now()) && project.now() >= 0 && project.now() <= project.length() + 1, QString("the playhead is at %1 of %2").arg(project.now()).arg(project.length()));
         holds(project.sectionIndex() < project.sectionCount() && (project.previewing() || s.media.empty() || project.sectionIndex() >= 0), "the playhead is in a section");
-        for (int k = 0; k < project.sectionCount(); ++k)
-            if (project.facts(s.sections[size_t(k)].clip).known)
-                holds(project.startOfSection(k + 1) > project.startOfSection(k), QString("section %1 lasts a while").arg(k + 1));
+        bool known = true;
+        for (int k = 0; k < project.sectionCount(); ++k) {
+            const Section& x = s.sections[size_t(k)];
+            if (!isEmpty(x) && !project.facts(x.clip).known) { known = false; continue; }
+            holds(project.lengthOfSection(k) > 0, QString("section %1 lasts a while").arg(k + 1));
+            holds(trackOf(s.tracks, x.onTrack) && holdsClips(trackOf(s.tracks, x.onTrack)->kind), QString("section %1 is on a track for clips").arg(k + 1));
+            if (k > 0 && x.onTrack != kMainTrack && s.sections[size_t(k) - 1].onTrack == x.onTrack && project.facts(s.sections[size_t(k) - 1].clip).known)
+                holds(project.startOfSection(k) > project.startOfSection(k - 1) + project.lengthOfSection(k - 1) - 1e-6, QString("section %1 doesn't lie over the one before it").arg(k + 1));
+        }
+        // What shows is one row without a hole, from the start to the end.
+        if (known && project.sectionCount() > 0) {
+            double end = 0;
+            for (const Showing& x : project.shots()) {
+                holds(std::abs(x.start - end) < 1e-6 && x.length > 0, QString("what shows goes on at %1, not %2").arg(end).arg(x.start));
+                end = x.start + x.length;
+            }
+            holds(std::abs(end - project.timelineLength()) < 1e-6, QString("what shows ends at %1 of %2").arg(end).arg(project.timelineLength()));
+        }
         if (i % 25 == 0 && !s.media.empty()) {
             QString error;
             const QString copy = folder.filePath("copy.360project");

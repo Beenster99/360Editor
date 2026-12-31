@@ -211,9 +211,10 @@ void Session::describe() {
     const QString name = project.name().isEmpty() ? QFileInfo(project.suggestedFile().path()).completeBaseName() : project.name();
     const auto& sections = project.state().sections;
     const bool sphere = std::any_of(sections.begin(), sections.end(), [&](const Section& s) { return project.facts(s.clip).is360; });
-    const auto gap = std::find_if(sections.begin(), sections.end(), isEmpty);
-    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, project.sectionCount(), project.unreadableClip(),
-                         gap == sections.end() ? -1 : project.startOfSection(int(gap - sections.begin()))});
+    const auto& shots = project.shots();
+    const auto gap = std::find_if(shots.begin(), shots.end(), [](const Showing& s) { return isEmpty(s.section); });
+    exporter.setSubject({project.timelineLength(), project.mainFps(), project.shape(), name, project.timelineReady(), project.lines(), project.fps(), sphere, int(shots.size()), project.unreadableClip(),
+                         gap == shots.end() ? -1 : gap->start});
     PhotoExporter::Subject p;
     p.aspect = project.aspect();
     for (const Section& m : project.state().media) {
@@ -262,7 +263,7 @@ void Session::showTitles() {
 
 std::vector<Title> Session::lettering(double aspect) const {
     std::vector<Title> all = transcript.captionTitles(aspect);
-    const auto& titles = project.state().titles;
+    const auto titles = project.titlesShown();
     all.insert(all.end(), titles.begin(), titles.end());
     return all;
 }
@@ -279,14 +280,15 @@ void Session::showMix() {
     int neighbour = -1;
     const Mix mix = project.mixNow(neighbour);
     if (neighbour < 0 || !player.beside()) return view->setMix(neighbour < 0 ? mix : Mix{}, {});
-    if (m_beside.section != neighbour || m_beside.version != project.settingsVersion()) {
-        m_beside = {part(project.job(neighbour), project.shape()), neighbour, project.settingsVersion()};
+    if (m_beside.shot != neighbour || m_beside.version != project.settingsVersion()) {
+        m_beside = {part(project.shotJob(neighbour), project.shape()), neighbour, project.settingsVersion()};
     }
     const ExportPart& p = m_beside.part;
     // Its own moment: the two meet at the cut.
-    const Pace pace(p.start, p.end, p.speed), own = project.pace();
+    const Showing& on = project.shots()[size_t(project.shot())];
+    const Pace pace(p.start, p.end, p.speed), own(on.section.trimStart, on.end, on.section.speed);
     const double now = own.watched(player.position());
-    const double t = pace.clip(neighbour < project.sectionIndex() ? pace.watched(p.end) + now - project.trimStart() : p.start + now - own.watched(project.trimEnd()));
+    const double t = pace.clip(neighbour < project.shot() ? pace.watched(p.end) + now - on.section.trimStart : p.start + now - own.watched(on.end));
     const FrameSet& frames = player.beside()->frames;
     std::optional<Sweep> sweep;
     if (p.shutter > 0 && project.outputFps() > 0) {
@@ -315,7 +317,7 @@ ExportPart Session::part(SectionJob job, const QString& shape, double pop) {
     p.shadowStrength = shadowStrengthOf(job.section.settings);
     if (shape == kSphere) {
         // It faces the way the section's view begins, and stays so: a scene that turns by itself makes people in a headset ill.
-        p.camera = [pan = p.camera(job.section.trimStart).yaw](double) { return CameraPose{pan, 0, 0, 90, kWholeSphere}; };
+        p.camera = [pan = p.camera(job.view).yaw](double) { return CameraPose{pan, 0, 0, 90, kWholeSphere}; };
         p.sweep = {};  // so there is no motion blur either
         p.effects = onSphere(p.effects);
     } else p.framing = framingOf(job.section.settings, shape);

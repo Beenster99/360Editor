@@ -31,7 +31,7 @@ ColumnLayout {
     PushButton {
         visible: !root.link && !project.previewing
         enabled: { project.settingsVersion; return project.canSplitSound(project.section) }
-        text: qsTr("Split the sound from the picture"); onClicked: project.splitSound(project.section); Layout.fillWidth: true
+        text: qsTr("Split the sound to its own track"); onClicked: project.splitSound(project.section); Layout.fillWidth: true
     }
     // The clip's sound is read again after a change, so that waits until the slider rests.
     component Cleaning: LabelledSlider {

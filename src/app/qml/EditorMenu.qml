@@ -33,6 +33,7 @@ MenuBar {
     signal helpWanted(string page)
     signal reportWanted()
     signal quitWanted()
+    required property var objects  // those on the timeline, see TimelineMenu
     property string removal  // what Delete takes off the timeline, or empty for a keyframe
     signal removeWanted()
 
@@ -110,8 +111,13 @@ MenuBar {
         Action { text: qsTr("Undo"); shortcut: "Ctrl+Z"; enabled: project.canUndo; onTriggered: project.undo() }
         Action { text: qsTr("Redo"); shortcut: "Ctrl+Y"; enabled: project.canRedo; onTriggered: project.redo() }
         Line {}
-        Action { text: qsTr("Split at the playhead"); enabled: root.canCut; onTriggered: root.cutWanted() }
-        Action { text: qsTr("Split the sound from the picture"); enabled: { project.settingsVersion; return project.canSplitSound(project.section) } onTriggered: project.splitSound(project.section) }
+        Action { text: qsTr("Cut"); shortcut: "Ctrl+X"; enabled: root.objects.target !== null; onTriggered: root.objects.cutTarget() }
+        Action { text: qsTr("Copy"); shortcut: "Ctrl+C"; enabled: root.objects.target !== null; onTriggered: root.objects.copyTarget() }
+        Action { text: qsTr("Paste"); shortcut: "Ctrl+V"; enabled: project.canPaste; onTriggered: project.paste() }
+        Line {}
+        Action { text: root.objects.cutting ? qsTr("Put the cut tool away") : qsTr("Cut tool"); enabled: project.section >= 0; onTriggered: root.objects.cutting = !root.objects.cutting }
+        Action { text: qsTr("Split at the playhead"); shortcut: "Ctrl+B"; enabled: root.canCut; onTriggered: root.cutWanted() }
+        Action { text: qsTr("Split the sound to its own track"); enabled: { project.settingsVersion; return project.canSplitSound(project.section) } onTriggered: project.splitSound(project.section) }
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
         Action { text: qsTr("End here"); enabled: player.loaded; onTriggered: project.trimEndHere() }
         Action { text: qsTr("Clear trim"); enabled: project.trimmed; onTriggered: project.clearTrim() }
@@ -137,6 +143,12 @@ MenuBar {
         Action { text: qsTr("Transcript and captions"); enabled: player.loaded; onTriggered: root.transcriptWanted() }
         Action { text: qsTr("Speed and route from GPS"); enabled: project.section >= 0; onTriggered: gps.open = true }
         Action { text: qsTr("Chapter"); enabled: project.section >= 0; onTriggered: adding.afterwards = () => root.chapterWanted() }
+        Line {}
+        // In the order of e360::TrackKind.
+        Action { text: qsTr("Video track"); onTriggered: project.addTrack(0) }
+        Action { text: qsTr("Photo track"); onTriggered: project.addTrack(1) }
+        Action { text: qsTr("Text track"); onTriggered: project.addTrack(2) }
+        Action { text: qsTr("Audio track"); onTriggered: project.addTrack(3) }
     }
     Drop {
         id: tools

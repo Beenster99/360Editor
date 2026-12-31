@@ -4,6 +4,11 @@
 
 **New**
 
+- Tracks on the timeline for video, photos, text and sound. Add as many as you like, put them in order by dragging their names, hide them with the eye and lock them with the lock. What lies on a higher track covers what is below it, and the sound below goes on, so a photo or another camera can show while the ride continues. Older versions can't open a project that uses the new tracks
+- Cut tool: choose the scissors above the timeline and click a clip where you want to cut it. It works for titles, music and split sound too
+- Cut, copy and paste sections, titles, music and sound, from the right-click menu, the **Edit** menu or with Ctrl+X, Ctrl+C and Ctrl+V
+- Right-click a clip to change its speed, type its length, or give its block a colour
+- Right-click a clip and choose **Remove from the media base** to take it out of the project, with every piece of it on the timeline
 - Media base: search it, show only some kinds of media or only what you have not used yet, sort it by name, kind, length or date, and show it as a list or as small or large pictures
 - The media base takes more kinds of files, among them .avi, .wmv, .webm, .mts and .bmp, and **Open** and **Import** take clips, photos, music and GPS recordings together
 
@@ -13,6 +18,8 @@
 **Fixed**
 
 - Following a subject, suggested camera moves and finding people for highlights now run on the graphics card. On an RTX 4090 the first fell back to the slow processor, and the others found nobody
+- The plus on a photo puts it on the photo track at the playhead, over the video. Before, it went at the end. Drag it to the video track to put it between two clips
+- While you look at a clip on its own, it lies in a slim row above the tracks, so that the timeline shows only what is in your video
 
 ## Version 0.10.0
 
