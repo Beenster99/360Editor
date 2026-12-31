@@ -3,6 +3,12 @@
 
 Short answers to common wishes, with a link to the page that says more.
 
+## The window
+
+**Give the picture more room.** Fold the sides away with the arrows at their tops, or choose **Big picture** under **Layouts** in the **Window** menu. [More](29-layout)
+
+**Put the settings on my second screen.** Drag the word **Inspector** out of the window. [More](29-layout#move-a-panel)
+
 ## The view
 
 **Show the road and then my face.** Point the view at the road and choose **Add keyframe**. Go on a little and turn the view to yourself. For a quick turn, put the keyframes close together. To have it happen whenever you talk, use [voice tracking](17-speech).
@@ -25,6 +31,8 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Show my speed and route.** Choose **GPS** above the timeline and add the recording of your ride. [More](25-gps)
 
+**Show a photo or another camera while the ride goes on.** Drag it to a track above the video. The sound of the ride goes on. [More](12-timeline#tracks)
+
 **Use two parts of one long clip.** Click the clip in the media base, mark a part and choose **Add to timeline**. Then mark the next part and add that too.
 
 **Find a clip among many.** Search, sort or filter the media base, or show it as pictures. [More](12-timeline#find-sort-and-show)
@@ -35,9 +43,11 @@ Short answers to common wishes, with a link to the page that says more.
 
 **Find the moment where something happens.** Choose **Search your clips** in the **AI** menu and describe it. [More](27-ai#search-your-clips)
 
-**Edit the sound apart from the picture.** Click the section with the right mouse button and choose **Split the sound from the picture**. [More](14-sound#split-the-sound-from-the-picture)
+**Edit the sound apart from the picture.** Click the section with the right mouse button and choose **Split the sound to its own track**. [More](14-sound#split-the-sound-to-its-own-track)
 
-**Cut out the middle of a section.** Choose **Split** where the bad part begins and again where it ends. Click the piece between and choose **Remove**.
+**Cut out the middle of a section.** Choose the [cut tool](12-timeline#cut-a-clip-in-two), the scissors above the timeline, and click where the bad part begins and again where it ends. Press **Esc**, click the piece between and press **Delete**.
+
+**Use the same part twice.** Click it with the right mouse button and choose **Copy**. Go to the place and choose **Paste**. [More](12-timeline#cut-copy-and-paste)
 
 **Make a dull stretch pass quickly.** Split before and after it, then choose **4×** or **8×** in the **Clip** tab. [More](15-speed)
 

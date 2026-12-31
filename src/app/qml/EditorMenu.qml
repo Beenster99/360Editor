@@ -33,8 +33,11 @@ MenuBar {
     signal helpWanted(string page)
     signal reportWanted()
     signal quitWanted()
+    required property var objects  // those on the timeline, see TimelineMenu
     property string removal  // what Delete takes off the timeline, or empty for a keyframe
     signal removeWanted()
+    property var workspace  // the panels
+    signal saveLayoutWanted()
 
     background: null
     spacing: 0
@@ -56,6 +59,7 @@ MenuBar {
         contentItem: Item {
             Text { anchors.verticalCenter: parent.verticalCenter; text: entry.text; color: Theme.text; font.pixelSize: 13 }
             Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: entry.subMenu ? "›" : entry.keys; color: Theme.quiet; font.pixelSize: 12 }
+            Icon { visible: entry.checked; anchors { right: parent.right; verticalCenter: parent.verticalCenter } name: "tick"; width: 18; height: 18 }
         }
         background: Rectangle { color: entry.highlighted ? Theme.line : "transparent"; radius: 4 }
     }
@@ -110,8 +114,13 @@ MenuBar {
         Action { text: qsTr("Undo"); shortcut: "Ctrl+Z"; enabled: project.canUndo; onTriggered: project.undo() }
         Action { text: qsTr("Redo"); shortcut: "Ctrl+Y"; enabled: project.canRedo; onTriggered: project.redo() }
         Line {}
-        Action { text: qsTr("Split at the playhead"); enabled: root.canCut; onTriggered: root.cutWanted() }
-        Action { text: qsTr("Split the sound from the picture"); enabled: { project.settingsVersion; return project.canSplitSound(project.section) } onTriggered: project.splitSound(project.section) }
+        Action { text: qsTr("Cut"); shortcut: "Ctrl+X"; enabled: root.objects.target !== null; onTriggered: root.objects.cutTarget() }
+        Action { text: qsTr("Copy"); shortcut: "Ctrl+C"; enabled: root.objects.target !== null; onTriggered: root.objects.copyTarget() }
+        Action { text: qsTr("Paste"); shortcut: "Ctrl+V"; enabled: project.canPaste; onTriggered: project.paste() }
+        Line {}
+        Action { text: root.objects.cutting ? qsTr("Put the cut tool away") : qsTr("Cut tool"); enabled: project.section >= 0; onTriggered: root.objects.cutting = !root.objects.cutting }
+        Action { text: qsTr("Split at the playhead"); shortcut: "Ctrl+B"; enabled: root.canCut; onTriggered: root.cutWanted() }
+        Action { text: qsTr("Split the sound to its own track"); enabled: { project.settingsVersion; return project.canSplitSound(project.section) } onTriggered: project.splitSound(project.section) }
         Action { text: qsTr("Start here"); enabled: player.loaded; onTriggered: project.trimStartHere() }
         Action { text: qsTr("End here"); enabled: player.loaded; onTriggered: project.trimEndHere() }
         Action { text: qsTr("Clear trim"); enabled: project.trimmed; onTriggered: project.clearTrim() }
@@ -137,6 +146,12 @@ MenuBar {
         Action { text: qsTr("Transcript and captions"); enabled: player.loaded; onTriggered: root.transcriptWanted() }
         Action { text: qsTr("Speed and route from GPS"); enabled: project.section >= 0; onTriggered: gps.open = true }
         Action { text: qsTr("Chapter"); enabled: project.section >= 0; onTriggered: adding.afterwards = () => root.chapterWanted() }
+        Line {}
+        // In the order of e360::TrackKind.
+        Action { text: qsTr("Video track"); onTriggered: project.addTrack(0) }
+        Action { text: qsTr("Photo track"); onTriggered: project.addTrack(1) }
+        Action { text: qsTr("Text track"); onTriggered: project.addTrack(2) }
+        Action { text: qsTr("Audio track"); onTriggered: project.addTrack(3) }
     }
     Drop {
         id: tools
@@ -167,6 +182,44 @@ MenuBar {
         Action { text: qsTr("Forward one frame"); shortcut: "Right"; enabled: player.loaded; onTriggered: project.step(1) }
         Action { text: qsTr("Go to the start"); shortcut: "Home"; enabled: player.loaded; onTriggered: project.goTo(0) }
         Action { text: qsTr("Go to the end"); shortcut: "End"; enabled: player.loaded; onTriggered: project.goTo(project.length) }
+    }
+    Drop {
+        id: arranging
+        title: qsTr("Window")
+        // A tick for each panel that is there.
+        Instantiator {
+            model: root.workspace.begun ? root.workspace.panels.length : 0
+            delegate: Entry {
+                required property int index
+                readonly property var panel: root.workspace.panels[index]
+                text: panel.title
+                checked: !root.workspace.hidden(panel.name)
+                onTriggered: checked ? root.workspace.hide(panel.name) : root.workspace.show(panel.name)
+            }
+            onObjectAdded: (index, entry) => arranging.insertItem(index, entry)
+            onObjectRemoved: (index, entry) => arranging.removeItem(entry)
+        }
+        Line {}
+        Drop {
+            id: layouts
+            title: qsTr("Layouts")
+            Repeater {
+                model: root.workspace.ready
+                Entry { required property var modelData; text: modelData.name; checked: root.workspace.same(modelData); onTriggered: root.workspace.use(modelData) }
+            }
+            Line { visible: root.workspace.own.length > 0; height: visible ? implicitHeight : 0 }
+            Instantiator {
+                model: root.workspace.own
+                delegate: Entry { required property var modelData; text: modelData.name; checked: root.workspace.same(modelData); onTriggered: root.workspace.use(modelData) }
+                onObjectAdded: (index, entry) => layouts.insertItem(root.workspace.ready.length + 1 + index, entry)
+                onObjectRemoved: (index, entry) => layouts.removeItem(entry)
+            }
+        }
+        Action { text: qsTr("Save this layout…"); onTriggered: arranging.afterwards = () => root.saveLayoutWanted() }
+        Action { text: qsTr("Reset the layout"); onTriggered: root.workspace.use(root.workspace.ready[0]) }
+        Line {}
+        Action { text: qsTr("Left side down to the bottom"); checkable: true; checked: root.workspace.layout.tall.left ?? false; onTriggered: root.workspace.stretch("left") }
+        Action { text: qsTr("Right side down to the bottom"); checkable: true; checked: root.workspace.layout.tall.right ?? false; onTriggered: root.workspace.stretch("right") }
     }
     Drop {
         id: helping

@@ -29,6 +29,10 @@ struct Title {
     // Where it is in the picture, 0 to 1 from the top left: its left edge, middle or right edge, as its lines go, and
     // half way down.
     double x = 0.5, y = 0.5;
+    QString label = {};             // the colour of its block on the timeline, or empty
+    int track = 2;  // of the timeline, see project/Tracks.h
+    // When it can't be seen, because of what lies on higher tracks: from and to, in seconds of the timeline. Worked out, never saved.
+    std::vector<std::pair<double, double>> covered = {};
     double end() const { return start + seconds; }
     bool operator==(const Title&) const = default;
 };

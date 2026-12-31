@@ -9,7 +9,7 @@ Put words over the picture: a name at the start, a place, or a caption.
 2. Choose **Title** above the timeline. In a small window the button shows only a letter T. It is in the **Add** menu too.
 3. Type your words on the right. Press Enter for a new line.
 
-The title gets a purple block on a row of its own, above the video.
+The title gets a purple block on the text track, above the video.
 
 ## Move and change it
 
@@ -43,7 +43,7 @@ The cross at the top of the settings brings back the settings of the clip.
 ## Good to know
 
 - To show everything that is said, use [captions](25-transcript#captions) instead of titles.
-- Two titles can show at once. Each gets its own row.
+- Two titles can show at once. The text track grows to show both, or put them on [tracks](12-timeline#tracks) of their own.
 - A title stays with its picture. If you move or trim a section, the titles on it move along.
 - A title lies on top of transitions and fades, so it stays bright while the picture fades to black. End it earlier if you don't want that.
 - **Font** lists the fonts on your computer. If you open the project on another computer that doesn't have the font, another one is used.

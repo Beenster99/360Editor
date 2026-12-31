@@ -149,6 +149,8 @@ double titleStrength(const Title& t, double now) {
     // A picture belongs to the title when it begins inside it. Times of pictures are rounded.
     const double since = now - t.start + 1e-4, left = t.end() - now - 1e-4;
     if (since < 0 || left <= 0) return 0;
+    for (const auto& [from, to] : t.covered)
+        if (now + 1e-4 >= from && now + 1e-4 < to) return 0;
     const double fade = std::min(t.fade, t.seconds / 2);
     return fade <= 0 ? 1 : std::clamp(std::min(since, left) / fade, 0.0, 1.0);
 }

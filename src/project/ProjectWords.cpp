@@ -36,10 +36,13 @@ bool Project::cutOut(double from, double to) {
     double start = 0;
     for (const Section& s : m_state.sections) {
         const double length = lengthOf(s);
+        const bool main = s.onTrack == kMainTrack;
+        if (!main) start = s.at;
         double a = std::clamp(from - start, 0.0, length), b = std::clamp(to - start, 0.0, length);
         if (b - a < 1e-6) {
-            if (start >= to - 1e-6 && next < 0) next = int(kept.size());
+            if (main && start >= to - 1e-6 && next < 0) next = int(kept.size());
             kept.push_back(s);
+            if (!main && start >= to - 1e-6) kept.back().at -= to - from;
             start += length;
             continue;
         }
@@ -58,17 +61,18 @@ bool Project::cutOut(double from, double to) {
             Section piece = s;
             piece.trimStart = second;
             piece.speed.start = pace.speedAt(second);
+            if (!main) piece.at = std::min(start + a, from);
             if (a > 0) {
                 piece.id = SectionId::fresh();
                 piece.entrance = Blend::None;
             }
-            if (next < 0) next = int(kept.size());
+            if (main && next < 0) next = int(kept.size());
             kept.push_back(std::move(piece));
         }
-        gone.push_back({start + a, start + b});
+        if (main) gone.push_back({start + a, start + b});
         start += length;
     }
-    if (kept.empty() || gone.empty()) return false;
+    if (gone.empty() || std::all_of(kept.begin(), kept.end(), isEmpty)) return false;
     m_player->pause();
     const auto goneIn = [&](double a, double b) {
         double sum = 0;
@@ -119,10 +123,10 @@ bool Project::cutOut(double from, double to) {
         for (size_t i = s.chapters.size(); i-- > 1;)
             if (s.chapters[i].start - s.chapters[i - 1].start < 0.05) s.chapters.erase(s.chapters.begin() + ptrdiff_t(i) - 1);
         if (!s.chapters.empty() && s.chapters.front().start < 0.05) s.chapters.front().start = 0;
-        m_place = {false, next < 0 ? int(s.sections.size()) - 1 : next};
+        m_place = {false, next < 0 ? std::max(0, e360::mainCount(s.sections) - 1) : next};
     });
     if (m_state.titles.size() != count) selectTitle(-1);
-    arrive(next < 0 ? lastFrameOf(here()) : here().trimStart);
+    goToTimeline(std::min(from, timelineLength()), false, true);
     stateChanged();
     return true;
 }

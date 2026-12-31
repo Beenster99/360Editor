@@ -74,7 +74,7 @@ To finish a film in DaVinci Resolve or Premiere Pro, choose **For another editor
 **In DaVinci Resolve**, choose **File**, **Import**, **Timeline**, and then the timeline file. **In Premiere Pro**, choose **File**, **Import**. Keep the folder where it is afterwards, because the other editor reads the videos from it.
 
 - Each video has up to a second more at both ends than your edit uses, so that you can still move a cut. There is no more where the clip itself ends, beside a fade through black or white, or in a section that changes speed on the way.
-- A dissolve stays a dissolve that you can change. A wipe becomes a dissolve. Where a clip has too little left beyond the cut the dissolve gets shorter, and the queue tells you.
+- A dissolve stays a dissolve that you can change. Wipes, slides, pushes and zooms become a dissolve. Where a clip has too little left beyond the cut the dissolve gets shorter, and the queue tells you.
 - Titles can be moved and trimmed, but their words can't be changed there. Do that here first.
 - For the format, **ProRes 422 HQ** keeps the most and is quick to edit. If the other editor can't open the videos, try **H.264**.
 

@@ -1,7 +1,9 @@
 # Effects
 <!-- also: blur vignette grain glow sharpen filter noise noisy grainy dark night denoise clean shadow stick selfie erase remove -->
 
-Open the **Effects** tab and click an effect. It goes on the section at the playhead, and you see it at once. Set how strong it is with its slider, and click it again to take it off.
+The **Effects** panel on the left shows what each effect does, and the [colour filters](11-colour) too. Click one to put it on the section at the playhead, or drag it onto any clip on the timeline. Click it again to take it off. **Adjust the strength** leads to its slider.
+
+The same effects, with their sliders, are in the **Effects** tab of the inspector on the right.
 
 You can use several together. Each section of the timeline has its own, the export matches the preview, and **Undo** takes any change back.
 

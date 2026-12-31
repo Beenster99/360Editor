@@ -98,7 +98,9 @@ ExportTask Session::handoff(const ExportSettings& base, const QString& folder) {
         std::filesystem::path file;
     };
     std::vector<Words> words;
-    for (const Title& t : project.state().titles) {
+    for (const Title& t : project.titlesShown()) {
+        // One that is covered for part of its time stays whole: the other editor has it on a track above.
+        if (std::any_of(t.covered.begin(), t.covered.end(), [&](const auto& c) { return c.first <= t.start && c.second >= t.end(); })) continue;
         const int64_t start = std::llround(t.start * fps), end = std::min<int64_t>(cut, std::llround(t.end() * fps));
         if (t.text.trimmed().isEmpty() || end <= start) continue;
         words.push_back({t, task.folder / toPath(QStringLiteral("title %1.png").arg(words.size() + 1, 2, 10, QChar('0')))});

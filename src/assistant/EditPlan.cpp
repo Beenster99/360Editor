@@ -25,8 +25,6 @@ constexpr std::array kAdjustments{
     Adjustment{"glow", "effect.glow", 0, 1},             Adjustment{"vignette", "effect.vignette", 0, 1},
     Adjustment{"grain", "effect.grain", 0, 1},
 };
-// In the order of Blend.
-constexpr std::array<const char*, kBlendCount> kChanges{"none", "dissolve", "black", "white", "wipe"};
 constexpr std::array<std::pair<const char*, Ease>, 5> kMoves{{{"smooth", Ease::Smooth}, {"steady", Ease::Linear}, {"ease_in", Ease::EaseIn}, {"ease_out", Ease::EaseOut}, {"jump", Ease::Hold}}};
 
 QJsonObject type(const char* t, const char* about = nullptr) {
@@ -71,6 +69,7 @@ std::vector<Pin> pinsOf(const Project& project, const std::vector<Section>& sect
     std::vector<double> starts;
     double start = 0;
     for (const Section& s : sections) {
+        if (s.onTrack != kMainTrack) break;
         const double end = s.trimEnd < 0 ? project.facts(s.clip).duration : s.trimEnd;
         starts.push_back(start);
         paces.push_back(Pace(s.trimStart, end, s.speed));
@@ -89,7 +88,7 @@ std::vector<Pin> pinsOf(const Project& project, const std::vector<Section>& sect
 }  // namespace
 
 QJsonObject editSchema() {
-    QStringList adjustments, moves, changes(kChanges.begin(), kChanges.end());
+    QStringList adjustments, moves, changes(std::begin(kBlendNames), std::end(kBlendNames));
     for (const auto& a : kAdjustments) adjustments << a.name;
     for (const auto& m : kMoves) moves << m.first;
     const QJsonObject key = object({{"time", type("number", "seconds of the clip")}, {"pan", type("number")}, {"tilt", type("number")}, {"roll", type("number")},
@@ -150,8 +149,8 @@ EditPlan readPlan(const QJsonObject& o) {
         part.speed = number(p, "speed", kSlowest, kFastest, 1);
         part.speedAtEnd = number(p, "speed_at_end", kSlowest, kFastest, part.speed);
         part.volume = number(p, "volume", 0, 2, 1);
-        const auto change = std::find(kChanges.begin(), kChanges.end(), p["transition"].toString());
-        part.entrance = change == kChanges.end() ? Blend::None : Blend(change - kChanges.begin());
+        const auto change = std::find(std::begin(kBlendNames), std::end(kBlendNames), p["transition"].toString());
+        part.entrance = change == std::end(kBlendNames) ? Blend::None : Blend(change - std::begin(kBlendNames));
         part.entranceSeconds = number(p, "transition_seconds", 0.1, 5, 1);
         for (const auto& k : p["keyframes"].toArray()) {
             const QJsonObject q = k.toObject();
@@ -190,7 +189,7 @@ PlannedTimeline sectionsOf(const EditPlan& plan, const Project& project, const P
     for (const EditPlan::Part& p : plan.parts) {
         ++number;
         const auto& from = p.fromSection ? state.sections : state.media;
-        if (p.number < 1 || p.number > int(from.size())) continue;
+        if (p.number < 1 || p.number > (p.fromSection ? mainCount(from) : int(from.size()))) continue;
         Section s = from[size_t(p.number - 1)];
         const ClipFacts& facts = project.facts(s.clip);
         if (!facts.usable()) continue;
@@ -241,7 +240,8 @@ bool applyPlan(const EditPlan& plan, Project& project, const ProjectState& from)
             return a.clip == b.clip && a.speed == b.speed && std::abs(a.trimStart - b.trimStart) < 0.05 && (a.trimEnd < 0) == (b.trimEnd < 0) && std::abs(a.trimEnd - b.trimEnd) < 0.05 &&
                    Project::soundLink(a) == Project::soundLink(b);
         };
-        if (!std::equal(s.sections.begin(), s.sections.end(), from.sections.begin(), from.sections.end(), same)) Project::forgetSplitSounds(s);
+        const auto others = from.sections.begin() + mainCount(from.sections);
+        if (!std::equal(s.sections.begin(), s.sections.end(), from.sections.begin(), others, same)) Project::forgetSplitSounds(s);
         s.titles.clear();
         s.chapters.clear();
         const double whole = project.timelineLength();
@@ -271,6 +271,7 @@ bool applyPlan(const EditPlan& plan, Project& project, const ProjectState& from)
             s.titles.push_back(std::move(t));
         }
         s.fadeOut = plan.fadeOut;
+        s.sections.insert(s.sections.end(), others, from.sections.end());  // the plan is for the main track
         if (plan.captions >= 0) s.captions.show = plan.captions == 1;
     });
 }

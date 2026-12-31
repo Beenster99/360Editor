@@ -41,8 +41,8 @@ public:
 
     // Both empty if they can't be made.
     static LayerPipelines pipelines(QRhi* rhi, LayerPainter& any, QRhiRenderPassDescriptor* target, int samples);
-    // Inside the pass: covers what is there by `strength`, from the left edge up to `part` of the width.
-    void draw(QRhiCommandBuffer* cb, const LayerPipelines& pipelines, QSize size, double strength, double part);
+    // Inside the pass: covers what is there by `strength`.
+    void draw(QRhiCommandBuffer* cb, const LayerPipelines& pipelines, QSize size, double strength, const Place& place);
 
     const ClipInfo* clip() const { return m_clip.get(); }
     void forget();  // the next pictures are of another clip
@@ -54,7 +54,7 @@ public:
 private:
     static std::unique_ptr<QRhiGraphicsPipeline> pipeline(QRhi* rhi, QRhiShaderResourceBindings* bindings, const char* fragment,
                                                           QRhiRenderPassDescriptor* target, int samples);
-    void draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QRhiShaderResourceBindings* bindings, QSize size, double strength, double part);
+    void draw(QRhiCommandBuffer* cb, QRhiGraphicsPipeline* pipeline, QRhiShaderResourceBindings* bindings, QSize size, double strength = 1, const Place& place = {});
     bool bind();
     QRhi* m_rhi;
     std::unique_ptr<PictureTextures> m_source[2];  // one for each lens

@@ -112,7 +112,7 @@ private:
     // The neighbour as it was when last needed.
     struct {
         ExportPart part;
-        int section = -1, version = -1;
+        int shot = -1, version = -1;
     } m_beside;
 };
 

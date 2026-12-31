@@ -44,7 +44,7 @@ A photo that can't be read doesn't stop the others. The window lists it at the e
 
 ## A photo in your video
 
-Choose **Add to timeline**, or the plus on the photo. It shows for five seconds; drag its end to change that, up to a minute. Add [keyframes](07-keyframes) to travel across a 360 photo while it shows.
+Choose **Add to timeline**, or the plus on the photo. It goes on the photo track at the playhead and shows over the video for five seconds; drag its end to change that, up to a minute. Add [keyframes](07-keyframes) to travel across a 360 photo while it shows.
 
 If you gave a photo keyframes before exporting it as a photo, the view at its start is saved.
 

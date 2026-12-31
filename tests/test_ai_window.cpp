@@ -97,6 +97,7 @@ int main(int argc, char** argv) {
     engine.load(QUrl("qrc:/ui/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
     window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    window->resize(1028, 749);  // as on the build server
     window->requestActivate();
     if (!QTest::qWaitForWindowExposed(window)) return 2;
     const auto until = [](auto&& f) { return QTest::qWaitFor(f, 20000); };
@@ -137,6 +138,7 @@ int main(int argc, char** argv) {
     };
     check(!need("Edit my video")->isEnabled(), "a wish first");
     type("What should the video be?", "A short film of the coast road");
+    reveal("Edit my video");
     click("Edit my video");
     need("Stop");
     need("This is your video now");
@@ -150,6 +152,7 @@ int main(int argc, char** argv) {
                                                                       plan("Short and quick", "The cliff, the road and the village, a few seconds each.", {part(1, 0, first / 5, 45), part(1, first / 3, first * 0.6, -50), part(2, 0, second / 2, 45)}),
                                                                       plan("The sea first", "Opens with the view over the sea, then goes along the road.", {part(2, 0, second / 2, -72), part(1, 0, first, 45)})}}});
     };
+    reveal("Suggest three");
     click("Suggest three");
     need("Use Short and quick");
     QTest::qWait(300);
@@ -180,6 +183,7 @@ int main(int argc, char** argv) {
     check(until([&] { return !session.sceneSearch.found()[1].toMap()["picture"].toString().isEmpty(); }), "with pictures");
     QTest::qWait(300);
     picture("ai-search");
+    reveal("Show it in its clip");
     click("Show it in its clip");
     check(until([&] { return project.previewing() && player.settled() && std::abs(player.view()->yaw() - 45) < 0.1; }), "shows it");
     need("The road between the cliffs");
@@ -193,10 +197,11 @@ int main(int argc, char** argv) {
     };
     open("Write");
     type("What is the video about?", "The coast road by motorbike");
+    reveal("Write title, description and chapters");
     click("Write title, description and chapters");
     need("Choose a title");
     QTest::qWait(300);
-    check(middle(need("Choose a title")).y() < window->height() / 2, "what was written comes into sight");
+    check(middle(need("Choose a title")).y() < window->height() / 2, QString("what was written comes into sight, not at %1 of %2").arg(middle(need("Choose a title")).y()).arg(window->height()));
     picture("ai-write");
     reach("Riding the coast road with a 360 camera");
     reach("Put these on the Publish screen");
@@ -225,7 +230,7 @@ int main(int argc, char** argv) {
     QTest::qWait(300);
     need("Let Claude write it");
     claude.answer = [](const Asked&) { return said(QJsonObject{{"text", "We set off early, before the heat. The coast road was ours alone."}}); };
-    click("Let Claude write it");
+    reach("Let Claude write it");  // the timeline leaves the panel little room
     check(until([&] { return !session.writer.running(); }), "words");
     QTest::qWait(200);
     picture("ai-voice");

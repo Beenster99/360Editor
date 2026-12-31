@@ -12,6 +12,7 @@ MouseArea {
     signal carried(var thing, real x, real y)
     signal dropped(bool put)
     property point from
+    readonly property var home: Window.window?.transientParent ?? null
     cursorShape: carrying ? Qt.ClosedHandCursor : Qt.PointingHandCursor
     preventStealing: true
     onPressed: mouse => { from = Qt.point(mouse.x, mouse.y); carrying = false }
@@ -19,7 +20,8 @@ MouseArea {
         if (!pressed || !thing) return
         if (Math.abs(mouse.x - from.x) + Math.abs(mouse.y - from.y) > 8) carrying = true
         if (!carrying) return
-        const p = mapToItem(null, mouse.x, mouse.y)
+        // The timeline is in the main window, also when this is in a window of its own.
+        const p = home ? home.contentItem.mapFromGlobal(mapToGlobal(mouse.x, mouse.y)) : mapToItem(null, mouse.x, mouse.y)
         ghost.at = p
         carried(thing, p.x, p.y)
     }
@@ -32,7 +34,7 @@ MouseArea {
     Rectangle {
         id: ghost
         property point at
-        parent: Overlay.overlay
+        parent: root.home ? root.home.contentItem.Overlay.overlay : root.Overlay.overlay
         visible: root.carrying && root.pressed
         x: at.x + 10; y: at.y + 8
         width: Math.min(190, label.implicitWidth + (image.visible ? 70 : 20)); height: 38; radius: 5

@@ -15,10 +15,9 @@
 namespace e360 {
 namespace {
 
-// 2 added the followed subject, 3 several clips, 4 empty space between them. A project is written as the lowest that holds it, so that older
-// versions can open what they understand.
-constexpr int kFormat = 4;
-constexpr const char* kBlendNames[kBlendCount] = {"none", "dissolve", "black", "white", "wipe"};
+// 2 added the followed subject, 3 several clips, 4 empty space between them, 5 tracks and more transitions than a dissolve and a wipe. A project is
+// written as the lowest that holds it, so that older versions can open what they understand.
+constexpr int kFormat = 5;
 constexpr double kLongestBlend = 10;
 constexpr const char* kEaseNames[kEaseCount] = {"smooth", "linear", "easeIn", "easeOut", "hold", "curve"};
 
@@ -137,14 +136,48 @@ Section readSection(const QJsonObject& o, const QDir& folder) {
     return s;
 }
 
+constexpr const char* kTrackNames[kTrackKindCount] = {"video", "photo", "text", "audio"};
+
+QJsonArray writeTracks(const std::vector<Track>& tracks) {
+    QJsonArray out;
+    for (const Track& t : tracks) out.append(QJsonObject{{"id", t.id}, {"kind", kTrackNames[int(t.kind)]}, {"number", t.number}, {"hidden", t.hidden}, {"locked", t.locked}});
+    return out;
+}
+
+std::vector<Track> readTracks(const QJsonArray& a) {
+    std::vector<Track> out;
+    for (const auto& v : a) {
+        const QJsonObject o = v.toObject();
+        Track t{o["id"].toInt(), TrackKind::Video, std::max(1, o["number"].toInt(1)), o["hidden"].toBool(), o["locked"].toBool()};
+        const auto kind = std::find(std::begin(kTrackNames), std::end(kTrackNames), o["kind"].toString());
+        if (t.id < 1 || kind == std::end(kTrackNames) || trackOf(out, t.id)) continue;
+        t.kind = TrackKind(kind - std::begin(kTrackNames));
+        if (t.id == kMainTrack) t.kind = TrackKind::Video;
+        out.push_back(t);
+    }
+    std::stable_partition(out.begin(), out.end(), [](const Track& t) { return t.kind != TrackKind::Audio; });
+    if (!trackOf(out, kMainTrack)) out.insert(std::find_if(out.begin(), out.end(), [](const Track& t) { return t.kind == TrackKind::Audio; }), Track{kMainTrack});
+    return out;
+}
+
+// The track that something says it is on, if there is such a one for its kind, or else the first or a new one.
+int trackFor(ProjectState& s, TrackKind kind, const QJsonValue& id) {
+    if (const Track* t = trackOf(s.tracks, id.toInt()); t && t->kind == kind) return t->id;
+    for (const Track& t : s.tracks)
+        if (t.kind == kind) return t.id;
+    return addTrack(s.tracks, kind);
+}
+
 QJsonObject writeMusic(const Music& m, const QDir& folder) {
     QJsonObject o{{"file", writeFile(m.file, folder)}, {"start", m.start}, {"from", m.from}, {"volume", m.volume}, {"fadeIn", m.fadeIn}, {"fadeOut", m.fadeOut}};
     if (m.seconds >= 0) o["seconds"] = m.seconds;
+    if (!m.label.isEmpty()) o["label"] = m.label;
     if (m.link) {
         o["link"] = m.link;
         if (!m.speed.plain()) o["speed"] = QJsonObject{{"start", m.speed.start}, {"end", m.speed.end}, {"from", m.paceFrom}, {"to", m.paceTo}};
         if (m.clean.any()) o["clean"] = QJsonObject{{"wind", m.clean.wind}, {"others", m.clean.others}};
     }
+    if (m.track != kAudioTrack) o["track"] = m.track;
     if (m.beat) o["beat"] = QJsonObject{{"rate", m.beatRate}, {"shift", m.beatShift}};
     return o;
 }
@@ -153,6 +186,7 @@ Music readMusic(const QJsonObject& o, const QDir& folder) {
     Music m;
     m.file = readFile(o["file"].toObject(), folder);
     m.link = std::max(0, o["link"].toInt());
+    m.label = o["label"].toString();
     m.start = m.link ? o["start"].toDouble() : std::max(0.0, o["start"].toDouble());
     m.seconds = o["seconds"].toDouble(-1);
     if (m.link) {
@@ -177,9 +211,12 @@ Music readMusic(const QJsonObject& o, const QDir& folder) {
 constexpr const char* kBackNames[kTitleBackCount] = {"none", "shadow", "box", "outline"};
 
 QJsonObject writeTitle(const Title& t) {
-    return {{"start", t.start}, {"seconds", t.seconds}, {"fade", t.fade}, {"text", t.text}, {"font", t.font}, {"size", t.size},
-            {"bold", t.bold}, {"italic", t.italic}, {"color", t.color.name()}, {"align", t.align},
-            {"back", kBackNames[int(t.back)]}, {"x", t.x}, {"y", t.y}};
+    QJsonObject o{{"start", t.start}, {"seconds", t.seconds}, {"fade", t.fade}, {"text", t.text}, {"font", t.font}, {"size", t.size},
+                  {"bold", t.bold}, {"italic", t.italic}, {"color", t.color.name()}, {"align", t.align},
+                  {"back", kBackNames[int(t.back)]}, {"x", t.x}, {"y", t.y}};
+    if (!t.label.isEmpty()) o["label"] = t.label;
+    if (t.track != kTextTrack) o["track"] = t.track;
+    return o;
 }
 
 Title readTitle(const QJsonObject& o) {
@@ -198,6 +235,7 @@ Title readTitle(const QJsonObject& o) {
         if (o["back"].toString() == QLatin1String(kBackNames[b])) t.back = TitleBack(b);
     t.x = std::clamp(o["x"].toDouble(0.5), 0.0, 1.0);
     t.y = std::clamp(o["y"].toDouble(0.5), 0.0, 1.0);
+    t.label = o["label"].toString();
     return t;
 }
 
@@ -312,6 +350,22 @@ bool usable(const Output& o) {
     return shapeAspect(o.shape) > 0 && o.lines >= 240 && o.lines <= 4320 && (o.fps == 0 || (o.fps >= 1 && o.fps <= 240));
 }
 
+int addTrack(std::vector<Track>& tracks, TrackKind kind) {
+    Track t{1, kind};
+    for (const Track& x : tracks) t.id = std::max(t.id, x.id + 1);
+    const auto taken = [&](const Track& x) { return x.kind == kind && x.number == t.number; };
+    while (std::any_of(tracks.begin(), tracks.end(), taken)) ++t.number;
+    auto at = kind == TrackKind::Audio ? tracks.end() : kind == TrackKind::Text ? tracks.begin() : std::find_if(tracks.begin(), tracks.end(), [&](const Track& x) { return x.kind == kind; });
+    // The first one for photos goes over all video.
+    if (at == tracks.end() && kind != TrackKind::Audio) at = std::find_if(tracks.begin(), tracks.end(), [](const Track& x) { return x.kind != TrackKind::Text; });
+    tracks.insert(at, t);
+    return t.id;
+}
+
+int mainCount(const std::vector<Section>& all) {
+    return int(std::find_if(all.begin(), all.end(), [](const Section& s) { return s.onTrack != kMainTrack; }) - all.begin());
+}
+
 void listSounds(ProjectState& s) {
     for (const Music& m : s.music)
         if (!m.link && !s.sounds.contains(m.file)) s.sounds << m.file;
@@ -322,17 +376,31 @@ bool saveProject(const QString& file, const ProjectState& s, QString& error) {
     // Versions before 1.0 would play a sound that was split twice: with its picture as well.
     const bool apart = std::any_of(s.music.begin(), s.music.end(), [](const Music& m) { return m.link > 0; }) ||
                        std::any_of(s.sections.begin(), s.sections.end(), [](const Section& x) { return x.settings.value("soundLink", 0).toInt() > 0; });
-    const bool single = !apart && s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
+    const int onMain = mainCount(s.sections);
+    // The sound of a clip too: in a project without tracks it gets a new one when that is opened.
+    const bool tracks = s.tracks != usualTracks() || onMain < int(s.sections.size()) || std::any_of(s.titles.begin(), s.titles.end(), [](const Title& t) { return t.track != kTextTrack; }) ||
+                        std::any_of(s.music.begin(), s.music.end(), [](const Music& m) { return m.track != kAudioTrack || m.link > 0; });
+    const bool single = !apart && !tracks && s.sections.size() == 1 && s.media.size() == 1 && s.media[0] == untouched(s.sections[0].clip) &&
                         s.sections[0].entrance == Blend::None && s.fadeOut == 0 && s.titles.empty() && s.sounds.empty() && s.gps.files.empty() && s.captions == CaptionStyle() && s.sections[0].speed.plain() && !hasCurves(s.sections[0]);
     QJsonObject root;
-    int format = apart || std::any_of(s.sections.begin(), s.sections.end(), isEmpty) ? 4 : 3;
+    int format = tracks ? 5 : apart || std::any_of(s.sections.begin(), s.sections.end(), isEmpty) ? 4 : 3;
+    if (std::any_of(s.sections.begin(), s.sections.end(), [](const Section& x) { return x.entrance > Blend::Wipe; })) format = 5;
     if (single) {
         root = writeSection(s.sections[0], folder);
         format = s.sections[0].follow ? 2 : 1;
     } else {
         QJsonArray media, sections;
         for (const Section& m : s.media) media.append(writeSection(m, folder));
-        for (const Section& x : s.sections) sections.append(isEmpty(x) ? QJsonObject{{"empty", x.trimEnd - x.trimStart}} : writeSection(x, folder));
+        for (int i = 0; i < int(s.sections.size()); ++i) {
+            const Section& x = s.sections[size_t(i)];
+            QJsonObject o = isEmpty(x) ? QJsonObject{{"empty", x.trimEnd - x.trimStart}} : writeSection(x, folder);
+            if (i >= onMain) {
+                o["track"] = x.onTrack;
+                o["at"] = x.at;
+            }
+            sections.append(o);
+        }
+        if (tracks) root["tracks"] = writeTracks(s.tracks);
         root["media"] = media;
         root["sections"] = sections;
         if (s.fadeOut > 0) root["fadeOut"] = s.fadeOut;
@@ -406,6 +474,7 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
     const auto has = [&](const QString& clip) {
         return std::any_of(s.media.begin(), s.media.end(), [&](const Section& m) { return m.clip == clip; });
     };
+    if (root.contains("tracks")) s.tracks = readTracks(root["tracks"].toArray());
     for (const auto& v : root["media"].toArray())
         if (Section m = readSection(v.toObject(), folder); !m.clip.isEmpty() && !has(m.clip)) s.media.push_back(std::move(m));
     for (const auto& v : root["sections"].toArray()) {
@@ -416,12 +485,27 @@ std::optional<ProjectState> loadProject(const QString& file, QString& error) {
         Section x = readSection(v.toObject(), folder);
         if (x.clip.isEmpty()) continue;
         if (!has(x.clip)) s.media.push_back(untouched(x.clip));
+        if (const Track* t = trackOf(s.tracks, v.toObject()["track"].toInt()); t && holdsClips(t->kind) && t->id != kMainTrack) {
+            x.onTrack = t->id;
+            x.at = std::max(0.0, v.toObject()["at"].toDouble());
+        }
         s.sections.push_back(std::move(x));
     }
+    std::stable_partition(s.sections.begin(), s.sections.end(), [](const Section& x) { return x.onTrack == kMainTrack; });
     s.fadeOut = std::clamp(root["fadeOut"].toDouble(), 0.0, kLongestBlend);
-    for (const auto& v : root["titles"].toArray()) s.titles.push_back(readTitle(v.toObject()));
-    for (const auto& v : root["music"].toArray())
-        if (Music m = readMusic(v.toObject(), folder); !m.file.isEmpty()) s.music.push_back(std::move(m));
+    for (const auto& v : root["titles"].toArray()) {
+        s.titles.push_back(readTitle(v.toObject()));
+        s.titles.back().track = trackFor(s, TrackKind::Text, v.toObject()["track"].toInt(kTextTrack));
+    }
+    // The sound of clips had a row of its own before there were tracks.
+    int ofClips = 0;
+    for (const auto& v : root["music"].toArray()) {
+        Music m = readMusic(v.toObject(), folder);
+        if (m.file.isEmpty()) continue;
+        if (format < 5 && m.link && !ofClips) ofClips = addTrack(s.tracks, TrackKind::Audio);
+        m.track = format < 5 && m.link ? ofClips : trackFor(s, TrackKind::Audio, v.toObject()["track"].toInt(kAudioTrack));
+        s.music.push_back(std::move(m));
+    }
     for (const auto& v : root["sounds"].toArray())
         if (const QString f = readFile(v.toObject(), folder); !f.isEmpty() && !s.sounds.contains(f)) s.sounds << f;
     listSounds(s);  // projects from before 1.0 have no list

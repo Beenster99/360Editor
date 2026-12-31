@@ -82,6 +82,13 @@ add_test(NAME color COMMAND test_color "${E360_TEST_CLIP}")
 set_tests_properties(color PROPERTIES FIXTURES_REQUIRED clip)
 
 # The whole window, used with a mouse. Needs a display.
+qt_add_executable(test_panels test_panels.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_panels PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_panels)
+e360_add_window(test_panels)
+add_test(NAME panels COMMAND test_panels "${E360_TEST_CLIP}")
+set_tests_properties(panels PROPERTIES FIXTURES_REQUIRED clip)
+
 qt_add_executable(test_window test_window.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
 target_link_libraries(test_window PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
 e360_needs_tracker(test_window)
@@ -95,6 +102,11 @@ target_link_libraries(help_pictures PRIVATE e360_session Qt6::Quick Qt6::QuickCo
 e360_needs_tracker(help_pictures)
 e360_add_window(help_pictures)
 
+# Takes the pictures of the transition and effect libraries. Built and run by hand: see docs/ARCHITECTURE.md.
+qt_add_executable(library_pictures EXCLUDE_FROM_ALL library_pictures.cpp)
+target_link_libraries(library_pictures PRIVATE e360_session Qt6::Quick Qt6::Test)
+e360_needs_tracker(library_pictures)
+
 # Several clips on one timeline, with everything behind the window joined up. Needs a display.
 qt_add_executable(test_timeline test_timeline.cpp)
 target_link_libraries(test_timeline PRIVATE e360_session Qt6::Test)
@@ -107,6 +119,18 @@ qt_add_executable(test_split_sound test_split_sound.cpp)
 target_link_libraries(test_split_sound PRIVATE e360_session Qt6::Test)
 e360_needs_tracker(test_split_sound)
 add_test(NAME split_sound COMMAND test_split_sound)
+
+# The tracks of the timeline: in the project, and in the window with a mouse. Both need a display.
+qt_add_executable(test_tracks test_tracks.cpp)
+target_link_libraries(test_tracks PRIVATE e360_session Qt6::Test)
+e360_needs_tracker(test_tracks)
+add_test(NAME tracks COMMAND test_tracks)
+qt_add_executable(test_track_rows test_track_rows.cpp "${CMAKE_SOURCE_DIR}/src/app/Help.h" "${CMAKE_SOURCE_DIR}/src/app/Help.cpp")
+target_link_libraries(test_track_rows PRIVATE e360_session Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+e360_needs_tracker(test_track_rows)
+e360_add_window(test_track_rows)
+add_test(NAME track_rows COMMAND test_track_rows "${E360_TEST_CLIP}" "${E360_MOTION_CLIP}")
+set_tests_properties(track_rows PROPERTIES FIXTURES_REQUIRED "clip;motion")
 
 # Speech in noise, and the view that turns to it. Needs a display.
 qt_add_executable(test_speech test_speech.cpp)

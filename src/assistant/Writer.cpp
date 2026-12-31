@@ -83,14 +83,15 @@ std::vector<Writer::Moment> Writer::moments() const {
     const double whole = m_project->timelineLength();
     if (whole <= 0) return out;
     const int count = std::clamp(int(std::lround(whole / 10)), kFewestPictures, kMostPictures);
-    int section = 0;
+    const auto& shots = m_project->shots();
+    size_t shot = 0;
     for (int i = 0; i < count; ++i) {
         const double t = whole * (i + 0.5) / count;
-        while (section + 1 < m_project->sectionCount() && m_project->startOfSection(section + 1) <= t) ++section;
-        const Section& s = m_project->state().sections[size_t(section)];
+        while (shot + 1 < shots.size() && shots[shot + 1].start <= t) ++shot;
+        const Section& s = shots[shot].section;
         if (isEmpty(s)) continue;
-        const double end = m_project->endOfSection(section), clip = Pace(s.trimStart, end, s.speed).clip(s.trimStart + t - m_project->startOfSection(section));
-        out.push_back({section, std::clamp(clip, s.trimStart, end), t});
+        const double end = shots[shot].end, clip = Pace(s.trimStart, end, s.speed).clip(s.trimStart + t - shots[shot].start);
+        out.push_back({shots[shot].source, std::clamp(clip, s.trimStart, end), t});
     }
     return out;
 }

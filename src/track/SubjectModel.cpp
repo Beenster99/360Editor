@@ -6,6 +6,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <deque>
 #include <thread>
 
@@ -179,7 +180,33 @@ private:
     bool m_picking = false;
 };
 
+// Picks a bright disc on a grey picture and finds it again a little further on.
+SubjectModel::Look tryOut(SubjectModel& model) {
+    constexpr int side = SubjectModel::kPicture;
+    const auto disc = [](int x0) {
+        std::vector<uint8_t> rgb(size_t(side) * side * 3, 90);
+        for (int y = 0; y < side; ++y)
+            for (int x = 0; x < side; ++x)
+                if ((x - x0) * (x - x0) + (y - side / 2) * (y - side / 2) < 60 * 60) rgb[(size_t(y) * side + x) * 3] = 230;
+        return rgb;
+    };
+    const auto look = model.pick(disc(side / 2).data(), {false, {side / 2.f, side / 2.f}});
+    model.remember(int(std::max_element(look.quality.begin(), look.quality.end()) - look.quality.begin()));
+    return model.find(disc(side / 2 + 20).data());
+}
+
 }  // namespace
+
+bool SubjectModel::sameSubject(const Look& right, const Look& other) {
+    if (!std::isfinite(other.present) || (right.present > 0) != (other.present > 0)) return false;
+    const size_t best = size_t(std::max_element(right.quality.begin(), right.quality.end()) - right.quality.begin());
+    if (!(std::abs(right.quality[best] - other.quality[best]) < 0.05f)) return false;  // also when it is not a number
+    const auto &a = right.mask[best], &b = other.mask[best];
+    if (a.size() != b.size()) return false;
+    size_t inside = 0, differ = 0;
+    for (size_t i = 0; i < a.size(); ++i) inside += a[i] > 0, differ += (a[i] > 0) != (b[i] > 0);
+    return differ * 20 <= inside;
+}
 
 std::unique_ptr<SubjectModel> SubjectModel::load(const std::filesystem::path& folder, bool graphicsCard,
                                                  std::string& error) {
@@ -190,12 +217,10 @@ std::unique_ptr<SubjectModel> SubjectModel::load(const std::filesystem::path& fo
         }
     try {
         auto model = std::make_unique<Sam2>(folder, graphicsCard);
-        if (graphicsCard) {
-            // Some cards accept the model and then fail to run it. Better to find out now.
-            const std::vector<uint8_t> grey(size_t(kPicture) * kPicture * 3, 128);
-            model->pick(grey.data(), {false, {kPicture / 2.f, kPicture / 2.f}});
-            model->remember(0);
-            model->find(grey.data());
+        // Some cards accept the model and then fail to run it, or give wrong answers without a word. Better to find out now.
+        if (graphicsCard && !sameSubject(tryOut(*std::make_unique<Sam2>(folder, false)), tryOut(*model))) {
+            error = "The graphics card gives wrong answers when it follows a subject.";
+            return nullptr;
         }
         return model;
     } catch (const std::exception& e) {

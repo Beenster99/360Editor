@@ -80,7 +80,7 @@ QStringList Transcript::clipsHere(bool unread) const {
         if (!s.clip.isEmpty() && !isEmpty(s) && !out.contains(s.clip) && (!unread || !s.settings.contains(kSaid))) out << s.clip;
     };
     if (m_project->previewing() || m_project->state().sections.empty()) add(m_project->here());
-    else for (const Section& s : m_project->state().sections) add(s);
+    else for (int i = 0; i < m_project->mainCount(); ++i) add(m_project->state().sections[size_t(i)]);
     return out;
 }
 
@@ -90,7 +90,7 @@ void Transcript::refresh() {
     const auto& sections = m_project->state().sections;
     const bool alone = m_project->previewing() || sections.empty();
     const auto part = [&](const QString& words) { text += (text.isEmpty() ? "" : "\n\n") + words; };
-    for (int i = alone ? -1 : 0; i < (alone ? 0 : int(sections.size())); ++i) {
+    for (int i = alone ? -1 : 0; i < (alone ? 0 : m_project->mainCount()); ++i) {
         const Section& s = i < 0 ? m_project->here() : sections[size_t(i)];
         if (isEmpty(s)) continue;
         const Words words = wordsOf(s);
@@ -194,7 +194,7 @@ const std::vector<Caption>& Transcript::captions() const {
     if (m_made.version == m_project->settingsVersion()) return m_made.captions;
     m_made.version = m_project->settingsVersion();
     m_made.words.clear();
-    for (int i = 0; i < m_project->sectionCount(); ++i) {
+    for (int i = 0; i < m_project->mainCount(); ++i) {
         const Section& s = m_project->state().sections[size_t(i)];
         const Words clip = wordsOf(s);
         if (!clip) continue;

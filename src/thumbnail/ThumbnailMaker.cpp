@@ -81,16 +81,18 @@ int ThumbnailMaker::sectionOf(const Thumbnail& t) const {
 }
 
 std::pair<int, double> ThumbnailMaker::place(double seconds) const {
-    const int count = m_project->sectionCount();
+    const auto& shots = m_project->shots();
+    const size_t count = shots.size();
     if (!count) return {-1, 0};
-    int i = 0;
-    while (i + 1 < count && m_project->startOfSection(i + 1) <= seconds + 1e-6) ++i;
+    size_t i = 0;
+    while (i + 1 < count && shots[i + 1].start <= seconds + 1e-6) ++i;
     // Empty space makes no thumbnail, so take the start of what follows it. There is always something.
-    while (i + 1 < count && isEmpty(m_project->state().sections[size_t(i)])) seconds = m_project->startOfSection(++i);
-    const Section& s = m_project->state().sections[size_t(i)];
-    const double end = m_project->endOfSection(i);
+    while (i + 1 < count && isEmpty(shots[i].section)) seconds = shots[++i].start;
+    while (i > 0 && isEmpty(shots[i].section)) seconds = shots[i--].start;
+    const Section& s = shots[i].section;
+    const double end = shots[i].end;
     const Pace pace = s.speed.plain() ? Pace() : Pace(s.trimStart, end, s.speed);
-    return {i, std::clamp(pace.clip(s.trimStart + seconds - m_project->startOfSection(i)), s.trimStart, std::max(s.trimStart, end))};
+    return {shots[i].source, std::clamp(pace.clip(s.trimStart + seconds - shots[i].start), s.trimStart, std::max(s.trimStart, end))};
 }
 
 CameraPose ThumbnailMaker::videoView(int section, double clipTime) const {

@@ -234,9 +234,9 @@ int main(int argc, char** argv) {
     project.undo();
     check(QTest::qWaitFor([&] { return player.settled(); }, 5000), "arrives");
     project.addTitle();
-    check(project.titleLanes() == 1 || project.titles().size() == 2, "a second one");
+    check(project.tracks()[0].toMap()["lanes"].toInt() == 1 || project.titles().size() == 2, "a second one");
     project.setTitle(1, {{"start", first + 0.3}});
-    check(project.titleLanes() == 2, "two at once take two rows");
+    check(project.tracks()[0].toMap()["lanes"].toInt() == 2, "two at once take two rows");
     project.removeTitle(1);
     project.removeTitle(0);
     check(project.titles().empty() && project.title() == -1 && view->overlays().empty(), "removed");
@@ -487,6 +487,13 @@ int main(int argc, char** argv) {
         check(again && again->sections.size() == 4 && isEmpty(again->sections[2]) && again->sections[2] == project.state().sections[2], "a gap is saved");
         QFile json(project4);
         check(json.open(QIODevice::ReadOnly) && json.readAll().contains("\"format\":4"), "in a format that older versions know they can't read");
+        json.close();
+        ProjectState pushed = project.state();
+        pushed.sections[1].entrance = Blend::PushUp;
+        const bool kept = saveProject(project4, pushed, trouble);
+        const auto back = loadProject(project4, trouble);
+        check(kept && back && back->sections[1].entrance == Blend::PushUp && json.open(QIODevice::ReadOnly) && json.readAll().contains("\"format\":5"), "and so are the later transitions, in a newer one");
+        check(back && back->tracks == pushed.tracks, "without changing the tracks");
 
         // Closer to its neighbour than the snap, there is no gap.
         project.dropSection(3, gap + 0.2, gap + 0.06, 0.1);

@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
         // The sound of the first ride split from its picture, cut in two, and the second half shifted.
         at(12);
         rightClick("Section 1");
-        click("Split the sound from the picture");
+        click("Split the sound to its own track");
         QTest::qWaitFor([&] { return !project.musics()[0].toMap()["reading"].toBool(); }, 20000);
         project.cutMusic(0, 7);
         project.setMusic(1, {{"start", 9.0}, {"fadeIn", 1.0}});
@@ -261,7 +261,7 @@ int main(int argc, char** argv) {
     QQuickItem* text = need("What is said");
     const auto from = session.transcript.text().indexOf("Um,"), to = session.transcript.text().indexOf("No,") - 1;
     QMetaObject::invokeMethod(text, "select", Q_ARG(int, int(from)), Q_ARG(int, int(to)));
-    save(grab({window->width() * 0.3, 40, window->width() * 0.7, box("Help with this").bottom() - 40}), "transcript");
+    save(grab({window->width() * 0.3, 40, window->width() * 0.7, box("Undo").top() - 55}), "transcript");
     while (session.project.captions()["show"].toBool()) project.undo();
     click("Back to the settings of the clip");
 

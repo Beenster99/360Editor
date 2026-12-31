@@ -193,6 +193,7 @@ QVariantList VoiceSwitch::stretches() const {
     else
         for (int i = 0; i < m_project->sectionCount(); ++i) {
             const Section& s = m_project->state().sections[size_t(i)];
+            if (i >= m_project->mainCount() && i != m_project->sectionIndex()) continue;  // they would lie over those of the main track
             add(s, i, s.trimStart, m_project->endOfSection(i));
         }
     return out;
