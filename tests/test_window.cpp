@@ -830,6 +830,32 @@ int main(int argc, char** argv) {
             check(settled() && !project.following(), "the menu of the green bar ends that");
             put();
 
+            // The sound of a clip on a row of its own.
+            rightClick("Section 1");
+            click("Split the sound from the picture");
+            check(settled() && project.soundRows() == 1 && project.music() == 0, "the menu of a section splits its sound");
+            check(need("Sound 1")->mapToScene({0, 0}).y() > need("Section 1")->mapToScene({0, 0}).y() + 50 && box(need("Sound 1")).left() < box(need("Section 1")).left() + 2, "it lies under its picture");
+            check(find("Take out wind") && find("Remove sound") && !find("Beat"), "with settings of its own");
+            const double was = project.musics()[0].toMap()["start"].toDouble();
+            drag(middle(need("Sound 1")), middle(need("Sound 1")) + QPoint(60, 0));
+            check(project.musics()[0].toMap()["start"].toDouble() > was + 0.05 && project.state().sections.size() == as.sections.size(), "dragging it leaves the picture");
+            project.undo();
+            const auto sound = project.musics()[0].toMap();
+            project.goTo(sound["start"].toDouble() + sound["seconds"].toDouble() / 2);
+            settled();
+            click("Cut this sound in two at the playhead");
+            check(settled() && project.musics().size() == 2 && project.sectionCount() == int(as.sections.size()), "Split cuts the sound that is chosen, not the picture");
+            click("Sound 2");
+            check(del() && project.musics().size() == 1, "Delete takes off the piece that was clicked");
+            click("Section 1");
+            settled();
+            click("Sound");
+            check(find("This sound is on a row of its own under the video. Click it there to change it.") != nullptr, "the clip says where its sound is");
+            click("Put the sound back into the clip");
+            check(settled() && project.state().music.empty() && !find("Sound 1"), "and takes it back");
+            put();
+            click("View");
+
             // Where nothing lies: what can be added.
             const QPoint clear = middle(need("Section 1")) + QPoint(0, 60);
             QTest::mouseClick(window, Qt::RightButton, {}, clear);

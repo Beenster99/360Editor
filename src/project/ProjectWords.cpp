@@ -76,8 +76,38 @@ bool Project::cutOut(double from, double to) {
         return sum;
     };
     const auto count = m_state.titles.size();
+    // The sound that was split from clips loses the same moments, and closes up as they do.
+    std::vector<Music> music;
+    for (const Music& m : m_state.music) {
+        if (!m.link) {
+            music.push_back(m);
+            continue;
+        }
+        double at = m.start;
+        bool cut = false;
+        const double end = m.start + m.seconds;
+        const auto keep = [&](double until, bool more) {
+            if (until - at < 0.02) return;
+            Music piece = m;
+            piece.start = at - goneIn(0, at);
+            piece.from = m.from + at - m.start;
+            piece.seconds = until - at;
+            if (cut) piece.fadeIn = 0;
+            if (more) piece.fadeOut = 0;
+            music.push_back(piece);
+        };
+        for (const Gone& g : gone) {
+            if (g.to <= at || g.from >= end) continue;
+            keep(g.from, true);
+            at = g.to;
+            cut = true;
+        }
+        keep(end, false);
+    }
+    if (music.size() != m_state.music.size()) selectMusic(-1);
     editAll({}, [&](ProjectState& s) {
         s.sections = std::move(kept);
+        s.music = std::move(music);
         std::erase_if(s.titles, [&](const Title& t) { return goneIn(t.start, t.end()) > t.seconds - 0.05; });
         for (Title& t : s.titles) {
             const double inside = goneIn(t.start, t.end());

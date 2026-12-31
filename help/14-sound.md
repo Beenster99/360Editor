@@ -1,5 +1,5 @@
 # Music and sound
-<!-- also: audio music volume mute wind noise mp3 song hiss roar voice clean denoise engine -->
+<!-- also: audio music volume mute wind noise mp3 song hiss roar voice clean denoise engine split detach separate unlink audio layer track -->
 
 ## Add music
 
@@ -17,6 +17,7 @@ The music gets a row of its own at the bottom of the timeline. The bars show how
 | Begin with a later part of the music | Click it, then move **Skip the first part of the music** |
 | Make it softer, or fade it | Click it, then use **Volume**, **Fades in** and **Fades out** |
 | Add another | Choose **Music** again. It starts at the playhead |
+| Cut it in two | Click it, move the playhead to the place and choose **Split** |
 | Take it out | Click it, then press **Delete** or choose **Remove music** |
 | Put cuts on its beat | Click it and choose **Beat**. [More](26-beat) |
 
@@ -25,6 +26,32 @@ The music gets a row of its own at the bottom of the timeline. The bars show how
 The **Sound** tab on the right sets the volume of the clip the playhead is in, or mutes it. **Use for every section** gives all sections the same volume.
 
 At 200% a clip that was already loud can sound harsh. Turn it down again if it does.
+
+## Split the sound from the picture
+
+You can put the sound of a section on a row of its own and edit it apart from the picture.
+
+1. Click the section with the right mouse button and choose **Split the sound from the picture**. It is also in the **Edit** menu and in the **Sound** tab.
+2. The sound shows as a green block on the **Sound** row, under the video. It sounds the same as before.
+
+![The sound of a clip on its own row, cut in two](pictures/split-sound.jpg)
+
+| To do this | Do this |
+| --- | --- |
+| Move it | Drag its block |
+| Leave out the beginning or the end, or bring in more of the clip | Drag an end of its block |
+| Cut it in two | Click it, move the playhead to the place and choose **Split** |
+| Make it softer, fade it, or clean up the wind | Click it. Its settings are on the right |
+| Take it out | Click it and press **Delete**. The picture stays |
+| Put it back into the picture | Click it with the right mouse button and choose **Put the sound back into the clip** |
+
+This lets you keep talking over another picture, let the sound start before its picture, or use the picture without its sound.
+
+- When you move the section, or trim or add something before it, its sound goes along. If you had shifted the sound, it stays shifted by as much.
+- When you take the section off the timeline, its sound stays. Delete it too if you don't want it.
+- A section that you make faster or slower later leaves its split sound as it is. Put the sound back first, change the speed, and split it again.
+- Putting the sound back undoes everything you did to it, in all its pieces.
+- An edit by AI that changes the order or length of sections puts split sound back into the clips.
 
 ## Clean up wind and noise
 

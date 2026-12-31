@@ -178,6 +178,20 @@ int main(int argc, char** argv) {
         save(grab(), "gps");
         while (!session.gps.files().isEmpty()) project.undo();
     }
+    {
+        // The sound of the first ride split from its picture, cut in two, and the second half shifted.
+        at(12);
+        rightClick("Section 1");
+        click("Split the sound from the picture");
+        QTest::qWaitFor([&] { return !project.musics()[0].toMap()["reading"].toBool(); }, 20000);
+        project.cutMusic(0, 7);
+        project.setMusic(1, {{"start", 9.0}, {"fadeIn", 1.0}});
+        at(6);
+        QTest::qWait(500);
+        save(grab(), "split-sound");
+        while (!project.musics().isEmpty()) project.undo();
+        settle();
+    }
     project.addMusic({QUrl::fromLocalFile(argv[3])});
     QTest::qWait(1000);
     click("Beat");

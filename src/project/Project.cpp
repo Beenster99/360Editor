@@ -381,8 +381,12 @@ void Project::keepFacts() {
     QStringList clips;
     for (const Section& m : m_state.media) clips << m.clip;
     m_library.keep(clips);
-    QStringList sounds;
-    for (const Music& m : m_state.music) sounds << m.file;
+    std::vector<SoundLibrary::Wanted> sounds;
+    for (const Music& m : m_state.music) {
+        const Pace pace = m.pace();
+        if (m.link) sounds.push_back({m, SoundSpan{std::max(0.0, pace.clip(m.from)), std::max(0.0, pace.clip(m.from + m.seconds))}});
+        else sounds.push_back({m});
+    }
     m_sounds.keep(sounds);
     const QScopedValueRollback guard(m_applying, true);
     for (const Section& s : m_state.sections)
@@ -560,7 +564,7 @@ QVariantList Project::makeSections() const {
         for (const Keyframe& k : s.track.keys) keys << place(k.time);
         const double end = start + lengthOf(s);
         out << QVariantMap{{"name", QFileInfo(s.clip).fileName()}, {"picture", f.picture}, {"start", start}, {"end", end},
-                           {"keys", keys}, {"speed", s.speed.start}, {"speedAtEnd", s.speed.end},
+                           {"keys", keys}, {"speed", s.speed.start}, {"speedAtEnd", s.speed.end}, {"sound", f.hasAudio && !isPhoto(s.clip)}, {"soundLink", soundLink(s)},
                            {"following", s.follow.has_value()},
                            {"followStart", s.follow ? place(s.follow->path->points.front().time) : 0.0},
                            {"followEnd", s.follow ? place(s.follow->path->end) : 0.0}, {"problem", f.error},
@@ -749,7 +753,7 @@ void Project::split() {
 }
 
 bool Project::timelineReady() const {
-    if (!std::all_of(m_state.music.begin(), m_state.music.end(), [&](const Music& m) { return m_sounds.entry(m.file).known; })) return false;
+    if (!std::all_of(m_state.music.begin(), m_state.music.end(), [&](const Music& m) { return m_sounds.entry(m).known; })) return false;
     return !m_state.sections.empty() && std::all_of(m_state.sections.begin(), m_state.sections.end(), [&](const Section& s) {
         const ClipFacts& f = m_library.facts(s.clip);
         return f.usable() && (!f.camera || m_player->motionRead(std::filesystem::path(s.clip.toStdU16String())));
