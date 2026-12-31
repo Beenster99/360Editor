@@ -37,7 +37,7 @@ You can put the sound of a section on an audio track and edit it apart from the 
 1. Click the section with the right mouse button and choose **Split the sound to its own track**. It is also in the **Edit** menu and in the **Sound** tab.
 2. The sound shows as a green block on an audio track, under the video. It sounds the same as before.
 
-![The sound of a clip on its own row, cut in two](pictures/split-sound.jpg)
+![The sound of a clip on its own track, cut in two](pictures/split-sound.jpg)
 
 | To do this | Do this |
 | --- | --- |

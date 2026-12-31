@@ -6,12 +6,12 @@
 | Number | What it is |
 | --- | --- |
 | 1 | The menus, the name of your project, and **Open**, **Save**, **Thumbnail** and **Export** |
-| 2 | Your clips, and behind them the transitions and effects |
+| 2 | The media base with your clips, and behind it the transitions and effects |
 | 3 | The picture |
 | 4 | The buttons that play it |
 | 5 | The inspector: the settings, in tabs |
 | 6 | The buttons that edit |
-| 7 | The timeline |
+| 7 | The timeline, with its tracks |
 
 This is how it looks at first. You can [move the panels, resize them and close them](29-layout).
 
@@ -22,14 +22,14 @@ Rest the mouse on any button to see what it does. A button that is grey can't be
 | Button | What it does |
 | --- | --- |
 | **File** | Projects, importing, [exporting](06-export) and the [app settings](28-settings) |
-| **Edit** | Undo, cutting, trimming and removing |
-| **Add** | A keyframe, a title, music, captions, GPS gauges or a chapter |
+| **Edit** | Undo, cut, copy and paste, splitting, trimming, transitions and removing |
+| **Add** | A keyframe, a title, music, captions, GPS gauges, a chapter or a [track](12-timeline#tracks) |
 | **Tools** | [Finding highlights](25-highlights), [evening out colour](11-colour#even-out-all-clips), making [light copies](03-playback#light-copies), and giving all photos the same look |
 | **View** | The [ready-made views](02-look-around#ready-made-views) |
 | **Playback** | Playing, and moving frame by frame |
 | **Window** | Opens and closes panels, and keeps [layouts](29-layout) |
 | **AI** | [Editing by describing, searching, writing and a voice](27-ai), with an account of your own |
-| **Help** | This help, the [first steps](01-start#first-steps), and a [report](04-problems#reporting-a-problem) for when something goes wrong, and the version you have |
+| **Help** | This help, the [first steps](01-start#first-steps), a [report](04-problems#reporting-a-problem) for when something goes wrong, and the version you have |
 | The project's name | Opens the [project settings](08-projects) |
 | The lines with an arrow | Shows the [export queue](06-export#the-queue). It is there when the queue has something in it |
 | The arrow out of a tray | Shows the [uploads to YouTube](27-upload), when there are any |
@@ -68,6 +68,8 @@ Two more panels in the same place as the media base. Click their names to see th
 | --- | --- |
 | **Transitions** | [Ways to go from one clip to the next](12-timeline#transitions-and-fades). Click one for the cut nearest the playhead, or drag it onto a cut |
 | **Effects** | [Effects](16-effects) and [colour filters](11-colour). Click one for the clip at the playhead, or drag it onto a clip |
+
+![The two panels](pictures/libraries.jpg)
 
 Type in the search field at the top to find one by its name.
 
@@ -120,6 +122,7 @@ The question mark at the top opens the page for what you see.
 | **Title** | Adds a [title](13-titles) at the playhead |
 | **Music** | Adds [music](14-sound) under the video |
 | **GPS** | Shows [speed, route and elevation](25-gps) from the recording of a ride |
+| **Chapter** | Begins a [chapter](26-publish#chapters) at the playhead. Only in a wide window, and always in the **Add** menu |
 | **Start here**, **End here** | Cut off what comes before or after the playhead |
 | **Clear trim** | Brings the whole clip back. It shows when something is cut off |
 | **Add keyframe** | Remembers the [view](07-keyframes) at the playhead. On a keyframe it says **Remove keyframe** |
@@ -136,6 +139,8 @@ In a small window these buttons show only their pictures, and **GPS** is in the 
 | --- | --- |
 | **Add track** | Adds a [track](12-timeline#tracks) for video, photos, text or sound |
 | The ruler | Click or drag to move the red playhead |
+| **Highlights** | The [best moments](25-highlights#see-them-in-a-clip) of the clip you are looking at |
+| **Chapters** | Where each [chapter](26-publish#chapters) begins |
 | **Text 1** | A purple block for each title |
 | **Photo 1** | Photos that show over the video |
 | **Video 1** | Your sections in order. Drag them, or clips from the media base, to [where you want them](12-timeline#arrange-the-timeline). The round markers on the cuts are [transitions](12-timeline#transitions-and-fades) |

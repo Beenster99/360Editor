@@ -1,5 +1,11 @@
 # Release notes
 
+## Next version
+
+**Changed**
+
+- The help shows the new window: new pictures of everything, and of the tracks and the **Transitions** and **Effects** panels. All 21 transitions are explained, and there is help for a clip that doesn't show, a track that can't be changed and a panel that is gone
+
 ## Version 0.11.0
 
 **New**

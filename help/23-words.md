@@ -31,10 +31,12 @@
 | --- | --- |
 | **Timeline** | Your video laid out from left to right in time. |
 | **Playhead** | The red line on the timeline. The picture shows that moment. |
+| **Track** | A row of the timeline. What lies on a higher one covers what is below it. |
 | **Section** | A part of a clip on the timeline. |
 | **Trim** | Choosing where a section starts and ends. What you cut off is hidden, not deleted. |
 | **Transition** | How one section turns into the next. |
 | **LUT** | A file with a ready-made colour look. |
+| **Inspector** | The panel on the right with the settings of a section, in tabs. |
 | **Project** | The file that holds your edit. It points to your clips and does not contain them. |
 
 ## Words for exporting

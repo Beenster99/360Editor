@@ -21,16 +21,16 @@ With your first clip, a small card in the corner of the picture says what to do 
 | Where | What is there |
 | --- | --- |
 | Top | The menus, **Open**, **Save** and **Export** |
-| Left | The media base: your clips, photos and music. Import as many as you like and [put them together](12-timeline) |
+| Left | The media base: your clips, photos and music. Import as many as you like and [put them together](12-timeline). Beside its name are the **Transitions** and **Effects** panels |
 | Middle | The picture, with the play buttons and the picture shape under it |
-| Right | The settings, in tabs: **View**, **Track**, **Steady**, **Colour**, **Effects**, **Sound** and **Clip** |
-| Bottom | The timeline, with the buttons to cut, trim and add keyframes above it |
+| Right | The inspector: the settings, in tabs: **View**, **Track**, **Steady**, **Colour**, **Effects**, **Sound** and **Clip** |
+| Bottom | The timeline, with a row for each [track](12-timeline#tracks), and above it the buttons to cut, trim and add keyframes |
 
 ![The window with a project open](pictures/window.jpg)
 
 [The window, button by button](20-window) explains everything in it.
 
-Rest the mouse on a button to see what it does. Drag the line above the timeline to make it taller. The menus hold every editing command by name, and show the few keys you can use instead.
+Rest the mouse on a button to see what it does. Drag the line above the timeline to make it taller. You can also [move the panels](29-layout). The menus hold every editing command by name, and show the few keys you can use instead.
 
 ## Files you can open
 

@@ -35,6 +35,12 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 **The view moves when I don't want it to.** The clip has keyframes: they are the diamonds in the **Camera** row. Remove the ones you don't need. A green bar means that the view follows a subject. **Stop following** in the **Track** tab ends that.
 
+**A clip, photo or title doesn't show.** Its [track](12-timeline#tracks) may be hidden: click the eye beside its name. Or something on a higher track covers it. Drag that track down.
+
+**Nothing on a track can be changed.** The track is locked. Click the lock beside its name.
+
+**A panel is gone.** Open it from the **Window** menu. **Reset the layout** in the same menu puts everything back where it was at first. A narrow strip of buttons at the edge means that the side is folded: click one.
+
 ## Playing
 
 **A clip plays unevenly.** Make a [light copy](03-playback#light-copies) of it in the **Clip** tab. If that doesn't help, play the clip for a moment and look at **Show technical details** in the same tab. It should say *Pictures stay on the graphics card*. If it says they are copied through memory, connect the screen to the main graphics card and update its driver.
@@ -47,7 +53,7 @@ Find what you see, then try what it says. If an export stops with a message, loo
 
 **Something is missing from the media base.** Above the list it may say, for example, "3 of 12": then a search or the funnel hides the rest. Choose **Show all**.
 
-**I can't see the music I added.** It is in the media base on the left. If it is not marked **used**, choose its plus to put it under the video. If it is, click it to go to its block, on the lowest row of the timeline.
+**I can't see the music I added.** It is in the media base on the left. If it is not marked **used**, choose its plus to put it under the video. If it is, click it to go to its block, on an audio track at the bottom of the timeline.
 
 **A music block is grey.** The file can't be found. Put it back where it was, or remove the block and add the file again. In the media base it says "Can't be opened".
 
