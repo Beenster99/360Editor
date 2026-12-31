@@ -261,7 +261,7 @@ int main(int argc, char** argv) {
     QQuickItem* text = need("What is said");
     const auto from = session.transcript.text().indexOf("Um,"), to = session.transcript.text().indexOf("No,") - 1;
     QMetaObject::invokeMethod(text, "select", Q_ARG(int, int(from)), Q_ARG(int, int(to)));
-    save(grab({window->width() * 0.3, 40, window->width() * 0.7, box("Help with this").bottom() - 40}), "transcript");
+    save(grab({window->width() * 0.3, 40, window->width() * 0.7, box("Undo").top() - 55}), "transcript");
     while (session.project.captions()["show"].toBool()) project.undo();
     click("Back to the settings of the clip");
 

@@ -44,6 +44,7 @@ Window {
             Layout.fillWidth: true
             Layout.margins: 2; Layout.leftMargin: 14
             Label { text: root.panel.title; color: Theme.text; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+            IconButton { visible: root.panel.helps; symbol: "help"; tip: qsTr("Help with this"); onClicked: root.panel.helpWanted() }
             IconButton { symbol: "dock"; text: qsTr("Put back"); tip: qsTr("Puts this panel back in the main window"); onClicked: root.backWanted() }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }

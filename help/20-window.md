@@ -106,7 +106,7 @@ The settings on the right. They belong to the section under the playhead, or to 
 
 When you click a title, a piece of music or a GPS gauge, or open the transcript or **AI**, its own settings take the place of the tabs. The cross at the top brings the tabs back.
 
-**Help with this**, at the bottom, opens the page for what you see.
+The question mark at the top opens the page for what you see.
 
 ## Above the timeline
 

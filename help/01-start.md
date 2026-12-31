@@ -44,6 +44,6 @@ Your original files are never changed.
 
 ## Finding help
 
-Press **F1** at any time for the page about what you are doing. **Help with this**, below the settings, does the same. In this window, type a word in the search box. Everyday words work too, such as *slow motion* or *text*.
+Press **F1** at any time for the page about what you are doing. The question mark at the top of the inspector does the same. In this window, type a word in the search box. Everyday words work too, such as *slow motion* or *text*.
 
 Next: [your first video, step by step](19-first-video)

@@ -289,6 +289,7 @@ Item {
                     Row {
                         id: tools
                         anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+                        IconButton { visible: root.panel(side.front)?.helps ?? false; implicitWidth: 28; implicitHeight: 30; symbolSize: 18; symbol: "help"; tip: qsTr("Help with this"); onClicked: root.panel(side.front).helpWanted() }
                         IconButton { implicitWidth: 26; implicitHeight: 30; symbolSize: 18; symbol: "more"; tip: qsTr("Move or close this panel"); onClicked: options.show(side.front, side) }
                         IconButton {
                             implicitWidth: 28; implicitHeight: 30; symbolSize: 18

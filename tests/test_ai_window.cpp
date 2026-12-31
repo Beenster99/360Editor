@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
     click("Write title, description and chapters");
     need("Choose a title");
     QTest::qWait(300);
-    check(middle(need("Choose a title")).y() < window->height() / 2, "what was written comes into sight");
+    check(middle(need("Choose a title")).y() < window->height() / 2, QString("what was written comes into sight, not at %1 of %2").arg(middle(need("Choose a title")).y()).arg(window->height()));
     picture("ai-write");
     reach("Riding the coast road with a 360 camera");
     reach("Put these on the Publish screen");

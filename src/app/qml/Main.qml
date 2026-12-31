@@ -107,10 +107,12 @@ ApplicationWindow {
                 onQuitWanted: window.close()
             }
             IconButton {
-                anchors.centerIn: parent
-                readonly property real room: parent.width - 2 * Math.max(menu.width, actions.width) - 40
-                width: Math.min(implicitWidth, room)
-                visible: window.named !== "" && room > 60
+                // In the middle, or as near to it as the menus and buttons allow.
+                readonly property real from: menu.x + menu.width + 8
+                readonly property real to: actions.x - 8
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.max(from, Math.min(to - width, (parent.width - width) / 2))
+                visible: window.named !== "" && implicitWidth <= to - from
                 text: window.named + (project.dirty ? qsTr(" (not saved)") : "")
                 tip: qsTr("Project settings")
                 onClicked: files.settings()
@@ -211,8 +213,10 @@ ApplicationWindow {
             DockPanel {
                 name: "settings"; title: qsTr("Inspector"); symbol: "settings"; shows: qsTr("Show the inspector"); hides: qsTr("Fold the inspector away")
                 least: 320
+                helps: true
+                onHelpWanted: window.showHelp()
                 available: player.loaded
-                Inspector { id: inspector; anchors.fill: parent; view: sphere; onApartChanged: if (apart) desk.turnTo("settings"); onAccountsWanted: appSettingsDialog.show("accounts"); onPublishWanted: publishDialog.open(); onSubtitlesWanted: files.saveSubtitles(); onHelpWanted: window.showHelp(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides() }
+                Inspector { id: inspector; anchors.fill: parent; view: sphere; onApartChanged: if (apart) desk.turnTo("settings"); onAccountsWanted: appSettingsDialog.show("accounts"); onPublishWanted: publishDialog.open(); onSubtitlesWanted: files.saveSubtitles(); onEvenColorsWanted: evenDialog.open(); onMusicWanted: files.addMusic(); onRidesWanted: files.addRides() }
             }
         }
     }
